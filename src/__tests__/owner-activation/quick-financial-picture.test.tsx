@@ -18,6 +18,14 @@ vi.mock("next/navigation", () => ({
 import OwnerDataHubPage from "@/app/(authenticated)/owner/data/page";
 import { ActiveBusinessProvider } from "@/context/active-business-context";
 import { QuickFinancialPicture } from "@/components/owner/QuickFinancialPicture";
+import { quickReportingPeriods } from "@/lib/owner-quick-start";
+
+/**
+ * The component derives its period options from the device clock, and "This month so far" is withheld on the last
+ * day of a month by design (src/lib/owner-quick-start.ts). Tests therefore pin the clock to a mid-month date so they
+ * do not depend on the day they run. Only Date is faked: timers, promises and waitFor are untouched.
+ */
+const MID_MONTH = new Date(2026, 10, 15, 12, 0, 0);
 
 const fetchMock = vi.fn();
 const json = (body: unknown, ok = true, status = ok ? 200 : 500) =>
@@ -38,13 +46,14 @@ const writes = () => calls().filter((c) => c.method !== "GET");
 const posts = (suffix: string) => calls().filter((c) => c.method === "POST" && c.url.endsWith(suffix));
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: MID_MONTH });
   fetchMock.mockReset();
   routerPush.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   window.sessionStorage.clear();
   window.localStorage.clear();
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 function type(name: string, value: string) {
   fireEvent.change(document.querySelector(`input[name="${name}"]`) as HTMLInputElement, { target: { value } });
@@ -99,6 +108,22 @@ describe("first quick-entry surface (requirements 2–5, 11, 16)", () => {
     expect(screen.queryByTestId("quick-provisional-note")).toBeNull();
     fireEvent.click(screen.getByLabelText("This month so far"));
     expect(screen.getByTestId("quick-provisional-note").textContent).toMatch(/provisional/);
+  });
+});
+
+describe("period options and the device clock", () => {
+  it("mid-month offers both last month and this month so far", () => {
+    expect(quickReportingPeriods(MID_MONTH).map((p) => p.id)).toEqual(["last_month", "this_month"]);
+    mountComponent();
+    expect(screen.getByLabelText("This month so far")).toBeTruthy();
+  });
+  it("on the last day of a month 'This month so far' is withheld (existing behaviour), last month stays", () => {
+    const lastDay = new Date(2026, 10, 30, 12, 0, 0);
+    vi.setSystemTime(lastDay);
+    expect(quickReportingPeriods(lastDay).map((p) => p.id)).toEqual(["last_month"]);
+    mountComponent();
+    expect(screen.queryByLabelText("This month so far")).toBeNull();
+    expect(screen.getByLabelText("Last month")).toBeTruthy();
   });
 });
 
