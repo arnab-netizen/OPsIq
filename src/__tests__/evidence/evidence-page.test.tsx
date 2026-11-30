@@ -16,7 +16,7 @@ import { buildSitemap } from "@/services/public-site/sitemap";
 import { filterPublicPageView } from "@/lib/analytics/public-page-analytics";
 import { buildEvidenceEventPayload, resetEvidenceEventDedupe } from "@/lib/analytics/evidence-events";
 import { PRIMARY_CTA_CLASS } from "@/components/landing/cta-styles";
-import { MARKETPLACE_URL, EVIDENCE_DESCRIPTION } from "@/services/public-site/evidence-content";
+import { MARKETPLACE_URL, EVIDENCE_DESCRIPTION, EVIDENCE_TITLE, STANDALONE_STATEMENT } from "@/services/public-site/evidence-content";
 
 const DENYLIST = ["certified", "compliant", "soc 2", "tamper-proof", "guarantee", "immutable", "encrypted"];
 
@@ -146,11 +146,12 @@ describe("/evidence page", () => {
     const { container } = render(<EvidencePage />);
     expect(screen.getByRole("main")).toBeTruthy();
     expect(container.querySelectorAll("h1")).toHaveLength(1);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Audit evidence you can verify.");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Audit evidence made simple.");
     const levels = Array.from(container.querySelectorAll("h1,h2,h3")).map((h) => Number(h.tagName[1]));
     for (let i = 1; i < levels.length; i++) expect(levels[i] - levels[i - 1]).toBeLessThanOrEqual(1);
     expect(screen.getByText("Not yet released; validation in progress")).toBeTruthy();
-    expect(screen.getAllByText(/previous name, FirstTry/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/may still show the earlier name/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/being updated in place/).length).toBeGreaterThan(0);
   });
 
   it("primary CTA href is exact and opens safely; click sends the marketplace event", () => {
@@ -182,13 +183,44 @@ describe("/evidence page", () => {
     expect(html).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/);
   });
 
-  it("documentation is not a dead link", () => {
+  it("documentation is plain 'being set up' text: no link, no unverified host", () => {
     const html = renderToStaticMarkup(<EvidencePage />);
-    expect(html).not.toMatch(/href="https?:\/\/evidence\.opsiq\.solutions/);
-    expect(html).toContain("evidence.opsiq.solutions");
-    expect(html).toContain("Coming soon");
+    expect(html).toContain("Documentation is being set up.");
+    expect(html).not.toMatch(/github\.io|firsttry-solutions/i);
+    expect(html).not.toMatch(/evidence\.opsiq\.solutions/i);
+    const docs = html.slice(html.indexOf('id="docs"'), html.indexOf('id="faq"'));
+    expect(docs).not.toMatch(/<a /);
+  });
+
+  it("uses FirstTry Evidence branding and never the old OpsIQ Evidence name or the dropped host", () => {
+    const html = renderToStaticMarkup(<EvidencePage />);
+    const text = (html.replace(/<[^>]+>/g, " ") + JSON.stringify(metadata) + JSON.stringify(EVIDENCE_JSON_LD)).toLowerCase();
+    for (const banned of ["opsiq evidence", "evidence.opsiq.solutions"]) expect(text, banned).not.toContain(banned);
+    expect(text).toContain("firsttry evidence");
+    expect(screen_text(html)).toContain("Audit evidence made simple.");
+  });
+
+  it("states plainly that it is standalone and needs no OpsIQ account; no other mention of an OpsIQ account or subscription", () => {
+    const html = renderToStaticMarkup(<EvidencePage />);
+    const text = html.replace(/<[^>]+>/g, " ").replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, " ");
+    expect(text).toContain(STANDALONE_STATEMENT);
+    expect(STANDALONE_STATEMENT).toMatch(/standalone/);
+    expect(STANDALONE_STATEMENT).toMatch(/not an OpsIQ module/);
+    expect(STANDALONE_STATEMENT).toMatch(/do not need an OpsIQ account or subscription/);
+    // Remove every negated statement; nothing may remain that implies an OpsIQ account or subscription is needed.
+    const rest = text.replace(/you do not need an OpsIQ account or subscription to use it/gi, "");
+    expect(rest).not.toMatch(/opsiq (account|subscription|login|plan|sign-?up)/i);
+  });
+
+  it("does not present the app as an OpsIQ module or promise a subscription", () => {
+    const text = renderToStaticMarkup(<EvidencePage />).replace(/<[^>]+>/g, " ").toLowerCase();
+    expect(text).not.toMatch(/(is|as) an opsiq (module|add-?on)/);
   });
 });
+
+function screen_text(html: string): string {
+  return html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+}
 
 describe("SEO", () => {
   it("has a short title, description and the canonical URL", () => {
@@ -196,6 +228,9 @@ describe("SEO", () => {
     expect(metadata.description).toBeTruthy();
     expect(String(metadata.description).length).toBeLessThanOrEqual(160);
     expect(metadata.description).toBe(EVIDENCE_DESCRIPTION);
+    expect(String(metadata.title)).toBe("FirstTry Evidence \u2013 Audit Evidence for Jira");
+    expect(metadata.title).toBe(EVIDENCE_TITLE);
+    expect(String(metadata.description)).toContain("Audit evidence made simple.");
     expect(metadata.alternates?.canonical).toBe("https://opsiq.solutions/evidence");
     expect(metadata.openGraph?.url).toBe("https://opsiq.solutions/evidence");
     expect(metadata.twitter).toBeTruthy();
@@ -204,7 +239,7 @@ describe("SEO", () => {
   it("OG and Twitter image alt is page-specific, and the image file is unchanged", () => {
     const og = (metadata.openGraph?.images as { url: string; alt: string }[])[0];
     expect(og.url).toBe("/og-image.png");
-    expect(og.alt).toMatch(/OpsIQ Evidence/);
+    expect(og.alt).toMatch(/FirstTry Evidence/);
     expect(og.alt.length).toBeGreaterThan(20);
     const tw = (metadata.twitter?.images as { url: string; alt: string }[])[0];
     expect(tw).toEqual({ url: "/og-image.png", alt: og.alt });
@@ -214,7 +249,8 @@ describe("SEO", () => {
     const types = EVIDENCE_JSON_LD["@graph"].map((n) => n["@type"]);
     expect(types).toEqual(["Organization", "WebPage"]);
     const s = JSON.stringify(EVIDENCE_JSON_LD);
-    expect(s).not.toMatch(/aggregateRating|offers|review|ratingValue|price/i);
+    expect(s).not.toMatch(/aggregateRating|offers|review|ratingValue|price|SoftwareApplication/i);
+    expect(s).toContain("FirstTry Evidence");
   });
 
   it("sitemap lists /evidence", () => {

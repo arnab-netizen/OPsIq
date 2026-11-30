@@ -2,7 +2,7 @@ import { track } from "@vercel/analytics";
 import { CLARITY_CONSENT_STORAGE_KEY, parseAnalyticsConsent } from "@/lib/analytics/clarity-policy";
 
 /**
- * Funnel events for the public /evidence page. Same privacy shape as the calculator and /agency events:
+ * Funnel events for the public /evidence page (FirstTry Evidence). Event names keep the `evidence_*` prefix on purpose: they are product-neutral and renaming them would split existing dashboards. Same privacy shape as the calculator and /agency events:
  * - the only event names are the three below;
  * - the only property is `location`, one of a fixed list; nothing visitor-supplied can be passed in;
  * - events go through the existing Vercel Web Analytics client (mounted on the production deployment only,

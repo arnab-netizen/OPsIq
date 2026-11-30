@@ -7,17 +7,20 @@ import { DEFAULT_SOCIAL_IMAGE, serializeJsonLd } from "@/services/resources/reso
 import { SITE_URL, absoluteUrl } from "@/lib/site";
 import {
   ATLASSIAN_KB_URL,
-  DOCS_URL_TEXT,
+  DOCS_STATUS_TEXT,
   EVIDENCE_DESCRIPTION,
   EVIDENCE_PATH,
   EVIDENCE_TITLE,
   FAQ,
+  HOSTING_NOTE,
   LIMITATIONS,
   MARKETPLACE_NAME_NOTE,
   MARKETPLACE_URL,
   PROBLEM_POINTS,
   SECURITY_POINTS,
   SHIPPED_TODAY,
+  STANDALONE_STATEMENT,
+  TAGLINE,
   UNRELEASED_FEATURE,
   USE_CASES,
 } from "@/services/public-site/evidence-content";
@@ -25,7 +28,7 @@ import {
 /** Same site image file as before; only the alt text is page-specific and describes what the image actually shows. */
 export const EVIDENCE_SOCIAL_IMAGE = {
   ...DEFAULT_SOCIAL_IMAGE,
-  alt: "OpsIQ site social card with the wordmark and the headline \"Diagnose your business. Know your next move,\" shown when the OpsIQ Evidence page for Jira Cloud is shared.",
+  alt: "OpsIQ site social card with the wordmark and the headline \"Diagnose your business. Know your next move,\" shown when the FirstTry Evidence page for Jira Cloud is shared.",
 } as const;
 
 // Title is 60 characters or fewer so search results do not truncate it.
@@ -49,7 +52,7 @@ export const metadata: Metadata = {
   },
 };
 
-/** WebPage plus a linked Organization. No rating, review, offer or installation data is claimed. */
+/** WebPage plus the hosting-site Organization. `about` is a plain Thing (no SoftwareApplication, rating, review, offer or installation data). */
 export const EVIDENCE_JSON_LD = {
   "@context": "https://schema.org",
   "@graph": [
@@ -62,7 +65,7 @@ export const EVIDENCE_JSON_LD = {
       description: EVIDENCE_DESCRIPTION,
       isPartOf: { "@type": "WebSite", name: "OpsIQ", url: SITE_URL },
       publisher: { "@id": `${SITE_URL}/#organization` },
-      about: { "@type": "SoftwareApplication", name: "OpsIQ Evidence", applicationCategory: "BusinessApplication", operatingSystem: "Jira Cloud", url: MARKETPLACE_URL },
+      about: { "@type": "Thing", name: "FirstTry Evidence", url: MARKETPLACE_URL },
     },
   ],
 };
@@ -94,13 +97,15 @@ export default function EvidencePage() {
       <PublicSiteHeader current="evidence" />
       <div className="mx-auto w-full max-w-4xl flex-1 px-6 py-10 break-words">
         <section aria-labelledby="evidence-h1">
-          <p className="text-sm font-medium text-[var(--primary-text)]">OpsIQ Evidence &middot; Audit Evidence for Jira</p>
-          <h1 id="evidence-h1" className="font-display mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Audit evidence you can verify.</h1>
-          <p className="mt-3 text-lg text-muted-foreground">Verifiable evidence. Clearer oversight.</p>
+          <p className="text-sm font-medium text-[var(--primary-text)]">FirstTry Evidence &middot; Audit Evidence for Jira</p>
+          <h1 id="evidence-h1" className="font-display mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{TAGLINE}</h1>
+          <p className="mt-3 text-lg text-muted-foreground">A Jira Cloud app that creates read-only evidence snapshots with content digests.</p>
+          <p className="mt-3 max-w-2xl text-base font-medium">{STANDALONE_STATEMENT}</p>
           <div className="mt-6 flex flex-wrap items-center gap-4">
             <Cta location="hero" />
           </div>
           <p className="mt-3 max-w-2xl text-sm text-muted-foreground">{MARKETPLACE_NAME_NOTE} Price: Free, as listed.</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{HOSTING_NOTE}</p>
         </section>
 
         <section className="mt-12" aria-labelledby="problem">
@@ -168,7 +173,7 @@ export default function EvidencePage() {
         <section className="mt-12" aria-labelledby="docs">
           <h2 id="docs" className={h2}>Documentation</h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            Documentation will be at <span className="font-medium text-foreground">{DOCS_URL_TEXT}</span> <Badge>Coming soon</Badge>
+            {DOCS_STATUS_TEXT} <Badge>Being set up</Badge>
           </p>
           <p className="mt-2 text-sm text-muted-foreground">Support is available through the Atlassian Marketplace listing.</p>
         </section>

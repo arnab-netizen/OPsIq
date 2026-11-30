@@ -1,5 +1,6 @@
 /**
- * Verified copy for the public /evidence page (OpsIQ Evidence, "Audit Evidence for Jira").
+ * Verified copy for the public /evidence page (FirstTry Evidence, "Audit Evidence for Jira").
+ * FirstTry Evidence is a standalone Jira application. It is not an OpsIQ module; this page is only hosted on the OpsIQ website.
  * Only facts the owner has verified are stated here. Anything not yet released is labelled as such.
  * No ratings, installation counts, certifications, testimonials, security attestations or future pricing.
  */
@@ -7,17 +8,25 @@ export const EVIDENCE_PATH = "/evidence";
 export const MARKETPLACE_URL = "https://marketplace.atlassian.com/apps/3096130889/firsttry-audit-evidence-for-jira";
 export const ATLASSIAN_KB_URL =
   "https://support.atlassian.com/jira/kb/how-to-find-group-usage-in-permission-schemes-for-jira-cloud-via-rest-api-and-python/";
-export const DOCS_URL_TEXT = "evidence.opsiq.solutions";
 
-export const EVIDENCE_TITLE = "OpsIQ Evidence: Audit Evidence for Jira | OpsIQ";
+export const PRODUCT_NAME = "FirstTry Evidence";
+export const TAGLINE = "Audit evidence made simple.";
+export const EVIDENCE_TITLE = "FirstTry Evidence \u2013 Audit Evidence for Jira";
 export const EVIDENCE_DESCRIPTION =
-  "OpsIQ Evidence is a Jira Cloud app on Atlassian Forge that creates read-only evidence snapshots with content digests. See what ships and what is in validation.";
+  "Audit evidence made simple. FirstTry Evidence is a standalone Jira Cloud app on Atlassian Forge that creates read-only evidence snapshots with content digests.";
+
+/** The one place the page states independence from OpsIQ. The tests pin this sentence and forbid any other mention of an OpsIQ account or subscription. */
+export const STANDALONE_STATEMENT =
+  "FirstTry Evidence is a standalone Jira application. It is not an OpsIQ module, and you do not need an OpsIQ account or subscription to use it.";
+export const HOSTING_NOTE = "This page is hosted on the OpsIQ website. FirstTry Evidence is a separate product from the OpsIQ business platform.";
+export const DOCS_STATUS_TEXT = "Documentation is being set up.";
 
 export const PRE_RELEASE_LABEL = "Not yet released; validation in progress";
-export const MARKETPLACE_NAME_NOTE = "Listed on the Marketplace under its previous name, FirstTry, while the rename is in progress.";
+export const MARKETPLACE_NAME_NOTE =
+  "The live Marketplace listing may still show the earlier name, \"FirstTry \u2013 Audit Evidence for Jira\". The title is being updated in place.";
 
 export const SHIPPED_TODAY: ReadonlyArray<{ title: string; text: string }> = [
-  { title: "Jira Cloud app", text: "OpsIQ Evidence is a Jira Cloud app built on Atlassian's Forge platform and runs there." },
+  { title: "Jira Cloud app", text: "FirstTry Evidence is a Jira Cloud app built on Atlassian's Forge platform and runs there." },
   {
     title: "Read-only access to Jira data",
     text: "The app reads Jira data through the read:jira-work scope. It also uses storage:app for its own data. It does not change anything in your Jira site.",
@@ -48,7 +57,7 @@ export const PROBLEM_POINTS: ReadonlyArray<string> = [
 ];
 
 export const LIMITATIONS: ReadonlyArray<string> = [
-  "OpsIQ Evidence is not a compliance certification and does not make your Jira site or your organization pass any audit.",
+  "FirstTry Evidence is not a compliance certification and does not make your Jira site or your organization pass any audit.",
   "It does not promise any audit outcome. It helps you gather and check evidence; your auditor decides what is acceptable.",
   "A content digest shows that a file matches what was exported. It is not tamper-evidence and it is not a certification.",
   "Permission Impact reports associations between groups, schemes and projects. These are not effective per-user permissions.",
@@ -69,12 +78,13 @@ export const USE_CASES: ReadonlyArray<{ title: string; text: string }> = [
 ];
 
 export const FAQ: ReadonlyArray<{ q: string; a: string }> = [
-  { q: "What is OpsIQ Evidence?", a: "A Jira Cloud app, built on Atlassian's Forge platform, that creates evidence snapshots and exports of Jira data with content digests." },
+  { q: "What is FirstTry Evidence?", a: "A Jira Cloud app, built on Atlassian's Forge platform, that creates evidence snapshots and exports of Jira data with content digests." },
   { q: "Does it change anything in Jira?", a: "No. It reads Jira data through the read:jira-work scope and keeps its own data in Atlassian-hosted app storage." },
   { q: "Does it send my data outside Atlassian?", a: "No external egress permission is declared in the app manifest. Data stays in Atlassian-hosted app storage." },
   { q: "What does a content digest prove?", a: "That a file still matches what was exported. It is not tamper-evidence and not a certification." },
   { q: "Will it get us through an audit?", a: "No. It is not a compliance certification and does not promise any audit outcome." },
   { q: "Is Permission Impact available?", a: "Not yet. It is not yet released and validation is in progress. It has not been verified against a live Jira site, and it covers scheme, role and group associations, not effective per-user permissions." },
-  { q: "Why does the Marketplace listing say FirstTry?", a: "The listing is under the app's previous name, FirstTry, while the rename is in progress. It is the same app." },
+  { q: "Is it part of OpsIQ?", a: "No. It is a standalone Jira application. You do not need an OpsIQ account or subscription to use it. This page is hosted on the OpsIQ website." },
+  { q: "Why does the Marketplace listing show a slightly different name?", a: "The live listing may still show the earlier name, \"FirstTry \u2013 Audit Evidence for Jira\". The title is being updated in place. It is the same app." },
   { q: "How do I get help?", a: "Through the Atlassian Marketplace listing." },
 ];
