@@ -25,6 +25,7 @@ const PUBLIC_EXACT_PATHS = new Set<string>([
   "/resources",
   ...PUBLIC_TOOL_PATHS,
   "/agency",
+  "/evidence",
 ]);
 
 /** Public path prefixes whose sub-pages are counted (resource articles). */

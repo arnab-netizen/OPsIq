@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PublicLink } from "@/components/navigation/PublicLink";
+import { EvidenceNavLink } from "@/components/evidence/EvidenceTracking";
 import { CONTACT_MAILTO } from "@/lib/contact";
 
 
@@ -7,7 +8,7 @@ import { CONTACT_MAILTO } from "@/lib/contact";
  * Shared footer for logged-out public pages (homepage, resources). Carries the
  * site-wide crawlable link to /resources alongside the legal/support links.
  */
-export function PublicSiteFooter() {
+export function PublicSiteFooter({ hideSupportEmail = false }: { hideSupportEmail?: boolean } = {}) {
   return (
     <footer className="mx-auto w-full max-w-6xl px-6 py-8 text-center text-sm text-muted-foreground">
       <p>Free beta &mdash; no credit card required.</p>
@@ -15,6 +16,9 @@ export function PublicSiteFooter() {
         <Link href="/resources" className="text-[var(--primary-text)] hover:underline">
           Resources
         </Link>
+        <EvidenceNavLink location="footer" className="text-[var(--primary-text)] hover:underline">
+          Evidence
+        </EvidenceNavLink>
         <PublicLink href="/pricing" className="text-[var(--primary-text)] hover:underline">
           Pricing
         </PublicLink>
@@ -27,9 +31,11 @@ export function PublicSiteFooter() {
         <Link href="/terms" className="text-[var(--primary-text)] hover:underline">
           Terms
         </Link>
-        <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
-          Support
-        </a>
+        {!hideSupportEmail && (
+          <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
+            Support
+          </a>
+        )}
       </nav>
     </footer>
   );
