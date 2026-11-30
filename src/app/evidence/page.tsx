@@ -22,6 +22,12 @@ import {
   USE_CASES,
 } from "@/services/public-site/evidence-content";
 
+/** Same site image file as before; only the alt text is page-specific and describes what the image actually shows. */
+export const EVIDENCE_SOCIAL_IMAGE = {
+  ...DEFAULT_SOCIAL_IMAGE,
+  alt: "OpsIQ site social card with the wordmark and the headline \"Diagnose your business. Know your next move,\" shown when the OpsIQ Evidence page for Jira Cloud is shared.",
+} as const;
+
 // Title is 60 characters or fewer so search results do not truncate it.
 export const metadata: Metadata = {
   title: EVIDENCE_TITLE,
@@ -33,13 +39,13 @@ export const metadata: Metadata = {
     url: absoluteUrl(EVIDENCE_PATH),
     type: "website",
     siteName: "OpsIQ",
-    images: [DEFAULT_SOCIAL_IMAGE],
+    images: [EVIDENCE_SOCIAL_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: EVIDENCE_TITLE,
     description: EVIDENCE_DESCRIPTION,
-    images: [{ url: DEFAULT_SOCIAL_IMAGE.url, alt: DEFAULT_SOCIAL_IMAGE.alt }],
+    images: [{ url: EVIDENCE_SOCIAL_IMAGE.url, alt: EVIDENCE_SOCIAL_IMAGE.alt }],
   },
 };
 
@@ -61,6 +67,9 @@ export const EVIDENCE_JSON_LD = {
   ],
 };
 
+/** Evidence page only: darker blue in dark mode so white text reaches >= 4.5:1 (the shared token is 3.67:1 there). The shared PRIMARY_CTA_CLASS is unchanged. */
+export const EVIDENCE_CTA_CLASS = `${PRIMARY_CTA_CLASS} dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8]`;
+
 const ring = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-text)]";
 const link = `text-[var(--primary-text)] underline hover:no-underline ${ring}`;
 const h2 = "font-display text-2xl font-bold tracking-tight";
@@ -71,7 +80,7 @@ function Badge({ children }: { children: React.ReactNode }) {
 
 function Cta({ location }: { location: "hero" | "lower" }) {
   return (
-    <MarketplaceCta location={location} href={MARKETPLACE_URL} target="_blank" rel="noopener noreferrer" className={PRIMARY_CTA_CLASS}>
+    <MarketplaceCta location={location} href={MARKETPLACE_URL} target="_blank" rel="noopener noreferrer" className={EVIDENCE_CTA_CLASS}>
       View on Atlassian Marketplace<span className="sr-only"> (opens in a new tab)</span>
     </MarketplaceCta>
   );
@@ -182,7 +191,7 @@ export default function EvidencePage() {
           <div className="mt-4"><Cta location="lower" /></div>
         </section>
       </div>
-      <PublicSiteFooter hideSupportEmail />
+      <PublicSiteFooter hideSupportEmail hideBetaNote />
     </main>
   );
 }

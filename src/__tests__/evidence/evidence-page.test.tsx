@@ -9,20 +9,24 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 vi.mock("next/image", () => ({ default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} /> }));
 vi.mock("@/components/landing/PublicBetaCta", () => ({ PublicBetaCta: () => <button type="button">Request beta access</button>, PublicBetaText: () => null }));
 
-import EvidencePage, { metadata, EVIDENCE_JSON_LD } from "@/app/evidence/page";
+import EvidencePage, { metadata, EVIDENCE_JSON_LD, EVIDENCE_CTA_CLASS } from "@/app/evidence/page";
 import { PublicSiteHeader } from "@/components/landing/PublicSiteHeader";
 import { PublicSiteFooter } from "@/components/landing/PublicSiteFooter";
 import { buildSitemap } from "@/services/public-site/sitemap";
 import { filterPublicPageView } from "@/lib/analytics/public-page-analytics";
 import { buildEvidenceEventPayload, resetEvidenceEventDedupe } from "@/lib/analytics/evidence-events";
-import { MARKETPLACE_URL } from "@/services/public-site/evidence-content";
+import { PRIMARY_CTA_CLASS } from "@/components/landing/cta-styles";
+import { MARKETPLACE_URL, EVIDENCE_DESCRIPTION } from "@/services/public-site/evidence-content";
 
 const DENYLIST = ["certified", "compliant", "soc 2", "tamper-proof", "guarantee", "immutable", "encrypted"];
+
+const CONSENT_KEY = "opsiq_analytics_consent_v1";
 
 beforeEach(() => {
   trackMock.mockClear();
   resetEvidenceEventDedupe();
   window.localStorage.clear();
+  window.localStorage.setItem(CONSENT_KEY, "granted");
 });
 afterEach(() => cleanup());
 
@@ -52,10 +56,88 @@ describe("navigation", () => {
   });
 
   it("does not send events when the visitor stored a denied analytics choice", () => {
-    window.localStorage.setItem("opsiq_analytics_consent_v1", "denied");
+    window.localStorage.setItem(CONSENT_KEY, "denied");
     render(<PublicSiteHeader />);
     fireEvent.click(screen.getByRole("link", { name: "Evidence" }));
     expect(trackMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("consent (opt-in)", () => {
+  it("no stored choice => no event (page view, nav click, CTA click)", () => {
+    window.localStorage.removeItem(CONSENT_KEY);
+    render(<EvidencePage />);
+    fireEvent.click(screen.getAllByRole("link", { name: "Evidence" })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: /View on Atlassian Marketplace/ })[0]);
+    expect(trackMock).not.toHaveBeenCalled();
+  });
+
+  it("denied => no event", () => {
+    window.localStorage.setItem(CONSENT_KEY, "denied");
+    render(<EvidencePage />);
+    fireEvent.click(screen.getAllByRole("link", { name: /View on Atlassian Marketplace/ })[0]);
+    expect(trackMock).not.toHaveBeenCalled();
+  });
+
+  it("an unrecognised stored value => no event", () => {
+    window.localStorage.setItem(CONSENT_KEY, "yes");
+    render(<EvidencePage />);
+    expect(trackMock).not.toHaveBeenCalled();
+  });
+
+  it("granted => events are sent", () => {
+    render(<EvidencePage />);
+    fireEvent.click(screen.getAllByRole("link", { name: /View on Atlassian Marketplace/ })[0]);
+    expect(trackMock).toHaveBeenCalledWith("evidence_page_view");
+    expect(trackMock).toHaveBeenCalledWith("evidence_cta_marketplace_click", { location: "hero" });
+  });
+
+  it("payloads contain only the fixed event name and location, no PII", () => {
+    render(<EvidencePage />);
+    fireEvent.click(screen.getAllByRole("link", { name: "Evidence" })[0]);
+    fireEvent.click(screen.getAllByRole("link", { name: /View on Atlassian Marketplace/ })[1]);
+    expect(trackMock.mock.calls.length).toBeGreaterThanOrEqual(3);
+    for (const [name, props] of trackMock.mock.calls) {
+      expect(["evidence_page_view", "evidence_cta_marketplace_click", "evidence_nav_click"]).toContain(name);
+      if (props !== undefined) {
+        expect(Object.keys(props)).toEqual(["location"]);
+        expect(["header", "hero", "lower", "footer"]).toContain(props.location);
+      }
+      expect(JSON.stringify([name, props])).not.toMatch(/@|https?:|mailto/i);
+    }
+  });
+});
+
+describe("footer beta note", () => {
+  it("default footer keeps the free beta line", () => {
+    render(<PublicSiteFooter />);
+    expect(screen.getByText(/Free beta/)).toBeTruthy();
+  });
+
+  it("hideBetaNote removes it, and /evidence uses it", () => {
+    const { unmount } = render(<PublicSiteFooter hideBetaNote />);
+    expect(screen.queryByText(/Free beta/)).toBeNull();
+    unmount();
+    expect(renderToStaticMarkup(<EvidencePage />)).not.toMatch(/Free beta/);
+  });
+});
+
+describe("evidence CTA contrast variant", () => {
+  it("is scoped to the evidence page; the shared token is unchanged", () => {
+    expect(EVIDENCE_CTA_CLASS).toContain("dark:bg-[#2563eb]");
+    expect(PRIMARY_CTA_CLASS).not.toContain("dark:");
+    const html = renderToStaticMarkup(<EvidencePage />);
+    expect(html.match(/dark:bg-\[#2563eb\]/g)?.length).toBe(2);
+  });
+
+  it("white on the dark-mode CTA background is >= 4.5:1 (light-mode #1e40af too)", () => {
+    const lum = (hex: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const ratio = (bg: string) => 1.05 / (lum(bg) + 0.05);
+    expect(ratio("#3b82f6")).toBeLessThan(4.5);
+    for (const bg of ["#2563eb", "#1d4ed8", "#1e40af"]) expect(ratio(bg)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -112,9 +194,20 @@ describe("SEO", () => {
   it("has a short title, description and the canonical URL", () => {
     expect(String(metadata.title).length).toBeLessThanOrEqual(60);
     expect(metadata.description).toBeTruthy();
+    expect(String(metadata.description).length).toBeLessThanOrEqual(160);
+    expect(metadata.description).toBe(EVIDENCE_DESCRIPTION);
     expect(metadata.alternates?.canonical).toBe("https://opsiq.solutions/evidence");
     expect(metadata.openGraph?.url).toBe("https://opsiq.solutions/evidence");
     expect(metadata.twitter).toBeTruthy();
+  });
+
+  it("OG and Twitter image alt is page-specific, and the image file is unchanged", () => {
+    const og = (metadata.openGraph?.images as { url: string; alt: string }[])[0];
+    expect(og.url).toBe("/og-image.png");
+    expect(og.alt).toMatch(/OpsIQ Evidence/);
+    expect(og.alt.length).toBeGreaterThan(20);
+    const tw = (metadata.twitter?.images as { url: string; alt: string }[])[0];
+    expect(tw).toEqual({ url: "/og-image.png", alt: og.alt });
   });
 
   it("JSON-LD is WebPage + Organization with no ratings or offers", () => {

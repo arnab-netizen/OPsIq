@@ -6,8 +6,8 @@ import { CLARITY_CONSENT_STORAGE_KEY, parseAnalyticsConsent } from "@/lib/analyt
  * - the only event names are the three below;
  * - the only property is `location`, one of a fixed list; nothing visitor-supplied can be passed in;
  * - events go through the existing Vercel Web Analytics client (mounted on the production deployment only,
- *   with its `beforeSend` URL filter), and are additionally skipped when the visitor stored an explicit
- *   "denied" analytics choice (the same localStorage choice the Clarity consent control writes).
+ *   with its `beforeSend` URL filter), and are additionally sent only when the visitor stored an explicit
+ *   "granted" analytics choice (the same localStorage choice the Clarity consent control writes). No choice means no event.
  */
 export const EVIDENCE_EVENT_NAMES = ["evidence_page_view", "evidence_cta_marketplace_click", "evidence_nav_click"] as const;
 export type EvidenceEventName = (typeof EVIDENCE_EVENT_NAMES)[number];
@@ -25,9 +25,10 @@ export function buildEvidenceEventPayload(name: string, location?: string): Evid
   return { name: name as EvidenceEventName, props: { location: location as EvidenceLocation } };
 }
 
-function analyticsDenied(): boolean {
+/** Opt-in: events are sent only when the visitor stored an explicit "granted" choice. No stored choice, "denied", an unreadable value or unavailable storage all mean no event. */
+function analyticsGranted(): boolean {
   try {
-    return parseAnalyticsConsent(window.localStorage.getItem(CLARITY_CONSENT_STORAGE_KEY)) === "denied";
+    return parseAnalyticsConsent(window.localStorage.getItem(CLARITY_CONSENT_STORAGE_KEY)) === "granted";
   } catch {
     return false;
   }
@@ -43,7 +44,7 @@ export function resetEvidenceEventDedupe(): void {
 export function trackEvidenceEvent(name: EvidenceEventName, location?: EvidenceLocation): boolean {
   try {
     const payload = buildEvidenceEventPayload(name, location);
-    if (!payload || analyticsDenied()) return false;
+    if (!payload || !analyticsGranted()) return false;
     if (name === "evidence_page_view") {
       if (pageViewSent) return false;
       pageViewSent = true;

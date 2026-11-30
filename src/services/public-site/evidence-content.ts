@@ -11,7 +11,7 @@ export const DOCS_URL_TEXT = "evidence.opsiq.solutions";
 
 export const EVIDENCE_TITLE = "OpsIQ Evidence: Audit Evidence for Jira | OpsIQ";
 export const EVIDENCE_DESCRIPTION =
-  "OpsIQ Evidence is a Jira Cloud app on Atlassian Forge that creates read-only evidence snapshots with content digests. See what ships today and what is still in validation.";
+  "OpsIQ Evidence is a Jira Cloud app on Atlassian Forge that creates read-only evidence snapshots with content digests. See what ships and what is in validation.";
 
 export const PRE_RELEASE_LABEL = "Not yet released; validation in progress";
 export const MARKETPLACE_NAME_NOTE = "Listed on the Marketplace under its previous name, FirstTry, while the rename is in progress.";

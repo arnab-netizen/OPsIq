@@ -8,11 +8,11 @@ import { CONTACT_MAILTO } from "@/lib/contact";
  * Shared footer for logged-out public pages (homepage, resources). Carries the
  * site-wide crawlable link to /resources alongside the legal/support links.
  */
-export function PublicSiteFooter({ hideSupportEmail = false }: { hideSupportEmail?: boolean } = {}) {
+export function PublicSiteFooter({ hideSupportEmail = false, hideBetaNote = false }: { hideSupportEmail?: boolean; hideBetaNote?: boolean } = {}) {
   return (
     <footer className="mx-auto w-full max-w-6xl px-6 py-8 text-center text-sm text-muted-foreground">
-      <p>Free beta &mdash; no credit card required.</p>
-      <nav aria-label="Resources, legal, and support" className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+      {!hideBetaNote && <p>Free beta &mdash; no credit card required.</p>}
+      <nav aria-label="Resources, legal, and support" className={`${hideBetaNote ? "" : "mt-3 "}flex flex-wrap items-center justify-center gap-x-4 gap-y-2`}>
         <Link href="/resources" className="text-[var(--primary-text)] hover:underline">
           Resources
         </Link>
