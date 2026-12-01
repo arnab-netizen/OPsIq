@@ -1,16 +1,8 @@
 "use client";
 
-import { useEffect, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 import { EVIDENCE_PATH } from "@/services/public-site/evidence-content";
 import { trackEvidenceEvent, type EvidenceLocation } from "@/lib/analytics/evidence-events";
-
-/** Sends `evidence_page_view` once when the page mounts. Renders nothing. */
-export function EvidencePageViewTracker() {
-  useEffect(() => {
-    trackEvidenceEvent("evidence_page_view");
-  }, []);
-  return null;
-}
 
 type AnchorProps = Omit<ComponentProps<"a">, "onClick">;
 

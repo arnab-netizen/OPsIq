@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FirstTryWordmark } from "./FirstTryWordmark";
-import { MarketplaceLink } from "./FirstTryTracking";
+import { AnalyticsPreferences, MarketplaceLink } from "./FirstTryTracking";
 import { PRODUCT_NAV } from "./FirstTryHeader";
 import { HOSTING_NOTE, MARKETPLACE_URL, TRADEMARK_NOTE } from "@/services/public-site/evidence-content";
 
@@ -23,6 +23,7 @@ export function FirstTryFooter() {
         </nav>
         <p className="mt-4 text-sm text-[var(--muted-foreground-accessible)]">{HOSTING_NOTE}</p>
         <p className="mt-1 text-sm text-[var(--muted-foreground-accessible)]">{TRADEMARK_NOTE}</p>
+        <AnalyticsPreferences />
         <p className="mt-2">
           <Link href="/" className="inline-flex min-h-11 items-center text-xs text-[var(--muted-foreground-accessible)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-text)]">
             <span aria-hidden="true">&larr;&nbsp;</span>Back to OpsIQ

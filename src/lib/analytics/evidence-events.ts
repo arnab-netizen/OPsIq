@@ -1,5 +1,6 @@
 import { track } from "@vercel/analytics";
 import { CLARITY_CONSENT_STORAGE_KEY, parseAnalyticsConsent } from "@/lib/analytics/clarity-policy";
+import { readFirstTryConsent } from "@/lib/analytics/firsttry-consent";
 
 /**
  * Funnel events for the public /evidence page (FirstTry Evidence). Event names keep the `evidence_*` prefix on purpose: they are product-neutral and renaming them would split existing dashboards. Same privacy shape as the calculator and /agency events:
@@ -25,9 +26,17 @@ export function buildEvidenceEventPayload(name: string, location?: string): Evid
   return { name: name as EvidenceEventName, props: { location: location as EvidenceLocation } };
 }
 
+/**
+ * Where the event happens decides whose consent applies:
+ * - "opsiq": the link on OpsIQ's own pages. The visitor's OpsIQ analytics choice applies.
+ * - "product": the FirstTry Evidence page. Only the product's own choice (firsttry-consent.ts) applies; an OpsIQ choice never does.
+ */
+export type EvidenceEventScope = "opsiq" | "product";
+
 /** Opt-in: events are sent only when the visitor stored an explicit "granted" choice. No stored choice, "denied", an unreadable value or unavailable storage all mean no event. */
-function analyticsGranted(): boolean {
+export function analyticsGranted(scope: EvidenceEventScope = "opsiq"): boolean {
   try {
+    if (scope === "product") return readFirstTryConsent() === "granted";
     return parseAnalyticsConsent(window.localStorage.getItem(CLARITY_CONSENT_STORAGE_KEY)) === "granted";
   } catch {
     return false;
@@ -41,10 +50,10 @@ export function resetEvidenceEventDedupe(): void {
   pageViewSent = false;
 }
 
-export function trackEvidenceEvent(name: EvidenceEventName, location?: EvidenceLocation): boolean {
+export function trackEvidenceEvent(name: EvidenceEventName, location?: EvidenceLocation, scope: EvidenceEventScope = "opsiq"): boolean {
   try {
     const payload = buildEvidenceEventPayload(name, location);
-    if (!payload || !analyticsGranted()) return false;
+    if (!payload || !analyticsGranted(scope)) return false;
     if (name === "evidence_page_view") {
       if (pageViewSent) return false;
       pageViewSent = true;

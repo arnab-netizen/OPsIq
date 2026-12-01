@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { MarketplaceLink } from "@/components/firsttry-evidence/FirstTryTracking";
-import { EvidencePageViewTracker } from "@/components/evidence/EvidenceTracking";
+import { MarketplaceLink, ProductPageViewTracker } from "@/components/firsttry-evidence/FirstTryTracking";
 import { serializeJsonLd } from "@/services/resources/resource-seo";
 import { absoluteUrl } from "@/lib/site";
 import {
@@ -76,7 +75,7 @@ export default function FirstTryEvidencePage() {
   return (
     <main id="main" className="mx-auto w-full max-w-4xl flex-1 break-words px-6 py-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(EVIDENCE_JSON_LD) }} />
-      <EvidencePageViewTracker />
+      <ProductPageViewTracker />
 
       <section id="overview" className="scroll-mt-4" aria-labelledby="evidence-h1">
         <p className="text-sm font-medium text-[var(--primary-text)]">FirstTry Evidence &middot; {PRODUCT_DESCRIPTOR}</p>

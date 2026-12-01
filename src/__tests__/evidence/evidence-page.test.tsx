@@ -18,6 +18,7 @@ import { PublicSiteFooter } from "@/components/landing/PublicSiteFooter";
 import { buildSitemap } from "@/services/public-site/sitemap";
 import { filterPublicPageView } from "@/lib/analytics/public-page-analytics";
 import { isAttributionEligiblePath } from "@/components/analytics/AttributionCapture";
+import { FIRSTTRY_CONSENT_STORAGE_KEY, resetFirstTryConsentMemory } from "@/lib/analytics/firsttry-consent";
 import { buildEvidenceEventPayload, resetEvidenceEventDedupe } from "@/lib/analytics/evidence-events";
 import nextConfig from "../../../next.config";
 import {
@@ -31,7 +32,8 @@ import {
 } from "@/services/public-site/evidence-content";
 
 const DENYLIST = ["certified", "compliant", "soc 2", "tamper-proof", "guarantee", "immutable", "encrypted"];
-const CONSENT_KEY = "opsiq_analytics_consent_v1";
+const OPSIQ_KEY = "opsiq_analytics_consent_v1";
+const PRODUCT_KEY = FIRSTTRY_CONSENT_STORAGE_KEY;
 
 function Product() {
   return (
@@ -46,8 +48,9 @@ const textOf = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, " ")
 beforeEach(() => {
   trackMock.mockClear();
   resetEvidenceEventDedupe();
+  resetFirstTryConsentMemory();
   window.localStorage.clear();
-  window.localStorage.setItem(CONSENT_KEY, "granted");
+  window.localStorage.setItem(OPSIQ_KEY, "granted");
 });
 afterEach(() => cleanup());
 
@@ -99,7 +102,7 @@ describe("OpsIQ navigation: FirstTry Evidence is a separate product area", () =>
   });
 
   it("does not send events when the visitor stored a denied analytics choice", () => {
-    window.localStorage.setItem(CONSENT_KEY, "denied");
+    window.localStorage.setItem(OPSIQ_KEY, "denied");
     render(<PublicSiteHeader />);
     fireEvent.click(screen.getByRole("link", { name: /FirstTry Evidence/ }));
     expect(trackMock).not.toHaveBeenCalled();
@@ -196,36 +199,97 @@ describe("technical independence", () => {
   });
 });
 
-describe("consent (opt-in)", () => {
-  it("no stored choice => no event (page view, nav click, CTA click)", () => {
-    window.localStorage.removeItem(CONSENT_KEY);
+describe("consent (opt-in) for the product page", () => {
+  const cta = () => screen.getAllByRole("link", { name: /View on Atlassian Marketplace/ })[0];
+  const grantProduct = () => window.localStorage.setItem(PRODUCT_KEY, "granted");
+
+  it("first-time direct visitor: no stored choice => no event, nothing stored, and the preferences control is available", () => {
+    window.localStorage.clear();
     render(<Product />);
-    fireEvent.click(screen.getAllByRole("link", { name: /View on Atlassian Marketplace/ })[0]);
-    fireEvent.click(screen.getAllByRole("link", { name: /Atlassian Marketplace/ })[0]);
+    fireEvent.click(cta());
+    expect(trackMock).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(PRODUCT_KEY)).toBeNull();
+    expect(screen.getByRole("button", { name: "Analytics preferences" })).toBeTruthy();
+  });
+
+  it("visitor from OpsIQ who allowed OpsIQ analytics: that choice does NOT enable measurement on the product page", () => {
+    window.localStorage.setItem(OPSIQ_KEY, "granted");
+    render(<Product />);
+    fireEvent.click(cta());
     expect(trackMock).not.toHaveBeenCalled();
   });
 
-  it("denied or unrecognised => no event", () => {
-    for (const v of ["denied", "yes"]) {
-      window.localStorage.setItem(CONSENT_KEY, v);
+  it("an OpsIQ choice still governs the OpsIQ-side product link only", () => {
+    window.localStorage.setItem(OPSIQ_KEY, "granted");
+    render(<PublicSiteHeader />);
+    fireEvent.click(screen.getByRole("link", { name: /FirstTry Evidence/ }));
+    expect(trackMock).toHaveBeenCalledWith("evidence_nav_click", { location: "header" });
+    cleanup();
+    trackMock.mockClear();
+    window.localStorage.clear();
+    window.localStorage.setItem(PRODUCT_KEY, "granted");
+    render(<PublicSiteHeader />);
+    fireEvent.click(screen.getByRole("link", { name: /FirstTry Evidence/ }));
+    expect(trackMock).not.toHaveBeenCalled();
+  });
+
+  it("accepting on the product page: stores only the word granted, sends the page view once, then CTA clicks with a fixed location", () => {
+    window.localStorage.removeItem(OPSIQ_KEY);
+    render(<Product />);
+    fireEvent.click(screen.getByRole("button", { name: "Analytics preferences" }));
+    expect(screen.getByText(/nothing is measured until you choose/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(window.localStorage.getItem(PRODUCT_KEY)).toBe("granted");
+    expect(window.localStorage.getItem(OPSIQ_KEY)).toBeNull(); // choosing on the product page never writes an OpsIQ choice
+    expect(trackMock.mock.calls.filter((c) => c[0] === "evidence_page_view")).toHaveLength(1);
+    fireEvent.click(cta());
+    expect(trackMock).toHaveBeenCalledWith("evidence_cta_marketplace_click", { location: "hero" });
+  });
+
+  it("denying: no event, and the choice is stored as denied", () => {
+    render(<Product />);
+    fireEvent.click(screen.getByRole("button", { name: "Analytics preferences" }));
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    fireEvent.click(cta());
+    expect(window.localStorage.getItem(PRODUCT_KEY)).toBe("denied");
+    expect(trackMock).not.toHaveBeenCalled();
+  });
+
+  it("withdrawing after allowing stops all further events", () => {
+    grantProduct();
+    render(<Product />);
+    fireEvent.click(cta());
+    expect(trackMock).toHaveBeenCalledWith("evidence_cta_marketplace_click", { location: "hero" });
+    trackMock.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Analytics preferences" }));
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    fireEvent.click(cta());
+    expect(window.localStorage.getItem(PRODUCT_KEY)).toBe("denied");
+    expect(trackMock).not.toHaveBeenCalled();
+  });
+
+  it("returning visitor with a stored grant: page view and clicks are sent; with a stored denial or an unrecognised value: nothing", () => {
+    grantProduct();
+    render(<Product />);
+    expect(trackMock).toHaveBeenCalledWith("evidence_page_view");
+    cleanup();
+    trackMock.mockClear();
+    resetEvidenceEventDedupe();
+    for (const v of ["denied", "yes", ""]) {
+      window.localStorage.setItem(PRODUCT_KEY, v);
       render(<Product />);
-      fireEvent.click(screen.getAllByRole("link", { name: /View on Atlassian Marketplace/ })[0]);
+      fireEvent.click(cta());
       cleanup();
     }
     expect(trackMock).not.toHaveBeenCalled();
   });
 
-  it("granted => page view once and CTA click with a fixed location", () => {
-    render(<Product />);
-    fireEvent.click(screen.getAllByRole("link", { name: /View on Atlassian Marketplace/ })[0]);
-    expect(trackMock.mock.calls.filter((c) => c[0] === "evidence_page_view")).toHaveLength(1);
-    expect(trackMock).toHaveBeenCalledWith("evidence_cta_marketplace_click", { location: "hero" });
-  });
-
   it("payloads contain only the fixed event name and location, no PII or URLs", () => {
+    grantProduct();
     render(<Product />);
     fireEvent.click(screen.getAllByRole("link", { name: /Atlassian Marketplace/ })[0]);
     fireEvent.click(screen.getAllByRole("link", { name: /Atlassian Marketplace/ }).at(-1)!);
+    expect(trackMock.mock.calls.length).toBeGreaterThanOrEqual(3);
     for (const [name, props] of trackMock.mock.calls) {
       expect(["evidence_page_view", "evidence_cta_marketplace_click", "evidence_nav_click"]).toContain(name);
       if (props !== undefined) {
@@ -236,7 +300,8 @@ describe("consent (opt-in)", () => {
     }
   });
 
-  it("the product page shows no consent banner of its own and loads no third-party script", () => {
+  it("the product consent key is separate from the OpsIQ key, and the product page loads no third-party script or consent banner of OpsIQ", () => {
+    expect(PRODUCT_KEY).not.toBe(OPSIQ_KEY);
     const html = markup();
     expect(html).not.toMatch(/<script[^>]+src=/);
     expect(html).not.toMatch(/clarity|paddle|googletagmanager/i);
