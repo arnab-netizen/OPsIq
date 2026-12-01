@@ -1,3 +1,4 @@
+import { EVIDENCE_PATH } from "@/services/public-site/evidence-content";
 import { PUBLIC_TOOL_PATHS } from "@/services/tools/agency/registry";
 
 /**
@@ -25,7 +26,7 @@ const PUBLIC_EXACT_PATHS = new Set<string>([
   "/resources",
   ...PUBLIC_TOOL_PATHS,
   "/agency",
-  "/evidence",
+  EVIDENCE_PATH,
 ]);
 
 /** Public path prefixes whose sub-pages are counted (resource articles). */

@@ -91,6 +91,8 @@ const nextConfig: NextConfig = {
         destination: "https://opsiq.solutions/:path*",
         permanent: true,
       },
+      // The earlier FirstTry Evidence route -> the product's canonical page (308 permanent; query string preserved).
+      { source: "/evidence", destination: "/firsttry-evidence", permanent: true },
     ];
   },
   async headers() {

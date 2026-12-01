@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PublicLink } from "@/components/navigation/PublicLink";
-import { EvidenceNavLink } from "@/components/evidence/EvidenceTracking";
+import { ProductLink } from "@/components/evidence/EvidenceTracking";
 import { CONTACT_MAILTO } from "@/lib/contact";
 
 
@@ -16,9 +16,6 @@ export function PublicSiteFooter({ hideSupportEmail = false, hideBetaNote = fals
         <Link href="/resources" className="text-[var(--primary-text)] hover:underline">
           Resources
         </Link>
-        <EvidenceNavLink location="footer" className="text-[var(--primary-text)] hover:underline">
-          Evidence
-        </EvidenceNavLink>
         <PublicLink href="/pricing" className="text-[var(--primary-text)] hover:underline">
           Pricing
         </PublicLink>
@@ -37,6 +34,13 @@ export function PublicSiteFooter({ hideSupportEmail = false, hideBetaNote = fals
           </a>
         )}
       </nav>
+      <p className="mt-3">
+        <span>Other products: </span>
+        <ProductLink location="footer" className="text-[var(--primary-text)] hover:underline">
+          FirstTry Evidence
+        </ProductLink>
+        <span> &mdash; Audit evidence for Jira</span>
+      </p>
     </footer>
   );
 }
