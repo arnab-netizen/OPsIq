@@ -149,7 +149,7 @@ describe("/evidence page", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Audit evidence made simple.");
     const levels = Array.from(container.querySelectorAll("h1,h2,h3")).map((h) => Number(h.tagName[1]));
     for (let i = 1; i < levels.length; i++) expect(levels[i] - levels[i - 1]).toBeLessThanOrEqual(1);
-    expect(screen.getByText("Not yet released; validation in progress")).toBeTruthy();
+    expect(screen.queryByText(/validation in progress/i)).toBeNull();
     expect(screen.getAllByText(/may still show the earlier name/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/being updated in place/).length).toBeGreaterThan(0);
   });
@@ -215,6 +215,47 @@ describe("/evidence page", () => {
   it("does not present the app as an OpsIQ module or promise a subscription", () => {
     const text = renderToStaticMarkup(<EvidencePage />).replace(/<[^>]+>/g, " ").toLowerCase();
     expect(text).not.toMatch(/(is|as) an opsiq (module|add-?on)/);
+  });
+});
+
+describe("no unreleased functionality is advertised", () => {
+  const BANNED = [/permission[\s-]*impact/i, /not yet released/i, /unreleased/i, /validation in progress/i, /mocked data/i];
+  const visible = () => renderToStaticMarkup(<EvidencePage />);
+
+  it("rendered page text, markup, JSON-LD and metadata contain no unreleased-feature wording", () => {
+    const html = visible();
+    const jsonLd = JSON.stringify(EVIDENCE_JSON_LD);
+    const meta = JSON.stringify(metadata);
+    for (const re of BANNED) {
+      expect(html, String(re)).not.toMatch(re);
+      expect(screen_text(html), String(re)).not.toMatch(re);
+      expect(jsonLd, String(re)).not.toMatch(re);
+      expect(meta, String(re)).not.toMatch(re);
+    }
+    expect(EVIDENCE_DESCRIPTION).not.toMatch(/permission[\s-]*impact|not yet released/i);
+  });
+
+  it("has no unreleased section, anchor or Permission Impact FAQ entry", () => {
+    const html = visible();
+    expect(html).not.toContain('id="unreleased"');
+    expect(html).not.toMatch(/permission-impact/i);
+    expect(screen_text(html)).not.toMatch(/Is Permission Impact available/i);
+  });
+
+  it("the sitemap entry carries no unreleased-feature wording", () => {
+    expect(JSON.stringify(buildSitemap([]))).not.toMatch(/permission[\s-]*impact|not yet released/i);
+  });
+
+  it("retained content is still present", () => {
+    const text = screen_text(visible()).replace(/&#x27;|&#39;/g, "'");
+    expect(text).toContain("Audit evidence made simple.");
+    expect(text).toContain("FirstTry Evidence");
+    expect(EVIDENCE_TITLE).toBe("FirstTry Evidence \u2013 Audit Evidence for Jira");
+    expect(text).toContain(STANDALONE_STATEMENT);
+    expect(text).toContain("View on Atlassian Marketplace");
+    expect(text).toContain("evidence snapshots with content digests");
+    render(<PublicSiteHeader />);
+    expect(screen.getByRole("link", { name: "Evidence" }).getAttribute("href")).toBe("/evidence");
   });
 });
 

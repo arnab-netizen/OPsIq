@@ -6,7 +6,6 @@ import { PRIMARY_CTA_CLASS } from "@/components/landing/cta-styles";
 import { DEFAULT_SOCIAL_IMAGE, serializeJsonLd } from "@/services/resources/resource-seo";
 import { SITE_URL, absoluteUrl } from "@/lib/site";
 import {
-  ATLASSIAN_KB_URL,
   DOCS_STATUS_TEXT,
   EVIDENCE_DESCRIPTION,
   EVIDENCE_PATH,
@@ -21,7 +20,6 @@ import {
   SHIPPED_TODAY,
   STANDALONE_STATEMENT,
   TAGLINE,
-  UNRELEASED_FEATURE,
   USE_CASES,
 } from "@/services/public-site/evidence-content";
 
@@ -73,8 +71,6 @@ export const EVIDENCE_JSON_LD = {
 /** Evidence page only: darker blue in dark mode so white text reaches >= 4.5:1 (the shared token is 3.67:1 there). The shared PRIMARY_CTA_CLASS is unchanged. */
 export const EVIDENCE_CTA_CLASS = `${PRIMARY_CTA_CLASS} dark:bg-[#2563eb] dark:hover:bg-[#1d4ed8]`;
 
-const ring = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-text)]";
-const link = `text-[var(--primary-text)] underline hover:no-underline ${ring}`;
 const h2 = "font-display text-2xl font-bold tracking-tight";
 
 function Badge({ children }: { children: React.ReactNode }) {
@@ -113,11 +109,6 @@ export default function EvidencePage() {
           <ul className="mt-4 list-disc space-y-3 pl-5 text-base leading-relaxed text-muted-foreground">
             {PROBLEM_POINTS.map((p) => <li key={p}>{p}</li>)}
           </ul>
-          <p className="mt-4 text-sm">
-            <a href={ATLASSIAN_KB_URL} target="_blank" rel="noopener noreferrer" className={link}>
-              Atlassian knowledge base: find group usage in permission schemes<span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </p>
         </section>
 
         <section className="mt-12" aria-labelledby="shipped">
@@ -130,18 +121,6 @@ export default function EvidencePage() {
               </li>
             ))}
           </ul>
-        </section>
-
-        <section className="mt-12" aria-labelledby="unreleased">
-          <h2 id="unreleased" className={h2}>Not yet released</h2>
-          <div className="mt-4 rounded-lg border border-dashed border-border bg-card p-5 text-card-foreground">
-            <Badge>{UNRELEASED_FEATURE.label}</Badge>
-            <h3 className="mt-3 text-lg font-semibold">{UNRELEASED_FEATURE.title}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{UNRELEASED_FEATURE.text}</p>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
-              {UNRELEASED_FEATURE.caveats.map((c) => <li key={c}>{c}</li>)}
-            </ul>
-          </div>
         </section>
 
         <section className="mt-12" aria-labelledby="use-cases">
