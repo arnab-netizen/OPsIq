@@ -7,12 +7,19 @@
  * to in-app-only delivery.
  */
 
+import { CONTACT_EMAIL } from "../contact";
+
 export interface EmailMessage {
   to: string | string[];
   subject: string;
   html: string;
   text?: string;
   from?: string;
+  /**
+   * Reply-To address. Defaults to the canonical contact mailbox so a recipient who replies to a transactional
+   * message reaches a monitored mailbox instead of the sending address (which may not exist as a mailbox).
+   */
+  replyTo?: string;
   /**
    * Stable key passed as Idempotency-Key header to Resend.
    * Same key → Resend deduplicates within a 24-hour window (network-level duplicate prevention).
@@ -58,6 +65,7 @@ class ResendEmailProvider implements EmailProvider {
   async send(message: EmailMessage): Promise<EmailDeliveryResult> {
     const payload = {
       from: message.from ?? this.fromAddress,
+      reply_to: message.replyTo ?? CONTACT_EMAIL,
       to: Array.isArray(message.to) ? message.to : [message.to],
       subject: message.subject,
       html: message.html,
