@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { getEmailProvider, resetEmailProvider } from "@/lib/integrations/email-provider";
+import { getEmailProvider, resetEmailProvider, validateReplyTo } from "@/lib/integrations/email-provider";
 import { CONTACT_EMAIL } from "@/lib/contact";
 
 describe("transactional email Reply-To", () => {
@@ -34,5 +34,29 @@ describe("transactional email Reply-To", () => {
   });
   it("never uses the undotted contactus@ variant", async () => {
     expect(JSON.stringify(await sentPayload({}))).not.toContain("contactus@");
+  });
+
+  it("rejects header-injection and multi-recipient reply-to values (fail closed, nothing is sent)", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const bad = [
+      "ops@opsiq.solutions\r\nBcc: evil@example.org",
+      "ops@opsiq.solutions\nX-Injected: 1",
+      "ops@opsiq.solutions, evil@example.org",
+      "ops@opsiq.solutions;evil@example.org",
+      "Ops <ops@opsiq.solutions>",
+      "evil@example.org",
+      "ops@opsiq.solutions.evil.org",
+      " ops@opsiq.solutions",
+      "contactus@opsiq.solutions",
+      "",
+    ];
+    for (const replyTo of bad) {
+      await expect(getEmailProvider()!.send({ to: "a@example.org", subject: "s", html: "h", replyTo })).rejects.toThrow(/INVALID_REPLY_TO/);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("accepts an allowed single address (case-insensitive domain)", () => {
+    expect(validateReplyTo("Ops.Team@OpsIQ.Solutions")).toBe("Ops.Team@OpsIQ.Solutions");
   });
 });
