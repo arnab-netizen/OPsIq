@@ -133,3 +133,10 @@ describe("guide search snippets", () => {
     }
   });
 });
+
+describe("static public assets are not linted as authored source", () => {
+  it("eslint ignores public/firsttry-evidence so the bundled demo does not count against the lint ratchet", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("eslint.config.mjs", "utf8")).toContain('"public/firsttry-evidence/**"');
+  });
+});
