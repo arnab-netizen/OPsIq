@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { absoluteUrl } from "@/lib/site";
+import { EVIDENCE_PATH, GUIDES, RESOURCES_PATH, TOOLS } from "@/services/public-site/evidence-content";
 import { resourceLastModified } from "@/services/resources/resource-repository";
 import { RESOURCES_INDEX_PATH, resourcePath } from "@/services/resources/resource-seo";
 import type { ResourceDocument } from "@/domain/resources/resource-content";
@@ -22,6 +23,10 @@ export function buildSitemap(resources: ResourceDocument[]): MetadataRoute.Sitem
     { url: absoluteUrl(PROFIT_MARGIN_TOOL_PATH), changeFrequency: "monthly", priority: 0.8 },
     ...AGENCY_TOOLS.map((t) => ({ url: absoluteUrl(t.path), changeFrequency: "monthly" as const, priority: 0.8 })),
     { url: absoluteUrl("/agency"), changeFrequency: "monthly", priority: 0.8 },
+    { url: absoluteUrl(EVIDENCE_PATH), changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl(RESOURCES_PATH), changeFrequency: "monthly", priority: 0.7 },
+    ...TOOLS.map((t) => ({ url: absoluteUrl(t.href), changeFrequency: "monthly" as const, priority: 0.6 })),
+    ...GUIDES.map((g) => ({ url: absoluteUrl(g.href), changeFrequency: "monthly" as const, priority: 0.7 })),
     { url: absoluteUrl("/privacy"), changeFrequency: "monthly", priority: 0.3 },
     { url: absoluteUrl("/terms"), changeFrequency: "monthly", priority: 0.3 },
     { url: absoluteUrl("/pricing"), changeFrequency: "monthly", priority: 0.5 },
