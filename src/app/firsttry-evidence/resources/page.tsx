@@ -58,6 +58,8 @@ export default function FirstTryResourcesPage() {
       <p className="mt-2 text-sm">{RESOURCES_LIMITS}</p>
       <p className="mt-6 text-sm text-[var(--muted-foreground-accessible)]">
         FirstTry Evidence is made by the same publisher as these resources. The tools and templates are free and independent of the app.
+        {" "}
+        <a href="https://marketplace.atlassian.com/apps/3096130889/firsttry-audit-evidence-for-jira?utm_source=opsiq_site&utm_medium=resources&utm_campaign=ft_resources" target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">View the app on the Atlassian Marketplace<span className="sr-only"> (opens in a new tab)</span></a>.
       </p>
     </main>
   );
