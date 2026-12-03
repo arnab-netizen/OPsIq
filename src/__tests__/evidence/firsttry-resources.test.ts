@@ -120,3 +120,16 @@ describe("Marketplace conversion links", () => {
     expect(readFileSync("src/app/firsttry-evidence/resources/page.tsx", "utf8")).toContain("utm_campaign=ft_resources");
   });
 });
+
+describe("guide search snippets", () => {
+  it("each guide's meta and Open Graph description is its curated summary, not its first paragraph", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { GUIDES } = await import("@/services/public-site/evidence-content");
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    for (const g of GUIDES) {
+      const html = readFileSync(`public/firsttry-evidence/guides/${g.slug}.html`, "utf8");
+      expect(html, g.slug).toContain(`<meta name="description" content="${esc(g.summary)}">`);
+      expect(html, g.slug).toContain(`<meta property="og:description" content="${esc(g.summary)}">`);
+    }
+  });
+});
