@@ -98,3 +98,14 @@ describe("static pages served through clean-URL rewrites", () => {
     }
   });
 });
+
+describe("demo copy does not contradict the demonstrated behaviour", () => {
+  it("states that collection happens only on Refresh now and does not claim that the app cannot export or keep audit records", async () => {
+    const { readFileSync } = await import("node:fs");
+    const html = readFileSync("public/firsttry-evidence/demo/index.html", "utf8");
+    expect(html).toContain("Evidence is collected only when a Jira administrator selects Refresh now");
+    expect(html).not.toContain("a daily background check also runs");
+    expect(html).not.toContain("Export trust, audit, or PDF artifacts");
+    expect(html).not.toContain("Maintain audit trails or compliance snapshots");
+  });
+});
