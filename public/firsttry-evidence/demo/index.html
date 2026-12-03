@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <base href="/firsttry-evidence/demo/">
     <meta charset="UTF-8"><meta name="robots" content="noindex,nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FirstTry Evidence - synthetic demo</title>
@@ -21,7 +22,7 @@ window.__bridge={callBridge:async function(name,arg){
   return {};
 }};})();
 
-document.addEventListener('DOMContentLoaded',function(){function put(){if(!document.getElementById('ft-demo-banner')){var d=document.createElement('div');d.innerHTML='<div role="note" id="ft-demo-banner" style="background:#172b4d;color:#fff;padding:8px 14px;font:13px/1.4 system-ui,sans-serif;"><strong>SYNTHETIC DEMO.</strong> Fictional organisation "Acme Synthetic Ltd". No real Jira data. This is the real FirstTry interface running against recorded synthetic results; the Download button produces the real evidence-pack format. <a href="#" id="ft-demo-reset" style="color:#b3d4ff">Start over</a></div>';document.body.insertBefore(d.firstChild,document.body.firstChild);var r=document.getElementById('ft-demo-reset');r.addEventListener('click',function(e){e.preventDefault();try{sessionStorage.removeItem('ftDemoStep')}catch(x){}location.reload()})}}put();new MutationObserver(put).observe(document.body,{childList:true})});
+document.addEventListener('DOMContentLoaded',function(){function put(){if(!document.getElementById('ft-demo-banner')){var d=document.createElement('div');d.innerHTML='<div role="note" id="ft-demo-banner" style="background:#172b4d;color:#fff;padding:8px 14px;font:13px/1.4 system-ui,sans-serif;"><strong>SYNTHETIC DEMO.</strong> Fictional organisation "Acme Synthetic Ltd". No real Jira data. This is the FirstTry interface of the version under development (not yet the Marketplace version) running against recorded synthetic results; the Download button produces the real evidence-pack format. <a href="#" id="ft-demo-reset" style="color:#b3d4ff">Start over</a></div>';document.body.insertBefore(d.firstChild,document.body.firstChild);var r=document.getElementById('ft-demo-reset');r.addEventListener('click',function(e){e.preventDefault();try{sessionStorage.removeItem('ftDemoStep')}catch(x){}location.reload()})}}put();new MutationObserver(put).observe(document.body,{childList:true})});
 </script>
     <script type="module" src="./app.js"></script>
 </head>
@@ -35,7 +36,7 @@ document.addEventListener('DOMContentLoaded',function(){function put(){if(!docum
     <p id="ft-boot-loading" class="text-13 text-secondary">Loading evidence status…</p>
     <div class="container">
         <h1>Firsttry: Audit Evidence for Jira</h1>
-        <p class="title-description">Read-only display of persisted snapshot metadata. Evidence is collected when you select Refresh now; a daily background check also runs, and weekly collection runs only when enabled.</p>
+        <p class="title-description">Read-only display of persisted snapshot metadata. Evidence is collected only when a Jira administrator selects Refresh now. No background job collects the evidence shown here.</p>
         
         <!-- Scope Boundaries & Non-Goals -->
         <div class="section section--gray">
@@ -46,8 +47,6 @@ document.addEventListener('DOMContentLoaded',function(){function put(){if(!docum
                 <li>Ingest external events</li>
                 <li>Execute pipelines</li>
                 <li>Mutate Jira or host product data</li>
-                <li>Maintain audit trails or compliance snapshots</li>
-                <li>Export trust, audit, or PDF artifacts</li>
                 <li>Perform alerting, automation, or notifications</li>
             </ul>
             <p class="text-12 text-secondary mt-12">Any expansion of scope, if ever considered, would require explicit versioning, full disclosure, and re-review.</p>

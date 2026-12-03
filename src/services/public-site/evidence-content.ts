@@ -108,6 +108,10 @@ export const DOWNLOADS: ReadonlyArray<FreeResource> = [
   { slug: "sample-pack", title: "Sample evidence pack (synthetic data)", summary: "A real pack in the current format with fictional data, to try the verifier. Not customer data.", href: "/firsttry-evidence/downloads/synthetic-sample-evidence-pack.zip" },
 ];
 
+/** Released vs development: the demo, sample pack, screenshots and access analysis describe the version under development, not the version currently listed on the Marketplace. */
+export const DEVELOPMENT_STATUS_NOTE =
+  "Status: the guides, workbook and permission explainer are free and work without the app. The synthetic demo, the sample evidence pack, the pack verifier and the group-to-project access analysis they show belong to a newer version of FirstTry Evidence that is in development. They are not part of the version currently listed on the Atlassian Marketplace, and the listing is the authority on what is released.";
+
 export const DEMO_PATH = "/firsttry-evidence/demo";
 export const RESOURCES_LIMITS =
   "Coverage: company-managed projects. Team-managed projects are indicative or unsupported. Administrator groups are identified by name and are approximate. Nested groups, issue-level security and dynamic permission holders are not resolved, and complete individual effective permissions are not provided.";

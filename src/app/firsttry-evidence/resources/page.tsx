@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { absoluteUrl } from "@/lib/site";
 import {
   DEMO_PATH,
+  DEVELOPMENT_STATUS_NOTE,
   DOWNLOADS,
   GUIDES,
   RESOURCES_DESCRIPTION,
@@ -42,6 +43,7 @@ export default function FirstTryResourcesPage() {
       <p className="mt-4 text-base">
         Practical, free help for Jira Cloud administrators. Every guide is a complete manual method that works without the FirstTry Evidence app; the app is an optional way to automate parts of it.
       </p>
+      <p role="note" className="mt-4 rounded border border-border p-3 text-sm">{DEVELOPMENT_STATUS_NOTE}</p>
       <h2 className={h2}>Guides</h2>
       <List items={GUIDES} />
       <h2 className={h2}>Tools</h2>

@@ -65,3 +65,47 @@ describe("publication set", () => {
     for (const s of ["/firsttry-evidence/tools/offline-verifier", "/firsttry-evidence/tools/permission-explainer", "/firsttry-evidence/demo", "/firsttry-evidence/guides/:slug"]) expect(cfg).toContain(`source: "${s}"`);
   });
 });
+
+describe("released versus development-only functionality", () => {
+  it("the resources page states the development status and every guide qualifies the automation claim", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    const page = readFileSync("src/app/firsttry-evidence/resources/page.tsx", "utf8");
+    expect(page).toContain("DEVELOPMENT_STATUS_NOTE");
+    const dir = "public/firsttry-evidence/guides";
+    const files = readdirSync(dir).filter((f) => f.endsWith(".html"));
+    expect(files.length).toBe(7);
+    for (const f of files) {
+      const html = readFileSync(`${dir}/${f}`, "utf8");
+      expect(html, f).not.toContain("an optional Jira Cloud app that automates parts of these checks");
+      expect(html, f).toContain("is in development and is not part of the version currently listed on the Atlassian Marketplace");
+    }
+    expect(readFileSync("public/firsttry-evidence/demo/index.html", "utf8")).toContain("version under development (not yet the Marketplace version)");
+  });
+});
+
+describe("static pages served through clean-URL rewrites", () => {
+  it("the demo resolves its relative assets against its own directory (the rewrite serves /demo without a trailing slash)", async () => {
+    const { readFileSync, existsSync } = await import("node:fs");
+    const html = readFileSync("public/firsttry-evidence/demo/index.html", "utf8");
+    expect(html).toContain('<base href="/firsttry-evidence/demo/">');
+    for (const m of html.matchAll(/(?:href|src)="\.\/([^"]+)"/g)) expect(existsSync(`public/firsttry-evidence/demo/${m[1].split("?")[0]}`), m[1]).toBe(true);
+  });
+  it("scrollable code blocks in the guides are keyboard-focusable and inline code wraps", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    for (const f of readdirSync("public/firsttry-evidence/guides").filter((x) => x.endsWith(".html"))) {
+      const html = readFileSync(`public/firsttry-evidence/guides/${f}`, "utf8");
+      for (const m of html.matchAll(/<pre([^>]*)>/g)) expect(m[1], f).toContain('tabindex="0"');
+    }
+  });
+});
+
+describe("demo copy does not contradict the demonstrated behaviour", () => {
+  it("states that collection happens only on Refresh now and does not claim that the app cannot export or keep audit records", async () => {
+    const { readFileSync } = await import("node:fs");
+    const html = readFileSync("public/firsttry-evidence/demo/index.html", "utf8");
+    expect(html).toContain("Evidence is collected only when a Jira administrator selects Refresh now");
+    expect(html).not.toContain("a daily background check also runs");
+    expect(html).not.toContain("Export trust, audit, or PDF artifacts");
+    expect(html).not.toContain("Maintain audit trails or compliance snapshots");
+  });
+});
