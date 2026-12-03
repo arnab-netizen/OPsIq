@@ -16,6 +16,7 @@ import {
   PROBLEM_POINTS,
   SECURITY_POINTS,
   SHIPPED_TODAY,
+  CURRENT_VERSION_NOTICE,
   STANDALONE_STATEMENT,
   TAGLINE,
   USE_CASES,
@@ -80,7 +81,7 @@ export default function FirstTryEvidencePage() {
       <section id="overview" className="scroll-mt-4" aria-labelledby="evidence-h1">
         <p className="text-sm font-medium text-[var(--primary-text)]">FirstTry Evidence &middot; {PRODUCT_DESCRIPTOR}</p>
         <h1 id="evidence-h1" className="font-display mt-2 text-3xl font-bold tracking-tight sm:text-5xl">{TAGLINE}</h1>
-        <p className="mt-4 max-w-2xl text-lg text-muted-foreground">A Jira Cloud app that creates read-only evidence snapshots with content digests.</p>
+        <p role="note" className="mt-4 max-w-2xl rounded-lg border border-border bg-muted p-4 text-base text-card-foreground">{CURRENT_VERSION_NOTICE}</p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
           <Cta location="hero" />
           <span className="text-sm text-[var(--muted-foreground-accessible)]">{STANDALONE_STATEMENT}</span>
@@ -89,7 +90,7 @@ export default function FirstTryEvidencePage() {
       </section>
 
       <section id="how-it-works" className={section} aria-labelledby="how">
-        <h2 id="how" className={h2}>How it works</h2>
+        <h2 id="how" className={h2}>How it works (planned, not in the released version)</h2>
         <ol className="mt-4 grid gap-4 sm:grid-cols-3">
           {HOW_IT_WORKS.map((s, i) => (
             <li key={s.title} className="rounded-lg border border-border bg-card p-5 text-card-foreground">
@@ -109,7 +110,7 @@ export default function FirstTryEvidencePage() {
       </section>
 
       <section className={section} aria-labelledby="shipped">
-        <h2 id="shipped" className={h2}>What ships today</h2>
+        <h2 id="shipped" className={h2}>What the released version does</h2>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
           {SHIPPED_TODAY.map((i) => (
             <li key={i.title} className="rounded-lg border border-border bg-card p-5 text-card-foreground">
