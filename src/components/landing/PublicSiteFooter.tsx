@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PublicLink } from "@/components/navigation/PublicLink";
-import { CONTACT_MAILTO } from "@/lib/contact";
+import { SUPPORT_MAILTO } from "@/lib/contact";
 
 
 /**
@@ -27,7 +27,7 @@ export function PublicSiteFooter() {
         <Link href="/terms" className="text-[var(--primary-text)] hover:underline">
           Terms
         </Link>
-        <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
+        <a href={SUPPORT_MAILTO} className="text-[var(--primary-text)] hover:underline">
           Support
         </a>
       </nav>
