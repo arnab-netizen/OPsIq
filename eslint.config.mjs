@@ -19,6 +19,8 @@ const eslintConfig = defineConfig([
     // Playwright run artifacts (HTML report, traces) are generated, not source.
     "test-results/**",
     "playwright-report/**",
+    // Static, pre-built public assets (the FirstTry demo bundle and fixtures) are published as shipped, not authored source.
+    "public/firsttry-evidence/**",
   ]),
   // PHASE G2: Auth enforcement rules
   {
