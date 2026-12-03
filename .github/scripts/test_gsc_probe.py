@@ -126,7 +126,37 @@ class UnitTests(unittest.TestCase):
                 self.assertNotIn(s, blob)
         # only fixed tokens (KEY=VALUE with a bounded value alphabet)
         for line in run(fake())[1]:
-            self.assertRegex(line, r"^[A-Z_]+=[A-Za-z0-9_]+$")
+            self.assertRegex(line, r"^[A-Z_0-9]+=[A-Za-z0-9_]+$")
+
+    def test_per_url_inspection_tokens_are_sanitized_and_whitelisted(self):
+        res = {"inspectionResult": {"indexStatusResult": {
+            "verdict": "PASS", "coverageState": "Submitted and indexed " + SECRET_Q, "indexingState": "INDEXING_ALLOWED",
+            "robotsTxtState": "ALLOWED", "pageFetchState": "SUCCESSFUL", "googleCanonical": "https://opsiq.solutions/",
+            "userCanonical": "https://opsiq.solutions/", "lastCrawlTime": "2026-12-01T05:06:07Z", "sitemap": [SECRET_Q]}}}
+        code, l = run(fake(insp=("OK", 200, res)))
+        self.assertEqual(code, 0)
+        for t in ("URL_01_VERDICT=PASS", "URL_01_COVERAGE=SUBMITTED_AND_INDEXED", "URL_01_INDEXING=INDEXING_ALLOWED",
+                  "URL_01_CANONICAL=MATCH", "URL_01_LAST_CRAWL=20261201", "URL_12_RESULT=OK"):
+            self.assertIn(t, l)
+        blob = "\n".join(l)
+        for s_ in (TOKEN, SECRET_Q, "https://", "opsiq.solutions"):
+            self.assertNotIn(s_, blob)
+        for line in l:
+            self.assertRegex(line, r"^[A-Z_0-9]+=[A-Za-z0-9_]+$")
+
+    def test_per_url_unknown_values_map_to_other_and_mismatch_detected(self):
+        res = {"inspectionResult": {"indexStatusResult": {
+            "verdict": "weird " + SECRET_Q, "coverageState": "Something new", "googleCanonical": "https://a/", "userCanonical": "https://b/"}}}
+        _, l = run(fake(insp=("OK", 200, res)))
+        for t in ("URL_01_VERDICT=OTHER", "URL_01_COVERAGE=OTHER", "URL_01_CANONICAL=MISMATCH", "URL_01_LAST_CRAWL=ABSENT"):
+            self.assertIn(t, l)
+        self.assertNotIn(SECRET_Q, "\n".join(l))
+
+    def test_per_url_failure_is_tokenised_and_exit_stays_zero(self):
+        code, l = run(fake(insp=("HTTP", 403, {"error": {"status": "PERMISSION_DENIED", "message": SECRET_Q}})))
+        self.assertEqual(code, 0)
+        self.assertIn("URL_01_RESULT=FAIL_HTTP_403_PERMISSION_DENIED", l)
+        self.assertNotIn(SECRET_Q, "\n".join(l))
 
     def test_redact_strips_token(self):
         self.assertNotIn(TOKEN, P.redact("x " + TOKEN + " y", TOKEN))

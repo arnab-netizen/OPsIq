@@ -95,6 +95,65 @@ def classify_error(kind, status, body):
     return "HTTP_%d_OTHER" % status
 
 
+# Public OpsIQ pages only (fixed list, no user input). Index n of this tuple is the URL_nn_ token prefix.
+INSPECT_PATHS = (
+    "/", "/agency", "/tools", "/tools/profit-margin-calculator", "/tools/agency-hourly-rate-calculator",
+    "/tools/agency-retainer-pricing-calculator", "/tools/agency-utilization-calculator",
+    "/tools/agency-capacity-calculator", "/tools/agency-scope-creep-calculator",
+    "/tools/client-profitability-calculator", "/resources", "/resources/which-agency-number-to-fix-first",
+)
+_VERDICTS = {"PASS", "PARTIAL", "FAIL", "NEUTRAL", "VERDICT_UNSPECIFIED"}
+_INDEXING = {"INDEXING_ALLOWED", "BLOCKED_BY_META_TAG", "BLOCKED_BY_HTTP_HEADER", "BLOCKED_BY_ROBOTS_TXT", "INDEXING_STATE_UNSPECIFIED"}
+_ROBOTS = {"ALLOWED", "DISALLOWED", "ROBOTS_TXT_STATE_UNSPECIFIED"}
+_FETCH = {"SUCCESSFUL", "SOFT_404", "BLOCKED_ROBOTS_TXT", "NOT_FOUND", "ACCESS_DENIED", "SERVER_ERROR", "REDIRECT_ERROR",
+          "ACCESS_FORBIDDEN", "BLOCKED_4XX", "INTERNAL_CRAWL_ERROR", "INVALID_URL", "PAGE_FETCH_STATE_UNSPECIFIED"}
+# coverageState is free text from Google: map to a fixed vocabulary, anything else is OTHER.
+_COVERAGE = (
+    ("submitted and indexed", "SUBMITTED_AND_INDEXED"), ("indexed, not submitted in sitemap", "INDEXED_NOT_IN_SITEMAP"),
+    ("duplicate without user-selected canonical", "DUPLICATE_NO_USER_CANONICAL"),
+    ("duplicate, google chose different canonical", "DUPLICATE_GOOGLE_CANONICAL_DIFFERS"),
+    ("duplicate, submitted url not selected", "DUPLICATE_SUBMITTED_NOT_SELECTED"),
+    ("discovered - currently not indexed", "DISCOVERED_NOT_INDEXED"), ("crawled - currently not indexed", "CRAWLED_NOT_INDEXED"),
+    ("url is unknown to google", "UNKNOWN_TO_GOOGLE"), ("excluded by", "EXCLUDED_BY_NOINDEX_OR_RULE"),
+    ("page with redirect", "PAGE_WITH_REDIRECT"), ("not found (404)", "NOT_FOUND_404"), ("soft 404", "SOFT_404"),
+    ("blocked by robots.txt", "BLOCKED_BY_ROBOTS"), ("indexed", "INDEXED"),
+)
+
+
+def _enum(value, allowed):
+    return value if isinstance(value, str) and value in allowed else "OTHER"
+
+
+def inspection_tokens(res):
+    """Sanitized, whitelisted index-status tokens from one URL Inspection result. Never returns URLs or raw text."""
+    idx = res.get("indexStatusResult")
+    if not isinstance(idx, dict):
+        return {"RESULT": "NO_INDEX_STATUS"}
+    cov = idx.get("coverageState")
+    cov_tok = "ABSENT"
+    if isinstance(cov, str):
+        low = cov.lower()
+        cov_tok = next((t for k, t in _COVERAGE if k in low), "OTHER")
+    g, u = idx.get("googleCanonical"), idx.get("userCanonical")
+    if not isinstance(g, str) or not isinstance(u, str):
+        canon = "ABSENT"
+    else:
+        canon = "MATCH" if g == u else "MISMATCH"
+    crawl = idx.get("lastCrawlTime")
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})T", crawl) if isinstance(crawl, str) else None
+    return {
+        "RESULT": "OK",
+        "VERDICT": _enum(idx.get("verdict"), _VERDICTS),
+        "COVERAGE": cov_tok,
+        "INDEXING": _enum(idx.get("indexingState"), _INDEXING),
+        "ROBOTS": _enum(idx.get("robotsTxtState"), _ROBOTS),
+        "FETCH": _enum(idx.get("pageFetchState"), _FETCH),
+        "CANONICAL": canon,
+        "LAST_CRAWL": "".join(m.groups()) if m else "ABSENT",
+    }
+
+
+
 def window(today=None):
     t = today or datetime.datetime.now(datetime.timezone.utc).date()
     return (t - datetime.timedelta(days=31)).isoformat(), (t - datetime.timedelta(days=3)).isoformat()
@@ -142,13 +201,23 @@ def run(token, fetch=http, out=print, today=None):
     out("SEARCH_ANALYTICS_SCHEMA=PASS")
     out("SEARCH_ANALYTICS_RESULT=" + ("ROWS_PRESENT" if rows else "EMPTY_VALID_NO_ROWS"))
     out("SEARCH_ANALYTICS_ACCESS=PASS")
-    # Optional, independently graded; never affects the exit status and never prints details.
-    ikind, istatus, ibody = fetch("POST", _test_base() and (_test_base() + "/inspect") or INSPECT, token,
-                                  {"inspectionUrl": "https://opsiq.solutions/", "siteUrl": TARGET})
-    if ikind == "OK" and istatus == 200 and isinstance(ibody, dict) and isinstance(ibody.get("inspectionResult"), dict):
-        out("OPTIONAL_URL_INSPECTION=PASS")
-    else:
-        out("OPTIONAL_URL_INSPECTION=" + ("MALFORMED_SCHEMA" if ikind == "OK" else "FAIL_" + classify_error(ikind, istatus, ibody)))
+    # Optional, independently graded; never affects the exit status. Only fixed whitelisted tokens are
+    # printed per public OpsIQ URL: no raw API body, no URLs, no tokens, no other properties.
+    for n, path in enumerate(INSPECT_PATHS, 1):
+        ikind, istatus, ibody = fetch("POST", _test_base() and (_test_base() + "/inspect") or INSPECT, token,
+                                      {"inspectionUrl": "https://opsiq.solutions" + path, "siteUrl": TARGET})
+        res = ibody.get("inspectionResult") if ikind == "OK" and istatus == 200 and isinstance(ibody, dict) else None
+        if n == 1:
+            if isinstance(res, dict):
+                out("OPTIONAL_URL_INSPECTION=PASS")
+            else:
+                out("OPTIONAL_URL_INSPECTION=" + ("MALFORMED_SCHEMA" if ikind == "OK" else "FAIL_" + classify_error(ikind, istatus, ibody)))
+        tag = "URL_%02d_" % n
+        if not isinstance(res, dict):
+            out(tag + "RESULT=" + ("MALFORMED_SCHEMA" if ikind == "OK" else "FAIL_" + classify_error(ikind, istatus, ibody)))
+            continue
+        for k, v in inspection_tokens(res).items():
+            out(tag + k + "=" + v)
     return 0
 
 
