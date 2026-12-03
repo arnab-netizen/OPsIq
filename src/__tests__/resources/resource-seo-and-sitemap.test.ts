@@ -109,7 +109,7 @@ describe("buildResourceJsonLd", () => {
 });
 
 describe("buildSitemap", () => {
-  const baseline = ["/", "/about", "/tools", "/tools/profit-margin-calculator", "/tools/client-profitability-calculator", "/tools/agency-retainer-pricing-calculator", "/tools/agency-utilization-calculator", "/tools/agency-scope-creep-calculator", "/tools/agency-hourly-rate-calculator", "/tools/agency-capacity-calculator", "/agency", "/firsttry-evidence", "/privacy", "/terms", "/pricing", "/refund-policy"].map((p) => `https://opsiq.solutions${p}`);
+  const baseline = ["/", "/about", "/tools", "/tools/profit-margin-calculator", "/tools/client-profitability-calculator", "/tools/agency-retainer-pricing-calculator", "/tools/agency-utilization-calculator", "/tools/agency-scope-creep-calculator", "/tools/agency-hourly-rate-calculator", "/tools/agency-capacity-calculator", "/agency", "/firsttry-evidence", "/firsttry-evidence/resources", "/firsttry-evidence/tools/offline-verifier", "/firsttry-evidence/tools/permission-explainer", "/firsttry-evidence/guides/find-where-a-jira-group-is-used", "/firsttry-evidence/guides/export-jira-project-permissions", "/firsttry-evidence/guides/investigate-public-jira-projects", "/firsttry-evidence/guides/identify-administrative-access-in-jira", "/firsttry-evidence/guides/how-to-run-a-jira-access-review", "/firsttry-evidence/guides/prepare-jira-specific-audit-evidence", "/firsttry-evidence/guides/compare-jira-access-between-review-periods", "/privacy", "/terms", "/pricing", "/refund-policy"].map((p) => `https://opsiq.solutions${p}`);
 
   it("keeps the baseline public pages and adds the resource index with no resources", () => {
     const urls = buildSitemap([]).map((e) => e.url);

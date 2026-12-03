@@ -95,6 +95,15 @@ const nextConfig: NextConfig = {
       { source: "/evidence", destination: "/firsttry-evidence", permanent: true },
     ];
   },
+  // Static FirstTry Evidence tools, guides and the synthetic demo live under public/firsttry-evidence; these rewrites give them clean URLs.
+  async rewrites() {
+    return [
+      { source: "/firsttry-evidence/tools/offline-verifier", destination: "/firsttry-evidence/tools/offline-verifier/index.html" },
+      { source: "/firsttry-evidence/tools/permission-explainer", destination: "/firsttry-evidence/tools/permission-explainer/index.html" },
+      { source: "/firsttry-evidence/demo", destination: "/firsttry-evidence/demo/index.html" },
+      { source: "/firsttry-evidence/guides/:slug", destination: "/firsttry-evidence/guides/:slug.html" },
+    ];
+  },
   async headers() {
     return [
       {

@@ -78,3 +78,40 @@ export const FAQ: ReadonlyArray<{ q: string; a: string }> = [
   { q: "Why does the Marketplace listing show a slightly different name?", a: "The live listing may still show the earlier name, \"FirstTry \u2013 Audit Evidence for Jira\". The title is being updated in place. It is the same app." },
   { q: "How do I get help?", a: "Through the Atlassian Marketplace listing." },
 ];
+
+// ── Free resources (tools, templates, guides) ────────────────────────────────
+export const RESOURCES_PATH = "/firsttry-evidence/resources";
+export const RESOURCES_TITLE = "Free Jira access review tools and guides | FirstTry Evidence";
+export const RESOURCES_DESCRIPTION =
+  "Free, practical help for Jira Cloud administrators: find which projects a group can access, export project permissions, find anonymous or broad access, and verify an evidence pack offline.";
+
+export interface FreeResource { slug: string; title: string; summary: string; href: string }
+
+/** Priority entry points first. Every guide is a complete manual method that works without the app. */
+export const GUIDES: ReadonlyArray<FreeResource> = [
+  { slug: "find-where-a-jira-group-is-used", title: "How to find where a Jira group is used", summary: "Which projects can this group reach, directly or through a project role: UI steps and a tested API method.", href: "/firsttry-evidence/guides/find-where-a-jira-group-is-used" },
+  { slug: "export-jira-project-permissions", title: "How to export Jira project permissions", summary: "Export scheme grants and the project-to-scheme mapping to CSV with tested commands.", href: "/firsttry-evidence/guides/export-jira-project-permissions" },
+  { slug: "investigate-public-jira-projects", title: "How to investigate public (anonymous) Jira projects", summary: "Find grants to Anyone and to any logged-in user, and what else decides real exposure.", href: "/firsttry-evidence/guides/investigate-public-jira-projects" },
+  { slug: "identify-administrative-access-in-jira", title: "How to identify administrative access in Jira Cloud", summary: "Site, Jira and project administration are three layers: how to review each.", href: "/firsttry-evidence/guides/identify-administrative-access-in-jira" },
+  { slug: "how-to-run-a-jira-access-review", title: "How to run a Jira access review", summary: "A seven-step review with a free workbook.", href: "/firsttry-evidence/guides/how-to-run-a-jira-access-review" },
+  { slug: "prepare-jira-specific-audit-evidence", title: "How to prepare Jira-specific audit evidence", summary: "What to keep, how to show it was not changed, and what a hash does and does not prove.", href: "/firsttry-evidence/guides/prepare-jira-specific-audit-evidence" },
+  { slug: "compare-jira-access-between-review-periods", title: "How to compare Jira access between review periods", summary: "Compare two saved exports to see what was added or removed.", href: "/firsttry-evidence/guides/compare-jira-access-between-review-periods" },
+];
+
+export const TOOLS: ReadonlyArray<FreeResource> = [
+  { slug: "offline-verifier", title: "Evidence pack verifier (runs in your browser)", summary: "Check that a FirstTry Evidence Pack is complete and unmodified. The file stays on your computer; the page is blocked from network access. Shows integrity, not who produced the pack.", href: "/firsttry-evidence/tools/offline-verifier" },
+  { slug: "permission-explainer", title: "Jira permission grants explained", summary: "Pick a grant holder and a permission to see who is affected, where to check it in Jira and how it appears in the REST API. Educational only: it does not connect to Jira.", href: "/firsttry-evidence/tools/permission-explainer" },
+];
+
+export const DOWNLOADS: ReadonlyArray<FreeResource> = [
+  { slug: "workbook", title: "Jira Access Review Workbook (xlsx)", summary: "A free template for scope, accounts, project access, findings, decisions, evidence and remediation. Works without FirstTry.", href: "/firsttry-evidence/downloads/Jira-Access-Review-Workbook.xlsx" },
+  { slug: "sample-pack", title: "Sample evidence pack (synthetic data)", summary: "A real pack in the current format with fictional data, to try the verifier. Not customer data.", href: "/firsttry-evidence/downloads/synthetic-sample-evidence-pack.zip" },
+];
+
+/** Released vs development: the demo, sample pack, screenshots and access analysis describe the version under development, not the version currently listed on the Marketplace. */
+export const DEVELOPMENT_STATUS_NOTE =
+  "Status: the guides, workbook and permission explainer are free and work without the app. The synthetic demo, the sample evidence pack, the pack verifier and the group-to-project access analysis they show belong to a newer version of FirstTry Evidence that is in development. They are not part of the version currently listed on the Atlassian Marketplace, and the listing is the authority on what is released.";
+
+export const DEMO_PATH = "/firsttry-evidence/demo";
+export const RESOURCES_LIMITS =
+  "Coverage: company-managed projects. Team-managed projects are indicative or unsupported. Administrator groups are identified by name and are approximate. Nested groups, issue-level security and dynamic permission holders are not resolved, and complete individual effective permissions are not provided.";
