@@ -45,6 +45,8 @@ const PRIVATE_APP_PREFIXES = [
   "/calibration",
   "/value",
   "/_next",
+  // FirstTry Evidence is an independent product: its visits are not OpsIQ acquisition attribution.
+  "/firsttry-evidence",
 ] as const;
 
 export function isAttributionEligiblePath(pathname: unknown): boolean {
