@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL } from "@/lib/contact";
+import { SUPPORT_EMAIL } from "@/lib/contact";
 
 /**
  * Data Export Service
@@ -182,7 +182,7 @@ export function generateGDPRExportMetadata(workspaceId: string): string {
       "audit_events",
     ],
     note: "This export contains all personal data associated with the workspace.",
-    contact: CONTACT_EMAIL,
+    contact: SUPPORT_EMAIL,
     version: "1.0",
   };
 

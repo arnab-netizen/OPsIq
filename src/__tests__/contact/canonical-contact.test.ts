@@ -1,12 +1,15 @@
 /**
- * Owner-confirmed fact: contact.us@opsiq.solutions is the ONLY authorized OpsIQ contact mailbox; support@opsiq.solutions
- * does not exist. This guards every active customer-facing surface against the unauthorized address coming back and
- * against new hard-coded contact addresses bypassing the single shared constant.
+ * Owner-confirmed fact: OpsIQ has two separate, existing mailboxes with distinct purposes.
+ *   support@opsiq.solutions    -> customer/technical support, account and data requests, privacy, refunds, security reports
+ *   contact.us@opsiq.solutions -> general, commercial and editorial enquiries
+ * These tests pin each customer-facing surface to the mailbox that matches its purpose and guard against hard-coded
+ * addresses bypassing the shared constants or one mailbox silently replacing the other.
  */
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
+import { CONTACT_EMAIL, CONTACT_MAILTO, SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/contact";
+import { generateGDPRExportMetadata } from "@/services/export";
 
 const ROOT = process.cwd();
 
@@ -26,69 +29,89 @@ const isTest = (p: string) => /__tests__|__ignored_tests__|\.test\.|\.spec\./.te
 const appFiles = walk(join(ROOT, "src")).filter((p) => !isTest(p));
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
-describe("canonical contact address", () => {
-  it("is exactly the owner-confirmed mailbox and a matching mailto", () => {
+// Surfaces whose purpose is customer/technical support, account or data requests, privacy, refunds or error help.
+const SUPPORT_SURFACES = [
+  "src/components/landing/PublicSiteFooter.tsx",
+  "src/app/privacy/page.tsx",
+  "src/app/terms/page.tsx",
+  "src/app/refund-policy/page.tsx",
+  "src/app/beta/page.tsx",
+  "src/app/error.tsx",
+  "src/app/global-error.tsx",
+  "src/app/(authenticated)/settings/page.tsx",
+  "src/services/export.ts",
+];
+// Surfaces whose purpose is general or commercial enquiries.
+const COMMERCIAL_SURFACES = ["src/app/pricing/page.tsx"];
+
+describe("mailbox constants", () => {
+  it("define two distinct owner-confirmed mailboxes with matching mailto links", () => {
+    expect(SUPPORT_EMAIL).toBe("support@opsiq.solutions");
+    expect(SUPPORT_MAILTO).toBe("mailto:support@opsiq.solutions");
     expect(CONTACT_EMAIL).toBe("contact.us@opsiq.solutions");
     expect(CONTACT_MAILTO).toBe("mailto:contact.us@opsiq.solutions");
+    expect(SUPPORT_EMAIL).not.toBe(CONTACT_EMAIL);
   });
 
-  it("no active application code, page, metadata or service contains support@opsiq.solutions", () => {
-    const offenders = appFiles.filter((f) => /support@opsiq/i.test(readFileSync(f, "utf8"))).map((f) => relative(ROOT, f));
-    expect(offenders).toEqual([]);
+  it("each address is hard-coded in exactly one active source file", () => {
+    const holders = (needle: string) =>
+      appFiles.filter((f) => readFileSync(f, "utf8").includes(needle)).map((f) => relative(ROOT, f));
+    expect(holders("support@opsiq.solutions")).toEqual(["src/lib/contact.ts"]);
+    expect(holders("contact.us@opsiq.solutions")).toEqual(["src/lib/contact.ts"]);
   });
 
-  it("the canonical address is hard-coded in exactly one active source file", () => {
-    const holders = appFiles.filter((f) => readFileSync(f, "utf8").includes("contact.us@opsiq.solutions")).map((f) => relative(ROOT, f));
-    expect(holders).toEqual(["src/lib/contact.ts"]);
-  });
-
-  it("every customer-facing surface that shows a contact address reads the shared constant", () => {
-    const surfaces = [
-      "src/components/landing/PublicSiteFooter.tsx",
-      "src/app/privacy/page.tsx",
-      "src/app/terms/page.tsx",
-      "src/app/pricing/page.tsx",
-      "src/app/refund-policy/page.tsx",
-      "src/app/beta/page.tsx",
-      "src/app/error.tsx",
-      "src/app/global-error.tsx",
-      "src/app/(authenticated)/settings/page.tsx",
-      "src/services/export.ts",
-    ];
-    for (const f of surfaces) {
-      const src = read(f);
-      expect(src, f).toMatch(/from "@\/lib\/contact"/);
-      expect(src, f).toMatch(/CONTACT_(EMAIL|MAILTO)/);
-      expect(src, f).not.toMatch(/mailto:\s*[A-Za-z0-9._%+-]+@/);
-    }
-  });
-
-  it("no active source hard-codes a literal mailto: address outside the shared constant (system sender addresses remain allowed)", () => {
+  it("no active source hard-codes a literal mailto: address outside the shared constants (system senders remain allowed)", () => {
     const offenders: string[] = [];
     for (const f of appFiles) {
       if (relative(ROOT, f) === "src/lib/contact.ts") continue;
       for (const m of readFileSync(f, "utf8").matchAll(/mailto:\s*[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/g)) {
-        // Validators and policy code may mention the scheme with example addresses; real links must use CONTACT_MAILTO.
         if (!/resource-content|clarity-policy/.test(f)) offenders.push(`${relative(ROOT, f)}: ${m[0]}`);
       }
     }
     expect(offenders).toEqual([]);
   });
-
-  it("current operating and policy documents name the canonical mailbox, not the unauthorized one", () => {
-    for (const f of ["SECURITY.md", "CODE_OF_CONDUCT.md", "docs/support/SUPPORT.md"]) {
-      const src = read(f);
-      expect(src, f).toMatch(/contact\.us@opsiq\.solutions/);
-      expect(src, f).not.toMatch(/support@opsiq/i);
-    }
-  });
 });
 
-import { generateGDPRExportMetadata } from "@/services/export";
+describe("purpose-specific routing", () => {
+  it("support, privacy, data-request, refund and error surfaces use SUPPORT_* and never the general mailbox", () => {
+    for (const f of SUPPORT_SURFACES) {
+      const src = read(f);
+      expect(src, f).toMatch(/from "@\/lib\/contact"/);
+      expect(src, f).toMatch(/SUPPORT_(EMAIL|MAILTO)/);
+      expect(src, f).not.toMatch(/CONTACT_(EMAIL|MAILTO)/);
+      expect(src, f).not.toMatch(/mailto:\s*[A-Za-z0-9._%+-]+@/);
+    }
+  });
 
-describe("data export notice", () => {
-  it("supplies the canonical contact address in the GDPR export package", () => {
+  it("commercial surfaces use CONTACT_* and never the support mailbox", () => {
+    for (const f of COMMERCIAL_SURFACES) {
+      const src = read(f);
+      expect(src, f).toMatch(/from "@\/lib\/contact"/);
+      expect(src, f).toMatch(/CONTACT_(EMAIL|MAILTO)/);
+      expect(src, f).not.toMatch(/SUPPORT_(EMAIL|MAILTO)/);
+    }
+  });
+
+  it("the GDPR export package names the support mailbox as the data-request contact", () => {
     const parsed = JSON.parse(generateGDPRExportMetadata("workspace-123"));
-    expect(parsed.contact).toBe("contact.us@opsiq.solutions");
+    expect(parsed.contact).toBe("support@opsiq.solutions");
+  });
+
+  it("security reporting and support operating documents name the support mailbox", () => {
+    for (const f of [
+      "SECURITY.md",
+      "docs/support/SUPPORT.md",
+      "docs/ROLLBACK_PLAN.md",
+      "docs/ROLLBACK_RUNBOOK.md",
+      "docs/internal-reference/alpha-operations/ALPHA_OPERATOR_RUNBOOK.md",
+    ]) {
+      const src = read(f);
+      expect(src, f).toMatch(/support@opsiq\.solutions/);
+      expect(src, f).not.toMatch(/contact\.us@opsiq/i);
+    }
+  });
+
+  it("the outbound acquisition policy keeps the general mailbox as the primary-domain sender", () => {
+    expect(read("docs/opsiq/acquisition/ACQUISITION_POLICY.md")).toMatch(/contact\.us@opsiq\.solutions/);
   });
 });
