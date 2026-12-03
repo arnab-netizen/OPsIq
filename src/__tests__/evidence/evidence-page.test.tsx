@@ -294,7 +294,7 @@ describe("page content", () => {
     const t = textOf(markup());
     expect(t).toContain("Audit evidence made simple.");
     expect(t).toContain("Audit evidence for Jira");
-    expect(t).toContain("evidence snapshots with content digests");
+    expect(t).toContain("It does not collect audit evidence, analyse permissions or export evidence.");
     expect(t).toContain("How it works");
   });
 });
