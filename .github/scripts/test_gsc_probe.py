@@ -126,7 +126,99 @@ class UnitTests(unittest.TestCase):
                 self.assertNotIn(s, blob)
         # only fixed tokens (KEY=VALUE with a bounded value alphabet)
         for line in run(fake())[1]:
-            self.assertRegex(line, r"^[A-Z_]+=[A-Za-z0-9_]+$")
+            self.assertRegex(line, r"^[A-Z_0-9]+=[A-Za-z0-9_]+$")
+
+    def _recording_fetch(self, per_url):
+        calls = []
+
+        def f(method, url, token, body=None):
+            assert token == TOKEN
+            if url.endswith("/sites"):
+                return ("OK", 200, sites())
+            if "searchAnalytics" in url:
+                return ("OK", 200, ROWS)
+            calls.append(body)
+            return per_url(body["inspectionUrl"])
+        return f, calls
+
+    def test_exact_url_request_coverage_and_token_mapping(self):
+        origin = P.SITE_ORIGIN
+        coverage = ["Submitted and indexed", "Discovered - currently not indexed", "Crawled - currently not indexed", "URL is unknown to Google"]
+        expected = {origin + path: coverage[i % 4] for i, path in enumerate(P.INSPECT_PATHS)}
+
+        def per_url(u):
+            return ("OK", 200, {"inspectionResult": {"indexStatusResult": {"verdict": "PASS", "coverageState": expected[u]}}})
+        f, calls = self._recording_fetch(per_url)
+        code, lines = run(f)
+        self.assertEqual(code, 0)
+        self.assertEqual([c["inspectionUrl"] for c in calls], [origin + p for p in P.INSPECT_PATHS])
+        self.assertTrue(all(c["siteUrl"] == P.TARGET for c in calls))
+        self.assertEqual(len(set(c["inspectionUrl"] for c in calls)), len(P.INSPECT_PATHS))
+        names = {"Submitted and indexed": "SUBMITTED_AND_INDEXED", "Discovered - currently not indexed": "DISCOVERED_NOT_INDEXED",
+                 "Crawled - currently not indexed": "CRAWLED_NOT_INDEXED", "URL is unknown to Google": "UNKNOWN_TO_GOOGLE"}
+        for i, path in enumerate(P.INSPECT_PATHS, 1):
+            self.assertIn("URL_%02d_COVERAGE=%s" % (i, names[expected[origin + path]]), lines)
+        for must in ("/", "/agency", "/tools", "/resources", "/resources/which-agency-number-to-fix-first"):
+            self.assertIn(must, P.INSPECT_PATHS)
+        self.assertIn("INSPECTION_URLS_REQUESTED=%d" % len(P.INSPECT_PATHS), lines)
+        self.assertIn("INSPECTION_COMPLETENESS=COMPLETE", lines)
+
+    def test_unknown_negative_coverage_is_never_indexed(self):
+        for text in ("Page is not indexed: unexpected reason", "URL is not indexed", "Not indexed - new rule", "indexed", "Indexed, though blocked by robots.txt", "Excluded by something new"):
+            res = {"inspectionResult": {"indexStatusResult": {"coverageState": text}}}
+            _, l = run(fake(insp=("OK", 200, res)))
+            self.assertIn("URL_01_COVERAGE=OTHER", l, text)
+            self.assertNotIn("URL_01_COVERAGE=INDEXED", l)
+
+    def test_canonical_agreement_is_distinguished_from_inspected_url(self):
+        origin = P.SITE_ORIGIN
+        for g, u, g_t, u_t, agree in [(origin + "/", origin + "/", "MATCH_INSPECTED", "MATCH_INSPECTED", "AGREE"),
+                                      (origin + "/x", origin + "/x", "DIFFERS", "DIFFERS", "AGREE"),
+                                      (origin + "/a", origin + "/", "DIFFERS", "MATCH_INSPECTED", "DISAGREE"),
+                                      (None, None, "ABSENT", "ABSENT", "ABSENT")]:
+            idx = {"coverageState": "Submitted and indexed"}
+            if g: idx["googleCanonical"] = g
+            if u: idx["userCanonical"] = u
+            _, l = run(fake(insp=("OK", 200, {"inspectionResult": {"indexStatusResult": idx}})))
+            self.assertIn("URL_01_GOOGLE_CANONICAL=" + g_t, l)
+            self.assertIn("URL_01_USER_CANONICAL=" + u_t, l)
+            self.assertIn("URL_01_CANONICALS_AGREE=" + agree, l)
+
+    def test_aggregate_completeness_without_changing_exit(self):
+        ok = ("OK", 200, {"inspectionResult": {"indexStatusResult": {"verdict": "PASS"}}})
+        bad = ("HTTP", 403, {"error": {"status": "PERMISSION_DENIED"}})
+        n = len(P.INSPECT_PATHS)
+        cases = [(lambda u: ok, "COMPLETE", n), (lambda u: bad, "NONE", 0),
+                 (lambda u: ok if u.endswith("/tools") or u.endswith("/agency") else bad, "PARTIAL", 2)]
+        for per_url, label, oks in cases:
+            f, _ = self._recording_fetch(per_url)
+            code, l = run(f)
+            self.assertEqual(code, 0)
+            self.assertIn("INSPECTION_COMPLETENESS=" + label, l)
+            self.assertIn("INSPECTION_URLS_OK=%d" % oks, l)
+            self.assertIn("INSPECTION_URLS_NOT_OK=%d" % (n - oks), l)
+
+    def test_per_url_tokens_are_sanitized(self):
+        origin = P.SITE_ORIGIN
+        res = {"inspectionResult": {"indexStatusResult": {
+            "verdict": "weird " + SECRET_Q, "coverageState": "Submitted and indexed", "indexingState": "INDEXING_ALLOWED",
+            "robotsTxtState": "ALLOWED", "pageFetchState": "SUCCESSFUL", "googleCanonical": origin + "/",
+            "userCanonical": origin + "/", "lastCrawlTime": "2026-12-01T05:06:07Z", "sitemap": [SECRET_Q, TOKEN]}}}
+        code, l = run(fake(insp=("OK", 200, res)))
+        self.assertEqual(code, 0)
+        for t in ("URL_01_VERDICT=OTHER", "URL_01_COVERAGE=SUBMITTED_AND_INDEXED", "URL_01_INDEXING=INDEXING_ALLOWED", "URL_01_LAST_CRAWL=20261201"):
+            self.assertIn(t, l)
+        blob = "\n".join(l)
+        for s_ in (TOKEN, SECRET_Q, "https://", "opsiq.solutions"):
+            self.assertNotIn(s_, blob)
+        for line in l:
+            self.assertRegex(line, r"^[A-Z_0-9]+=[A-Za-z0-9_]+$")
+
+    def test_per_url_failure_is_tokenised_and_exit_stays_zero(self):
+        code, l = run(fake(insp=("HTTP", 403, {"error": {"status": "PERMISSION_DENIED", "message": SECRET_Q}})))
+        self.assertEqual(code, 0)
+        self.assertIn("URL_01_RESULT=FAIL_HTTP_403_PERMISSION_DENIED", l)
+        self.assertNotIn(SECRET_Q, "\n".join(l))
 
     def test_redact_strips_token(self):
         self.assertNotIn(TOKEN, P.redact("x " + TOKEN + " y", TOKEN))
