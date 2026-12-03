@@ -10,6 +10,7 @@ export const PRODUCT_NAV: ReadonlyArray<{ label: string; href: string }> = [
   { label: "Documentation", href: "#documentation" },
   { label: "Trust Center", href: "#trust-center" },
   { label: "Support", href: "#support" },
+  { label: "Free resources", href: "/firsttry-evidence/resources" },
 ];
 
 const link = "inline-flex min-h-11 items-center rounded px-1 text-sm text-muted-foreground hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-text)]";
