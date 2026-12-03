@@ -140,3 +140,13 @@ describe("static public assets are not linted as authored source", () => {
     expect(readFileSync("eslint.config.mjs", "utf8")).toContain('"public/firsttry-evidence/**"');
   });
 });
+
+describe("present-tense capability statements are labelled as development-only", () => {
+  it("every guide qualifies its 'Optional shortcut' as the version under development", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    for (const f of readdirSync("public/firsttry-evidence/guides").filter((x) => x.endsWith(".html"))) {
+      const html = readFileSync(`public/firsttry-evidence/guides/${f}`, "utf8");
+      expect(html, f).not.toContain("<strong>Optional shortcut:</strong>");
+    }
+  });
+});
