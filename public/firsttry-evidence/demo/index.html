@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded',function(){function put(){if(!docum
     <p id="ft-boot-loading" class="text-13 text-secondary">Loading evidence status…</p>
     <div class="container">
         <h1>Firsttry: Audit Evidence for Jira</h1>
-        <p class="title-description">Read-only display of persisted snapshot metadata. Evidence is collected when you select Refresh now; a daily background check also runs, and weekly collection runs only when enabled.</p>
+        <p class="title-description">Read-only display of persisted snapshot metadata. Evidence is collected only when a Jira administrator selects Refresh now. No background job collects the evidence shown here.</p>
         
         <!-- Scope Boundaries & Non-Goals -->
         <div class="section section--gray">
@@ -47,8 +47,6 @@ document.addEventListener('DOMContentLoaded',function(){function put(){if(!docum
                 <li>Ingest external events</li>
                 <li>Execute pipelines</li>
                 <li>Mutate Jira or host product data</li>
-                <li>Maintain audit trails or compliance snapshots</li>
-                <li>Export trust, audit, or PDF artifacts</li>
                 <li>Perform alerting, automation, or notifications</li>
             </ul>
             <p class="text-12 text-secondary mt-12">Any expansion of scope, if ever considered, would require explicit versioning, full disclosure, and re-review.</p>
