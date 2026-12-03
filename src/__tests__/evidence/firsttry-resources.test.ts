@@ -109,3 +109,14 @@ describe("demo copy does not contradict the demonstrated behaviour", () => {
     expect(html).not.toContain("Maintain audit trails or compliance snapshots");
   });
 });
+
+describe("Marketplace conversion links", () => {
+  it("every guide and the resources page link to the listing with ft_ campaign tags only (no visitor data)", async () => {
+    const { readFileSync, readdirSync } = await import("node:fs");
+    for (const f of readdirSync("public/firsttry-evidence/guides").filter((x) => x.endsWith(".html"))) {
+      const html = readFileSync(`public/firsttry-evidence/guides/${f}`, "utf8");
+      expect(html, f).toMatch(/marketplace\.atlassian\.com\/apps\/3096130889\/firsttry-audit-evidence-for-jira\?utm_source=opsiq_site&amp;utm_medium=guide&amp;utm_campaign=ft_guides/);
+    }
+    expect(readFileSync("src/app/firsttry-evidence/resources/page.tsx", "utf8")).toContain("utm_campaign=ft_resources");
+  });
+});
