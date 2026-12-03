@@ -7,12 +7,19 @@
  * to in-app-only delivery.
  */
 
+import { CONTACT_EMAIL } from "../contact";
+
 export interface EmailMessage {
   to: string | string[];
   subject: string;
   html: string;
   text?: string;
   from?: string;
+  /**
+   * Reply-To address. Defaults to the canonical contact mailbox so a recipient who replies to a transactional
+   * message reaches a monitored mailbox instead of the sending address (which may not exist as a mailbox).
+   */
+  replyTo?: string;
   /**
    * Stable key passed as Idempotency-Key header to Resend.
    * Same key → Resend deduplicates within a 24-hour window (network-level duplicate prevention).
@@ -41,6 +48,24 @@ export class EmailProviderError extends Error {
   }
 }
 
+/** Domains a caller-supplied Reply-To may use. Anything else is rejected: untrusted input must not redirect replies. */
+const REPLY_TO_ALLOWED_DOMAINS = ["opsiq.solutions"];
+const SINGLE_ADDRESS = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+/**
+ * Validate a Reply-To. Exactly one plain address: no whitespace or control characters (header injection), no list
+ * separators or angle brackets (multiple recipients / display-name tricks), and only an allowed domain.
+ * Fails closed by throwing; callers must not fall back to the unvalidated value.
+ */
+export function validateReplyTo(value: string): string {
+  const v = value.trim();
+  if (v !== value || !SINGLE_ADDRESS.test(v)) throw new Error("INVALID_REPLY_TO: must be exactly one plain e-mail address");
+  const domain = v.slice(v.lastIndexOf("@") + 1).toLowerCase();
+  if (!REPLY_TO_ALLOWED_DOMAINS.includes(domain)) throw new Error("INVALID_REPLY_TO: domain is not allowed");
+  if (v.toLowerCase() === "contactus@opsiq.solutions") throw new Error("INVALID_REPLY_TO: unverified undotted contact address");
+  return v;
+}
+
 export interface EmailProvider {
   send(message: EmailMessage): Promise<EmailDeliveryResult>;
 }
@@ -58,6 +83,7 @@ class ResendEmailProvider implements EmailProvider {
   async send(message: EmailMessage): Promise<EmailDeliveryResult> {
     const payload = {
       from: message.from ?? this.fromAddress,
+      reply_to: message.replyTo === undefined ? CONTACT_EMAIL : validateReplyTo(message.replyTo),
       to: Array.isArray(message.to) ? message.to : [message.to],
       subject: message.subject,
       html: message.html,
