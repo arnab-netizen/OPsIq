@@ -10,6 +10,7 @@ import {
 } from "@/lib/agency-diagnostic/diagnose";
 import { trackAgencyEvent } from "./agency-events";
 import { AgencyFeedbackLink } from "./AgencyFeedbackLink";
+import { AgencyResultInvitation } from "./AgencyResultInvitation";
 
 type Draft = Record<keyof AgencyDiagnosticInput, string>;
 
@@ -120,6 +121,7 @@ export function AgencyDiagnosticClient() {
                 </ol>
               </div>
             )}
+            <AgencyResultInvitation />
             <AgencyFeedbackLink onInitiate={onFeedbackInitiated} />
           </section>
         )}
