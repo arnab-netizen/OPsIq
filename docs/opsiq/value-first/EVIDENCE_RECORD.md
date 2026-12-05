@@ -178,3 +178,32 @@ Do not infer from empty production tables (`beta_requests`, `users` since 11-20,
 
 ### 11.9 Recurring automation
 Not complete. Sync-to-stale-flag only; daily cadence; email `sent` not `delivered`.
+
+## 12. Revision 4 (2026-12-05, after provider-verified publication)
+
+### 12.1 Correction
+My report at 4c6b295 listed "Product corrections: none needed". That was wrong. The example-versus-genuine diagnostic completion defect (PR #723) is outstanding; see 12.5.
+
+### 12.2 Customer discovery (checked ~17:15 UTC, about 75 minutes after publication)
+Mailbox contact.us@: 0 genuine responses (5 threads in 2 days: Atlassian legal notices, a Google Workspace payment receipt, 2 newsletters). Resend inbound: none. Production beta_requests and users since 2026-12-05: 0. Metricool analytics for both posts: no rows yet. Comments and direct messages on LinkedIn and Facebook are not readable through the available Metricool tools; the native inboxes need a person to read them (limitation, not an assumption of silence). Genuine discovery conversations 0; qualified problems 0; agreed evaluations 0.
+
+### 12.3 QuickBooks production readiness (PR #636), live read-only re-check
+- Production has 0 QuickBooks connections; the erasure migration is applied; `opsiq_privacy_eraser` exists, NOLOGIN, granted to the schema owner only (not `opsiq_app`); no dedicated operator login exists.
+- Neon history retention is still 21600 s. Repository is still PUBLIC. `scheduled-backup.yml` disabled (last run 2026-10-28, failure).
+- R2 backup: one run ever (workflow_dispatch 2026-11-17), FAILED at the preflight because all eight required secrets were empty. Restore rehearsal: 0 runs. Blocker is provisioning, not code. (Resolves the earlier UNKNOWN rows for role, migration, retention and backup state.)
+- Branch state: #636 carries 13 commits and a 141-file three-dot diff (squash-merged copies of main work); a plain merge gives 10 conflicts. Only 3 commits are its own. Replayed onto current main as local commit dc158e636 (11 files): the support page, privacy deletion line and footer now use the shared contact constant, because main's canonical-contact test forbids support@opsiq.solutions (the unmodified PR would have failed CI). Verification: vitest non-DB, 37 files, 757/757 pass; tsc exit 0; eslint exit 0. Not pushed (branch outside the session branch; awaiting authorisation). A second local commit adds the answer sheet, also copied here as INTUIT_ASSESSMENT_ANSWER_SHEET.md. No attestation made; nothing submitted or enabled.
+
+### 12.4 Payment readiness (PR #720), sandbox database re-read
+New evidence after the #720 record: the Paddle sandbox database shows a renewal on 2026-11-22 (transaction.completed and subscription.updated, both processed; subscription still active, not cancelling). Webhook ledger is now: subscription.created, subscription.activated, transaction.completed x2, subscription.updated. Lifecycle acceptance is still INCOMPLETE: no cancellation, past_due, failed renewal, payment-method update or recovery has been observed against real Paddle. Completing those needs the Paddle sandbox dashboard or API, which the environment network policy blocks and for which no credential exists here (BLOCKED, precisely). No live payment or price change. #720 itself still describes only three events and should be refreshed when it is next pushed.
+
+### 12.5 Public customer experience (PR #723)
+Merge with main had 3 conflicts (agency-events.ts, AgencyDiagnosticClient.tsx, commercial-public-acquisition.test.tsx), a semantic collision between main's result-page invitation and #723's example/edited split plus feedback link. Resolved by keeping both: five event names, header/lower/result CTA locations, invitation and feedback link both rendered. Local commit 6e99e1ff1. Verification: vitest non-DB (agency, commercial-public-acquisition), 3 files, 28/28 pass; tsc exit 0; eslint exit 0. Not pushed. Narrow acceptance decision for the owner: accept #723 as the fix that lets the funnel distinguish an untouched example result from an edited one (edited is not proof of genuine data) and adds an optional feedback email link. Release hold preserved; nothing deployed.
+
+### 12.6 Test-environment note
+The shell inherits a non-loopback DATABASE_URL and TEST_WITH_DB. The test guard correctly refused. Non-DB suites were run with those variables unset. The guard was not weakened and no database was touched by tests.
+
+### 12.7 StartupStash
+One confirmation email, 2026-11-20, one-click link. Validity cannot be established (host blocked, 15 days old). Kept as an optional owner tap (checklist item 7).
+
+### 12.8 Account-holder checklist
+Rewritten (revision 3): seven items, each with action, destination, reason, and what it unlocks.
