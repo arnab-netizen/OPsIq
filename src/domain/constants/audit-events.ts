@@ -241,13 +241,18 @@ export const AUDIT_EVENTS = {
   BILLING_CHECKOUT_CREATED: "billing.checkout_created",
   BILLING_SUBSCRIPTION_SYNCED: "billing.subscription_synced",
   BILLING_SUBSCRIPTION_STALE_EVENT_IGNORED: "billing.subscription_stale_event_ignored",
+  BILLING_SUBSCRIPTION_EVENT_IGNORED: "billing.subscription_event_ignored",
+  BILLING_SUBSCRIPTION_REBOUND: "billing.subscription_rebound",
   BILLING_PAYMENT_SUCCEEDED: "billing.payment_succeeded",
   BILLING_PAYMENT_FAILED: "billing.payment_failed",
   BILLING_CANCELLATION_REQUESTED: "billing.cancellation_requested",
   BILLING_PAYMENT_METHOD_UPDATE_REQUESTED: "billing.payment_method_update_requested",
   BILLING_EVENT_REJECTED: "billing.event_rejected",
   BILLING_DUPLICATE_SUBSCRIPTION_CANCELED: "billing.duplicate_subscription_canceled",
+  // Expiry sweep returned the unsettled units of an abandoned plan-quota reservation (entitlement.service).
+  BILLING_USAGE_RESERVATION_RECOVERED: "billing.usage_reservation_recovered",
   WEBHOOK_RETRY_THRESHOLD_EXCEEDED: "webhook.retry_threshold_exceeded",
+  WEBHOOK_DEAD_LETTERED: "webhook.dead_lettered",
 
   // Owner Mode
   OWNER_DASHBOARD_VIEWED: "owner.dashboard_viewed",
@@ -777,6 +782,14 @@ export const AUDIT_EVENTS = {
   PRODUCT_RETURNING_OWNER: "product.returning_owner",
   PRODUCT_OUTCOME_VERIFICATION_STARTED: "product.outcome_verification_started",
   PRODUCT_OUTCOME_VERIFIED: "product.outcome_verified",
+  /** The server offered the QuickBooks route in the first-run evidence step (resolveFirstRunSources role === "OFFER"). Never fired for ATTENTION/IN_PROGRESS/HIDDEN. */
+  PRODUCT_QUICKBOOKS_OFFERED: "product.quickbooks_offered",
+  /** The owner initiated a QuickBooks connect (an authorization URL was issued). Not a successful connection — see PRODUCT_QUICKBOOKS_CONNECTED. */
+  PRODUCT_QUICKBOOKS_SELECTED: "product.quickbooks_selected",
+  /** The owner's first manual financial snapshot was saved (the manual evidence route, not QuickBooks). */
+  PRODUCT_MANUAL_ENTRY_SELECTED: "product.manual_entry_selected",
+  /** The QuickBooks OAuth callback finalized an ACTIVE connection. Never fired on a selection alone or a callback failure/denial. */
+  PRODUCT_QUICKBOOKS_CONNECTED: "product.quickbooks_connected",
 
   // Controlled-beta homepage capture
   BETA_REQUEST_CREATED: "beta_request.created",

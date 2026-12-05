@@ -1,11 +1,11 @@
 import Link from "next/link";
+import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
 
 export const metadata = {
   title: "Support | OpsIQ",
   description: "How to get help with OpsIQ, including QuickBooks connection help and privacy or deletion requests.",
 };
 
-const SUPPORT_EMAIL = "support@opsiq.solutions";
 const LINK = "text-[var(--primary-text)] hover:underline";
 
 export default function SupportPage() {
@@ -17,8 +17,8 @@ export default function SupportPage() {
           <h2 className="font-semibold text-foreground">Contact us</h2>
           <p className="mt-1">
             Email{" "}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className={LINK}>
-              {SUPPORT_EMAIL}
+            <a href={CONTACT_MAILTO} className={LINK}>
+              {CONTACT_EMAIL}
             </a>
             . OpsIQ is built by a small team and support is handled by email. We do not publish a guaranteed response time.
           </p>
@@ -46,8 +46,8 @@ export default function SupportPage() {
           <h2 className="font-semibold text-foreground">Access, correction, and deletion requests</h2>
           <p className="mt-1">
             To request a copy of your data, a correction, or deletion of your account and data (including imported QuickBooks data), email{" "}
-            <a href={`mailto:${SUPPORT_EMAIL}`} className={LINK}>
-              {SUPPORT_EMAIL}
+            <a href={CONTACT_MAILTO} className={LINK}>
+              {CONTACT_EMAIL}
             </a>
             . These requests are fulfilled manually, not instantly. See the{" "}
             <Link href="/privacy" className={LINK}>

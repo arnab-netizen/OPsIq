@@ -15,7 +15,7 @@ describe("SupportPage", () => {
   it("has metadata, the support email, and no invented SLA", () => {
     expect(metadata.title).toBe("Support | OpsIQ");
     const { container } = render(<SupportPage />);
-    expect(container.querySelector('a[href="mailto:support@opsiq.solutions"]')).not.toBeNull();
+    expect(container.querySelector('a[href="mailto:contact.us@opsiq.solutions"]')).not.toBeNull();
     expect(container.textContent).toMatch(/do not publish a guaranteed response time/i);
     expect(container.textContent).not.toMatch(/within \d+ (hours|business days)/i);
     expect(container.textContent).toMatch(/QuickBooks/);
