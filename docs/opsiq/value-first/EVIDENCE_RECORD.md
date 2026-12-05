@@ -139,10 +139,10 @@ Four migrations are in the production database but not in the deployed release s
 ### 11.5 Invitations (execution state)
 | Item | State |
 |---|---|
-| LinkedIn org post "recurring management task" discovery questions, founder-disclosed, no QuickBooks claim, no savings claim, no confidential data requested, UTM-tagged diagnostic link | **SCHEDULED, provider status PENDING, 2026-12-05 16:00 IST** (Metricool post uuid 6130359169432898040) |
-| Facebook page version of the same post | **SCHEDULED, PENDING, 16:15 IST** (uuid -5194489999048751149) |
+| LinkedIn org post "recurring management task" discovery questions, founder-disclosed, no QuickBooks claim, no savings claim, no confidential data requested, UTM-tagged diagnostic link | **PUBLISHED_VERIFIED** (Metricool provider status Published on read-back 2026-12-05 ~16:30 IST; scheduled 16:00 IST; urn:li:share:7534927317492715520; Metricool uuid 6130359169432898040) |
+| Facebook page version of the same post | **PUBLISHED_VERIFIED** (provider status Published on read-back ~16:30 IST; scheduled 16:15 IST; post id 1260875377119282_122137482231476881; uuid -5194489999048751149) |
 | Earlier posts (rate card 12-07 LinkedIn, capacity 12-08 Facebook) | SCHEDULED, corrected copy (§4) |
-Published: none confirmed yet. Read-back after the scheduled times is required before any of this counts as published. No cold outreach, new domain, list or subscription.
+Published: both discovery posts confirmed by provider read-back (exact publication timestamps not exposed by the API; bounded by schedule and read-back time). Reach: analytics rows empty at ~30 min (not yet reported; no figure claimed). Reviews at ~24h (12-06 16:00 IST), ~72h (12-08) and Day 7 (12-12) via existing mechanisms; no reposts. Comments, impressions and clicks are not counted as qualified conversations without evidence. No cold outreach, new domain, list or subscription.
 Genuine external responses: **0**. Qualified evaluation interest: 0.
 
 ### 11.6 Channel investigation results
