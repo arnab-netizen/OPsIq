@@ -91,7 +91,7 @@ describe("independent product layout", () => {
     const targets = Array.from(html.matchAll(/href="#([^"]+)"/g)).map((m) => m[1]).filter((id) => id !== "main");
     expect(targets.length).toBeGreaterThan(0);
     for (const id of targets) expect(html, `#${id}`).toContain(`id="${id}"`);
-    expect(textOf(html)).toContain("Documentation is being set up.");
+    expect(textOf(html)).toContain("published on the FirstTry documentation site");
   });
 
   it("has a skip link, one main landmark and one h1 with ordered headings", () => {
@@ -272,12 +272,13 @@ describe("page content", () => {
     expect(html).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.-]+/);
   });
 
-  it("documentation and support are accurate: documentation is 'being set up', support goes through the Marketplace listing", () => {
+  it("documentation and support are accurate: documentation links go to the published FirstTry documentation site, support goes through the Marketplace listing", () => {
     const html = markup();
     const docs = html.slice(html.indexOf('id="documentation"'), html.indexOf('id="support"'));
-    expect(docs).toContain("Documentation is being set up.");
-    expect(docs).not.toMatch(/<a /);
-    expect(html).not.toMatch(/github\.io|firsttry-solutions/i);
+    expect(docs).toContain("published on the FirstTry documentation site");
+    expect(docs).not.toContain("being set up");
+    expect(docs).toContain("https://firsttry-solutions.github.io/Firsttry/trust/getting-started.html");
+    expect(docs).toContain("https://firsttry-solutions.github.io/Firsttry/");
     const support = html.slice(html.indexOf('id="support"'), html.indexOf('id="faq"') === -1 ? undefined : html.indexOf("Frequently asked"));
     expect(support).toContain(MARKETPLACE_URL);
   });
@@ -294,7 +295,7 @@ describe("page content", () => {
     const t = textOf(markup());
     expect(t).toContain("Audit evidence made simple.");
     expect(t).toContain("Audit evidence for Jira");
-    expect(t).toContain("It does not collect audit evidence, analyse permissions or export evidence.");
+    expect(t).toContain("Current version (3.0.0, published on the Atlassian Marketplace on 2026-12-05)");
     expect(t).toContain("How it works");
   });
 });

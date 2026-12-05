@@ -4,6 +4,8 @@ import { serializeJsonLd } from "@/services/resources/resource-seo";
 import { absoluteUrl } from "@/lib/site";
 import {
   DOCS_STATUS_TEXT,
+  DOCS_URL,
+  GETTING_STARTED_URL,
   EVIDENCE_DESCRIPTION,
   EVIDENCE_PATH,
   EVIDENCE_TITLE,
@@ -60,10 +62,6 @@ export const EVIDENCE_CTA_CLASS =
 const h2 = "font-display text-2xl font-bold tracking-tight scroll-mt-4";
 const section = "mt-14 scroll-mt-4";
 
-function Badge({ children }: { children: React.ReactNode }) {
-  return <span className="inline-block rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-[var(--muted-foreground-accessible)]">{children}</span>;
-}
-
 function Cta({ location }: { location: "hero" | "lower" }) {
   return (
     <MarketplaceLink location={location} href={MARKETPLACE_URL} target="_blank" rel="noopener noreferrer" className={EVIDENCE_CTA_CLASS}>
@@ -90,7 +88,7 @@ export default function FirstTryEvidencePage() {
       </section>
 
       <section id="how-it-works" className={section} aria-labelledby="how">
-        <h2 id="how" className={h2}>How it works (planned, not in the released version)</h2>
+        <h2 id="how" className={h2}>How it works</h2>
         <ol className="mt-4 grid gap-4 sm:grid-cols-3">
           {HOW_IT_WORKS.map((s, i) => (
             <li key={s.title} className="rounded-lg border border-border bg-card p-5 text-card-foreground">
@@ -110,7 +108,7 @@ export default function FirstTryEvidencePage() {
       </section>
 
       <section className={section} aria-labelledby="shipped">
-        <h2 id="shipped" className={h2}>What the released version does</h2>
+        <h2 id="shipped" className={h2}>What release 3.0.0 does</h2>
         <ul className="mt-4 grid gap-4 sm:grid-cols-2">
           {SHIPPED_TODAY.map((i) => (
             <li key={i.title} className="rounded-lg border border-border bg-card p-5 text-card-foreground">
@@ -148,8 +146,12 @@ export default function FirstTryEvidencePage() {
       <section id="documentation" className={section} aria-labelledby="docs">
         <h2 id="docs" className={h2}>Documentation</h2>
         <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-          {DOCS_STATUS_TEXT} <Badge>Being set up</Badge>
+          {DOCS_STATUS_TEXT}
         </p>
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-base leading-relaxed text-muted-foreground">
+          <li><a href={GETTING_STARTED_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--primary-text)] underline hover:no-underline">Getting Started guide<span className="sr-only"> (opens in a new tab)</span></a></li>
+          <li><a href={DOCS_URL} target="_blank" rel="noopener noreferrer" className="text-[var(--primary-text)] underline hover:no-underline">Documentation and Trust Center<span className="sr-only"> (opens in a new tab)</span></a></li>
+        </ul>
       </section>
 
       <section id="support" className={section} aria-labelledby="support-h">
