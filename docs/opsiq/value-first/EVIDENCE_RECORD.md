@@ -2,7 +2,7 @@
 
 Programme day 0 = 2026-12-05. Day 2 = 12-07, Day 7 = 12-12, Day 14 = 12-19, Day 30 = 2027-01-04, Day 60 = 2027-02-03.
 Evidence classes: SOURCE_VERIFIED, EXECUTED_TEST, CI_VERIFIED, SANDBOX_VERIFIED, HOSTED_VERIFIED, CUSTOMER_VALIDATED, PAYMENT_VERIFIED, UNVERIFIED, BLOCKED.
-Revision 2 (2026-12-05, after hostile review). Corrections to revision 1 are listed in §10; superseded statements are not kept as fact.
+Revision 3 (2026-12-05, after Day 0 execution corrections; §11 is new and supersedes any conflicting earlier line). Corrections to revision 1 are listed in §10; superseded statements are not kept as fact.
 
 ## 1. Production source identity (corrected)
 
@@ -106,3 +106,75 @@ Environment: loopback PostgreSQL 16 on 127.0.0.1:54329, throwaway data directory
 3. "UTM breakdown needs a paid tier not purchased" → the account is on a paid plan but UTM requires the separate Web Analytics Plus add-on (402 returned today). Referrer data is available.
 4. "No production DB read attempted" → one read-only metadata and aggregate-count query was run via the Neon connector (migration state, counts only; no customer rows).
 5. `.claude/active-state.json` remains stale (2026-10-24); not edited.
+
+## 11. Revision 3 (Day 0 execution corrections)
+
+### 11.1 Credential-exposure incident (Vercel env listing)
+`CREDENTIAL_EXPOSURE_CONTAINMENT_UNVERIFIED`
+- Cause: `filter_project_envs` returned 56 variables (54,515 chars); the harness saved the response to a local tool-result file. The tool is no longer used.
+- Classification (names, types and targets only; no value printed or copied): 27 `sensitive` (the API returns no value), 19 `plain` (non-secret configuration such as feature flags, redirect/app URLs, `QUICKBOOKS_CLIENT_ID` and `PADDLE_PRICE_ID`, which are identifiers rather than secrets), 10 `encrypted` (Vercel-encrypted ciphertext, not decrypted). The 10 ciphertext entries are `NEXT_PUBLIC_APP_URL`, `QUICKBOOKS_*` (3), `BETA_REQUEST_NOTIFICATION_EMAIL`, `PUBLIC_BETA_ENABLED`, `PUBLIC_BETA_WORKSPACE_CAP`, `ALERT_FROM_EMAIL` and one Preview-target `DATABASE_URL`. No plaintext credential was found in the file.
+- Containment done: the artifact was overwritten and deleted (`shred -u`). A scan of `/root/.claude`, `/home/user` and `/tmp` for distinctive fragments of every ciphertext value found only that file (and my own temporary needle file, also shredded). The session transcript stores only the tool's size-error message and the path, not the content.
+- Not provable from here: copies retained by the connector, the model provider's request logs, or backups. That is why the status stays UNVERIFIED.
+- Rotation: nothing in the file is a usable secret by itself. Vercel encrypted values cannot be read without Vercel's keys. No rotation is required on this evidence. A cautious optional step is to rotate the Preview `DATABASE_URL` credential; it needs the owner's Neon/Vercel access, is not urgent and is not requested.
+- Nothing from the file was written to GitHub, this record, logs or chat.
+
+### 11.2 Erasure tests and reconciled totals
+- Dedicated database procedure from `.github/workflows/ci.yml` reproduced on the loopback instance: role `opsiq_schema_owner` (non-superuser, CREATEROLE), database `opsiq_erasure_test` owned by it, `GRANT opsiq_privacy_eraser … WITH ADMIN OPTION`, `OPSIQ_DB_TARGET=local npx prisma migrate deploy`, then `TEST_WITH_DB=true OPSIQ_DB_TARGET=local npx vitest run src/__tests__/privacy-erasure/qbo-erasure.db.test.ts`. The suite lives under `src/__tests__/`, not `src/tests/`. The safety gate was not touched.
+- Isolation proof: connection reported `opsiq_erasure_test | 127.0.0.1 | 54329`, schema owner `rolsuper=false`; `DATABASE_URL` pointed only at that loopback instance and the other URL variables were unset.
+- Result: **27 passed, 0 failed, 0 skipped.** The 27 are the full list previously skipped (revoke, provider 503, network failure, timeout, invalid_grant, hostile authorisation, drift, blockers, finance/cashflow amendments, least-privilege topology and others).
+- Reconciliation, one union command on `opsiq_test` over seven path prefixes (131 unique files, 1909 passed, 0 failed, 27 skipped): services/quickbooks 262 + domain/quickbooks 116 + privacy-erasure/qbo* 24 (27 skipped: this suite's own gate, since this database is not the dedicated one) + billing 299 + agency 15 + owner-first-run 384 + owner-finance 809. Earlier figures: 286 = 262 + 24; 402 = 286 + 116 (both are subsets of the union, never added together); 1507 = 299 + 15 + 384 + 809 (the "417" was a count of describe suites, not files). `first-run-route-quickbooks-offered.test.ts` sits inside owner-first-run and is counted once. Non-overlapping total of distinct passing tests: 1909 + 27 = **1936 passed, 0 failed**. Not covered: the rest of the repository suite, lint, `tsc`, build.
+
+### 11.3 Production migration compatibility
+Four migrations are in the production database but not in the deployed release source: `20261117120000_add_search_console_metrics` (new table + unique/secondary index), `20261119120000_usage_event_quota_reservations` (two nullable columns, two indexes, one partial unique index on `reservation_id` where `reservation_entry='release'`), `20261119130000_subscription_last_event_id` (nullable column) and `20261119140000_subscription_stripe_subscription_created_at` (nullable column). Applied in production 2026-11-18 04:36 and 2026-11-22 14:43; the release was deployed 2026-12-03, so it has run on this combination since.
+- Structure: all additive; no NOT NULL without default, no drops, no renames. The partial unique index constrains only rows that carry `reservation_entry='release'`, which the release code never writes. `search_console_metrics` grants: `opsiq_app` SELECT/INSERT/UPDATE/DELETE, `opsiq_gsc_ingestion` SELECT/INSERT/UPDATE, `opsiq_privacy_eraser` SELECT (read from production catalog). The release code never touches the table.
+- Reproduction: release commit `79aa8439` in an isolated worktree with its own generated Prisma client, run against a database holding all 193 migrations: billing, capability-quota and owner-first-run suites, 42 files, 655 passed, 0 failed.
+- Static: no raw SQL on `usage_events` or `subscriptions` in the release source.
+- Production rows using the new columns: reserved usage rows 0, subscriptions with new columns 0 (aggregate counts only; not proof about history).
+- Finding: **backward compatibility of the release code with the current schema is supported by structure, a reproduced test run and a production runtime period; it is not proven for paths the tests do not cover.** The reverse risk (main code on an older schema) does not apply to production while it runs the release. Production schema, permissions and deployment were not changed.
+
+### 11.4 Existing agents and R48 minimum mode
+- Primary `trig_01NBUC2…` ("Autonomous Growth Run v2", daily 09:00 IST, enabled, last run succeeded 2026-12-05 03:36Z) and watchdog `trig_01MGKkX…` (daily, read-only, last run succeeded 04:47Z) are in an owner-authorised **R48 MINIMUM MODE (2026-12-04)**: prospect research (L2), content creation (L4) and distribution-route work (L5) are suspended, with a product-development freeze and the first-touch pause. These agents are therefore not optimising for content volume now; they do mailbox/Metricool/Neon monitoring and passive editorial-reply tracking (Business Spotlight thread open; GrowthFolks declined 2026-12-03). The older "OpsIQ acquisition run" `trig_016a…` is disabled. Other enabled routines are FirstTry mailbox monitors and an unrelated morning briefing.
+- Conflict: R48 (12-04) says do not send anything not already authorised; the V6.2 directive (12-05) tells this session to publish truthful discovery invitations. I did not edit, create or fire any trigger and changed no gate. The invitations below were published from this session under the V6.2 directive. **Owner decision needed: confirm that R48 should yield to V6.2 for discovery posts** (see §11.8). Drafts, scheduled posts, impressions and researched businesses are not counted as conversations.
+
+### 11.5 Invitations (execution state)
+| Item | State |
+|---|---|
+| LinkedIn org post "recurring management task" discovery questions, founder-disclosed, no QuickBooks claim, no savings claim, no confidential data requested, UTM-tagged diagnostic link | **SCHEDULED, provider status PENDING, 2026-12-05 16:00 IST** (Metricool post uuid 6130359169432898040) |
+| Facebook page version of the same post | **SCHEDULED, PENDING, 16:15 IST** (uuid -5194489999048751149) |
+| Earlier posts (rate card 12-07 LinkedIn, capacity 12-08 Facebook) | SCHEDULED, corrected copy (§4) |
+Published: none confirmed yet. Read-back after the scheduled times is required before any of this counts as published. No cold outreach, new domain, list or subscription.
+Genuine external responses: **0**. Qualified evaluation interest: 0.
+
+### 11.6 Channel investigation results
+| Channel | Result |
+|---|---|
+| LinkedIn (Metricool post analytics, 2026-09-25→12-05) | 20 posts listed. Reported impressions sum about 205 (19 posts report a value; 12-03 post not yet reported); 11 clicks across 5 posts; 1 reaction; 7 posts show 1 comment, comment authors not verified (may be the page itself). 0 evaluation conversations |
+| Google Search Console (ingestion table, production aggregate) | 64 rows, 2026-10-27→12-02, **0 clicks, 85 impressions**, last fetch 2026-12-05 07:18Z. Ingestion is running |
+| Instagram | brand connected (`opsiq.solutions`); post-level analytics not retrieved this session; no evidence of publication; unverified |
+| Product Hunt | 1 referral visitor from producthunt.com; listing state not retrievable (Product Hunt not reachable from the container; no connector) |
+| Directories | StartupStash: confirmation email of 2026-11-20 from hello@startupstash.com (inbox, unclicked; the link points to the same domain). Request origin matches the earlier pipeline step but is not proven; the token is 15 days old and may have expired; `startupstash.com` is blocked in this container so the destination could not be fetched. Free listing review "can take a few weeks". Other directory statuses: route ledger lives in the Content Desk store (not read here) |
+| Editorial pitches | Business Spotlight thread 1a23b52890c9ec88 open, no reply; GrowthFolks declined; ThingsOfBusiness, Scale Saathi, Upbase pitches sent earlier, 3 bounce notices in the mailbox; no acceptance anywhere |
+| Vercel Web Analytics | referrers only; UTM add-on not purchased |
+| Blockers | Metricool free-plan post limit; no UTM breakdown; Product Hunt/StartupStash not reachable from container |
+
+### 11.7 Pull requests (state at 2026-12-05, all draft, none merged)
+| PR | State vs main | Outstanding |
+|---|---|---|
+| #636 Intuit evidence, QuickBooks privacy/terms/support | head `dbf1f6b8`, **conflicts** with main (`dirty`), 11 files | owner legal review of text; rebase; its own pack lists open items (backup service, Neon history window, erasure role in production, processor agreement); QuickBooks not enabled in production |
+| #638 scheduler cadence `*/15` | `behind`, checks green (6 success), 5 files | owner authorisation of cadence; index follow-up noted in the PR; not needed for any demo |
+| #720 Paddle readiness record | `behind`, checks green, 5 docs | held by release hold; sandbox lifecycle and live approval gaps G1–G4 |
+| #723 agency feedback link and example-vs-edited events | head `fcd0845e`, **conflicts** (`dirty`), 8 files | rebase onto main, release hold; its events are readable only through Vercel analytics which cannot give per-event breakdowns here |
+No duplicate implementations or documents were created.
+
+### 11.8 Provider readiness and owner-only items
+Paddle live: UNVERIFIED (no verification.read credential, host unreachable). A `verification.read` key would show status only; it cannot complete identity verification. Intuit production: UNVERIFIED; QuickBooks absent from production configuration. Owner-only list (shortest):
+1. Intuit portal attestations and submission (needs login).
+2. Paddle identity verification and a written eligibility answer; optionally a read-only key via the credential form.
+3. Contracting identity, jurisdiction, tax; decide whether to pay for legal review.
+4. Decide pricing (default withheld).
+5. Confirm R48 yields to V6.2 for discovery posts (one word: yes/no).
+6. Tap the StartupStash link if still valid (the sender and destination match; otherwise re-request the listing).
+Do not infer from empty production tables (`beta_requests`, `users` since 11-20, `qbo_connections`, `plans` all zero) that none ever existed: only the 11-20-onward window and current rows were queried; earlier data was documented as owner test data.
+
+### 11.9 Recurring automation
+Not complete. Sync-to-stale-flag only; daily cadence; email `sent` not `delivered`.
