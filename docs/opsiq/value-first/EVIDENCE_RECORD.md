@@ -346,3 +346,23 @@ Position: neither eligible nor prohibited is assumed. The honest route is to sub
 
 ### 16.6 Discovery (24-hour review not yet due)
 Due about 2026-12-06 10:30 UTC; the primary's next support@ scan is 2026-12-06 03:36Z. Interim read at about 18:40 UTC on 12-05: `contact.us@` last two days holds only Atlassian privacy-ticket notifications (the FirstTry workstream) and a newsletter; `support@` only vendor promotion. Genuine customer conversations: 0. Native social inbox evidence remains UNAVAILABLE to me, so no inference of silence is drawn.
+
+## 17. Revision 9 (2026-12-05): final CI, FAILED_VALIDATION diagnosis, Day 0 engineering closed
+
+### 17.1 Final CI on the exact heads (read back 19:24 UTC; CI_VERIFIED, all `completed / success`)
+| PR | Run | Exact head | Completed |
+|---|---|---|---|
+| #636 | 47551977874 | 6bd1ffa9efd4c90cdae8491570b2e764dcba00fa | 2026-12-05T18:40:43Z |
+| #723 | 47551700763 | 6e99e1ff1db393240a9a997dd95be6721b02d5ec | 2026-12-05T18:36:21Z |
+| #720 | 47551827533 | 4e628df238c2df8a4f7645d61f9b67e5c5a13b18 | 2026-12-05T18:08:23Z |
+All three PRs remain drafts and unmerged; #741 unmerged under the release hold; the #636/#723 reconciliation dependencies on #741 (section 15.1, 16.1) are unchanged.
+
+### 17.2 The 12-05 watchdog FAILED_VALIDATION (diagnosed from the stored evidence; not assumed)
+- Codes: the watchdog's own deterministic run (35 checks, validator v5, sha256 verified) and the primary's recorded result agree on exactly one code, `V37_R16_CLAIM_OWNERSHIP_AND_FAILURE_EVIDENCE`, failure_count 1. The primary health fields show PASS with no codes for 12-01, 12-02 and 12-03, FAIL with the same single code on 12-04 and 12-05. No other code appears on any day.
+- Cause: V37 is evaluated collection-wide over all R16 claims. One claim, `email:thebusinessspotlight-info:EDITORIAL-PITCH-1`, has history in which the owner field was overwritten on a retry (R46 to R47 on 12-03) instead of a `:retryN` claim with `supersedes`. The reconciliation event and the claim show one send, provider id read back, label SENT, no duplicate, owner authorisation recorded, claim unedited. The claim carries no ownership violation, and the future rule (new `:retryN` claims) was installed in both prompts on 12-04.
+- Effect: none on mailbox coverage (reported by separate M2/W3 fields: both mailboxes scanned, checkpoint advanced), none on acquisition monitoring (NONE_VERIFIED reported truthfully), none on the other 34 validator checks (each passes independently; new codes would surface and notify). The only effect is that the headline health label stays FAILED_VALIDATION while the claim exists.
+- No demonstrated defect needing correction. The only way to clear the label is a claim-specific exception in the validator pin, which is a validator change that was explicitly not authorised; nothing changed. The 12-05 primary run recorded `MINIMUM_MODE_ACCEPTANCE:PASS`.
+
+### 17.3 Closure and what stays open
+Closed: Day 0 engineering investigations (production identity, QBO erasure tests, PR reconciliation and CI, backup diagnosis, support-mailbox monitoring, FAILED_VALIDATION). Open: commercial validation (genuine customer conversations: none so far), the 24-hour review due about 2026-12-06 10:30 UTC, the 72-hour review about 2026-12-08, Day 7 on 2026-12-12; Intuit and Paddle account-specific questions (checklist items 1 to 3); QuickBooks production activation blocked.
+
