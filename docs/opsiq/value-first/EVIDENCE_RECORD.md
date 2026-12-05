@@ -304,3 +304,14 @@ Terms version, eligibility, fees, processor and deletion findings are folded int
 
 ### 15.4 Pull requests and CI
 At about 18:50 UTC: #720 run 47551827533 (4e628df23) success; #636 run 47551977874 (6bd1ffa9e) and #723 run 47551700763 (6e99e1ff1) still in progress in `build-and-test (20.x)`; actionlint and risk classification success; DB verification skipped. Final conclusions not yet available; none redispatched.
+
+### 15.5 Paddle seller eligibility (published Paddle pages read 2026-12-05; research only, nothing activated, no price approved)
+| Question | Evidence | Status |
+|---|---|---|
+| Seller country | Paddle help: works with software businesses anywhere except 28 listed unsupported countries and regions (for example Russia, Iran, Cuba, Syria, North Korea, Venezuela); list subject to change | SOURCE (Paddle). Your country is item 1 of the checklist |
+| Individuals and sole traders | Account verification has three phases: domain review, business verification (not required for individuals or sole traders), identity verification, done by the individual (government ID and proof of address via Sumsub, sometimes a liveness video). Estimated manual review 5-7 business days domain, 1-3 identity | SOURCE (Paddle help; the individual-identity wording is quoted from secondary summaries of it) |
+| Domain review | Live HTTPS site; product description; pricing page (screenshot acceptable); features; Terms, Refund and Privacy policies reachable by navigation; company name or sole-proprietor brand in the Terms, legal name preferred; each checkout domain approved separately; Sandbox needs no approval | SOURCE (Paddle help). Entity name in OpsIQ Terms is therefore a precondition (checklist item 1) |
+| Required Terms wording | Sellers must state that Paddle.com is the Merchant of Record and handles customer service and returns (seller handbook) | SOURCE; not verified present in OpsIQ Terms |
+| What may be sold | Software (B2B SaaS, consumer software, games). Prohibited includes pure consulting or advisory services unrelated to a software offering, coaching, and automated decision-making or categorisation of people. Paddle states it exercises judgment and may ask more | SOURCE. Risk: Paddle must be used only for the software subscription. Any hands-on consulting or manual-route service the founder delivers is a human service and cannot be sold through Paddle. OpsIQ does not categorise people |
+| Fees | 5% plus 50 cents per checkout transaction (about $2.95 on $49), no monthly fee | SECONDARY (confirm on Paddle's pricing page before any decision) |
+Unresolved owner-only: country and contracting identity; identity verification; domain approval after the Terms name the seller; Paddle's own written confirmation is no longer needed for the "individual may sell" question, which Paddle's published rules answer, but is still advisable for the consulting-versus-software boundary. Live activation and pricing remain not approved.
