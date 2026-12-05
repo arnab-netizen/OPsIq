@@ -60,6 +60,7 @@ export const PROBLEM_POINTS: ReadonlyArray<string> = [
 
 export const LIMITATIONS: ReadonlyArray<string> = [
   "Verification proves integrity, not authorship: an evidence pack is unsigned.",
+  "In release 3.0.0, project coverage is the projects the app can see. The app does not independently verify that every project on your site was read, so check the project count against Jira before relying on an absence of findings. A later snapshot can drop a finding because a project is no longer visible to the app, not because it was fixed.",
   "FirstTry Evidence is not a compliance certification and does not make your Jira site or your organization pass any audit.",
   "It does not promise any audit outcome. It helps you gather and check evidence; your auditor decides what is acceptable.",
   "A content digest shows that a file matches what was exported. It is not tamper-evidence and it is not a certification.",
