@@ -2,65 +2,107 @@
 
 Programme day 0 = 2026-12-05. Day 2 = 12-07, Day 7 = 12-12, Day 14 = 12-19, Day 30 = 2027-01-04, Day 60 = 2027-02-03.
 Evidence classes: SOURCE_VERIFIED, EXECUTED_TEST, CI_VERIFIED, SANDBOX_VERIFIED, HOSTED_VERIFIED, CUSTOMER_VALIDATED, PAYMENT_VERIFIED, UNVERIFIED, BLOCKED.
-Entries state what was observed on 2026-12-05 and from where. Nothing here is a self-grade.
+Revision 2 (2026-12-05, after hostile review). Corrections to revision 1 are listed in §10; superseded statements are not kept as fact.
 
-## 1. Baseline
+## 1. Production source identity (corrected)
 
 | Item | Finding | Class |
 |---|---|---|
-| origin/main | `934ed3e93fc93595df6aa9818ca93f14b7607852` — equals the previously inspected baseline | SOURCE_VERIFIED (git) |
-| Open PRs | 30+ listed. Relevant: #742/#739 FirstTry evidence (review only), #741 contact routing, #738 Reply-To, #723 agency feedback/diagnostic events, #720 Paddle readiness record (HOLD: not to merge while release hold stands), #636 QBO support/privacy/Intuit pre-portal evidence (DRAFT, owner legal review), #638 scheduler cron every 15 min (DO NOT MERGE). Remainder are dependency bumps | SOURCE_VERIFIED (gh api) |
-| Hosted production | Latest production deployment `dpl_5YfWaquMvdUCbesYVkdtsmWeczeq` (READY) was built from branch `release/firsttry-claims-correction` @ `79aa8439`, not from main. A previous release branch commit message states production runs a narrow candidate built from `9ec797f3`, with main 115 commits ahead | HOSTED_VERIFIED for "what is deployed"; main's QBO/commercial code is **not** shown to be deployed |
-| `vercel.json` cron | One cron: `/api/internal/cron/scheduler`, `0 3 * * *` (daily). #638 (15-min) is unmerged | SOURCE_VERIFIED |
-| Production freeze / DB permissions | Not bypassed. Not re-verified: no production DB read was attempted | UNVERIFIED |
-| `.claude/active-state.json` | Stale (last_updated 2026-10-24; Stage 7 text, main_sha `036c5269`). Not a reliable current-state source | SOURCE_VERIFIED |
+| `origin/main` | `934ed3e9…` (equals the baseline) | SOURCE_VERIFIED |
+| Serving deployment | `opsiq.solutions` requests in production logs are served by `dpl_5YfWaquMvdUCbesYVkdtsmWeczeq`, commit `79aa8439` (branch `release/firsttry-claims-correction`), target production, READY. The deployment's own alias list does not show the apex domain; the runtime logs do | HOSTED_VERIFIED |
+| Relationship to main | merge-base `37370e28`. Production has 18 commits main lacks (FirstTry evidence pages, agency calculator suite, agency beta invitation). Main has 115 commits production lacks. 345 `src` files differ | SOURCE_VERIFIED |
+| Blob identity | `qbo-sync-scheduling.ts`, `qbo-first-run-offer.ts`, `first-diagnosis.service.ts`, `OWNER_DECISIONS.md`, `AgencyDiagnosticClient.tsx` are identical in main and production (checked with `git rev-parse` on both commits) | SOURCE_VERIFIED |
+| Differences that matter | production lacks main's versions of `scheduler/scheduler-producers.ts`, `infra/scheduler-handlers.ts`, `api/internal/cron/scheduler/route.ts`, the Paddle webhook route, notification routes, first-run actions/acceptance contract, and 4 migration files. Other QBO source files are identical | SOURCE_VERIFIED |
+| Database vs code | Production DB (Neon project "OPSIQ NEW", read-only query of `_prisma_migrations`): 193 migrations finished, 0 unfinished, latest `20261119140000_subscription_stripe_subscription_created_at`. The DB is **ahead** of the deployed code by the 4 migrations production lacks. No incompatibility found; additive-migration compatibility is not proven | HOSTED_VERIFIED (migration state) |
+| Feature gates (Vercel env, names only, values not read) | Production target has NO `QUICKBOOKS_*`, `OAUTH_TOKEN_ENCRYPTION_KEY`, `PADDLE_*`, `BILLING_PAYWALL_ENFORCEMENT`. Those exist only for Preview/branch targets. Production has `RESEND_API_KEY`, `CRON_SECRET`, `PUBLIC_BETA_ENABLED`, `PUBLIC_BETA_WORKSPACE_CAP`, Sentry. Production DB: `qbo_connections`=0, `plans`=0 | HOSTED_VERIFIED |
+| Conclusion | QuickBooks source is included in the production release (inclusion), but QuickBooks is **not configured or enabled** there (configuration), no connection has ever been made in production (runtime), and no customer has used it (acceptance). Payments are dormant for the same reason | — |
+| Cron | `vercel.json` in production and main: one daily cron `0 3 * * *`. PR #638 (`*/15`) is unmerged. Vercel plan is Pro per the Intuit pre-portal pack and PR #638 | SOURCE_VERIFIED |
+| Release hold | not bypassed; nothing deployed or merged | — |
 
-## 2. Acquisition (critical path)
+## 2. QuickBooks / Intuit
 
-- Policy `docs/opsiq/acquisition/ACQUISITION_POLICY.md` (owner directive 2026-11-20) is ACTIVE: no new cold first touch from `opsiq.solutions`; `AUTONOMOUS_NEW_FIRST_TOUCH` paused. No new domain, subscription, purchased/scraped list, platform bypass.
-- Ledger: all accounts and beta requests before 2026-11-20 are owner test data. **Genuine customers: 0.** Resource #1 LinkedIn post: 2 impressions, 0 clicks. Per-channel effect otherwise INSUFFICIENT DATA or UNKNOWN. UTM breakdown needs a paid Vercel tier (not purchased).
-- Permitted routes exist on paper (inbound, organic, editorial, replies, permission-based referral, owner personal channel). **No evidence of any qualified response, evaluation or payment.** Verification of platform permissions for external communities has not been done (needs the owner's account access).
-- Status: **ACQUISITION_NOT_YET_ESTABLISHED.** Not yet `ACQUISITION_BLOCKED`: permitted organic channels exist but have produced no measurable exposure. Re-classify by Day 7 (12-12) from the owner's channel analytics.
+- `HISTORICAL_REAL_SANDBOX_ACCEPTANCE=PASS_RECORDED` — final section of `QBO_V1_SANDBOX_ACCEPTANCE_RUNBOOK.md`, real Intuit Sandbox run 2026-10-25, accepted head `bb4e52f5…`. Supersedes the older "BLOCKED_EXTERNAL" statement in `QBO_V1_ARCHITECTURE.md` §12 (that doc line is stale). Not re-run.
+- `CURRENT_CANDIDATE_REGRESSION=EXECUTED_TEST` on main `934ed3e9`, isolated local PostgreSQL 16 (loopback, all 193 migrations applied, no remote DB): QuickBooks service + domain + erasure tests, 286 passed / 0 failed / 27 skipped (all 27 in `qbo-erasure.db.test.ts`, skipped by that suite's own gate; reason not investigated). `qbo-to-decision.db.test.ts` ran and passed. Broader run: billing + agency + owner-first-run + owner-finance, 417 files, 1507 tests passed, 0 failed.
+- `PRODUCTION_QBO_ACCEPTANCE=UNVERIFIED` (not enabled, §1). Intuit production credentials/assessment status: UNVERIFIED. Intuit hosts are unreachable from this container; no authorised Intuit connector exists in this session. Needs the account holder's developer-portal view.
+- Questionnaire basis already exists: PR #636 `docs/opsiq/product/INTUIT_PRODUCTION_PRE_PORTAL_EVIDENCE.md` (draft, refreshed 2026-11-15). It records CLAIM/EVIDENCE/STATUS rows, URLs, retention/erasure truth and open items. No duplicate was written. Items in it that need re-verification before submission: backup operation, Neon history window (still 21600s on the sandbox projects read here), erasure role in production, signed webhook path, processor-agreement requirements, app type declared as external commercial.
+- Owner-only: portal login, app details, attestations, submission.
 
-## 3. Intuit / QuickBooks
+## 3. Recurring automation (lifecycle trace, SOURCE_VERIFIED)
 
-- Implementation present in `src/services/quickbooks/` (client, token manager, rate limiter, scheduling, sync, materialization, provenance, webhook, lifecycle) with DB tests incl. `qbo-to-decision.db.test.ts`. Not re-executed this session (no DB run authorised for this check). Class: SOURCE_VERIFIED only.
-- Intuit sandbox acceptance: architecture doc says `BLOCKED_EXTERNAL` from the build environment; the directive records historical real sandbox acceptance. Not independently verified here. Intuit hosts (`oauth.platform.intuit.com`, `developer.intuit.com`) are unreachable from this container (proxy refusal, HTTP 000). **Production credential / assessment status: UNVERIFIED — needs the account holder's developer-portal view.**
-- Chain finding (SOURCE_VERIFIED): sync materializes snapshots and flags analysis as out of date (`dependenciesChanged`); the test asserts that "sync alone never decides" and the owner must re-run the diagnosis. Notification service is referenced only by `/api/notifications` routes; **no QuickBooks or finance producer calls it.** So changed QuickBooks evidence → owner notification is **not connected**. The smallest missing link would be: after a materialization that supersedes a snapshot or moves a dependency → enqueue via the existing scheduler producers (`enqueueDueReassessmentScanTasks`) → existing notification service. Per V6.1 §10 not implemented before Gate Zero.
-- Notification truth: the notification service marks email as `sent`, never `delivered` (SOURCE_VERIFIED); only IN_APP is "delivered". Provider delivery confirmation remains unproven.
-- Rate limiting: realm-level limiter below Intuit's published caps with bounded 429 backoff (SOURCE_VERIFIED, `qbo-rate-limiter.ts`, tests exist). Intuit tier/usage visibility: UNVERIFIED.
-- Daily cron means scheduled sync/reassessment cadence is at most daily; "proactive recurring management" may not be claimed.
+Chain: changed evidence → durable reassessment → diagnosis → decision reconciliation → work preparation → approval → execution → proof → outcome.
+- Webhook → `reactToQboWebhook` sets a coalesced pending marker and one idempotent scheduler task. A best-effort `after()` accelerator (50 s budget) usually finishes the sync; otherwise the task waits for the next cron drain. With the daily cron the worst case is about 24 hours, and retry backoffs (60/300/900 s) are stretched to days. PR #638 (`*/15`, includes email-retry spacing fix, 9 hostile DB tests) addresses cadence; not merged, not duplicated.
+- Sync → materialization marks analysis out of date (`dependenciesChanged`) and **stops**. Tested behaviour: "sync alone never decides"; the owner must press the diagnosis button.
+- Time-based reassessment exists (`due-reassessment.service.ts`, overdue open budget actions) with a commercial-capability check and per-day idempotency. It is not triggered by QuickBooks evidence.
+- Missing connections (smallest set): (1) a changed/amended QuickBooks snapshot or moved dependency → a scheduler producer task (existing pattern in `scheduler-producers.ts`) → governed re-run or a "re-run needed" decision item with entitlement and stale-evidence checks; (2) delivery of an owner notification. A notification call alone is not recurring management. Not implemented (pre-Gate-Zero).
+- Notification semantics: email status is `sent` at best, never `delivered`; only in-app is `delivered`. Delivery proof needs a provider webhook. Resend metrics since 11-20: 5 sent, 4 delivered, 1 permanent bounce, 0 opened.
+- Claim allowed today: "owner is shown that analysis is out of date after a sync". Not allowed: proactive recurring management.
 
-## 4. Paddle / payment
+## 4. Acquisition and channel access matrix
 
-- Live Paddle seller verification: **UNVERIFIED.** `api.paddle.com` is unreachable from this container and no Paddle key exists in this environment (env contains only database URLs). `GET /verifications?verification_type=onboarding` (needs `verification.read`) was not callable. Exact step for the account holder: Paddle dashboard → Checkout/Business verification status, or supply a read-only key through the environment credential form (never in chat).
-- Repo: `COMMERCIAL_MINIMUM.md` states live approval `NOT_STARTED`; `RELEASE_BLOCKERS.json` open: RB4 (price, live product/price, Plan seed), Preview enforcement-ON acceptance, Paddle live approval. `PRODUCTION_PAYMENT_GATE_ENABLED=NO`, paywall OFF, price undecided. $49 remains unapproved.
-- Reconciliation note: OWNER_DECISIONS.md and RELEASE_BLOCKERS.json agree. PR #720 (authoritative Paddle readiness record) is on HOLD and unmerged; its content has not been reconciled into main.
-- Checkout, settlement, entitlements, cancellation/refund and fulfilment: code and sandbox tests exist (`paddle-*` tests); real Paddle sandbox E2E is BLOCKED_BY_EXECUTION_ENVIRONMENT. Class: SOURCE_VERIFIED. PAYMENT_VERIFIED: none.
-- Sole-trader / individual eligibility and consulting-services eligibility must be confirmed with Paddle directly. Not assumed.
+Policy of 2026-11-20 stands. Genuine customers: 0.
 
-## 5. Legal
+| Channel | Access | Recruitment permission | Last actual publication/delivery | Reach evidence | Genuine responses | Next permitted activity | Executed |
+|---|---|---|---|---|---|---|---|
+| Metricool (brand `opsiq.solutions`, id 7085178; LinkedIn org, Facebook page, Instagram, YouTube connected) | VERIFIED, **FREE plan**; Gmail shows repeated "monthly post limit" warnings | Own pages only | Two posts scheduled: LinkedIn 12-07, Facebook 12-08 10:00 IST (PENDING). Earlier publication dates UNKNOWN | LinkedIn Resource #1 post: 2 impressions, 0 clicks (ledger) | 0 | Post as scheduled | **Edited both scheduled posts** to replace "invite-only free beta" with "free beta (sign-up is subject to capacity)" (production admission mode is `OPEN_BETA`; "invite-only" was inaccurate). Ids changed to 455156878 / 455156926. Nothing else changed. Not yet published |
+| Vercel Web Analytics | VERIFIED via MCP. Plan is paid (Pro) but **UTM dimensions return 402** (needs Web Analytics Plus or Enterprise). Referrer breakdown works | n/a | n/a | 2026-11-20→12-05 referrers (visitors/pageviews): direct 112/155, facebook.com 19/22, google.com 10/17, m.facebook.com 10/11, producthunt.com 1/1 | n/a | UTM attribution from `beta_requests` only | read-only |
+| First-party signup | production DB: `beta_requests` since 11-20 = **0**, `users` since 11-20 = **0** | OPEN_BETA with workspace cap | — | — | **0** | — | read-only counts |
+| Gmail (`contactus@`) | VERIFIED | Replies and existing conversations only | Outbound editorial/guest-article pitches (ThingsOfBusiness, Business Spotlight, Scale Saathi, Upbase, GrowthFolks); 3 bounces | — | 0 buyer replies. The one reply (GrowthFolks) is a vendor pitch; an earlier out-of-office from a prospect | Reply only to genuine buyers | none this session |
+| Resend | VERIFIED (MCP) | transactional | 5 sent / 4 delivered / 1 bounced since 11-20 | opens 0 | 0 | — | read-only |
+| Product Hunt | 1 referral visitor | n/a | UNKNOWN launch state | 1 visitor | 0 | verify listing | not verified |
+| Facebook referrals | 29 visitors (m.+www) from unattributed sources | own page | UNKNOWN | see above | 0 | — | — |
+| LinkedIn / Instagram analytics, Google Search Console, directories (StartupStash listing confirmation pending in Gmail) | Metricool analytics tool available but not queried for post-level numbers; GSC not queried; directory confirmation not actioned | — | — | — | 0 | confirm StartupStash listing (owner click) | not executed |
 
-PR #636 (QuickBooks privacy/terms/support, DRAFT) awaits owner legal review. No evidence that qualified legal or tax review has occurred. Contracting identity, jurisdiction, tax registration and Intuit processor-agreement terms are unconfirmed. Paid customers must not be accepted until these are resolved.
+Verdict: `ACQUISITION_NOT_YET_ESTABLISHED`. Permitted channels exist and are verified accessible; exposure is tiny and no qualified response exists. The free Metricool plan caps posting volume. No new tool, domain or list was bought or created. No cold outreach was sent. Not yet posted: a specific "tell me about one recurring cash/receivables task you manage" invitation, because the selected intervention is not chosen and the stated beta/QuickBooks capability must be accurate first (QuickBooks is not enabled in production). Drafting this invitation is the next step; publication would use the Metricool free quota.
 
-## 6. Compliance boundaries restated (binding)
+## 5. Public customer journey (HOSTED_VERIFIED, read-only browser run)
 
-No raw customer QuickBooks data to Claude Code or any external AI; synthetic fixtures only. No formal benchmarking using Intuit platform/sandbox/data until the Intuit terms are reviewed and the activity is established as permitted. OpsIQ's own no-training-on-customer-financials rule is an OpsIQ policy.
+- `/agency` loads without account, is pre-filled with a labelled worked example, and returns a prioritised issue. Example result: "Delivery margin is 45% … top clients logged 20% more hours than were scoped", with a weekly action and an optional beta CTA. Input validation messages appear for zero revenue and blank billable hours.
+- Defect A: with the example values untouched the tool produces a confident-looking result, and production counts it as a completion; PR #723 splits example-vs-edited events (draft, unmerged, behind release hold).
+- Observation B (not a confirmed defect): with revenue -5 and billable hours left blank from the previous step, the form reported only the billable-hours error. Two invalid fields, one message shown; whether revenue -5 is rejected on its own was not isolated.
+- `/beta` states limits plainly (not lawyer-reviewed, no guaranteed outcomes, no billing). `GET /api/auth/beta-status` returns `{"enabled":true,"admissionMode":"OPEN_BETA"}`.
+- Stranger journey: discover → free diagnostic → understand beta → sign up is possible. Not tested: actual signup submission (would create production records). Genuine interest evidence: none.
+- Defect C: scheduled social copy said "invite-only" while admission is OPEN_BETA (fixed in the scheduler, §4).
 
-## 7. Status board
+## 6. Paddle / payment (reconciled with PR #720)
+
+- PR #720 (`PADDLE_READINESS_AND_ACTIVATION.md`, draft, behind main) is the authoritative readiness record; no second document written. It records activation DEFERRED until genuine demand, production `PADDLE_*` absent (confirmed here for env names), plans empty (confirmed: `plans`=0), historical sandbox checkout verified from database evidence, full lifecycle not accepted, gaps G1–G4.
+- Live seller verification: `PADDLE_LIVE_STATUS=UNVERIFIED`. `api.paddle.com` unreachable from the container and no Paddle connector or key exists in this session; `GET /verifications?verification_type=onboarding` not callable. Gmail contains only Paddle `[TEST]` emails. No approval invented. No price set. $49 remains unapproved.
+- PAYMENT_VERIFIED: none. Collected revenue: $0.
+- Owner-only: Paddle identity verification, eligibility answer for the founder's jurisdiction and for consulting services.
+
+## 7. Legal
+
+PR #636 (draft, `LEGAL_TEXT_CHANGE_REQUIRES_OWNER_REVIEW=YES`) holds the QuickBooks privacy/terms/support text. Terms and `/beta` state the text was not lawyer-reviewed; no evidence of qualified review. Contracting identity, jurisdiction, tax, processor-agreement terms: unconfirmed. No paid customer may be accepted until resolved.
+
+## 8. Executed engineering evidence
+
+Environment: loopback PostgreSQL 16 on 127.0.0.1:54329, throwaway data directory, `DATABASE_URL`/`TEST_DATABASE_URL`/`MIGRATION_DATABASE_URL` overridden so no remote database was used for tests. 193 migrations applied from zero.
+- QuickBooks + privacy erasure: 286 passed, 0 failed, 27 skipped.
+- QuickBooks domain/service + erasure files together: 34 files passed, 1 skipped, 402 tests passed.
+- billing/agency/owner-first-run/owner-finance: 1507 passed, 0 failed.
+- Not run: lint, `tsc`, build (no code changed); calculators suite beyond the agency tests; hosted behaviour of QuickBooks.
+
+## 9. Status board
 
 | Lane | Status |
 |---|---|
-| Engineering | Baseline verified; no defect work started; recurring-automation gap identified (§3) |
-| Intuit production | UNVERIFIED — owner portal check needed |
-| Paddle payment readiness | UNVERIFIED / NOT_STARTED live; sandbox E2E BLOCKED |
+| Engineering | Regression green on main; no confirmed financial/security defect; Observation B (single-error display) unisolated |
+| Intuit production | UNVERIFIED; QuickBooks not enabled in production |
+| Paddle payment readiness | UNVERIFIED live; dormant; sandbox lifecycle incomplete |
 | Legal readiness | NOT_REVIEWED |
-| Acquisition | NOT_YET_ESTABLISHED; genuine customers 0 |
+| Acquisition | NOT_YET_ESTABLISHED; scheduled posts corrected, not yet published |
 | Genuine evaluations | 0 |
-| Recurring automation | NOT_CONNECTED end to end |
+| Recurring automation | NOT_CONNECTED end to end (sync→stale flag only; daily cadence) |
 | Actual execution | none |
-| Measured workload reduction | none (planning constants in `owner-workload-budget.ts` are estimates, not measurements) |
+| Measured workload reduction | none |
 | Customer preference | none |
 | Collected revenue | $0 |
 | Repeat customer value | none |
-| Disposition | pending (programme at day 0) |
+
+## 10. Corrections to revision 1
+
+1. "Main's QBO/commercial code is not shown to be deployed" → QuickBooks source is largely identical in production; the code is not enabled (no env, no connections). Production differs from main in scheduler, notifications, Paddle webhook and first-run files.
+2. "Intuit sandbox acceptance BLOCKED_EXTERNAL" → historical real Sandbox acceptance PASS recorded 2026-10-25; the architecture-doc line is stale.
+3. "UTM breakdown needs a paid tier not purchased" → the account is on a paid plan but UTM requires the separate Web Analytics Plus add-on (402 returned today). Referrer data is available.
+4. "No production DB read attempted" → one read-only metadata and aggregate-count query was run via the Neon connector (migration state, counts only; no customer rows).
+5. `.claude/active-state.json` remains stale (2026-10-24); not edited.
