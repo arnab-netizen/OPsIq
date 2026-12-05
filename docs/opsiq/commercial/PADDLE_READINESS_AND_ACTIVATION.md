@@ -23,10 +23,10 @@ The absence of Production credentials is the intended dormant state, not evidenc
 | Stage | Verdict | Evidence |
 |---|---|---|
 | Integration merged and deployed | VERIFIED | commits above; Vercel production deployment of `80aeb8cdd` |
-| Historical sandbox checkout and successful test payment | VERIFIED (database evidence) | sandbox Neon project `OPSIQ Paddle Sandbox PR614`: Paddle billing migration applied 2026-10-19; plan "OpsIQ Pro" (display 10) with a Paddle price id set; one Paddle-backed subscription `active` (updated 2026-10-23 06:56:58Z); exactly three processed webhook events on 2026-10-23 06:56-06:58Z: `subscription.created`, `subscription.activated`, `transaction.completed` |
+| Historical sandbox checkout and successful test payment | VERIFIED (database evidence) | sandbox Neon project `OPSIQ Paddle Sandbox PR614`: Paddle billing migration applied 2026-10-19; plan "OpsIQ Pro" (display 10) with a Paddle price id set; one Paddle-backed subscription `active`; processed webhook events: `subscription.created`, `subscription.activated`, `transaction.completed` (2026-10-23 06:56-06:58Z), then a first monthly renewal observed 2026-12-05: a second `transaction.completed` and a `subscription.updated` (both processed, 2026-11-22 16:27Z), with the subscription period rolled from 2026-10-22 16:26Z to 2026-11-22 16:26Z (next period end 2026-12-22 16:26Z), `cancel_at_period_end` false, status still `active`. Evidence is database rows only; the Paddle dashboard and the raw payloads were not read, so the renewal is inferred from the period roll and event pair, not from a Paddle record |
 | Webhook notification secret correction | VERIFIED as consistent, not independently proven | Preview `PADDLE_WEBHOOK_SECRET` was created 2026-10-17 17:40Z and updated 2026-10-23 06:50:54Z, six minutes before the first processed event |
 | Replayed subscription events | UNVERIFIED | replays are idempotent and leave no duplicate rows; no record of the replay itself was found |
-| Full subscription lifecycle against real Paddle | INCOMPLETE, NOT ACCEPTED | the sandbox database holds only created / activated / transaction.completed. No cancellation, `past_due`, failed-renewal, grace, payment-method update or recovery event has been observed against real Paddle. Those paths are proven only offline (real PostgreSQL tests with simulated payloads) |
+| Full subscription lifecycle against real Paddle | INCOMPLETE, NOT ACCEPTED | the sandbox database holds created / activated / transaction.completed, plus one successful renewal (transaction.completed and subscription.updated, 2026-11-22). A successful renewal is not lifecycle acceptance. No cancellation, `past_due`, failed-renewal, grace, payment-method update or recovery event has been observed against real Paddle; each of those stays UNVERIFIED. Those paths are proven only offline (real PostgreSQL tests with simulated payloads) |
 | `SANDBOX_E2E_RUNBOOK.md` steps 1-16 | NOT COMPLETED | do not record `SANDBOX_PAYMENT_E2E=PASS` until all steps pass |
 | Preview enforcement-ON acceptance (authenticated sandbox owner) | UNPROVEN | listed in RELEASE_BLOCKERS.json |
 
@@ -51,9 +51,9 @@ Never proven against real Paddle: real payload shapes, the `current_billing_peri
 | Item | Status |
 |---|---|
 | Sandbox account, product, price, API configuration | INCOMPLETE: product/price evidenced indirectly (plan with Paddle price id; Preview env `PADDLE_ENV=sandbox`, API key, client token, price id, webhook secret present); the Paddle dashboard itself was not read |
-| Sandbox notification destination | UNVERIFIED (dashboard) ; delivery VERIFIED (three events processed) |
+| Sandbox notification destination | UNVERIFIED (dashboard) ; delivery VERIFIED (five events processed across creation, activation and one renewal) |
 | Historical successful sandbox transactions and webhook events | VERIFIED (section 1) |
-| Live merchant account, identity verification, domain approval, payout readiness | UNVERIFIED (external to the repository; repository records say not started) |
+| Live merchant account, identity verification, domain approval, payout readiness | UNVERIFIED (external to the repository; repository records say not started). A read-only verification credential, if ever supplied, would let status be read; it is not seller identity approval and would not establish eligibility |
 | Live product and price | UNVERIFIED / not created (RB4) |
 
 ## 5. Dormant gate and guarded tooling (verified, no new engineering needed)
