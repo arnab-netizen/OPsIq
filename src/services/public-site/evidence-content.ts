@@ -14,18 +14,20 @@ export const TAGLINE = "Audit evidence made simple.";
 export const PRODUCT_DESCRIPTOR = "Audit evidence for Jira";
 export const EVIDENCE_TITLE = "FirstTry Evidence \u2013 Audit Evidence for Jira";
 export const EVIDENCE_DESCRIPTION =
-  "Jira Cloud app on Atlassian Forge. Released version 2.2.0 adds one administration page only; evidence tools are in development and not available yet.";
+  "Jira Cloud app on Atlassian Forge: an administrator can check project access, keep dated snapshots and export an offline-verifiable evidence pack.";
 
-/** Shown at the top of the product page until the upgrade that provides the evidence functions is released. */
+/** Shown at the top of the product page: the verified current release status. */
 export const CURRENT_VERSION_NOTICE =
-  "Current version (2.2.0): one Jira administration page showing a title and a short text. It does not collect audit evidence, analyse permissions or export evidence. Earlier descriptions that said otherwise were wrong. An upgrade is being prepared and is not available yet; it will ask a Jira administrator to approve new permissions. Do not install the app expecting those functions. The free guides, workbook and permission explainer below work without the app.";
+  "Current version (3.0.0, published on the Atlassian Marketplace on 2026-12-05): a Jira administrator can run an access review on demand, see findings, keep dated snapshots and export an evidence pack with a manifest of SHA-256 hashes and an offline verifier. Sites on the earlier version 2.2.0, which asked for no permissions, receive 3.0.0 only after a Jira administrator approves its new permissions (read:jira-user, read:jira-work and storage:app). It is a new release with no reviews yet. The free guides, workbook and permission explainer below work without the app.";
 
 /** The one concise statement on the page about OpsIQ accounts. The tests pin it and forbid any other mention of an OpsIQ account or subscription. */
 export const STANDALONE_STATEMENT = "No OpsIQ account or subscription is required.";
 /** Footer-only independence statement. It claims no separate legal entity. */
 export const HOSTING_NOTE = "FirstTry Evidence is an independent Jira application hosted on the OpsIQ Solutions website.";
 export const TRADEMARK_NOTE = "Jira and Atlassian are trademarks of Atlassian.";
-export const DOCS_STATUS_TEXT = "Documentation is being set up.";
+export const DOCS_STATUS_TEXT = "The Getting Started guide, security overview, privacy policy, data processing agreement and support policy are published on the FirstTry documentation site.";
+export const DOCS_URL = "https://firsttry-solutions.github.io/Firsttry/";
+export const GETTING_STARTED_URL = "https://firsttry-solutions.github.io/Firsttry/trust/getting-started.html";
 
 export const MARKETPLACE_NAME_NOTE =
   "The live Marketplace listing may still show the earlier name, \"FirstTry \u2013 Audit Evidence for Jira\". The title is being updated in place.";
@@ -33,12 +35,12 @@ export const MARKETPLACE_NAME_NOTE =
 export const SHIPPED_TODAY: ReadonlyArray<{ title: string; text: string }> = [
   { title: "Jira Cloud app", text: "FirstTry Evidence is a Jira Cloud app built on Atlassian's Forge platform and runs there." },
   {
-    title: "Released version 2.2.0",
-    text: "One Jira administration page that shows a title and a short text. The released version declares no Jira permissions, no app storage and no external network access.",
+    title: "Released version 3.0.0",
+    text: "An administrator-initiated access review of Jira project permissions, dated snapshots kept for 90 days in your own site's Atlassian-hosted storage, findings, and an exportable evidence pack with offline integrity verification. It is read-only: it never changes Jira permissions or data, and it makes no external network calls.",
   },
   {
-    title: "In development, not released",
-    text: "Evidence snapshots, permission analysis and evidence export are in development and are not part of the released version.",
+    title: "Not part of 3.0.0",
+    text: "Scheduled collection, baseline and drift analysis, and access review sign-off are not part of this release.",
   },
   {
     title: "Price as listed",
@@ -47,9 +49,9 @@ export const SHIPPED_TODAY: ReadonlyArray<{ title: string; text: string }> = [
 ];
 
 export const HOW_IT_WORKS: ReadonlyArray<{ title: string; text: string }> = [
-  { title: "Planned: install the upgrade", text: "When the upgrade is released, a Jira administrator will approve its new permissions before it is applied." },
-  { title: "Planned: create an evidence snapshot", text: "Read-only evidence collected from your Jira data. Not available in the released version." },
-  { title: "Planned: export and check", text: "Exports carry content digests so a file can later be checked against what was exported. Not available in the released version." },
+  { title: "Install or upgrade", text: "A Jira administrator installs the app, or, on a site that has 2.2.0, approves the new permissions before the update is applied." },
+  { title: "Create an evidence snapshot", text: "A Jira administrator selects Refresh now. The app reads users, projects, roles, groups and permission schemes (read-only) and stores a dated snapshot." },
+  { title: "Export and check", text: "An administrator downloads the evidence pack. A manifest of SHA-256 hashes and an offline verifier show whether the pack is complete and unmodified. Verification shows integrity, not who produced the pack." },
 ];
 
 export const PROBLEM_POINTS: ReadonlyArray<string> = [
@@ -57,30 +59,30 @@ export const PROBLEM_POINTS: ReadonlyArray<string> = [
 ];
 
 export const LIMITATIONS: ReadonlyArray<string> = [
-  "The released version (2.2.0) does not create evidence snapshots or exports.",
+  "Verification proves integrity, not authorship: an evidence pack is unsigned.",
   "FirstTry Evidence is not a compliance certification and does not make your Jira site or your organization pass any audit.",
   "It does not promise any audit outcome. It helps you gather and check evidence; your auditor decides what is acceptable.",
   "A content digest shows that a file matches what was exported. It is not tamper-evidence and it is not a certification.",
 ];
 
 export const SECURITY_POINTS: ReadonlyArray<string> = [
-  "Released version 2.2.0 declares no Jira permissions, no app storage and no external egress in its manifest.",
-  "The upgrade in development is planned to read Jira data with read:jira-work and read:jira-user and keep its records in Atlassian-hosted app storage (storage:app); it is not released and needs administrator approval of those permissions.",
-  "This page makes no claim about security attestations, data retention or deletion schedules, or any other security claim beyond what is stated above.",
+  "Release 3.0.0 requests three permissions: read:jira-user, read:jira-work and storage:app. Collection, export and deletion are limited to Jira administrators and checked on the server.",
+  "Evidence is stored in your own site's Atlassian-hosted app storage for 90 days (not configurable); an administrator can delete it earlier. Account IDs, names and e-mail addresses are read in memory only and are not stored or exported.",
+  "The app has no external network access. This page makes no claim about security certifications or attestations; see the Trust Center for the security overview, privacy policy and data processing agreement.",
 ];
 
 export const USE_CASES: ReadonlyArray<{ title: string; text: string }> = [
-  { title: "Prepare evidence packs", text: "Once the upgrade is released, it is intended to help you create snapshots and exports with content digests that you can hand to a reviewer. Not available in the released version." },
+  { title: "Prepare evidence packs", text: "Create a snapshot and export an evidence pack with a manifest of SHA-256 hashes that you can hand to a reviewer, who can verify its integrity offline." },
 ];
 
 export const FAQ: ReadonlyArray<{ q: string; a: string }> = [
-  { q: "What is FirstTry Evidence?", a: "A Jira Cloud app built on Atlassian's Forge platform. The released version (2.2.0) adds one administration page. Evidence snapshots and exports are in development and not available yet." },
-  { q: "Does the released version collect evidence?", a: "No. It shows a title and a short text only. Earlier descriptions that said otherwise were wrong." },
-  { q: "What will the upgrade need?", a: "A Jira administrator must approve its new permissions (read:jira-work, read:jira-user and storage:app) before it is applied. Nothing changes without that approval." },
+  { q: "What is FirstTry Evidence?", a: "A Jira Cloud app built on Atlassian's Forge platform. Release 3.0.0 lets a Jira administrator review project access, keep dated snapshots and export an evidence pack." },
+  { q: "Does it collect evidence?", a: "Yes, when a Jira administrator selects Refresh now. It reads Jira users, projects, roles, groups and permission schemes (read-only) and does not change anything in Jira." },
+  { q: "What does it need?", a: "A Jira administrator must approve three permissions (read:jira-work, read:jira-user and storage:app). On a site that has 2.2.0, nothing changes without that approval." },
   { q: "What does a content digest prove?", a: "That a file still matches what was exported. It is not tamper-evidence and not a certification." },
   { q: "Will it get us through an audit?", a: "No. It is not a compliance certification and does not promise any audit outcome." },
   { q: "Why does the Marketplace listing show a slightly different name?", a: "The live listing may still show the earlier name, \"FirstTry \u2013 Audit Evidence for Jira\". The title is being updated in place. It is the same app." },
-  { q: "How do I get help?", a: "Through the Atlassian Marketplace listing." },
+  { q: "How do I get help?", a: "Through the support page (https://firsttry-solutions.github.io/Firsttry/support/) or the Atlassian Marketplace listing." },
 ];
 
 // ── Free resources (tools, templates, guides) ────────────────────────────────
@@ -112,9 +114,9 @@ export const DOWNLOADS: ReadonlyArray<FreeResource> = [
   { slug: "sample-pack", title: "Sample evidence pack (synthetic data)", summary: "A real pack in the current format with fictional data, to try the verifier. Not customer data.", href: "/firsttry-evidence/downloads/synthetic-sample-evidence-pack.zip" },
 ];
 
-/** Released vs development: the demo, sample pack, screenshots and access analysis describe the version under development, not the version currently listed on the Marketplace. */
+/** Status of the free resources relative to the released app. */
 export const DEVELOPMENT_STATUS_NOTE =
-  "Status: the guides, workbook and permission explainer are free and work without the app. The synthetic demo, the sample evidence pack, the pack verifier and the group-to-project access analysis they show belong to a newer version of FirstTry Evidence that is in development. They are not part of the version currently listed on the Atlassian Marketplace, and the listing is the authority on what is released.";
+  "Status: the guides, workbook and permission explainer are free and work without the app. The synthetic demo and the sample evidence pack use fictional data to illustrate the product. The Atlassian Marketplace listing is the authority on what is released.";
 
 export const DEMO_PATH = "/firsttry-evidence/demo";
 export const RESOURCES_LIMITS =

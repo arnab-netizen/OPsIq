@@ -77,9 +77,10 @@ describe("released versus development-only functionality", () => {
     for (const f of files) {
       const html = readFileSync(`${dir}/${f}`, "utf8");
       expect(html, f).not.toContain("an optional Jira Cloud app that automates parts of these checks");
-      expect(html, f).toContain("is in development and is not part of the version currently listed on the Atlassian Marketplace");
+      expect(html, f).toContain("Release 3.0.0 of the app, available on the Atlassian Marketplace");
+      expect(html, f).not.toContain("in development");
     }
-    expect(readFileSync("public/firsttry-evidence/demo/index.html", "utf8")).toContain("version under development (not yet the Marketplace version)");
+    expect(readFileSync("public/firsttry-evidence/demo/index.html", "utf8")).toContain("interface of a pre-release build running against recorded synthetic results");
   });
 });
 
