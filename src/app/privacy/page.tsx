@@ -169,7 +169,7 @@ export default function PrivacyPage() {
             You can disconnect QuickBooks at any time from the Data page in OpsIQ. Disconnecting asks Intuit to revoke OpsIQ access, deletes the stored tokens, and stops further imports. If Intuit cannot be reached at that moment, OpsIQ still stops using the connection and tells you so, and you can finish revoking access from your Intuit account. Disconnecting does not delete figures that were already imported: those imported figures, and the snapshots and provenance records derived from them, stay in your OpsIQ workspace until they are deleted as described below. OpsIQ has no fixed automatic expiry for imported QuickBooks data.
           </p>
           <p className="mt-1">
-            There is currently no self-service button to delete imported QuickBooks data. Imported report snapshots and their provenance records are stored as immutable, append-only evidence, so they cannot be edited or removed through the ordinary product. Deletion is available through a governed process that two members of our team run on request; it is not self-service and it is not instant. To ask for deletion, email{" "}
+            There is currently no self-service button to delete imported QuickBooks data. Imported report snapshots and their provenance records are stored as immutable, append-only evidence, so they cannot be edited or removed through the ordinary product. Deletion is intended to run through a governed, operator-run process with separate request and approval steps; it is not self-service and it is not instant, and it is not yet in operation. To ask for deletion, email{" "}
             <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
               {CONTACT_EMAIL}
             </a>
