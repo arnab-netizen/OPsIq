@@ -19,6 +19,7 @@
  */
 
 import { v4 as uuid } from "uuid";
+import { emitAuditEvent, type AuditClient } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import {
   ApprovedExecutionBoundary,
@@ -82,11 +83,8 @@ export const defaultGuidanceGenerator: GuidanceGenerator = ({ boundary, instruct
   };
 };
 
-interface AuditCreateDelegate {
-  create(args: { data: Record<string, unknown> }): Promise<unknown>;
-}
 export interface GuidanceDb {
-  auditEvent: AuditCreateDelegate;
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface GuidanceDeps {
   db: GuidanceDb;
@@ -158,18 +156,9 @@ export async function generateEmployeeGuidance(
   // Durable AI-guidance ledger record (fail-closed: a throw here propagates and
   // the caller never shows guidance, because no durable record exists).
   const ledgerId = uuid();
-  await deps.db.auditEvent.create({
-    data: {
-      id: ledgerId,
-      workspaceId: params.workspaceId,
-      eventName: gate.allowed
+  await emitAuditEvent({ workspaceId: params.workspaceId, eventName: gate.allowed
         ? AUDIT_EVENTS.EMPLOYEE_GUIDANCE_GENERATED
-        : AUDIT_EVENTS.EMPLOYEE_GUIDANCE_BLOCKED,
-      actorId: null,
-      actorType: "system",
-      entityType: "delegated_task",
-      entityId: params.taskId ?? null,
-      payload: {
+        : AUDIT_EVENTS.EMPLOYEE_GUIDANCE_BLOCKED, actorId: undefined, actorType: "system", entityType: "delegated_task", entityId: params.taskId ?? undefined, payload: {
         action: params.instruction.action,
         role: params.instruction.role,
         boundaryId: gate.validation.boundaryId,
@@ -178,11 +167,7 @@ export async function generateEmployeeGuidance(
         kind: gate.employeeVisible.kind,
         outputHash,
         untrustedCount: gate.containedUntrusted.length,
-      },
-      visibility: "internal",
-      occurredAt: now,
-    },
-  });
+      }, visibility: "internal" }, deps.db);
 
   return {
     kind: gate.employeeVisible.kind,

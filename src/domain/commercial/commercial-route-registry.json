@@ -257,6 +257,12 @@
  },
  {
   "method": "GET",
+  "route": "/api/audit/integrity",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/audit/events",
   "classification": "NON_COMMERCIAL",
   "enforcement": "none"

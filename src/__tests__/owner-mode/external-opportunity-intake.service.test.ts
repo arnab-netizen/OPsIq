@@ -45,7 +45,7 @@ function makeDeps(): { deps: IntakeDeps; rows: Stored[]; audits: unknown[] } {
           return { count };
         },
       },
-      auditEvent: { create: async ({ data }) => { audits.push(data); return {}; } },
+      auditEvent: { findFirst: async () => null, create: async ({ data }) => { audits.push(data); return {}; } },
     }),
   };
   return { deps: { db, uuid: () => `uuid-${(n += 1)}`, now: () => new Date("2026-07-06T00:00:00.000Z") }, rows, audits };

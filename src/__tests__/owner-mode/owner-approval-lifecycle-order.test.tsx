@@ -34,7 +34,7 @@ function harness(t: Record<string, unknown>) {
   const auditCreate = vi.fn(async () => ({}));
   const progressCreate = vi.fn(async () => ({ id: "prog-1" }));
   const tx = {
-    processExecutionTask: { updateMany }, auditEvent: { create: auditCreate },
+    processExecutionTask: { updateMany }, auditEvent: { findFirst: async () => null, create: auditCreate },
     startupOwnerDecision: { updateMany }, processExecutionTaskProgress: { create: progressCreate },
   };
   const db = {

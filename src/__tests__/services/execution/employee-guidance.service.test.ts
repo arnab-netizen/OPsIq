@@ -80,6 +80,7 @@ function makeDeps(opts: { auditThrows?: boolean; generator?: GuidanceGenerator }
   });
   const db: GuidanceDb = {
     auditEvent: {
+      findFirst: async () => null,
       create: async (args) => {
         if (opts.auditThrows) throw new Error("ledger write failed");
         calls.audits.push(args.data);

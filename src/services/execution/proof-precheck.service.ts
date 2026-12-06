@@ -9,6 +9,7 @@
  */
 
 import { v4 as uuid } from "uuid";
+import { emitAuditEvent, type AuditClient } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import {
   ProofActor,
@@ -38,12 +39,9 @@ interface QueryArgs {
 interface ProofDelegate {
   updateMany(args: QueryArgs): Promise<{ count: number }>;
 }
-interface AuditCreateDelegate {
-  create(args: { data: Record<string, unknown> }): Promise<unknown>;
-}
 export interface PrecheckTx {
   proof: ProofDelegate;
-  auditEvent: AuditCreateDelegate;
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface PrecheckDb extends PrecheckTx {
   $transaction<T>(fn: (tx: PrecheckTx) => Promise<T>): Promise<T>;
@@ -129,27 +127,14 @@ export async function runProofPrecheck(
         `Proof ${command.proofId} not in SUBMITTED state; precheck not applied.`
       );
     }
-    await tx.auditEvent.create({
-      data: {
-        id: ledgerId,
-        workspaceId: command.workspaceId,
-        eventName: AUDIT_EVENTS.AI_PROOF_PRECHECK_RECORDED,
-        actorId: null,
-        actorType: "system",
-        entityType: "proof",
-        entityId: command.proofId,
-        payload: {
+    await emitAuditEvent({ workspaceId: command.workspaceId, eventName: AUDIT_EVENTS.AI_PROOF_PRECHECK_RECORDED, actorId: undefined, actorType: "system", entityType: "proof", entityId: command.proofId, payload: {
           taskId: command.taskId ?? null,
           proofType: command.requirement.proofType,
           riskLevel: command.requirement.riskLevel,
           outcome,
           status: target,
           finalAccept: false,
-        },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+        }, visibility: "internal" }, tx);
   });
 
   return { outcome, status: target, ledgerId };

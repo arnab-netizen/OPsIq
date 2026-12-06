@@ -77,11 +77,11 @@ function deps(opts: {
       proof: {
         findFirst: vi.fn(async () => opts.proof ?? null),
       },
-      auditEvent: { create: auditCreate },
+      auditEvent: { findFirst: async () => null, create: auditCreate },
       $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
           delegatedTask: { updateMany: vi.fn(async () => ({ count: opts.updateCount ?? 1 })) },
-          auditEvent: { create: auditCreate },
+          auditEvent: { findFirst: async () => null, create: auditCreate },
         }),
     },
     now: () => new Date("2026-06-28T00:00:00.000Z"),
@@ -133,8 +133,9 @@ describe("completeTask", () => {
     const status = await completeTask(base, d as never);
     expect(status).toBe("APPROVED_COMPLETE");
     // EH-28 — the completion marker is written atomically (in-tx auditEvent.create).
-    expect(d.auditCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ eventName: "owner.task_completed" }) })
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ eventName: "owner.task_completed" }),
+      expect.anything(),
     );
   });
 
@@ -147,8 +148,9 @@ describe("completeTask", () => {
     expect(status).toBe("APPROVED_COMPLETE");
     // EH-30/EH-28 — the proof-gate bypass is recorded as a distinct, client-visible event,
     // atomically with the state change (in-tx).
-    expect(d.auditCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ eventName: "owner.task_override_used", visibility: "client_visible" }) })
+    expect(emitAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ eventName: "owner.task_override_used", visibility: "client_visible" }),
+      expect.anything(),
     );
   });
 });

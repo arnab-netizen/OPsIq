@@ -10,6 +10,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import {
   planValidationOutcome,
   resultToValidationStatus,
@@ -31,7 +32,7 @@ interface OutcomeTx {
     create(a: { data: Record<string, unknown> }): Promise<{ id: string }>;
     updateMany(a: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }>;
   };
-  auditEvent: { create(a: { data: Record<string, unknown> }): Promise<unknown> };
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface OutcomeDb {
   opportunityValidationOutcome: {
@@ -92,15 +93,7 @@ export async function recordValidationOutcome(input: RecordOutcomeInput, injecte
     } else {
       await tx.opportunityValidationOutcome.create({ data: { id, createdAt: now, ...data } });
     }
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_OPPORTUNITY_VALIDATION_OUTCOME_RECORDED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-        entityType: "opportunity_validation_outcome", entityId: id,
-        payload: { opportunityKey: row.opportunityKey, experimentKey: row.experimentKey, result: row.result, status: row.status, nextRecommendedDecision: row.nextRecommendedDecision, stopLossTriggered: row.stopLossTriggered, updated },
-        visibility: "internal", occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_OPPORTUNITY_VALIDATION_OUTCOME_RECORDED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "opportunity_validation_outcome", entityId: id, payload: { opportunityKey: row.opportunityKey, experimentKey: row.experimentKey, result: row.result, status: row.status, nextRecommendedDecision: row.nextRecommendedDecision, stopLossTriggered: row.stopLossTriggered, updated }, visibility: "internal" }, tx);
   });
 
   return { ok: true, outcomeId: id, result: row.result, nextRecommendedDecision: row.nextRecommendedDecision, deduped: false, updated };

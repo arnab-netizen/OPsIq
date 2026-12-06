@@ -15,7 +15,7 @@
  * Reuses applyTaskTransition + the proof clearance rules (no duplicate FSM).
  */
 
-import { emitAuditEvent } from "@/infra/audit";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ProofStatus, evaluateProofClearance } from "@/domain/execution/proof";
 import {
@@ -49,7 +49,7 @@ interface ProofRow {
 
 interface CompletionTx {
   delegatedTask: { updateMany(args: { where: Record<string, unknown>; data?: Record<string, unknown> }): Promise<{ count: number }> };
-  auditEvent: { create(args: { data: Record<string, unknown> }): Promise<unknown> };
+  auditEvent: AuditClient["auditEvent"];
 }
 
 interface CompletionDb extends CompletionTx {

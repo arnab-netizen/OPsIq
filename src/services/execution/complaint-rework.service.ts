@@ -11,6 +11,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import {
   planRecordEvent,
   buildComplaintReworkAnalysis,
@@ -40,12 +41,11 @@ interface ProofDelegate {
   findFirst(a: { where: Record<string, unknown>; select?: Record<string, boolean> }): Promise<ProofRow | null>;
   findMany(a: { where: Record<string, unknown>; select?: Record<string, boolean> }): Promise<ProofRow[]>;
 }
-interface AuditDelegate { create(a: { data: Record<string, unknown> }): Promise<unknown> }
-interface CRTx { operationalEvent: Pick<EventDelegate, "create" | "updateMany">; auditEvent: AuditDelegate }
+interface CRTx { operationalEvent: Pick<EventDelegate, "create" | "updateMany">; auditEvent: AuditClient["auditEvent"] }
 export interface ComplaintReworkDb {
   operationalEvent: EventDelegate;
   proof: ProofDelegate;
-  auditEvent: AuditDelegate;
+  auditEvent: AuditClient["auditEvent"];
   $transaction<T>(fn: (tx: CRTx) => Promise<T>): Promise<T>;
 }
 export interface ComplaintReworkDeps {
@@ -105,14 +105,7 @@ export async function recordOperationalEvent(input: RecordEventInput, injected?:
         impactCurrency: plan.impactCurrency, impactConfidence: plan.impactConfidence, createdAt: now, updatedAt: now,
       },
     });
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OPERATIONAL_EVENT_RECORDED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system", entityType: "operational_event", entityId: id,
-        payload: { eventType: plan.eventType, category: plan.category, severity: plan.severity, relatedProofId, impactConfidence: plan.impactConfidence },
-        visibility: "internal", occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OPERATIONAL_EVENT_RECORDED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "operational_event", entityId: id, payload: { eventType: plan.eventType, category: plan.category, severity: plan.severity, relatedProofId, impactConfidence: plan.impactConfidence }, visibility: "internal" }, tx);
   });
   return { ok: true, eventId: id };
 }
@@ -178,13 +171,7 @@ export async function linkOperationalEventToProof(
   const now = new Date(deps.now());
   await deps.db.$transaction(async (tx) => {
     await tx.operationalEvent.updateMany({ where: { id: input.eventId, workspaceId: input.workspaceId }, data: { relatedProofId: input.proofId, updatedAt: now } });
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OPERATIONAL_EVENT_LINKED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system", entityType: "operational_event", entityId: input.eventId,
-        payload: { proofId: input.proofId }, visibility: "internal", occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OPERATIONAL_EVENT_LINKED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "operational_event", entityId: input.eventId, payload: { proofId: input.proofId }, visibility: "internal" }, tx);
   });
   return { ok: true, deduped: false };
 }
@@ -247,14 +234,7 @@ async function changeOperationalEventStatus(input: StatusChangeInput, injected?:
       },
     });
     if (res.count === 0) { racedAway = true; return; }
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OPERATIONAL_EVENT_STATUS_CHANGED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system", entityType: "operational_event", entityId: input.eventId,
-        payload: { fromStatus: currentStatus, toStatus: plan.targetStatus, outcome: plan.outcome, reason: plan.reason },
-        visibility: "internal", occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OPERATIONAL_EVENT_STATUS_CHANGED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "operational_event", entityId: input.eventId, payload: { fromStatus: currentStatus, toStatus: plan.targetStatus, outcome: plan.outcome, reason: plan.reason }, visibility: "internal" }, tx);
   });
   // A racing transition already moved the event — treat as an idempotent no-op.
   if (racedAway) return { ok: true, deduped: true };

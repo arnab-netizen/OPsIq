@@ -115,33 +115,43 @@ async function createUnchainedPlatformEvent(c: AuditClient, input: AuditEventInp
   return event.id;
 }
 
-export async function emitAuditEvent(
-  input: AuditEventInput,
-  client?: AuditClient,
-): Promise<string> {
-  // Typed explicitly (rather than left to inference) so every `c.auditEvent.*`
-  // call below is checked against Prisma's generated AuditEvent shape even
-  // when no transaction client is passed in and `client ?? db` would
-  // otherwise collapse to `any` (db.ts's `db` export is an untyped Proxy).
-  const c: AuditClient = client ?? (db as unknown as AuditClient);
-  if (!input.workspaceId) {
-    return createUnchainedPlatformEvent(c, input);
+/** Optional raw-SQL surface present on a real Prisma client / interactive tx client. */
+type LockCapable = { $executeRaw?: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> };
+
+/**
+ * One chained write. The caller guarantees `c` is a transaction (own or the
+ * caller's) so the per-workspace advisory lock is held until commit/rollback:
+ * lock -> read tail -> write is then atomic and concurrent writers to the same
+ * workspace serialise instead of forking the chain. Fakes without raw SQL
+ * (unit tests) skip the lock.
+ */
+async function writeChainedEvent(c: AuditClient, input: AuditEventInput, workspaceId: string): Promise<string> {
+  const raw = (c as unknown as LockCapable).$executeRaw;
+  if (typeof raw === "function") {
+    await (c as unknown as { $executeRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> })
+      .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"audit-chain:" + workspaceId}, 0))`;
   }
 
-  // Fetch the last audit event for this workspace to chain hashes.
-  // Fetch eventName and occurredAt so the hash binds to actual event content
-  // (using only the eventId twice was incorrect — fixed here).
+  // Hash binds to the previous event's id, name and timestamp.
   const lastEvent = await c.auditEvent.findFirst({
-    where: { workspaceId: input.workspaceId },
+    where: { workspaceId },
     orderBy: { occurredAt: "desc" },
     select: { id: true, previousHash: true, eventName: true, occurredAt: true },
   });
+
+  // Strictly increasing occurredAt keeps chain order total (verification orders
+  // by occurredAt); same-millisecond writers would otherwise tie.
+  const now = new Date();
+  const occurredAt =
+    lastEvent && now.getTime() <= lastEvent.occurredAt.getTime()
+      ? new Date(lastEvent.occurredAt.getTime() + 1)
+      : now;
 
   const eventId = uuidv4();
   const event = await c.auditEvent.create({
     data: {
       id: eventId,
-      workspaceId: input.workspaceId,
+      workspaceId,
       eventName: input.eventName,
       actorId: input.actorId ?? null,
       actorType: input.actorType ?? "user",
@@ -152,8 +162,9 @@ export async function emitAuditEvent(
         : Prisma.DbNull,
       correlationId: input.correlationId ?? null,
       visibility: input.visibility ?? "internal",
+      occurredAt,
       previousHash: lastEvent
-        ? computeEventHash(lastEvent.id, input.workspaceId, lastEvent.eventName, lastEvent.occurredAt)
+        ? computeEventHash(lastEvent.id, workspaceId, lastEvent.eventName, lastEvent.occurredAt)
         : null,
     },
   });
@@ -167,6 +178,27 @@ export async function emitAuditEvent(
   });
 
   return event.id;
+}
+
+export async function emitAuditEvent(
+  input: AuditEventInput,
+  client?: AuditClient,
+): Promise<string> {
+  // Typed explicitly so every `c.auditEvent.*` call is checked against Prisma's
+  // generated AuditEvent shape (db.ts's `db` export is an untyped Proxy).
+  const c: AuditClient = client ?? (db as unknown as AuditClient);
+  if (!input.workspaceId) {
+    return createUnchainedPlatformEvent(c, input);
+  }
+  const workspaceId = input.workspaceId;
+  if (!client) {
+    // No caller transaction: open one so lock + read + write are atomic.
+    const d = db as unknown as { $transaction?: <T>(fn: (tx: AuditClient) => Promise<T>) => Promise<T> };
+    if (typeof d.$transaction === "function") {
+      return d.$transaction((tx) => writeChainedEvent(tx, input, workspaceId));
+    }
+  }
+  return writeChainedEvent(c, input, workspaceId);
 }
 
 /**
@@ -222,36 +254,65 @@ export async function queryAuditEvents(filter: {
  * alongside queryAuditEvents, to keep that constraint enforced at the type
  * level.
  */
+export type AuditChainDeficiencyKind = "UNLINKED" | "BROKEN_LINK";
+export interface AuditChainDeficiency {
+  index: number;
+  eventId: string;
+  eventName: string;
+  occurredAt: Date;
+  /** UNLINKED: previousHash is null (written by a path that bypassed the chain, e.g. a legacy direct writer). BROKEN_LINK: previousHash is set but does not match the preceding event (tamper, deletion or fork). */
+  kind: AuditChainDeficiencyKind;
+}
+export interface AuditChainVerification {
+  isValid: boolean;
+  /** Index of the first deficiency (kept for existing callers). */
+  tamperedAt?: number;
+  eventsChecked: number;
+  deficiencies: AuditChainDeficiency[];
+  unlinked: number;
+  broken: number;
+  /** occurredAt of the last deficiency; every link after it verified. Null when there is none. Historical rows are never rewritten to move it. */
+  verifiedContinuousSince: Date | null;
+  /** The newest event is not covered by a successor, so deletion of trailing events is not detectable. */
+  trailingEventUnverifiable: boolean;
+}
+
 export async function verifyAuditChainIntegrity(
   workspaceId: string,
   opts: { since?: Date } = {}
-): Promise<{ isValid: boolean; tamperedAt?: number; eventsChecked: number }> {
+): Promise<AuditChainVerification> {
   const events = await db.auditEvent.findMany({
     where: {
       workspaceId,
       ...(opts.since ? { occurredAt: { gte: opts.since } } : {}),
     },
-    orderBy: { occurredAt: "asc" },
-    // Fetch eventName and occurredAt so hash recomputation uses the same inputs
-    // that were used when the chain was written. Using `new Date()` at verify
-    // time was non-deterministic and always-failing — fixed here.
+    orderBy: [{ occurredAt: "asc" }, { id: "asc" }],
     select: { id: true, previousHash: true, eventName: true, occurredAt: true },
   });
 
+  const deficiencies: AuditChainDeficiency[] = [];
   for (let i = 1; i < events.length; i++) {
-    const currentEvent = events[i];
-    const previousEvent = events[i - 1];
-    const expectedHash = computeEventHash(
-      previousEvent.id,
-      workspaceId,
-      previousEvent.eventName,
-      previousEvent.occurredAt
-    );
-
-    if (currentEvent.previousHash !== expectedHash) {
-      return { isValid: false, tamperedAt: i, eventsChecked: i };
-    }
+    const cur = events[i];
+    const prev = events[i - 1];
+    const expected = computeEventHash(prev.id, workspaceId, prev.eventName, prev.occurredAt);
+    if (cur.previousHash === expected) continue;
+    deficiencies.push({
+      index: i,
+      eventId: cur.id,
+      eventName: cur.eventName,
+      occurredAt: cur.occurredAt,
+      kind: cur.previousHash === null ? "UNLINKED" : "BROKEN_LINK",
+    });
   }
 
-  return { isValid: true, eventsChecked: Math.max(0, events.length - 1) };
+  return {
+    isValid: deficiencies.length === 0,
+    tamperedAt: deficiencies[0]?.index,
+    eventsChecked: Math.max(0, events.length - 1),
+    deficiencies,
+    unlinked: deficiencies.filter((d) => d.kind === "UNLINKED").length,
+    broken: deficiencies.filter((d) => d.kind === "BROKEN_LINK").length,
+    verifiedContinuousSince: deficiencies.length ? deficiencies[deficiencies.length - 1].occurredAt : null,
+    trailingEventUnverifiable: events.length > 0,
+  };
 }

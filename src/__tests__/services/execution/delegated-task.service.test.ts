@@ -62,6 +62,7 @@ function makeDeps(opts: { committedStatus: T; auditThrows?: boolean }) {
       },
     },
     auditEvent: {
+      findFirst: async () => null,
       create: async () => {
         calls.audits += 1;
         if (opts.auditThrows) throw new Error("audit write failed");

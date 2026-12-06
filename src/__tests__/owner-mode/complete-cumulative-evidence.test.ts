@@ -76,12 +76,12 @@ function makeDeps(task: Record<string, unknown>): { deps: ProcessBridgeDeps; upd
   const createAudit = vi.fn(async () => ({ id: "audit-1" }));
   const db = {
     processExecutionTask: { findFirst: findFirstTask, updateMany: updateManyTask },
-    auditEvent: { create: createAudit },
+    auditEvent: { findFirst: async () => null, create: createAudit },
     ownerBusiness: { findFirst: vi.fn(async () => null) },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         processExecutionTask: { findFirst: findFirstTask, updateMany: updateManyTask },
-        auditEvent: { create: createAudit },
+        auditEvent: { findFirst: async () => null, create: createAudit },
       }),
     ),
   } as unknown as ProcessBridgeDb;
@@ -240,11 +240,11 @@ function makePersistDeps(existingTask: Record<string, unknown> | null): {
   const createAudit = vi.fn(async () => ({ id: "audit-1" }));
   const db = {
     processExecutionTask: { findFirst: findFirstTask, create: createTask, updateMany: updateManyTask },
-    auditEvent: { create: createAudit },
+    auditEvent: { findFirst: async () => null, create: createAudit },
     $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         processExecutionTask: { findFirst: findFirstTask, create: createTask, updateMany: updateManyTask },
-        auditEvent: { create: createAudit },
+        auditEvent: { findFirst: async () => null, create: createAudit },
       }),
     ),
   } as unknown as ProcessBridgeDb;

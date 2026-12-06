@@ -35,6 +35,7 @@ function makeDeps(opts: { committedStatus?: St } = {}) {
       },
     },
     auditEvent: {
+      findFirst: async () => null,
       create: async (args) => { calls.audits += 1; calls.lastAudit = args.data; return {}; },
     },
   };

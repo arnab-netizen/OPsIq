@@ -17,6 +17,7 @@
  */
 
 import { recordProductEvent } from "@/services/analytics/product-events.service";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { detectFakeCompletion } from "@/services/execution/verification-engine";
 import type { BridgedExecutionRoute, ProcessExecutionBridgeAnalysis, ExecutionRoute } from "@/domain/owner-mode/process-execution-bridge";
@@ -46,7 +47,6 @@ interface PETDelegate {
   create(a: { data: Record<string, unknown> }): Promise<{ id: string }>;
   updateMany(a: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }>;
 }
-interface AuditDelegate { create(a: { data: Record<string, unknown> }): Promise<unknown> }
 interface OwnerBusinessDelegate {
   findFirst(a: { where: { id: string; workspaceId: string }; select?: { id: true } }): Promise<{ id: string } | null>;
 }
@@ -69,7 +69,7 @@ interface StartupDecisionFingerprintDelegate {
 interface PETTx {
   processExecutionTask: Pick<PETDelegate, "create" | "updateMany" | "findFirst">;
   processExecutionTaskProgress: ProgressDelegate;
-  auditEvent: AuditDelegate;
+  auditEvent: AuditClient["auditEvent"];
   /**
    * Used only by the startup execution fingerprint guard inside the mutation transaction.
    * Provided by the Prisma tx client at runtime; test mocks should stub this when testing
@@ -150,15 +150,7 @@ export async function persistProcessExecutionRoutes(
       } else {
         await tx.processExecutionTask.create({ data: { id, createdAt: now, status: "PROPOSED", ...data } });
       }
-      await tx.auditEvent.create({
-        data: {
-          id: deps.uuid(), workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_UPSERTED,
-          actorId: actorId ?? null, actorType: actorId ? "user" : "system",
-          entityType: "process_execution_task", entityId: id,
-          payload: { taskKey: r.taskKey, executionRoute: r.executionRoute, actionOwner: r.actionOwner, approvalLevel: r.approvalLevel, sourceFindingKey: r.sourceFindingKey },
-          visibility: "internal", occurredAt: now,
-        },
-      });
+      await emitAuditEvent({ workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_UPSERTED, actorId: actorId ?? undefined, actorType: actorId ? "user" : "system", entityType: "process_execution_task", entityId: id, payload: { taskKey: r.taskKey, executionRoute: r.executionRoute, actionOwner: r.actionOwner, approvalLevel: r.approvalLevel, sourceFindingKey: r.sourceFindingKey }, visibility: "internal" }, tx);
     });
     if (existing) updated++; else created++;
   }
@@ -222,22 +214,13 @@ export async function retireResolvedDataGapTasks(
         data: { status: "CANCELLED", updatedAt: now },
       });
       if (res.count !== 1) return false; // lost a race to an owner action: never override it
-      await tx.auditEvent.create({
-        data: {
-          id: deps.uuid(), workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_TRANSITIONED,
-          // System reconciliation — never attributed to the owner as a rejection or any other owner action.
-          actorId: null, actorType: "system",
-          entityType: "process_execution_task", entityId: t.id,
-          payload: {
+      await emitAuditEvent({ workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_TRANSITIONED, actorId: undefined, actorType: "system", entityType: "process_execution_task", entityId: t.id, payload: {
             taskKey: t.taskKey, sourceFindingKey: t.sourceFindingKey, businessId,
             action: "SYSTEM_RETIRE_RESOLVED_DATA_GAP", fromStatus: t.status, toStatus: "CANCELLED",
             reason: DATA_GAP_RETIRED_REASON,
             note: "The authoritative source finding is no longer active; the requested data is now sufficient or no longer applies.",
             triggeredByUserId: opts.triggeredByUserId ?? null,
-          },
-          visibility: "internal", occurredAt: now,
-        },
-      });
+          }, visibility: "internal" }, tx);
       return true;
     });
     if (applied) cancelled++;
@@ -474,15 +457,7 @@ export async function completeProcessTask(
         completedByUserId: input.actorId ?? null, completedByRole: input.actorRole ?? null, completedAt: now, updatedAt: now,
       },
     });
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_COMPLETED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-        entityType: "process_execution_task", entityId: task.id,
-        payload: { taskKey: input.taskKey, executionRoute: route, evidenceCount: combinedEvidenceRefs.length, newEvidenceCount: evidenceRefs.length, completedByRole: input.actorRole ?? null },
-        visibility: "internal", occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_COMPLETED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "process_execution_task", entityId: task.id, payload: { taskKey: input.taskKey, executionRoute: route, evidenceCount: combinedEvidenceRefs.length, newEvidenceCount: evidenceRefs.length, completedByRole: input.actorRole ?? null }, visibility: "internal" }, tx);
   });
 
   // Completing a correction opens a governed reassessment (did the fix actually work?).
@@ -591,15 +566,7 @@ export async function applyProcessExecutionAction(
         where: { workspaceId: input.workspaceId, taskKey: input.taskKey, status: "PROPOSED" },
         data: { status: "ACKNOWLEDGED", acknowledgedAt: now, acknowledgedByUserId: input.actorId ?? null, updatedAt: now },
       });
-      await tx.auditEvent.create({
-        data: {
-          id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_ACKNOWLEDGED,
-          actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-          entityType: "process_execution_task", entityId: task.id,
-          payload: { taskKey: input.taskKey, fromStatus: "PROPOSED", toStatus: "ACKNOWLEDGED" },
-          visibility: "internal", occurredAt: now,
-        },
-      });
+      await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_ACKNOWLEDGED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "process_execution_task", entityId: task.id, payload: { taskKey: input.taskKey, fromStatus: "PROPOSED", toStatus: "ACKNOWLEDGED" }, visibility: "internal" }, tx);
     });
     return { ok: true, taskId: task.id, status: "ACKNOWLEDGED" };
   }
@@ -634,15 +601,7 @@ export async function applyProcessExecutionAction(
           data: { evidenceRefs: [...task.evidenceRefs, ...refs], updatedAt: now },
         });
       }
-      await tx.auditEvent.create({
-        data: {
-          id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_PROGRESS_RECORDED,
-          actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-          entityType: "process_execution_task", entityId: task.id,
-          payload: { taskKey: input.taskKey, progressPct: input.progressPct ?? null, stage: input.stage ?? null, progressRecordId },
-          visibility: "internal", occurredAt: now,
-        },
-      });
+      await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_PROGRESS_RECORDED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "process_execution_task", entityId: task.id, payload: { taskKey: input.taskKey, progressPct: input.progressPct ?? null, stage: input.stage ?? null, progressRecordId }, visibility: "internal" }, tx);
     });
     return { ok: true, taskId: task.id, status: task.status, progressRecordId };
   }
@@ -681,15 +640,7 @@ export async function applyProcessExecutionAction(
         where: { workspaceId: input.workspaceId, taskKey: input.taskKey, outcomeId: null },
         data: { status: "OUTCOME_RECORDED", outcomeId: outcome.id, outcomeRecordedAt: now, updatedAt: now },
       });
-      await tx.auditEvent.create({
-        data: {
-          id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_OUTCOME_RECORDED,
-          actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-          entityType: "process_execution_task", entityId: task.id,
-          payload: { taskKey: input.taskKey, outcomeId: outcome.id, outcomeStatus: outcomeStatusInput, businessId: (input.businessId ?? "").trim() },
-          visibility: "internal", occurredAt: now,
-        },
-      });
+      await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_OUTCOME_RECORDED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "process_execution_task", entityId: task.id, payload: { taskKey: input.taskKey, outcomeId: outcome.id, outcomeStatus: outcomeStatusInput, businessId: (input.businessId ?? "").trim() }, visibility: "internal" }, tx);
     });
     return { ok: true, taskId: task.id, status: "OUTCOME_RECORDED", outcomeId: outcome.id };
   }
@@ -738,20 +689,7 @@ export async function applyProcessExecutionAction(
         where: { workspaceId: input.workspaceId, taskKey: input.taskKey },
         data: { status: "OUTCOME_VERIFIED", updatedAt: now },
       });
-      await tx.auditEvent.create({
-        data: {
-          id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_OUTCOME_VERIFIED,
-          actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-          entityType: "process_execution_task", entityId: task.id,
-          // PR G: selfVerified carries the same truthful self-vs-independent distinction
-          // that owner-outcome-verification.service.ts already wrote on the
-          // owner_action_outcome audit event — mirrored here on the task-lifecycle
-          // audit event so both records agree. Never true for an ordinary
-          // independent verification.
-          payload: { taskKey: input.taskKey, outcomeId: task.outcomeId, verificationClassification, selfVerified },
-          visibility: "internal", occurredAt: now,
-        },
-      });
+      await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_OUTCOME_VERIFIED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "process_execution_task", entityId: task.id, payload: { taskKey: input.taskKey, outcomeId: task.outcomeId, verificationClassification, selfVerified }, visibility: "internal" }, tx);
     });
     await recordProductEvent({
       name: "outcome_verified", workspaceId: input.workspaceId, actorId: input.actorId ?? undefined,
@@ -958,15 +896,7 @@ export async function applyProcessExecutionAction(
       }
     }
     await tx.processExecutionTask.updateMany({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey }, data });
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_TRANSITIONED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-        entityType: "process_execution_task", entityId: task.id,
-        payload: { taskKey: input.taskKey, action: input.action, fromStatus: task.status, toStatus: nextStatus, actorRole: input.actorRole ?? null, delegateToRole: input.delegateToRole ?? null },
-        visibility: "internal", occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_TRANSITIONED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "process_execution_task", entityId: task.id, payload: { taskKey: input.taskKey, action: input.action, fromStatus: task.status, toStatus: nextStatus, actorRole: input.actorRole ?? null, delegateToRole: input.delegateToRole ?? null }, visibility: "internal" }, tx);
     return { denied: false as const } satisfies TxResult;
   });
 

@@ -12,7 +12,9 @@
  * from high_cost_low_payback by default (category-level exemption in the caller).
  */
 
+import type { Prisma } from "@/generated/prisma/client";
 import { randomUUID } from "crypto";
+import { emitAuditEvent } from "@/infra/audit";
 import { db } from "@/lib/db";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError } from "@/infra/errors";
@@ -169,8 +171,8 @@ export async function ensureDefaultPolicies(
     });
     if (!existing) {
       const id = randomUUID();
-      await db.$transaction([
-        db.operatingPolicy.create({
+      await db.$transaction(async (tx: Prisma.TransactionClient) => {
+        const result = await tx.operatingPolicy.create({
           data: {
             id,
             workspaceId,
@@ -187,19 +189,10 @@ export async function ensureDefaultPolicies(
             createdBy,
             updatedAt: new Date(),
           },
-        }),
-        db.auditEvent.create({
-          data: {
-            id: randomUUID(),
-            eventName: AUDIT_EVENTS.OPERATING_POLICY_CREATED,
-            actorId: createdBy,
-            workspaceId,
-            entityType: "OperatingPolicy",
-            entityId: id,
-            payload: { policyKey: policy.policyKey, threshold: policy.threshold, hardBlock: policy.hardBlock },
-          },
-        }),
-      ]);
+        });
+        await emitAuditEvent({ eventName: AUDIT_EVENTS.OPERATING_POLICY_CREATED, actorId: createdBy, workspaceId, entityType: "OperatingPolicy", entityId: id, payload: { policyKey: policy.policyKey, threshold: policy.threshold, hardBlock: policy.hardBlock } }, tx);
+        return result;
+      });
     }
   }
 }
@@ -249,23 +242,14 @@ export async function updatePolicy(
     updateData.expiryAfterOverrideMinutes = updates.expiryAfterOverrideMinutes ?? null;
   }
 
-  const [updated] = await db.$transaction([
-    db.operatingPolicy.update({
+  const updated = await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await tx.operatingPolicy.update({
       where: { id: existing.id },
       data: updateData,
-    }),
-    db.auditEvent.create({
-      data: {
-        id: randomUUID(),
-        eventName: AUDIT_EVENTS.OPERATING_POLICY_UPDATED,
-        actorId: updatedBy,
-        workspaceId,
-        entityType: "OperatingPolicy",
-        entityId: existing.id,
-        payload: { policyKey, ...updates },
-      },
-    }),
-  ]);
+    });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.OPERATING_POLICY_UPDATED, actorId: updatedBy, workspaceId, entityType: "OperatingPolicy", entityId: existing.id, payload: { policyKey, ...updates } }, tx);
+    return result;
+  });
 
   return updated as OperatingPolicyRecord;
 }
@@ -283,8 +267,8 @@ export async function createOverride(input: CreateOverrideInput): Promise<string
     ? new Date(Date.now() + policy.expiryAfterOverrideMinutes * 60_000)
     : null;
 
-  await db.$transaction([
-    db.operatingPolicyOverride.create({
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await tx.operatingPolicyOverride.create({
       data: {
         id,
         policyId: input.policyId,
@@ -294,19 +278,10 @@ export async function createOverride(input: CreateOverrideInput): Promise<string
         context: (input.context ?? {}) as object,
         expiresAt,
       },
-    }),
-    db.auditEvent.create({
-      data: {
-        id: randomUUID(),
-        eventName: AUDIT_EVENTS.OPERATING_POLICY_OVERRIDE_CREATED,
-        actorId: input.overriddenBy,
-        workspaceId: input.workspaceId,
-        entityType: "OperatingPolicyOverride",
-        entityId: id,
-        payload: { policyKey: policy.policyKey, reason: input.reason, expiresAt },
-      },
-    }),
-  ]);
+    });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.OPERATING_POLICY_OVERRIDE_CREATED, actorId: input.overriddenBy, workspaceId: input.workspaceId, entityType: "OperatingPolicyOverride", entityId: id, payload: { policyKey: policy.policyKey, reason: input.reason, expiresAt } }, tx);
+    return result;
+  });
 
   return id;
 }
@@ -323,23 +298,14 @@ export async function revokeOverride(
   if (!existing) throw new NotFoundError("OperatingPolicyOverride", overrideId);
   if (existing.revokedAt) return; // Idempotent — already revoked
 
-  await db.$transaction([
-    db.operatingPolicyOverride.update({
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await tx.operatingPolicyOverride.update({
       where: { id: overrideId },
       data: { revokedAt: new Date(), revokedBy },
-    }),
-    db.auditEvent.create({
-      data: {
-        id: randomUUID(),
-        eventName: AUDIT_EVENTS.OPERATING_POLICY_OVERRIDE_REVOKED,
-        actorId: revokedBy,
-        workspaceId,
-        entityType: "OperatingPolicyOverride",
-        entityId: overrideId,
-        payload: { policyId: existing.policyId },
-      },
-    }),
-  ]);
+    });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.OPERATING_POLICY_OVERRIDE_REVOKED, actorId: revokedBy, workspaceId, entityType: "OperatingPolicyOverride", entityId: overrideId, payload: { policyId: existing.policyId } }, tx);
+    return result;
+  });
 }
 
 // ─── Policy evaluation ────────────────────────────────────────────────────

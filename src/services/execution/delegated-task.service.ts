@@ -14,7 +14,8 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { v4 as uuid } from "uuid";
+import { emitAuditEvent, type AuditClient, type Visibility } from "@/infra/audit";
+import type { AuditEventName } from "@/domain/constants/audit-events";
 import {
   DelegatedTask,
   DelegatedTaskStatus,
@@ -29,12 +30,9 @@ interface QueryArgs {
 interface TaskDelegate {
   updateMany(args: QueryArgs): Promise<{ count: number }>;
 }
-interface AuditCreateDelegate {
-  create(args: { data: Record<string, unknown> }): Promise<unknown>;
-}
 export interface TaskTx {
   delegatedTask: TaskDelegate;
-  auditEvent: AuditCreateDelegate;
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface TaskDb extends TaskTx {
   $transaction<T>(fn: (tx: TaskTx) => Promise<T>): Promise<T>;
@@ -79,9 +77,9 @@ export interface TaskTransitionCommand {
    * can never be left un-audited if the process dies after commit.
    */
   extraAuditEvents?: Array<{
-    eventName: string;
+    eventName: AuditEventName;
     payload?: Record<string, unknown>;
-    visibility?: string;
+    visibility?: Visibility;
   }>;
 }
 
@@ -133,40 +131,14 @@ export async function applyTaskTransition(
     }
     // Audit INSIDE the transaction: a failed audit write rolls back the status
     // change, so state never mutates without its audit record (Slice 7 rule 4).
-    await tx.auditEvent.create({
-      data: {
-        id: uuid(),
-        workspaceId: task.workspaceId,
-        eventName: AUDIT_EVENTS.TASK_STATUS_CHANGED,
-        actorId,
-        actorType: "user",
-        entityType: "delegated_task",
-        entityId: task.taskId,
-        payload: {
+    await emitAuditEvent({ workspaceId: task.workspaceId, eventName: AUDIT_EVENTS.TASK_STATUS_CHANGED, actorId, actorType: "user", entityType: "delegated_task", entityId: task.taskId, payload: {
           fromStatus: task.status,
           toStatus: to,
           actorRole: actor.role,
-        },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+        }, visibility: "internal" }, tx);
     // EH-28 — caller-supplied completion/override markers, atomic with the state change.
     for (const ev of command.extraAuditEvents ?? []) {
-      await tx.auditEvent.create({
-        data: {
-          id: uuid(),
-          workspaceId: task.workspaceId,
-          eventName: ev.eventName,
-          actorId,
-          actorType: "user",
-          entityType: "delegated_task",
-          entityId: task.taskId,
-          payload: ev.payload ?? {},
-          visibility: ev.visibility ?? "internal",
-          occurredAt: now,
-        },
-      });
+      await emitAuditEvent({ workspaceId: task.workspaceId, eventName: ev.eventName, actorId, actorType: "user", entityType: "delegated_task", entityId: task.taskId, payload: ev.payload ?? {}, visibility: ev.visibility ?? "internal" }, tx);
     }
   });
 

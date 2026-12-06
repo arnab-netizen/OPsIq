@@ -19,6 +19,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 
 export type ReassessmentTrigger =
   | "failed_outcome" | "disputed_outcome" | "harmful_outcome" | "external_event_invalidation"
@@ -64,8 +65,7 @@ interface ReassessmentDelegate {
   findFirst(a: { where: Record<string, unknown>; select?: Record<string, boolean> }): Promise<{ id: string; workspaceId: string; businessId: string; trigger: string; status: string; sourceProofId: string | null; outcomeId: string | null; createdAt: Date } | null>;
   create(a: { data: Record<string, unknown> }): Promise<{ id: string; workspaceId: string; businessId: string; trigger: string; status: string; sourceProofId: string | null; outcomeId: string | null; createdAt: Date }>;
 }
-interface AuditDelegate { create(a: { data: Record<string, unknown> }): Promise<unknown> }
-export interface ReassessmentTx { ownerReassessmentEvent: ReassessmentDelegate; auditEvent: AuditDelegate }
+export interface ReassessmentTx { ownerReassessmentEvent: ReassessmentDelegate; auditEvent: AuditClient["auditEvent"] }
 export interface ReassessmentDb extends ReassessmentTx {
   $transaction<T>(fn: (tx: ReassessmentTx) => Promise<T>): Promise<T>;
 }
@@ -132,26 +132,13 @@ export async function createReassessmentEvent(
     });
 
     // AUDIT-01: audit inside the same transaction — a failed audit rolls the reassessment back.
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(),
-        workspaceId: input.workspaceId,
-        eventName: AUDIT_EVENTS.OWNER_REASSESSMENT_CREATED,
-        actorId: input.actorId ?? null,
-        actorType: input.actorId ? "user" : "system",
-        entityType: "OwnerReassessmentEvent",
-        entityId: id,
-        payload: {
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_REASSESSMENT_CREATED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "OwnerReassessmentEvent", entityId: id, payload: {
           trigger: input.trigger,
           sourceProofId: input.sourceProofId ?? null,
           outcomeId: input.outcomeId ?? null,
           businessId: input.businessId,
           requiresHumanReview,
-        },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+        }, visibility: "internal" }, tx);
 
     return { ...created, deduped: false };
   });

@@ -9,7 +9,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { v4 as uuid } from "uuid";
+import { emitAuditEvent, type AuditClient } from "@/infra/audit";
 import {
   BlockerType,
   EscalationContext,
@@ -28,12 +28,9 @@ interface EscalationDelegate {
   create(args: { data: Record<string, unknown> }): Promise<unknown>;
   updateMany(args: QueryArgs): Promise<{ count: number }>;
 }
-interface AuditCreateDelegate {
-  create(args: { data: Record<string, unknown> }): Promise<unknown>;
-}
 export interface EscalationTx {
   escalation: EscalationDelegate;
-  auditEvent: AuditCreateDelegate;
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface EscalationDb extends EscalationTx {
   $transaction<T>(fn: (tx: EscalationTx) => Promise<T>, opts?: { timeout?: number; maxWait?: number }): Promise<T>;
@@ -104,25 +101,12 @@ export async function raiseBlocker(
         createdAt: now,
       },
     });
-    await tx.auditEvent.create({
-      data: {
-        id: uuid(),
-        workspaceId: command.workspaceId,
-        eventName: AUDIT_EVENTS.ESCALATION_RAISED,
-        actorId: command.createdByUserId,
-        actorType: "user",
-        entityType: "escalation",
-        entityId: command.escalationId,
-        payload: {
+    await emitAuditEvent({ workspaceId: command.workspaceId, eventName: AUDIT_EVENTS.ESCALATION_RAISED, actorId: command.createdByUserId, actorType: "user", entityType: "escalation", entityId: command.escalationId, payload: {
           blocker: command.blocker,
           target: route.target,
           severity: route.severity,
           requiresOwner: route.requiresOwner,
-        },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+        }, visibility: "internal" }, tx);
   }, { timeout: 30000 });
 
   return { escalationId: command.escalationId, route, dueAt };
@@ -167,20 +151,7 @@ export async function acknowledgeEscalation(
       // Already acknowledged/handled, or not in this workspace → idempotent no-op (no audit, no mutation).
       return false;
     }
-    await tx.auditEvent.create({
-      data: {
-        id: uuid(),
-        workspaceId: command.workspaceId,
-        eventName: AUDIT_EVENTS.ESCALATION_ACKNOWLEDGED,
-        actorId: command.acknowledgedBy,
-        actorType: "user",
-        entityType: "escalation",
-        entityId: command.escalationId,
-        payload: { fromStatus: EscalationStatus.OPEN },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: command.workspaceId, eventName: AUDIT_EVENTS.ESCALATION_ACKNOWLEDGED, actorId: command.acknowledgedBy, actorType: "user", entityType: "escalation", entityId: command.escalationId, payload: { fromStatus: EscalationStatus.OPEN }, visibility: "internal" }, tx);
     return true;
   }, { timeout: 30000 });
 
@@ -230,20 +201,7 @@ export async function resolveEscalation(
         `Escalation ${command.escalationId} not in expected state ${command.fromStatus}; not resolved.`
       );
     }
-    await tx.auditEvent.create({
-      data: {
-        id: uuid(),
-        workspaceId: command.workspaceId,
-        eventName: AUDIT_EVENTS.ESCALATION_RESOLVED,
-        actorId: command.resolvedBy,
-        actorType: "user",
-        entityType: "escalation",
-        entityId: command.escalationId,
-        payload: { fromStatus: command.fromStatus },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: command.workspaceId, eventName: AUDIT_EVENTS.ESCALATION_RESOLVED, actorId: command.resolvedBy, actorType: "user", entityType: "escalation", entityId: command.escalationId, payload: { fromStatus: command.fromStatus }, visibility: "internal" }, tx);
   }, { timeout: 30000 });
 
   return EscalationStatus.RESOLVED;

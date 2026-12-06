@@ -21,6 +21,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import { ProofStatus, planProofTransition } from "@/domain/execution/proof";
 import { TaskActorRole } from "@/domain/execution/delegated-task";
 import {
@@ -56,7 +57,7 @@ export type DisputeAcceptedProofResult =
 interface ProofRow { id: string; status: string; submittedByUserId: string | null; businessId: string | null; taskId: string | null }
 interface DisputeTx {
   proof: { updateMany(a: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }> };
-  auditEvent: { create(a: { data: Record<string, unknown> }): Promise<unknown> };
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface DisputeDb {
   proof: { findFirst(a: { where: Record<string, unknown>; select: Record<string, boolean> }): Promise<ProofRow | null> };
@@ -147,28 +148,14 @@ export async function disputeAcceptedProof(
       });
       if (updated.count !== 1) return false; // lost a race — handled as idempotent below
 
-      await tx.auditEvent.create({
-        data: {
-          id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.PROOF_REVIEWED,
-          actorId: input.actorId, actorType: "user", entityType: "proof", entityId: input.proofId,
-          payload: { fromStatus: ProofStatus.ACCEPTED, toStatus: plan.targetStatus, reason: plan.reason },
-          visibility: "internal", occurredAt: now,
-        },
-      });
-      await tx.auditEvent.create({
-        data: {
-          id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.PROOF_DISPUTED,
-          actorId: input.actorId, actorType: "user", entityType: "proof", entityId: input.proofId,
-          payload: {
+      await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.PROOF_REVIEWED, actorId: input.actorId, actorType: "user", entityType: "proof", entityId: input.proofId, payload: { fromStatus: ProofStatus.ACCEPTED, toStatus: plan.targetStatus, reason: plan.reason }, visibility: "internal" }, tx);
+      await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.PROOF_DISPUTED, actorId: input.actorId, actorType: "user", entityType: "proof", entityId: input.proofId, payload: {
             previousProofStatus: ProofStatus.ACCEPTED, nextProofStatus: plan.targetStatus,
             disputedByActorId: input.actorId, disputedByRole: input.actorRole,
             disputeCategory: plan.category, reason: plan.reason, source: plan.source,
             relatedComplaintId: null, relatedReworkId: null,
             missingSources: ["no per-event complaint/rework model (period-aggregate only)"],
-          },
-          visibility: "internal", occurredAt: now,
-        },
-      });
+          }, visibility: "internal" }, tx);
       return true;
     });
   } catch (e) {

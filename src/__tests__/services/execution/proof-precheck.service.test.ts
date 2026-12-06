@@ -27,7 +27,7 @@ function makeDeps(opts: { committedStatus?: ProofStatus } = {}) {
         return { count: match ? 1 : 0 };
       },
     },
-    auditEvent: { create: async (a) => { calls.audits.push(a.data); return {}; } },
+    auditEvent: { findFirst: async () => null, create: async (a) => { calls.audits.push(a.data); return {}; } },
   };
   const db: PrecheckDb = {
     proof: tx.proof,
