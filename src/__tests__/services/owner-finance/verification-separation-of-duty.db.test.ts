@@ -153,6 +153,28 @@ describe("finance verification separation of duty [db]", () => {
     expect(p.independence).toBe("SELF_ATTESTED");
     expect(p.completedByActorId).toBe(a);
   });
+  it("membership changes racing verification never produce an INDEPENDENT row without a distinct recorder", async () => {
+    await member(b, ws);
+    const verdicts: string[] = [];
+    const rows: Array<{ independence: string | null; selfAttestReason: string | null }> = [];
+    const id = await seedAction(a);
+    for (let i = 0; i < 12; i++) {
+      const [r] = await Promise.allSettled([
+        recordFinanceVerification(id, input, a, ws),
+        db.workspaceMembership.updateMany({ where: { userId: b, workspaceId: ws }, data: { isActive: i % 2 === 1 } }),
+        i % 3 === 0 ? updatePolicy(ws, FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY, { hardBlock: i % 2 === 0 }, a) : Promise.resolve(),
+      ]);
+      verdicts.push(r.status === "fulfilled" ? String(r.value.verification.independence) : (r.reason as Error).name);
+    }
+    rows.push(...(await db.ownerFinanceVerification.findMany({ where: { actionId: id } })));
+    // every outcome is one of: blocked (SoD / policy), or recorded SELF_ATTESTED (no eligible verifier at that instant)
+    for (const v of verdicts) expect(["SeparationOfDutyViolationError", "SELF_ATTESTED"]).toContain(v);
+    for (const row of rows) {
+      expect(row.independence).not.toBe("INDEPENDENT"); // the completer verified every action here
+      if (row.independence === "SELF_ATTESTED") expect(row.selfAttestReason).toBe("SOLE_OPERATOR_NO_ELIGIBLE_VERIFIER");
+    }
+  });
+
   describe("mandatory independent verification (OperatingPolicy, hard block)", () => {
     const key = FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY;
     async function enforce(on: boolean) {
