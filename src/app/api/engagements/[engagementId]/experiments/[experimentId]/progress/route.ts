@@ -6,9 +6,9 @@
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { parseOrThrow } from "@/lib/validation";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
-import { NotFoundError } from "@/infra/errors";
 import { updateExecution } from "@/services/experiment/experiment-lifecycle.service";
 import { z } from "zod/v4";
+import { transitionExperiment } from "@/services/experiment/experiment.repository";
 import type { Experiment } from "@/domain/experiment/experiment";
 
 const progressSchema = z.object({
@@ -19,8 +19,6 @@ const progressSchema = z.object({
   stoppedEarly: z.boolean().optional(),
   stoppingReason: z.string().optional(),
 });
-
-const experimentStore = new Map<string, Experiment>();
 
 function toExperimentDTO(exp: Experiment) {
   return {
@@ -42,18 +40,12 @@ export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
     const actorId = ctx.verifiedActorId;
-    const { experimentId } = params;
+    const { experimentId, engagementId } = params;
 
     const body = ctx.request ? await ctx.request.json() : {};
     const validated = parseOrThrow(progressSchema, body);
 
-    const experiment = experimentStore.get(experimentId);
-    if (!experiment) {
-      throw new NotFoundError("Experiment", experimentId);
-    }
-
-    const updated = await updateExecution(experiment, validated, workspaceId, actorId);
-    experimentStore.set(experimentId, updated);
+    const updated = await transitionExperiment(workspaceId, engagementId, experimentId, (e) => updateExecution(e, validated, workspaceId, actorId));
 
     return toExperimentDTO(updated);
   },

@@ -6,9 +6,9 @@
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { parseOrThrow } from "@/lib/validation";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
-import { NotFoundError } from "@/infra/errors";
 import { captureLearning } from "@/services/experiment/experiment-lifecycle.service";
 import { z } from "zod/v4";
+import { transitionExperiment } from "@/services/experiment/experiment.repository";
 import type { Experiment } from "@/domain/experiment/experiment";
 
 const learningSchema = z.object({
@@ -19,8 +19,6 @@ const learningSchema = z.object({
   priorityAfterLearning: z.enum(["low", "medium", "high", "critical"]).optional(),
   howToImproveMetric: z.string().optional(),
 });
-
-const experimentStore = new Map<string, Experiment>();
 
 function toExperimentDTO(exp: Experiment) {
   return {
@@ -42,18 +40,12 @@ export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
     const actorId = ctx.verifiedActorId;
-    const { experimentId } = params;
+    const { experimentId, engagementId } = params;
 
     const body = ctx.request ? await ctx.request.json() : {};
     const validated = parseOrThrow(learningSchema, body);
 
-    const experiment = experimentStore.get(experimentId);
-    if (!experiment) {
-      throw new NotFoundError("Experiment", experimentId);
-    }
-
-    const archived = await captureLearning(experiment, validated, workspaceId, actorId);
-    experimentStore.set(experimentId, archived);
+    const archived = await transitionExperiment(workspaceId, engagementId, experimentId, (e) => captureLearning(e, validated, workspaceId, actorId));
 
     return toExperimentDTO(archived);
   },

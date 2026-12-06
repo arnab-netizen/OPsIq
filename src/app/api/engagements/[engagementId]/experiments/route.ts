@@ -12,8 +12,9 @@ import { CAPABILITIES } from "@/domain/constants/capabilities";
 import {
   createExperiment,
 } from "@/services/experiment/experiment-lifecycle.service";
+import { assertEngagementInWorkspace, insertExperiment, listExperiments } from "@/services/experiment/experiment.repository";
 import { assertCapability } from "@/services/entitlement.service";
-import { PlanLimitError } from "@/infra/errors";
+import { PlanLimitError, ValidationError } from "@/infra/errors";
 import { z } from "zod/v4";
 import type {
   Experiment,
@@ -85,7 +86,7 @@ function toExperimentDTO(exp: Experiment) {
  * Create a new experiment in draft status
  */
 export const POST = withCanonicalEnforcement(
-  async (ctx: CanonicalAuthContext) => {
+  async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
     const actorId = ctx.verifiedActorId;
 
@@ -97,7 +98,11 @@ export const POST = withCanonicalEnforcement(
 
     const body = ctx.request ? await ctx.request.json() : {};
     const validated = parseOrThrow(createExperimentSchema, body);
+    if (validated.engagementId !== params.engagementId) {
+      throw new ValidationError("engagementId in body must match the route engagement");
+    }
 
+    await assertEngagementInWorkspace(workspaceId, validated.engagementId);
     const experiment = await createExperiment(
       workspaceId,
       validated.engagementId,
@@ -110,6 +115,8 @@ export const POST = withCanonicalEnforcement(
       actorId
     );
 
+    await insertExperiment(experiment);
+
     return toExperimentDTO(experiment);
   },
   { requireCommercial: "continuation_action", requireWorkspace: true, requireCapabilities: [CAPABILITIES.ENGAGEMENT_UPDATE] }
@@ -120,14 +127,11 @@ export const POST = withCanonicalEnforcement(
  * List experiments for engagement
  */
 export const GET = withCanonicalEnforcement(
-  async (ctx: CanonicalAuthContext) => {
+  async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
+    const experiments = (await listExperiments(workspaceId, params.engagementId)).map(toExperimentDTO);
 
-    return {
-      workspaceId,
-      experiments: [],
-      count: 0,
-    };
+    return { workspaceId, experiments, count: experiments.length };
   },
   { requireWorkspace: true, requireCapabilities: [CAPABILITIES.ENGAGEMENT_UPDATE] }
 );
