@@ -10,25 +10,14 @@ import {
   checkWorkspaceRateLimit,
   checkIPRateLimit,
 } from "@/services/rate-limit";
+import { rateLimitClientKey } from "@/lib/client-address";
 import { RateLimitTier } from "@/domain/rate-limit/rate-limit-contracts";
 
 /**
  * Extract client IP from request
  */
 export function getClientIP(request: NextRequest): string {
-  // Check standard forwarding headers
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim();
-  }
-
-  const realIP = request.headers.get("x-real-ip");
-  if (realIP) {
-    return realIP;
-  }
-
-  // Fallback (in local development)
-  return "unknown";
+  return rateLimitClientKey(request.headers);
 }
 
 /**

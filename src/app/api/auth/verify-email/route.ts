@@ -1,3 +1,4 @@
+import { rateLimitClientKey } from "@/lib/client-address";
 import { recordProductEvent } from "@/services/analytics/product-events.service";
 import type { NextRequest } from "next/server";
 import { db, withStatementTimeout } from "@/lib/db";
@@ -42,7 +43,7 @@ export const POST = async (request: NextRequest) => {
   try {
     const { token } = await parseRequestBody(request, verifyEmailSchema);
 
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     await requirePgRateLimit(`verify-email-redeem:${ip}`, VERIFY_REDEEM_RATE_LIMIT);
 
     const tokenHash = hashToken(token);

@@ -21,6 +21,7 @@
  * this route never creates a User, Workspace, or session.
  */
 
+import { rateLimitClientKey } from "@/lib/client-address";
 import type { NextRequest } from "next/server";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
@@ -200,7 +201,7 @@ export const POST = async (request: NextRequest) => {
       referrerHost,
     } = await parseRequestBody(request, betaRequestSchema);
 
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     await requirePgRateLimit(`beta-request:${ip}`, BETA_REQUEST_RATE_LIMIT);
     await requirePgRateLimit(`beta-request:${email}`, BETA_REQUEST_RATE_LIMIT);
 

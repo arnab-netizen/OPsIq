@@ -22,7 +22,7 @@ import { recordProductEvent } from "@/services/analytics/product-events.service"
 import { getEmailProvider } from "@/lib/integrations/email-provider";
 import { getConfig } from "@/lib/config";
 import { publicAdmissionRefusal } from "@/lib/public-admission-response";
-import { trustedClientAddress } from "@/lib/client-address";
+import { trustedClientAddress, rateLimitClientKey } from "@/lib/client-address";
 import { EMAIL_VERIFICATION_TTL_MS, isAwaitingEmailOwnership } from "@/services/auth/email-ownership.service";
 import { resendVerificationEmailIfEligible } from "@/services/auth/resend-verification.service";
 import { requirePgRateLimit, RateLimitError, EMAIL_VERIFICATION_RATE_LIMIT } from "@/infra/rate-limit";
@@ -267,7 +267,7 @@ const handleSignup = async (request: NextRequest) => {
         throw new ConflictError(EXISTING_ACCOUNT_CONFLICT_TEXT);
       }
       currentStage = "pending_verification_rotation";
-      return await respondForPendingSignup(email, request.headers.get("x-forwarded-for") ?? "unknown");
+      return await respondForPendingSignup(email, rateLimitClientKey(request.headers));
     }
 
     // Generate ids and timestamps up front so every write below is
@@ -275,7 +275,7 @@ const handleSignup = async (request: NextRequest) => {
     const userId = randomUUID();
     const workspaceId = randomUUID();
     const now = new Date();
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     // The per-source bound on unverified signups keys on the PLATFORM-set address, never the caller-influenced list.
     const clientAddress = trustedClientAddress(request.headers);
 
@@ -583,7 +583,7 @@ const handleSignup = async (request: NextRequest) => {
       // repeated signup for it (rotate + same success body) rather than a misleading "sign in instead".
       const winner = validatedEmail ? await db.user.findUnique({ where: { email: validatedEmail } }) : null;
       if (validatedEmail && winner && isAwaitingEmailOwnership(winner)) {
-        return respondForPendingSignup(validatedEmail, request.headers.get("x-forwarded-for") ?? "unknown");
+        return respondForPendingSignup(validatedEmail, rateLimitClientKey(request.headers));
       }
       return Response.json({ success: false, error: EXISTING_ACCOUNT_CONFLICT_TEXT }, { status: 409 });
     }
@@ -610,7 +610,7 @@ const handleSignup = async (request: NextRequest) => {
  * separate from the core signup flow.
  */
 export const POST = async (request: NextRequest) => {
-  const clientIp = request.headers.get("x-forwarded-for") ?? "unknown";
+  const clientIp = rateLimitClientKey(request.headers);
   if (clientIp !== "unknown") {
     const { requirePgRateLimit, RateLimitError, LOGIN_RATE_LIMIT } = await import(
       "@/infra/rate-limit"

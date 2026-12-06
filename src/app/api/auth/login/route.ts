@@ -1,3 +1,4 @@
+import { rateLimitClientKey } from "@/lib/client-address";
 import type { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { parseRequestBody, identityEmailSchema } from "@/lib/validation";
@@ -35,7 +36,7 @@ export const POST = async (request: NextRequest) => {
 
     // Extract idempotency key for session deduplication
     stage = "headers";
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     console.log("[LOGIN] HEADERS_READ");
 
     // Rate limit by IP + email to prevent brute force

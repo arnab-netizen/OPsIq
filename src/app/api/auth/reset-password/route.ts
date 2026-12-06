@@ -13,7 +13,7 @@ import { cookies } from "next/headers";
 import { getSessionCookieName, getSessionDurationMs } from "@/services/auth";
 import { CURRENT_POLICY_VERSIONS } from "@/lib/beta";
 import { recordProductEvent } from "@/services/analytics/product-events.service";
-import { trustedClientAddress } from "@/lib/client-address";
+import { trustedClientAddress, rateLimitClientKey } from "@/lib/client-address";
 import {
   hashToken,
   isAwaitingEmailOwnership,
@@ -64,7 +64,7 @@ export const POST = async (request: NextRequest) => {
     const { token, password, acceptTerms, acceptPrivacy, acceptBetaNotice } = await parseRequestBody(request, resetPasswordSchema);
     const consentsGiven = acceptTerms === true && acceptPrivacy === true && acceptBetaNotice === true;
 
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     // Mandatory first-time password setup (the body carries any consent field) is the normal onboarding step of every
     // new owner, so it must not share the 5/hour reset bucket: more than five owners behind one office/CGNAT address
     // would otherwise be unable to onboard within the hour. It gets its own bucket and the more generous redeem limit

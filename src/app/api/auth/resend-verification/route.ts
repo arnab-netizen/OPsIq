@@ -1,3 +1,4 @@
+import { rateLimitClientKey } from "@/lib/client-address";
 import type { NextRequest } from "next/server";
 import { parseRequestBody, identityEmailSchema } from "@/lib/validation";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
@@ -28,7 +29,7 @@ export const POST = async (request: NextRequest) => {
   try {
     const { email } = await parseRequestBody(request, resendVerificationSchema);
 
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     await requirePgRateLimit(`verify-email-resend:${ip}`, EMAIL_VERIFICATION_RATE_LIMIT);
     await requirePgRateLimit(`verify-email-resend:${email}`, EMAIL_VERIFICATION_RATE_LIMIT);
 
