@@ -28,7 +28,7 @@ describe("finance verification separation of duty [db]", () => {
     await db.workspace.create({ data: { id: workspaceId, name: "sod", slug: `sod-${workspaceId.slice(0, 8)}` } });
     await db.clientAccount.create({ data: { id: workspaceId, name: "sod", updatedAt: new Date() } });
   }
-  async function seedAction(completedByActorId: string | null) {
+  async function seedAction(completedByActorId: string | null, status = "completed") {
     const snapshotId = randomUUID(), cycleId = randomUUID(), actionId = randomUUID();
     await db.ownerFinancialSnapshot.create({
       data: { id: snapshotId, workspaceId: ws, businessId, periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-01-31"), currency: "INR", dataConfidenceScore: 80, missingCriticalData: [], updatedAt: new Date() },
@@ -37,7 +37,7 @@ describe("finance verification separation of duty [db]", () => {
       data: { id: cycleId, workspaceId: ws, businessId, snapshotId, sequenceNumber: 1, status: "open", overallHealthScore: 70, survivalRiskScore: 20, growthOpportunityScore: 30, dataConfidenceScore: 80, survivalState: "SAFE", generatedAt: new Date(), updatedAt: new Date() },
     });
     await db.ownerFinanceAction.create({
-      data: { id: actionId, workspaceId: ws, businessId, cycleId, recommendationCode: "R", findingCode: "F", title: "t", description: "d", ownerRole: "owner", status: "completed", priorityScore: 50, effortScore: 30, expectedImpactScore: 50, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "before/after", expectedTimeframeDays: 30, completedByActorId, completedAt: new Date(), updatedAt: new Date() },
+      data: { id: actionId, workspaceId: ws, businessId, cycleId, recommendationCode: "R", findingCode: "F", title: "t", description: "d", ownerRole: "owner", status, priorityScore: 50, effortScore: 30, expectedImpactScore: 50, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "before/after", expectedTimeframeDays: 30, completedByActorId, completedAt: new Date(), updatedAt: new Date() },
     });
     return actionId;
   }
@@ -108,6 +108,14 @@ describe("finance verification separation of duty [db]", () => {
 
   it("legacy action with no recorded completer: identity not fabricated, independence not claimed", async () => {
     const id = await seedAction(null);
+    const { verification: v } = await recordFinanceVerification(id, input, a, ws);
+    expect(v.independence).toBeNull();
+    expect(v.recordedByActorId).toBe(a);
+  });
+
+  it("verification before completion claims no independence (NULL is never read as independent)", async () => {
+    await member(b, ws);
+    const id = await seedAction(null, "in_progress");
     const { verification: v } = await recordFinanceVerification(id, input, a, ws);
     expect(v.independence).toBeNull();
     expect(v.recordedByActorId).toBe(a);
