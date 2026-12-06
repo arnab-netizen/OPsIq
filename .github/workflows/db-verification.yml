@@ -179,7 +179,12 @@ jobs:
       # secret is needed: SKIP_ENV_VALIDATION is the repository's existing non-production build configuration.
       - name: TypeScript type checking
         id: typecheck
-        run: npx tsc --noEmit
+        env:
+          # Same heap as ci.yml's job-level setting; scoped to this step only. Default heap OOMed at 0b9bfb45c.
+          NODE_OPTIONS: "--max-old-space-size=4096"
+        run: |
+          free -m | sed -n 2p
+          npx tsc --noEmit
 
       - name: Run linter (single traversal -> JSON report)
         run: npm run lint -- -f json -o eslint-report.json
