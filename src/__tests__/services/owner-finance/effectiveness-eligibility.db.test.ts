@@ -95,7 +95,7 @@ afterAll(async () => {
 
 // ─── Test data helpers ────────────────────────────────────────────────────────
 
-async function makeVerification(): Promise<string> {
+async function makeVerification(independence: string | null = "INDEPENDENT"): Promise<string> {
   const id = randomUUID();
   await db.ownerFinanceVerification.create({
     data: {
@@ -103,7 +103,7 @@ async function makeVerification(): Promise<string> {
       verificationMetric: "cashReserve",
       beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70,
       status: "verified_improved", verifiedAt: new Date(),
-      confidence: 0.8, evidence: [], updatedAt: new Date(),
+      confidence: 0.8, evidence: [], independence, updatedAt: new Date(),
     },
   });
   return id;
@@ -252,7 +252,7 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
     for (let i = 0; i < 3; i++) {
       const fpB = `test-b::${cycleBId}::${actionBId}::${randomUUID()}`;
       const verBId = randomUUID();
-      await db.ownerFinanceVerification.create({ data: { id: verBId, workspaceId: wsB, businessId: bizB, actionId: actionBId, verificationMetric: "cashReserve", beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70, status: "verified_improved", verifiedAt: new Date(), confidence: 0.8, evidence: [], updatedAt: new Date() } });
+      await db.ownerFinanceVerification.create({ data: { id: verBId, workspaceId: wsB, businessId: bizB, actionId: actionBId, verificationMetric: "cashReserve", beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70, status: "verified_improved", verifiedAt: new Date(), confidence: 0.8, evidence: [], independence: "INDEPENDENT", updatedAt: new Date() } });
       const clcB = await db.controlledLearningCandidate.create({ data: { workspaceId: wsB, businessId: bizB, sourceOwnerDecisionId: cycleBId, sourceActionId: actionBId, sourceOutcomeId: randomUUID(), eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", rejectionReasons: "[]", evidenceSourceType: "owner_manual_entry", evidenceSummary: "ws-b signal", auditFingerprint: fpB, metadata: "{}", promotionLocked: true, promotedAt: new Date(), updatedAt: new Date() }, select: { id: true } });
       clcIds.push(clcB.id);
       await db.ownerFinanceOutcomeSignal.create({ data: { id: randomUUID(), workspaceId: wsB, businessId: bizB, verificationId: verBId, actionId: actionBId, findingCode: fc, recommendationCode: "FINREC_B", verificationStatus: "verified_improved", reachedTarget: true, beforeValue: 60, afterValue: 80, learningCandidateId: clcB.id, recordedAt: new Date(), updatedAt: new Date() } });
@@ -308,6 +308,16 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
       select: { reachedTarget: true },
     });
     expect(signal?.reachedTarget).toBe(true); // unchanged regardless of CLC promotion state
+  });
+
+  it("[db] 7: promoted signals from SELF_ATTESTED or unknown-independence verifications never contribute (provenance kept, not counted)", async () => {
+    const fc = `FC_INDEP_${randomUUID().slice(0, 8)}`;
+    for (const independence of ["SELF_ATTESTED", null, "SELF_ATTESTED"]) {
+      const clc = await makeCLC(true);
+      await makeSignal(await makeVerification(independence), fc, true, clc);
+    }
+    const m = await getFinanceEffectivenessMap(workspaceId, [fc]);
+    expect(m.has(fc)).toBe(false);
   });
 
   it("hard rule: modifierAllowedForSeverity blocks critical findings (domain-layer immutable guard)", () => {

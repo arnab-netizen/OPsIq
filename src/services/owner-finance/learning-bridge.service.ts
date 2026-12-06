@@ -70,6 +70,7 @@ export async function bridgeVerificationToLearning(
           recommendationCode: true,
           businessId: true,
           verificationMetric: true,
+          status: true,
         },
       },
     },
@@ -151,6 +152,7 @@ export async function bridgeVerificationToLearning(
         `reachedTarget=${reachedTarget}`,
         `before=${verification.beforeValue ?? "null"}`,
         `after=${verification.afterValue ?? "null"}`,
+        `independence=${verification.independence ?? "UNKNOWN"}`,
       ].join(" "),
       metadata: {
         domain: "finance",
@@ -162,6 +164,12 @@ export async function bridgeVerificationToLearning(
         verificationStatus: verification.status,
         reachedTarget,
         signalId,
+        // Provenance and uncertainty of the evidence: INDEPENDENT | SELF_ATTESTED | null (unknown, never independent).
+        evidenceProvenance: {
+          independence: verification.independence ?? null,
+          selfAttestReason: verification.selfAttestReason ?? null,
+          recordedByActorId: verification.recordedByActorId ?? null,
+        },
       },
       classificationInput: {
         workspaceId,
@@ -178,7 +186,8 @@ export async function bridgeVerificationToLearning(
           ownerDecisionWorkspaceId: workspaceId,
           // Record 2: action taken
           actionId: action.id,
-          actionWasTaken: true,
+          // A verification recorded before the action completed is not a completed-outcome claim.
+          actionWasTaken: action.status === "completed",
           actionWorkspaceId: workspaceId,
           // Record 3: outcome window — verification exists so window has elapsed
           outcomeId: verificationId,

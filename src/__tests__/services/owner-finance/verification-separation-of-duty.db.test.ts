@@ -121,6 +121,29 @@ describe("finance verification separation of duty [db]", () => {
     expect(v.recordedByActorId).toBe(a);
   });
 
+  it("learning candidate preserves provenance for a self-attested verification and is not counted as independent evidence", async () => {
+    const id = await seedAction(a);
+    const { verification: v } = await recordFinanceVerification(id, input, a, ws);
+    const c = await db.controlledLearningCandidate.findFirst({ where: { workspaceId: ws, sourceOutcomeId: v.id } });
+    const meta = JSON.parse(String(c?.metadata ?? "{}"));
+    expect(meta.evidenceProvenance).toMatchObject({ independence: "SELF_ATTESTED", recordedByActorId: a });
+    expect(c?.evidenceSummary).toContain("independence=SELF_ATTESTED");
+  });
+
+  it("a verification recorded before completion creates no completed-outcome learning claim", async () => {
+    const id = await seedAction(null, "in_progress");
+    const { verification: v } = await recordFinanceVerification(id, input, a, ws);
+    const c = await db.controlledLearningCandidate.findFirst({ where: { workspaceId: ws, sourceOutcomeId: v.id } });
+    expect(c?.eligibilityStatus).not.toBe("LEARNING_ELIGIBLE_VERIFIED_OUTCOME");
+  });
+
+  it("concurrent verifications by an eligible second actor are each recorded INDEPENDENT without error", async () => {
+    await member(b, ws);
+    const id = await seedAction(a);
+    const rs = await Promise.all([recordFinanceVerification(id, input, b, ws), recordFinanceVerification(id, input, b, ws)]);
+    expect(rs.map((r) => r.verification.independence)).toEqual(["INDEPENDENT", "INDEPENDENT"]);
+  });
+
   it("the audit event carries independence, reason and the completer", async () => {
     const id = await seedAction(a);
     const { verification: v } = await recordFinanceVerification(id, input, a, ws);
