@@ -199,6 +199,8 @@ jobs:
         run: npm run build
         env:
           NODE_ENV: production
+          # Same heap as ci.yml's job-level setting, scoped to this step: next build's TypeScript phase OOMed at the default ~2GB heap (run 47685945117).
+          NODE_OPTIONS: "--max-old-space-size=4096"
 
       - name: Restore-portability proof (every test must pass, none skipped)
         id: restore-proof
