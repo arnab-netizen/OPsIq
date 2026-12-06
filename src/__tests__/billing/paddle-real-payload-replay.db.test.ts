@@ -14,7 +14,7 @@ import { computePaddleSignature } from "@/services/billing/paddle-signature";
 import { createCheckout } from "@/services/billing/checkout.service";
 import { getBillingStatus } from "@/services/billing/commercial-access.service";
 
-type Env = { event_id: string; event_type: string; occurred_at: string; data: Record<string, any> };
+type Env = { event_id: string; event_type: string; occurred_at: string; data: Record<string, unknown> };
 const events: Env[] = (JSON.parse(readFileSync("src/__tests__/billing/fixtures/paddle-sandbox-real-events.json", "utf8")) as Env[])
   .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
 const REAL_PRICE: string = events.find((e) => e.event_type === "subscription.created")!.data.items[0].price.id;
