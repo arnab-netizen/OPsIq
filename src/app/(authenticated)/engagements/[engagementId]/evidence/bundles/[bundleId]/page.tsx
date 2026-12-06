@@ -1,6 +1,6 @@
 "use client";
 
-import { createClientIdempotencyKey } from "@/lib/client-idempotency";
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button, Badge, Table, LoadingState, ErrorState, DetailPageSkeleton } from "@/ui/primitives";
@@ -67,7 +67,7 @@ export default function BundleDetailPage({
       setIsLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/api/evidence-bundles/${bundleId}`);
+        const res = await idempotentFetch("evidence-bundles", `/api/evidence-bundles/${bundleId}`);
         if (!res.ok) {
           throw new Error("Failed to load bundle");
         }
@@ -88,7 +88,7 @@ export default function BundleDetailPage({
     setShowAddForm(false);
     // Refetch bundle
     if (bundleId) {
-      fetch(`/api/evidence-bundles/${bundleId}`)
+      idempotentFetch("evidence-bundles", `/api/evidence-bundles/${bundleId}`)
         .then((res) => res.json())
         .then((data) => setBundle(data))
         .catch(() => {});
@@ -98,9 +98,9 @@ export default function BundleDetailPage({
   function handleRemoveEvidence(evidenceId: string) {
     if (!bundleId) return;
 
-    fetch(`/api/evidence-bundles/${bundleId}/items`, {
+    idempotentFetch("evidence-bundles", `/api/evidence-bundles/${bundleId}/items`, {
       method: "DELETE",
-      headers: { "idempotency-key": createClientIdempotencyKey("evidence-bundles"), "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ bundleId, evidenceItemId: evidenceId }),
     })
       .then((res) => {

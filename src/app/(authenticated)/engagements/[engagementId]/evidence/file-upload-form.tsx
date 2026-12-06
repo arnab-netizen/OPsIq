@@ -1,6 +1,6 @@
 "use client";
 
-import { createClientIdempotencyKey } from "@/lib/client-idempotency";
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState, useRef, useEffect } from "react";
 import { Button, Input, Textarea, Select, LoadingState } from "@/ui/primitives";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
@@ -98,8 +98,8 @@ export function FileUploadForm({
     }
 
     try {
-      const res = await fetch("/api/evidence", {
-        method: "POST", headers: { "idempotency-key": createClientIdempotencyKey("evidence") },
+      const res = await idempotentFetch("evidence", "/api/evidence", {
+        method: "POST",
         body: formData,
       });
 

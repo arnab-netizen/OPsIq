@@ -1,6 +1,6 @@
 "use client";
 
-import { createClientIdempotencyKey } from "@/lib/client-idempotency";
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { Badge, Button } from "@/ui/primitives";
 import {
@@ -74,9 +74,9 @@ export function FindingsManager({
     setErrors({});
 
     try {
-      const res = await fetch("/api/findings", {
+      const res = await idempotentFetch("findings", "/api/findings", {
         method: "POST",
-        headers: { "idempotency-key": createClientIdempotencyKey("findings"), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           engagementId,
           title: formData.title,
@@ -123,9 +123,9 @@ export function FindingsManager({
     setErrors({});
 
     try {
-      const res = await fetch(`/api/findings/${findingId}`, {
+      const res = await idempotentFetch("findings", `/api/findings/${findingId}`, {
         method: "PATCH",
-        headers: { "idempotency-key": createClientIdempotencyKey("findings"), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...updates,
           version: finding.version,

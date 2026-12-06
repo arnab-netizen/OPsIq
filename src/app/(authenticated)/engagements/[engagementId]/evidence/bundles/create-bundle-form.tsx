@@ -1,6 +1,6 @@
 "use client";
 
-import { createClientIdempotencyKey } from "@/lib/client-idempotency";
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { Button, Input, Textarea } from "@/ui/primitives";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
@@ -33,9 +33,9 @@ export function CreateBundleForm({
     };
 
     try {
-      const res = await fetch("/api/evidence-bundles", {
+      const res = await idempotentFetch("evidence-bundles", "/api/evidence-bundles", {
         method: "POST",
-        headers: { "idempotency-key": createClientIdempotencyKey("evidence-bundles"), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
 

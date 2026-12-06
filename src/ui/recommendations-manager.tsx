@@ -1,6 +1,6 @@
 "use client";
 
-import { createClientIdempotencyKey } from "@/lib/client-idempotency";
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { Badge, Button } from "@/ui/primitives";
 import {
@@ -65,9 +65,9 @@ export function RecommendationsManager({
     setErrors({});
 
     try {
-      const res = await fetch(`/api/recommendations/${recommendationId}`, {
+      const res = await idempotentFetch("recommendations", `/api/recommendations/${recommendationId}`, {
         method: "PATCH",
-        headers: { "idempotency-key": createClientIdempotencyKey("recommendations"), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...updates,
           version,
@@ -118,9 +118,9 @@ export function RecommendationsManager({
     setErrors({});
 
     try {
-      const res = await fetch(`/api/engagements/${engagementId}/recommendations/rerank`, {
+      const res = await idempotentFetch("engagements", `/api/engagements/${engagementId}/recommendations/rerank`, {
         method: "POST",
-        headers: { "idempotency-key": createClientIdempotencyKey("engagements"), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
       });
 
       if (!res.ok) {

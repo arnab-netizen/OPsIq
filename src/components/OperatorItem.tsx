@@ -1,6 +1,6 @@
 "use client";
 
-import { createClientIdempotencyKey } from "@/lib/client-idempotency";
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { OperatorItem as OperatorItemType } from "@/domain/operator/types";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
@@ -19,9 +19,9 @@ export function OperatorItem({ item, onUpdate }: OperatorItemProps) {
   const handleStart = async () => {
     setLoading(true);
     try {
-      const response = await fetch("/api/operator", {
+      const response = await idempotentFetch("operator", "/api/operator", {
         method: "POST",
-        headers: { "idempotency-key": createClientIdempotencyKey("operator"), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: item.id,
           status: "in_progress",
@@ -45,9 +45,9 @@ export function OperatorItem({ item, onUpdate }: OperatorItemProps) {
   const handleComplete = async () => {
     setLoading(true);
     try {
-      const response = await fetch("/api/operator", {
+      const response = await idempotentFetch("operator", "/api/operator", {
         method: "POST",
-        headers: { "idempotency-key": createClientIdempotencyKey("operator"), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: item.id,
           status: "done",

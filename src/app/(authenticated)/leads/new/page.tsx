@@ -1,6 +1,6 @@
 "use client";
 
-import { createClientIdempotencyKey } from "@/lib/client-idempotency";
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Textarea, Select } from "@/ui/primitives";
@@ -35,9 +35,9 @@ export default function NewLeadPage() {
     }
 
     try {
-      const res = await fetch("/api/leads", {
+      const res = await idempotentFetch("leads", "/api/leads", {
         method: "POST",
-        headers: { "idempotency-key": createClientIdempotencyKey("leads"), "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
 

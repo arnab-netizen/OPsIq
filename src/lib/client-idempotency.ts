@@ -27,3 +27,30 @@ export function createClientIdempotencyKey(prefix: string): string {
   const random = Math.random().toString(36).slice(2);
   return `${prefix}-${timestamp}-${random}`;
 }
+
+const RECENT_WINDOW_MS = 30_000;
+const recentKeys = new Map<string, { key: string; at: number }>();
+const objectBodyKeys = new WeakMap<object, string>();
+
+/**
+ * fetch that sends an `idempotency-key` header. The same operation (same prefix, method, URL and body) re-submitted
+ * within 30s (double click, retry after a network error) reuses one key, so the server de-duplicates it; a different
+ * operation or payload gets a distinct key. A non-string body (FormData) is keyed by object identity.
+ */
+export function idempotentFetch(prefix: string, input: string, init: RequestInit = {}): Promise<Response> {
+  const now = Date.now();
+  let key: string | undefined;
+  if (init.body && typeof init.body === "object") {
+    key = objectBodyKeys.get(init.body) ?? createClientIdempotencyKey(prefix);
+    objectBodyKeys.set(init.body, key);
+  } else {
+    const sig = `${prefix}|${init.method ?? "GET"}|${input}|${typeof init.body === "string" ? init.body : ""}`;
+    for (const [k, v] of recentKeys) if (now - v.at > RECENT_WINDOW_MS) recentKeys.delete(k);
+    const hit = recentKeys.get(sig);
+    key = hit?.key ?? createClientIdempotencyKey(prefix);
+    recentKeys.set(sig, { key, at: hit?.at ?? now });
+  }
+  const headers = new Headers(init.headers);
+  headers.set("idempotency-key", key);
+  return fetch(input, { ...init, headers });
+}
