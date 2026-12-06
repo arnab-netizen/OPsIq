@@ -6,6 +6,7 @@ import { assessScoreAvailability, presentScores, type ScoreAvailability } from "
 import { CurrencySelect } from "@/components/owner/CurrencySelect";
 import { DomainDataGapNotice, DomainMainTargetContext } from "@/components/owner/DomainMainTargetContext";
 import { InProgressPeriodNotice } from "@/components/owner/InProgressPeriodNotice";
+import { MandatoryVerificationControl } from "@/components/owner/finance/MandatoryVerificationControl";
 import { VerificationEvidenceText } from "@/components/owner/VerificationEvidenceText";
 import { classifyVerificationIndependence } from "@/domain/owner-finance/verification-independence";
 import { canRecordOutcome } from "@/domain/founder-recovery/verification-evidence";
@@ -1111,6 +1112,8 @@ function FinanceCycleView({
         to diff against here, and actions aren't linked back to the finding that raised them) --
         real limitations, not a design choice, so nothing is invented to fill those sections.
       */}
+      <MandatoryVerificationControl />
+
       <section className="border-t border-border pt-4">
         <h2 className="font-display text-[1.1rem] font-semibold text-foreground mb-4">Findings ({cycle.findings.length})</h2>
         {cycle.findings.length === 0 && <p className="text-sm text-muted-foreground">No findings generated — this may indicate missing input data rather than a healthy business. Check data confidence above.</p>}

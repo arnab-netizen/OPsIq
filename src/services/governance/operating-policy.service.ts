@@ -135,6 +135,24 @@ const OPT_IN_POLICIES: typeof DEFAULT_POLICIES = [
   },
 ];
 
+const KNOWN_POLICY_KEYS: readonly string[] = [...DEFAULT_POLICIES, ...OPT_IN_POLICIES].map((p) => p.policyKey);
+
+/**
+ * The workspace's provisioned policies plus the known policies it has not provisioned yet (with their default
+ * settings), so the owner can discover and configure them. Read-only: nothing is created or activated here.
+ */
+export async function listPolicyCatalog(workspaceId: string): Promise<{
+  policies: OperatingPolicyRecord[];
+  available: Array<Pick<OperatingPolicyRecord, "policyKey" | "category" | "description" | "threshold" | "thresholdUnit" | "hardBlock">>;
+}> {
+  const policies = await listPolicies(workspaceId);
+  const have = new Set(policies.map((p) => p.policyKey));
+  const available = [...DEFAULT_POLICIES, ...OPT_IN_POLICIES]
+    .filter((p) => !have.has(p.policyKey))
+    .map(({ policyKey, category, description, threshold, thresholdUnit, hardBlock }) => ({ policyKey, category, description, threshold, thresholdUnit, hardBlock }));
+  return { policies, available };
+}
+
 // ─── Seed / ensure defaults ───────────────────────────────────────────────
 
 /** Create default policies for a workspace if they don't already exist. Idempotent. */
@@ -212,8 +230,10 @@ export async function updatePolicy(
   updates: UpdatePolicyInput,
   updatedBy: string,
 ): Promise<OperatingPolicyRecord> {
-  // The opt-in Finance policy is provisioned on first owner configuration (the registry is not seeded elsewhere).
-  if (policyKey === FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY) {
+  // A known policy is provisioned on the owner's first explicit configuration of it (the registry is not seeded
+  // elsewhere, and silently activating a hard-block default would change owner decisions). Existing rows —
+  // including explicit owner settings — are never touched by provisioning.
+  if (KNOWN_POLICY_KEYS.includes(policyKey)) {
     await ensureDefaultPolicies(workspaceId, updatedBy, [policyKey]);
   }
   const existing = (await db.operatingPolicy.findFirst({

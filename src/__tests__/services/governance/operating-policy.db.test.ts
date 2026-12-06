@@ -19,6 +19,7 @@ import {
   ensureDefaultPolicies,
   getPolicy,
   listPolicies,
+  listPolicyCatalog,
   updatePolicy,
   createOverride,
   revokeOverride,
@@ -475,3 +476,39 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
     });
   },
 );
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] policy provisioning lifecycle (owner-initiated, non-destructive)", () => {
+  it("catalog lists unprovisioned known policies without creating rows; first owner PATCH provisions only that key", async () => {
+    const ws = randomUUID();
+    const uid = randomUUID();
+    await db.workspace.create({ data: { id: ws, name: "pol", slug: `pol-${ws}` } });
+    await db.user.create({ data: { id: uid, email: `${uid}@example.com`, updatedAt: new Date() } });
+    try {
+      const before = await listPolicyCatalog(ws);
+      expect(before.policies).toHaveLength(0);
+      expect(before.available.map((p) => p.policyKey).sort()).toEqual(
+        ["finance_independent_verification_required", "growth_before_capacity", "high_cost_low_payback"],
+      );
+      expect(await db.operatingPolicy.count({ where: { workspaceId: ws } })).toBe(0);
+
+      await updatePolicy(ws, "high_cost_low_payback", { threshold: 12 }, uid);
+      const after = await listPolicyCatalog(ws);
+      expect(after.policies.map((p) => p.policyKey)).toEqual(["high_cost_low_payback"]);
+      expect(after.policies[0].threshold).toBe(12);
+
+      // provisioning is idempotent and never overwrites the owner's explicit setting
+      await ensureDefaultPolicies(ws, uid, ["high_cost_low_payback"]);
+      expect((await listPolicies(ws)).find((p) => p.policyKey === "high_cost_low_payback")?.threshold).toBe(12);
+      // and never leaks across tenants
+      const other = randomUUID();
+      await db.workspace.create({ data: { id: other, name: "pol2", slug: `pol-${other}` } });
+      try { expect((await listPolicyCatalog(other)).policies).toHaveLength(0); }
+      finally { await db.workspace.deleteMany({ where: { id: other } }); }
+    } finally {
+      await db.auditEvent.deleteMany({ where: { workspaceId: ws } });
+      await db.operatingPolicy.deleteMany({ where: { workspaceId: ws } });
+      await db.workspace.deleteMany({ where: { id: ws } });
+      await db.user.deleteMany({ where: { id: uid } });
+    }
+  });
+});
