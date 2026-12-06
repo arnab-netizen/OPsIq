@@ -9,6 +9,7 @@ import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { ROLES } from "@/domain/constants/roles";
 import { recordFinanceVerification } from "@/services/owner-finance/verification.service";
+import { FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY, updatePolicy } from "@/services/governance/operating-policy.service";
 import { SeparationOfDutyViolationError } from "@/services/owner-mode/owner-outcome-verification.service";
 
 const input = { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15, evidence: ["bank statement"] } as never;
@@ -151,5 +152,48 @@ describe("finance verification separation of duty [db]", () => {
     const p = ev?.payload as Record<string, unknown>;
     expect(p.independence).toBe("SELF_ATTESTED");
     expect(p.completedByActorId).toBe(a);
+  });
+  describe("mandatory independent verification (OperatingPolicy, hard block)", () => {
+    const key = FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY;
+    async function enforce(on: boolean) {
+      await updatePolicy(ws, key, { hardBlock: on }, a);
+    }
+
+    it("blocks a sole operator's self-attestation (no solo-owner exception) and writes nothing", async () => {
+      await enforce(true);
+      const id = await seedAction(a);
+      await expect(recordFinanceVerification(id, input, a, ws)).rejects.toBeInstanceOf(SeparationOfDutyViolationError);
+      expect(await db.ownerFinanceVerification.count({ where: { actionId: id } })).toBe(0);
+    });
+
+    it("blocks an unknown-completer (legacy) verification: independence cannot be established", async () => {
+      await enforce(true);
+      const id = await seedAction(null);
+      await expect(recordFinanceVerification(id, input, a, ws)).rejects.toThrow(/Independent verification is required/);
+      expect(await db.ownerFinanceVerification.count({ where: { actionId: id } })).toBe(0);
+    });
+
+    it("still allows a distinct actor to verify independently", async () => {
+      await member(b, ws);
+      await enforce(true);
+      const id = await seedAction(a);
+      const { verification: v } = await recordFinanceVerification(id, input, b, ws);
+      expect(v.independence).toBe("INDEPENDENT");
+    });
+
+    it("an unenforced (default) policy leaves sole-operator self-attestation allowed and labelled", async () => {
+      await enforce(false);
+      const id = await seedAction(a);
+      const { verification: v } = await recordFinanceVerification(id, input, a, ws);
+      expect(v.independence).toBe("SELF_ATTESTED");
+    });
+
+    it("an expired-or-active override cannot bypass the mandatory policy", async () => {
+      await enforce(true);
+      const policy = await db.operatingPolicy.findFirstOrThrow({ where: { workspaceId: ws, policyKey: key } });
+      await db.operatingPolicyOverride.create({ data: { policyId: policy.id, workspaceId: ws, overriddenBy: a, reason: "solo owner", expiresAt: new Date(Date.now() + 3600_000) } });
+      const id = await seedAction(a);
+      await expect(recordFinanceVerification(id, input, a, ws)).rejects.toBeInstanceOf(SeparationOfDutyViolationError);
+    });
   });
 });

@@ -7,6 +7,7 @@ import { CurrencySelect } from "@/components/owner/CurrencySelect";
 import { DomainDataGapNotice, DomainMainTargetContext } from "@/components/owner/DomainMainTargetContext";
 import { InProgressPeriodNotice } from "@/components/owner/InProgressPeriodNotice";
 import { VerificationEvidenceText } from "@/components/owner/VerificationEvidenceText";
+import { classifyVerificationIndependence } from "@/domain/owner-finance/verification-independence";
 import { canRecordOutcome } from "@/domain/founder-recovery/verification-evidence";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
@@ -1187,6 +1188,9 @@ function FinanceCycleView({
                   <div className="mt-2 text-xs">
                     <Badge variant={VERIFY_VARIANT[latestVerification.status] || "muted-accessible"}>
                       {VERIFY_LABEL[latestVerification.status] ?? latestVerification.status}
+                    </Badge>{" "}
+                    <Badge variant={classifyVerificationIndependence(latestVerification.independence).independent ? "success-accessible" : "warning-accessible"}>
+                      {classifyVerificationIndependence(latestVerification.independence).label}
                     </Badge>{" "}
                     <VerificationEvidenceText verification={latestVerification} />
                   </div>

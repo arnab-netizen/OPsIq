@@ -83,6 +83,9 @@ export interface UpdatePolicyInput {
 
 // ─── Default policy definitions ─────────────────────────────────────────────
 
+/** Opt-in: when active AND hardBlock, Owner Finance rejects any verification that is not independent. */
+export const FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY = "finance_independent_verification_required";
+
 const DEFAULT_POLICIES: ReadonlyArray<Omit<OperatingPolicyRecord, "id" | "createdAt" | "updatedAt" | "workspaceId" | "createdBy">> = [
   {
     policyKey: "high_cost_low_payback",
@@ -114,14 +117,34 @@ const DEFAULT_POLICIES: ReadonlyArray<Omit<OperatingPolicyRecord, "id" | "create
   },
 ];
 
+/** Opt-in policies: not seeded by default; provisioned only when the owner first configures them. */
+const OPT_IN_POLICIES: typeof DEFAULT_POLICIES = [
+  {
+    policyKey: FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY,
+    category: "CASH_PROTECTION",
+    description:
+      "When enforced (hard block), a Finance outcome can only be verified by an actor other than the one who " +
+      "completed the action. Self-attestation and unknown-completer verification are rejected; overrides do not apply.",
+    threshold: 1,
+    thresholdUnit: "COUNT",
+    hardBlock: false,
+    overrideAuthorityRole: "OWNER",
+    overrideReasonRequired: true,
+    expiryAfterOverrideMinutes: null,
+    isActive: true,
+  },
+];
+
 // ─── Seed / ensure defaults ───────────────────────────────────────────────
 
 /** Create default policies for a workspace if they don't already exist. Idempotent. */
 export async function ensureDefaultPolicies(
   workspaceId: string,
   createdBy: string,
+  onlyKeys?: readonly string[],
 ): Promise<void> {
-  for (const policy of DEFAULT_POLICIES) {
+  const candidates = onlyKeys ? [...DEFAULT_POLICIES, ...OPT_IN_POLICIES].filter((p) => onlyKeys.includes(p.policyKey)) : DEFAULT_POLICIES;
+  for (const policy of candidates) {
     const existing = await db.operatingPolicy.findFirst({
       where: { workspaceId, policyKey: policy.policyKey },
       select: { id: true },
@@ -189,6 +212,10 @@ export async function updatePolicy(
   updates: UpdatePolicyInput,
   updatedBy: string,
 ): Promise<OperatingPolicyRecord> {
+  // The opt-in Finance policy is provisioned on first owner configuration (the registry is not seeded elsewhere).
+  if (policyKey === FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY) {
+    await ensureDefaultPolicies(workspaceId, updatedBy, [policyKey]);
+  }
   const existing = (await db.operatingPolicy.findFirst({
     where: { workspaceId, policyKey },
   })) as OperatingPolicyRecord | null;

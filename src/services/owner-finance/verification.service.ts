@@ -7,7 +7,8 @@
  */
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
-import { assertVerificationSeparationOfDuty } from "@/services/owner-mode/owner-outcome-verification.service";
+import { FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY } from "@/services/governance/operating-policy.service";
+import { assertVerificationSeparationOfDuty, SeparationOfDutyViolationError } from "@/services/owner-mode/owner-outcome-verification.service";
 import { hasEligibleIndependentVerifier, type VerifierEligibilityDb } from "@/services/workspace/verifier-eligibility.service";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
@@ -79,6 +80,19 @@ export async function recordFinanceVerification(
     } else {
       independence = "INDEPENDENT";
     }
+  }
+
+  // Mandatory independent verification (owner-enforced OperatingPolicy). No override or solo-owner exception:
+  // anything other than a distinct, known recorder is rejected.
+  const mandatory = await db.operatingPolicy.findFirst({
+    where: { workspaceId, policyKey: FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY, isActive: true, hardBlock: true },
+    select: { id: true },
+  });
+  if (mandatory && independence !== "INDEPENDENT") {
+    if (recorderActorId === actorId) throw new SeparationOfDutyViolationError();
+    throw new ValidationError("Independent verification is required and the completing actor of this action is unknown.", {
+      fieldErrors: [{ path: "independence", message: "Independence cannot be established for this action" }],
+    });
   }
 
   const verification = await db.ownerFinanceVerification.create({
