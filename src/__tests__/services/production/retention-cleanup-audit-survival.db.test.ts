@@ -80,4 +80,24 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] P0-04: audit records survive retenti
     const stillThere = await db.auditEvent.findUnique({ where: { id: event.id } });
     expect(stillThere).not.toBeNull();
   });
+
+  it("TTL pruning removes old finished operator items but retains those carrying governed approval records (cascade risk)", async () => {
+    const old = new Date();
+    old.setDate(old.getDate() - 800); // beyond the 730-day operator-item TTL
+    const base = { workspaceId: WS, problem: "p", action: "a", impactExpected: 1, impactLow: 1, impactHigh: 1, confidence: 1, priorityScore: 1, status: "done", createdAt: old };
+    const plain = await db.operatorItem.create({ data: { id: randomUUID(), ...base } });
+    const governed = await db.operatorItem.create({ data: { id: randomUUID(), ...base } });
+    const approval = await db.approvalRequest.create({
+      data: { workspaceId: WS, operatorItemId: governed.id, requestedBy: USER, approverUserId: USER },
+    });
+
+    await cleanupOldRecords();
+
+    expect(await db.operatorItem.findUnique({ where: { id: plain.id } })).toBeNull();
+    expect(await db.operatorItem.findUnique({ where: { id: governed.id } })).not.toBeNull();
+    expect(await db.approvalRequest.findUnique({ where: { id: approval.id } })).not.toBeNull();
+
+    await db.approvalRequest.deleteMany({ where: { workspaceId: WS } });
+    await db.operatorItem.deleteMany({ where: { workspaceId: WS } });
+  });
 });

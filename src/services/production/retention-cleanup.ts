@@ -46,6 +46,11 @@ export async function cleanupOldRecords(): Promise<void> {
           workspaceId: workspace.id,
           createdAt: { lt: operatorCutoff },
           status: { in: ["done", "failed", "blocked"] }, // Don't delete in-progress items
+          // OperatorItem -> ApprovalRequest / OverrideRecord are ON DELETE CASCADE. Governed approval and
+          // override records must never be destroyed as a side effect of TTL pruning, so items that
+          // carry any are retained.
+          approvalRequests: { none: {} },
+          overrideRecords: { none: {} },
         },
       }).catch(() => ({ count: 0 }));
       totalDeletedOperatorItems += deletedOperatorItems.count;
