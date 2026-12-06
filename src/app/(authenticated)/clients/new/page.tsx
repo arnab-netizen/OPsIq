@@ -1,5 +1,6 @@
 "use client";
 
+import { createClientIdempotencyKey } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Textarea, Select } from "@/ui/primitives";
@@ -38,7 +39,7 @@ export default function NewClientPage() {
     try {
       const res = await fetch("/api/clients", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "idempotency-key": createClientIdempotencyKey("clients"), "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
 

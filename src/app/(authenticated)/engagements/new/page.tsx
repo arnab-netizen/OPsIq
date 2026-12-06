@@ -1,5 +1,6 @@
 "use client";
 
+import { createClientIdempotencyKey } from "@/lib/client-idempotency";
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Input, Textarea, Select } from "@/ui/primitives";
@@ -45,7 +46,7 @@ export default function NewEngagementPage() {
     try {
       const res = await fetch("/api/engagements", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "idempotency-key": createClientIdempotencyKey("engagements"), "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
 

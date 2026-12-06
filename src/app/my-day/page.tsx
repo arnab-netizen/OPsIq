@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { createClientIdempotencyKey } from '@/lib/client-idempotency';
 import { OperatorItem } from '@/domain/operator/types';
 import { classifyOperatorError } from '@/lib/operator-error-governance';
 import { httpResponseErrorFromBody } from '@/lib/operator-safe-errors';
@@ -81,7 +82,7 @@ export default function MyDayPage() {
 
       const response = await fetch('/api/operator', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "idempotency-key": createClientIdempotencyKey("operator"), 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
 

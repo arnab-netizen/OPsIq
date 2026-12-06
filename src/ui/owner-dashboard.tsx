@@ -1,5 +1,6 @@
 "use client";
 
+import { createClientIdempotencyKey } from "@/lib/client-idempotency";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/ui/primitives";
@@ -301,7 +302,7 @@ export function OwnerDashboard({ engagementId }: OwnerDashboardProps) {
       setIsMutating(true);
       const response = await fetch(
         `/api/engagements/${engagementId}/acknowledge`,
-        { method: "POST" }
+        { method: "POST", headers: { "idempotency-key": createClientIdempotencyKey("engagements") } }
       );
       if (!response.ok) {
         throw new Error("Failed to acknowledge");

@@ -1,5 +1,6 @@
 "use client";
 
+import { createClientIdempotencyKey } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { Badge, Button } from "@/ui/primitives";
 import {
@@ -66,7 +67,7 @@ export function RecommendationsManager({
     try {
       const res = await fetch(`/api/recommendations/${recommendationId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: { "idempotency-key": createClientIdempotencyKey("recommendations"), "Content-Type": "application/json" },
         body: JSON.stringify({
           ...updates,
           version,
@@ -119,7 +120,7 @@ export function RecommendationsManager({
     try {
       const res = await fetch(`/api/engagements/${engagementId}/recommendations/rerank`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "idempotency-key": createClientIdempotencyKey("engagements"), "Content-Type": "application/json" },
       });
 
       if (!res.ok) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { createClientIdempotencyKey } from "@/lib/client-idempotency";
 import { useState } from "react";
 import Link from "next/link";
 import { Button, Input, Badge } from "@/ui/primitives";
@@ -128,7 +129,7 @@ export default function ConsultingEnginePage() {
     try {
       const res = await fetch("/api/opsiq/consulting-engine/run", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "idempotency-key": createClientIdempotencyKey("opsiq"), "Content-Type": "application/json" },
         body: JSON.stringify({ engagementId: engagementId.trim() }),
       });
 

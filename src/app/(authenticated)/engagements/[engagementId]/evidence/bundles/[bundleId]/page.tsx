@@ -1,5 +1,6 @@
 "use client";
 
+import { createClientIdempotencyKey } from "@/lib/client-idempotency";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button, Badge, Table, LoadingState, ErrorState, DetailPageSkeleton } from "@/ui/primitives";
@@ -99,7 +100,7 @@ export default function BundleDetailPage({
 
     fetch(`/api/evidence-bundles/${bundleId}/items`, {
       method: "DELETE",
-      headers: { "Content-Type": "application/json" },
+      headers: { "idempotency-key": createClientIdempotencyKey("evidence-bundles"), "Content-Type": "application/json" },
       body: JSON.stringify({ bundleId, evidenceItemId: evidenceId }),
     })
       .then((res) => {
