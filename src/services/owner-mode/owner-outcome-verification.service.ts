@@ -556,8 +556,8 @@ export async function triggerPostVerificationSideEffects(
 
 /**
  * Map a verification classification to the learning gate's OutcomeStatus enum
- * and check eligibility. If eligible, update the outcome row with the candidateId.
- * Returns the candidateId string or null.
+ * and check eligibility. Returns a real candidate id, or null. Currently always null: see the note at the end of
+ * the function (no candidate source exists for process-execution outcomes).
  */
 export async function determineAndCreateLearningCandidate(
   workspaceId: string,
@@ -576,22 +576,8 @@ export async function determineAndCreateLearningCandidate(
 
   if (!isLearningEligible(eligibility)) return null;
 
-  // Mark the outcome with the candidate reference (use outcomeId as the candidate reference)
-  const candidateId = outcomeId;
-  await db.ownerActionOutcome.updateMany({
-    where: { id: outcomeId, workspaceId, learningCandidateId: null },
-    data: { learningCandidateId: candidateId, updatedAt: new Date() },
-  });
-
-  await emitAuditEvent({
-    eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_LEARNING_CANDIDATE_CREATED,
-    actorId,
-    entityType: "owner_action_outcome",
-    entityId: outcomeId,
-    workspaceId,
-    payload: { eligibility, verificationClassification, candidateId },
-    visibility: "internal",
-  });
-
-  return candidateId;
+  // Eligible, but a process-execution outcome carries no owner decision / action / evidence-origin record from which
+  // createLearningCandidate can build a ControlledLearningCandidate. A candidate reference is therefore never
+  // written: outcomeId is not a candidate id, and learningCandidateId must only ever hold a real candidate's id.
+  return null;
 }
