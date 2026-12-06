@@ -20,7 +20,7 @@ import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { determineLearningEligibility, isLearningEligible } from "@/domain/execution/learning-gate";
+import { determineLearningEligibility } from "@/domain/execution/learning-gate";
 import { buildProcessLearningGateInput, type ProcessLearningFacts } from "@/domain/execution/process-learning-gate-inputs";
 import { createReassessmentEvent } from "@/services/owner-mode/reassessment-event.service";
 import { hasEligibleIndependentVerifier } from "@/services/workspace/verifier-eligibility.service";
@@ -554,10 +554,23 @@ export async function triggerPostVerificationSideEffects(
 
 // ─── 5. Learning candidate creation ─────────────────────────────────────────
 
+/** Classifications that record a verified result a candidate may describe. Everything else never becomes one. */
+const LEARNING_CANDIDATE_CLASSES: ReadonlySet<OwnerOutcomeVerificationClass> = new Set([
+  "SUCCESS", "PARTIAL_SUCCESS", "FAILURE", "NEGATIVE_IMPACT",
+] as OwnerOutcomeVerificationClass[]);
+
 /**
- * Map a verification classification to the learning gate's OutcomeStatus enum
- * and check eligibility. Returns a real candidate id, or null. Currently always null: see the note at the end of
- * the function (no candidate source exists for process-execution outcomes).
+ * Recover the owner-decision / action / outcome chain from persisted records and submit a ControlledLearningCandidate
+ * for human review (same contract as the Finance bridge). Returns a real candidate id, or null.
+ *
+ * Relationships are read, never supplied: owner decision = the task's bound OwnerApprovalMemory (must be an approved
+ * record in this workspace), action = the completed ProcessExecutionTask, outcome = the verified OwnerActionOutcome.
+ * If any link is missing the result is null. Evidence provenance is derived from the recorded actors only:
+ * INDEPENDENT (verifier differs from completer), SELF_ATTESTED (same actor) or null = unknown (an actor is missing).
+ *
+ * The six process-learning gate facts (proof, quality, attribution, profit, owner approval, AI-mutation) still have no
+ * governed source (PROCESS_LEARNING_GATE_FACT_SOURCES), so the gate verdict is recorded on the candidate as
+ * `processGate` with the unproven facts listed; a candidate is never promoted here — promotion needs a human reviewer.
  */
 export async function determineAndCreateLearningCandidate(
   workspaceId: string,
@@ -566,18 +579,88 @@ export async function determineAndCreateLearningCandidate(
   actorId: string,
   facts: Omit<ProcessLearningFacts, "classification"> = {}
 ): Promise<string | null> {
-  // Fail closed: every gate input must come from a real governed fact. None of proof status, implementation
-  // quality, attribution, profit impact, owner approval or AI-mutation status is persisted for process-execution
-  // outcomes today (see PROCESS_LEARNING_GATE_FACT_SOURCES), so no favourable default is ever supplied.
-  const built = buildProcessLearningGateInput({ ...facts, classification: verificationClassification });
-  if (!built.ok) return null;
+  if (!LEARNING_CANDIDATE_CLASSES.has(verificationClassification)) return null;
 
-  const eligibility = determineLearningEligibility(built.input);
+  const outcome = await db.ownerActionOutcome.findFirst({ where: { id: outcomeId, workspaceId } });
+  if (!outcome?.taskKey || !outcome.verifiedAt) return null;
+  const task = await db.processExecutionTask.findFirst({ where: { workspaceId, taskKey: outcome.taskKey } });
+  if (!task || task.outcomeId !== outcomeId || task.completedAt == null || !task.approvalMemoryId) return null;
+  const decision = await db.ownerApprovalMemory.findFirst({
+    where: { id: task.approvalMemoryId, workspaceId, approvalStatus: "approved" },
+  });
+  if (!decision) return null;
 
-  if (!isLearningEligible(eligibility)) return null;
+  const gate = buildProcessLearningGateInput({ ...facts, classification: verificationClassification });
+  const gateVerdict = gate.ok ? determineLearningEligibility(gate.input) : null;
+  const independence =
+    task.completedByUserId && outcome.verifiedByActorId
+      ? task.completedByUserId === outcome.verifiedByActorId ? "SELF_ATTESTED" : "INDEPENDENT"
+      : null;
+  const businessId = outcome.businessId;
 
-  // Eligible, but a process-execution outcome carries no owner decision / action / evidence-origin record from which
-  // createLearningCandidate can build a ControlledLearningCandidate. A candidate reference is therefore never
-  // written: outcomeId is not a candidate id, and learningCandidateId must only ever hold a real candidate's id.
-  return null;
+  const { createLearningCandidate } = await import("@/services/controlled-learning-candidate.service");
+  try {
+    const candidate = await createLearningCandidate(db as Parameters<typeof createLearningCandidate>[0], {
+      workspaceId,
+      businessId,
+      evidenceSummary: [
+        `Process outcome ${outcomeId}:`,
+        `task=${outcome.taskKey}`,
+        `family=${task.sourceFamily}`,
+        `classification=${verificationClassification}`,
+        `metric=${outcome.actualMetricName ?? "null"}`,
+        `before=${outcome.beforeValue ?? "null"}`,
+        `after=${outcome.afterValue ?? "null"}`,
+        `independence=${independence ?? "UNKNOWN"}`,
+      ].join(" "),
+      metadata: {
+        domain: "process_execution",
+        outcomeId,
+        taskKey: outcome.taskKey,
+        sourceFamily: task.sourceFamily,
+        verificationClassification,
+        submittedByActorId: actorId,
+        evidenceProvenance: {
+          independence,
+          completedByUserId: task.completedByUserId ?? null,
+          verifiedByActorId: outcome.verifiedByActorId ?? null,
+        },
+        processGate: gate.ok ? { ok: true, verdict: gateVerdict } : { ok: false, unprovenFacts: gate.missing },
+      },
+      classificationInput: {
+        workspaceId,
+        sourceLabel: "SYNTHETIC_ONLY_CANDIDATE",
+        evidenceOrigin: "owner_manual_entry",
+        publicSourceFullTextVerified: false,
+        originatingWorkspaceId: workspaceId,
+        involvesSafetyRelatedFailure: false,
+        hasConflictingEvidence: false,
+        candidateRecord: {
+          ownerDecisionId: decision.id,
+          ownerDecisionVerdict: "approved",
+          ownerDecisionWorkspaceId: workspaceId,
+          actionId: task.id,
+          actionWasTaken: true,
+          actionWorkspaceId: workspaceId,
+          outcomeId,
+          outcomeWindowElapsed: true,
+          outcomeWorkspaceId: workspaceId,
+          humanApprovedBy: null,
+          humanApprovedAt: null,
+          humanReviewWorkspaceId: workspaceId,
+        },
+      },
+    } as Parameters<typeof createLearningCandidate>[1]);
+    await db.ownerActionOutcome.updateMany({ where: { id: outcomeId, workspaceId, learningCandidateId: null }, data: { learningCandidateId: candidate.id } });
+    return candidate.id;
+  } catch (err) {
+    // Repeat submission for the same decision/action/outcome hits the (workspace, fingerprint) unique key: return the existing one.
+    if ((err as { code?: string }).code === "P2002") {
+      const existing = await db.controlledLearningCandidate.findFirst({
+        where: { workspaceId, sourceOutcomeId: outcomeId }, select: { id: true },
+      }) as { id: string } | null;
+      return existing?.id ?? null;
+    }
+    throw err;
+  }
 }
