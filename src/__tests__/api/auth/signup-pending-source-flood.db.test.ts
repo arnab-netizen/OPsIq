@@ -27,6 +27,17 @@ function signupRequest(email: string, trustedIp: string): Request {
   });
 }
 
+/**
+ * Rate limits are keyed on the trusted platform address (2b0e2cf78), so a flood from one `x-real-ip` legitimately meets
+ * the per-address limiter after LOGIN_RATE_LIMIT attempts. This suite asserts the pending-from-source BOUND, not the
+ * limiter (covered by client-address-rate-limit-key.test.ts), so the address's bucket is cleared before each request
+ * — the limiter stays enabled in the route under test.
+ */
+async function send(POST: (r: never) => Promise<Response>, email: string, trustedIp: string): Promise<Response> {
+  await db.rateLimitBucket.deleteMany({ where: { key: { contains: trustedIp } } });
+  return POST(signupRequest(email, trustedIp) as never);
+}
+
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] per-source pending signup bound through the real signup route", () => {
   const emails: string[] = [];
   const sourceA = `198.51.100.${Math.floor(Math.random() * 100) + 1}`;
@@ -67,13 +78,13 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] per-source pending signup bound thro
     for (let i = 0; i < PENDING_SIGNUPS_PER_SOURCE_LIMIT; i++) {
       const email = newEmail();
       first.push(email);
-      const res = await POST(signupRequest(email, sourceA) as never);
+      const res = await send(POST, email, sourceA);
       expect(res.status).toBe(201);
     }
     expect(await countPendingFromSource(db as never, sourceA)).toBe(PENDING_SIGNUPS_PER_SOURCE_LIMIT);
 
     for (let i = 0; i < 4; i++) {
-      const res = await POST(signupRequest(newEmail(), sourceA) as never);
+      const res = await send(POST, newEmail(), sourceA);
       expect(res.status).toBe(403); // 429 would mean the IP limiter, not the bound, refused
       const body = await res.json();
       expect(body.reason).toBe("beta_cap_reached");
@@ -87,32 +98,32 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] per-source pending signup bound thro
     expect(await countPendingFromSource(db as never, sourceA)).toBe(PENDING_SIGNUPS_PER_SOURCE_LIMIT);
 
     // a different source address is unaffected
-    expect((await POST(signupRequest(newEmail(), sourceB) as never)).status).toBe(201);
+    expect((await send(POST, newEmail(), sourceB)).status).toBe(201);
 
     // an invited email stays exempt on the flooded source
     const invited = newEmail();
     await db.betaRequest.create({ data: { id: randomUUID(), email: invited, status: "INVITED", invitedAt: new Date() } });
-    expect((await POST(signupRequest(invited, sourceA) as never)).status).toBe(201);
+    expect((await send(POST, invited, sourceA)).status).toBe(201);
 
     // a verified account frees the slot (the invited one is also pending from that source, so verify two)
-    expect((await POST(signupRequest(newEmail(), sourceA) as never)).status).toBe(403);
+    expect((await send(POST, newEmail(), sourceA)).status).toBe(403);
     await db.user.updateMany({ where: { email: { in: [first[0], invited] } }, data: { emailVerifiedAt: new Date() } });
     expect(await countPendingFromSource(db as never, sourceA)).toBe(PENDING_SIGNUPS_PER_SOURCE_LIMIT - 1);
-    expect((await POST(signupRequest(newEmail(), sourceA) as never)).status).toBe(201);
+    expect((await send(POST, newEmail(), sourceA)).status).toBe(201);
 
     // a lapsed 24h hold frees the slots too: nothing is deleted, the source simply stops being charged for them
     const aged = new Date(Date.now() - 25 * 3600 * 1000);
     await db.user.updateMany({ where: { email: { in: emails } }, data: { createdAt: aged } });
     expect(await countPendingFromSource(db as never, sourceA)).toBe(0);
-    expect((await POST(signupRequest(newEmail(), sourceA) as never)).status).toBe(201);
+    expect((await send(POST, newEmail(), sourceA)).status).toBe(201);
   });
 
   it("[db] a rotation token issued from another source does not move the user to that source", async () => {
     const { POST } = await import("@/app/api/auth/signup/route");
     const email = newEmail();
-    expect((await POST(signupRequest(email, sourceA) as never)).status).toBe(201);
+    expect((await send(POST, email, sourceA)).status).toBe(201);
     // repeated signup for the same pending email from another address rotates the verification link
-    expect((await POST(signupRequest(email, sourceB) as never)).status).toBe(201);
+    expect((await send(POST, email, sourceB)).status).toBe(201);
     const user: any = await db.user.findUnique({ where: { email } });
     const tokens = await db.emailVerificationToken.findMany({ where: { userId: user.id }, orderBy: { createdAt: "asc" } });
     expect(tokens.length).toBeGreaterThanOrEqual(1);
