@@ -4,13 +4,31 @@ import { idempotentFetch } from "@/lib/client-idempotency";
 const keyOf = (call: unknown[]) => new Headers((call[1] as RequestInit).headers).get("idempotency-key");
 
 describe("idempotentFetch", () => {
-  const f = vi.fn(async () => new Response("{}"));
-  beforeEach(() => { vi.stubGlobal("fetch", f); f.mockClear(); vi.useFakeTimers(); });
+  const ok = () => new Response("{}");
+  const fail = () => new Response("{}", { status: 503 });
+  const f = vi.fn(async () => fail());
+  beforeEach(() => { vi.stubGlobal("fetch", f); f.mockReset(); f.mockImplementation(async () => fail()); vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  it("reuses one key when the same operation is re-submitted (double click / retry)", async () => {
+  it("reuses one key when the same operation is re-submitted after a failure or in flight (retry / double click)", async () => {
     await idempotentFetch("clients", "/api/clients", { method: "POST", body: '{"n":1}' });
     await idempotentFetch("clients", "/api/clients", { method: "POST", body: '{"n":1}' });
+    expect(keyOf(f.mock.calls[0])).toBe(keyOf(f.mock.calls[1]));
+  });
+  it("a successful operation consumes its key: an intentional identical submission afterwards is a new operation", async () => {
+    f.mockImplementation(async () => ok());
+    await idempotentFetch("clients", "/api/clients", { method: "POST", body: '{"n":1}' });
+    await idempotentFetch("clients", "/api/clients", { method: "POST", body: '{"n":1}' });
+    expect(keyOf(f.mock.calls[0])).not.toBe(keyOf(f.mock.calls[1]));
+    const fd = new FormData();
+    await idempotentFetch("e", "/api/e", { method: "POST", body: fd });
+    await idempotentFetch("e", "/api/e", { method: "POST", body: fd });
+    expect(keyOf(f.mock.calls[2])).not.toBe(keyOf(f.mock.calls[3]));
+  });
+  it("a network error keeps the key so the retry is deduplicated", async () => {
+    f.mockImplementation(async () => { throw new TypeError("network"); });
+    await idempotentFetch("clients", "/api/clients", { method: "POST", body: "z" }).catch(() => undefined);
+    await idempotentFetch("clients", "/api/clients", { method: "POST", body: "z" }).catch(() => undefined);
     expect(keyOf(f.mock.calls[0])).toBe(keyOf(f.mock.calls[1]));
   });
   it("gives distinct operations (different payload, URL or prefix) distinct keys", async () => {

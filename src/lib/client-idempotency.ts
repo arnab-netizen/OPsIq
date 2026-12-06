@@ -40,7 +40,10 @@ const objectBodyKeys = new WeakMap<object, string>();
 export function idempotentFetch(prefix: string, input: string, init: RequestInit = {}): Promise<Response> {
   const now = Date.now();
   let key: string | undefined;
+  let forget: () => void = () => {};
   if (init.body && typeof init.body === "object") {
+    const body = init.body;
+    forget = () => objectBodyKeys.delete(body);
     key = objectBodyKeys.get(init.body) ?? createClientIdempotencyKey(prefix);
     objectBodyKeys.set(init.body, key);
   } else {
@@ -49,8 +52,14 @@ export function idempotentFetch(prefix: string, input: string, init: RequestInit
     const hit = recentKeys.get(sig);
     key = hit?.key ?? createClientIdempotencyKey(prefix);
     recentKeys.set(sig, { key, at: hit?.at ?? now });
+    forget = () => recentKeys.delete(sig);
   }
   const headers = new Headers(init.headers);
   headers.set("idempotency-key", key);
-  return fetch(input, { ...init, headers });
+  // A completed operation consumes its key: an intentional identical submission afterwards is a NEW operation,
+  // not a retry. Failures (network error, non-2xx) keep the key so a retry within the window is deduplicated.
+  return fetch(input, { ...init, headers }).then((res) => {
+    if (res.ok) forget();
+    return res;
+  });
 }
