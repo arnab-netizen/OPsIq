@@ -1,0 +1,124 @@
+/**
+ * Finance verification separation of duty — real PostgreSQL tests.
+ * Same policy as the outcome flow: the completer cannot verify while another eligible verifier exists;
+ * a sole operator may self-attest (recorded SELF_ATTESTED, never INDEPENDENT); unknown completer => no independence claim.
+ * Run: TEST_WITH_DB=true npx vitest run src/__tests__/services/owner-finance/verification-separation-of-duty.db.test.ts
+ */
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { randomUUID } from "crypto";
+import { db } from "@/lib/db";
+import { ROLES } from "@/domain/constants/roles";
+import { recordFinanceVerification } from "@/services/owner-finance/verification.service";
+import { SeparationOfDutyViolationError } from "@/services/owner-mode/owner-outcome-verification.service";
+
+const input = { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15, evidence: ["bank statement"] } as never;
+
+describe("finance verification separation of duty [db]", () => {
+  let ws: string, otherWs: string, a: string, b: string, c: string, businessId: string;
+  const users = () => [a, b, c];
+
+  async function member(userId: string, workspaceId: string, active = true) {
+    await db.user.create({ data: { id: userId, email: `${userId}@example.com`, updatedAt: new Date() } }).catch(() => undefined);
+    await db.workspaceMembership.create({ data: { userId, workspaceId, role: "owner", isActive: active } });
+    await db.userRoleAssignment.create({
+      data: { id: randomUUID(), userId, role: ROLES.ADMIN_OR_PORTFOLIO_MANAGER, scope: "workspace", scopeId: workspaceId, isActive: true },
+    });
+  }
+  async function seedWorkspace(workspaceId: string) {
+    await db.workspace.create({ data: { id: workspaceId, name: "sod", slug: `sod-${workspaceId.slice(0, 8)}` } });
+    await db.clientAccount.create({ data: { id: workspaceId, name: "sod", updatedAt: new Date() } });
+  }
+  async function seedAction(completedByActorId: string | null) {
+    const snapshotId = randomUUID(), cycleId = randomUUID(), actionId = randomUUID();
+    await db.ownerFinancialSnapshot.create({
+      data: { id: snapshotId, workspaceId: ws, businessId, periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-01-31"), currency: "INR", dataConfidenceScore: 80, missingCriticalData: [], updatedAt: new Date() },
+    });
+    await db.ownerFinanceCycle.create({
+      data: { id: cycleId, workspaceId: ws, businessId, snapshotId, sequenceNumber: 1, status: "open", overallHealthScore: 70, survivalRiskScore: 20, growthOpportunityScore: 30, dataConfidenceScore: 80, survivalState: "SAFE", generatedAt: new Date(), updatedAt: new Date() },
+    });
+    await db.ownerFinanceAction.create({
+      data: { id: actionId, workspaceId: ws, businessId, cycleId, recommendationCode: "R", findingCode: "F", title: "t", description: "d", ownerRole: "owner", status: "completed", priorityScore: 50, effortScore: 30, expectedImpactScore: 50, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "before/after", expectedTimeframeDays: 30, completedByActorId, completedAt: new Date(), updatedAt: new Date() },
+    });
+    return actionId;
+  }
+
+  beforeEach(async () => {
+    ws = randomUUID(); otherWs = randomUUID(); a = randomUUID(); b = randomUUID(); c = randomUUID(); businessId = randomUUID();
+    await seedWorkspace(ws); await seedWorkspace(otherWs);
+    await db.ownerBusiness.create({ data: { id: businessId, workspaceId: ws, name: "biz", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    await member(a, ws);
+  });
+
+  afterEach(async () => {
+    for (const w of [ws, otherWs]) {
+      await db.ownerFinanceOutcomeSignal.deleteMany({ where: { workspaceId: w } }).catch(() => undefined);
+      await db.controlledLearningCandidateAuditEntry.deleteMany({ where: { workspaceId: w } }).catch(() => undefined);
+      await db.controlledLearningCandidate.deleteMany({ where: { workspaceId: w } }).catch(() => undefined);
+      await db.ownerFinanceVerification.deleteMany({ where: { workspaceId: w } });
+      await db.ownerFinanceAction.deleteMany({ where: { workspaceId: w } });
+      await db.ownerFinanceCycle.deleteMany({ where: { workspaceId: w } });
+      await db.ownerFinancialSnapshot.deleteMany({ where: { workspaceId: w } });
+      await db.ownerBusiness.deleteMany({ where: { workspaceId: w } });
+      await db.auditEvent.deleteMany({ where: { workspaceId: w } });
+      await db.userRoleAssignment.deleteMany({ where: { scopeId: w } });
+      await db.workspaceMembership.deleteMany({ where: { workspaceId: w } });
+      await db.clientAccount.deleteMany({ where: { id: w } });
+      await db.workspace.deleteMany({ where: { id: w } });
+    }
+    await db.user.deleteMany({ where: { id: { in: users() } } });
+  });
+
+  it("sole operator: completer verifies own action => SELF_ATTESTED with reason and attributable identity", async () => {
+    const id = await seedAction(a);
+    const { verification: v } = await recordFinanceVerification(id, input, a, ws);
+    expect(v.independence).toBe("SELF_ATTESTED");
+    expect(v.selfAttestReason).toBe("SOLE_OPERATOR_NO_ELIGIBLE_VERIFIER");
+    expect(v.recordedByActorId).toBe(a);
+  });
+
+  it("another eligible verifier exists: the completer is blocked and nothing is written", async () => {
+    await member(b, ws);
+    const id = await seedAction(a);
+    await expect(recordFinanceVerification(id, input, a, ws)).rejects.toBeInstanceOf(SeparationOfDutyViolationError);
+    expect(await db.ownerFinanceVerification.count({ where: { actionId: id } })).toBe(0);
+  });
+
+  it("a different eligible actor verifies => INDEPENDENT", async () => {
+    await member(b, ws);
+    const id = await seedAction(a);
+    const { verification: v } = await recordFinanceVerification(id, input, b, ws);
+    expect(v.independence).toBe("INDEPENDENT");
+    expect(v.selfAttestReason).toBeNull();
+    expect(v.recordedByActorId).toBe(b);
+  });
+
+  it("a member of another workspace is not an eligible verifier (tenant isolation)", async () => {
+    await member(c, otherWs);
+    const id = await seedAction(a);
+    expect((await recordFinanceVerification(id, input, a, ws)).verification.independence).toBe("SELF_ATTESTED");
+  });
+
+  it("an inactive (removed) member does not leave a verifier requirement; re-adding one restores the block", async () => {
+    await member(b, ws, false);
+    const id = await seedAction(a);
+    expect((await recordFinanceVerification(id, input, a, ws)).verification.independence).toBe("SELF_ATTESTED");
+    await db.workspaceMembership.updateMany({ where: { userId: b, workspaceId: ws }, data: { isActive: true } });
+    await expect(recordFinanceVerification(id, input, a, ws)).rejects.toBeInstanceOf(SeparationOfDutyViolationError);
+  });
+
+  it("legacy action with no recorded completer: identity not fabricated, independence not claimed", async () => {
+    const id = await seedAction(null);
+    const { verification: v } = await recordFinanceVerification(id, input, a, ws);
+    expect(v.independence).toBeNull();
+    expect(v.recordedByActorId).toBe(a);
+  });
+
+  it("the audit event carries independence, reason and the completer", async () => {
+    const id = await seedAction(a);
+    const { verification: v } = await recordFinanceVerification(id, input, a, ws);
+    const ev = await db.auditEvent.findFirst({ where: { workspaceId: ws, entityId: v.id } });
+    const p = ev?.payload as Record<string, unknown>;
+    expect(p.independence).toBe("SELF_ATTESTED");
+    expect(p.completedByActorId).toBe(a);
+  });
+});

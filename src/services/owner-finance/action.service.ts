@@ -64,6 +64,7 @@ export async function updateFinanceAction(
         );
       }
       data.completedAt = now;
+      data.completedByActorId = actorId;
     }
 
     // EH-01/EH-02 — owner-mode safety gate (default-on, opt-out aware) before a material transition, after

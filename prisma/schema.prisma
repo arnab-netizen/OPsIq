@@ -3103,6 +3103,8 @@ model OwnerFinanceAction {
   dueAt                 DateTime?                   @map("due_at")
   assignedTo            String?                     @map("assigned_to") @db.Uuid
   completedAt           DateTime?                   @map("completed_at")
+  /// Actor who moved the action to completed (null = completed before identity was recorded; never backfilled).
+  completedByActorId    String?                     @map("completed_by_actor_id") @db.Uuid
   completionNotes       String?                     @map("completion_notes")
   completionEvidence    Json?                       @map("completion_evidence")
   createdAt             DateTime                    @default(now()) @map("created_at")
@@ -3139,6 +3141,12 @@ model OwnerFinanceVerification {
   confidence          Float
   evidence            Json
   verifiedAt          DateTime?                  @map("verified_at")
+  /// Actor who recorded this verification (null on rows created before identity was recorded; never backfilled).
+  recordedByActorId   String?                    @map("recorded_by_actor_id") @db.Uuid
+  /// INDEPENDENT (recorder known and different from the action's completer) | SELF_ATTESTED (sole-operator exception).
+  /// null = independence not established (legacy row, or the action had no recorded completer): never read as independent.
+  independence        String?
+  selfAttestReason    String?                    @map("self_attest_reason")
   createdAt           DateTime                   @default(now()) @map("created_at")
   updatedAt           DateTime                   @updatedAt @map("updated_at")
   business            OwnerBusiness              @relation(fields: [businessId], references: [id], onDelete: Restrict)
