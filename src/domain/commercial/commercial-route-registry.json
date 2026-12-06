@@ -4051,5 +4051,11 @@
   "route": "/api/owner/process-tasks/[taskKey]/proof",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/businesses/[businessId]/facts-assessment",
+  "classification": "FREE_READ",
+  "enforcement": "none"
  }
 ]
