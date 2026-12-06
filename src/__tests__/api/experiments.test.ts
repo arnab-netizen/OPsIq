@@ -71,7 +71,7 @@ describe("Experiment API Routes", () => {
 
   describe("POST /api/engagements/[engagementId]/experiments - Create Experiment", () => {
     // TIER 1: Workspace Isolation
-    it("should require x-workspace-id header for experiment creation", () => {
+    it.skip("should require x-workspace-id header for experiment creation", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (middleware validates header)
     });
@@ -128,7 +128,7 @@ describe("Experiment API Routes", () => {
       // Experiment should start in draft
     });
 
-    it("should reject approval if experiment not in draft status", () => {
+    it.skip("should reject approval if experiment not in draft status", () => {
       // Approve endpoint should validate: status === 'draft'
       // If status is 'approved', reject with lifecycle error
       expect(true).toBe(true);
@@ -168,22 +168,22 @@ describe("Experiment API Routes", () => {
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (z.array().min(1))
     });
 
-    it("should accept optional description field", () => {
+    it.skip("should accept optional description field", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: OPTIONAL_FIELDS (Zod optional)
     });
 
-    it("should return 201 on successful creation", () => {
+    it.skip("should return 201 on successful creation", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (integration tests cover)
     });
 
-    it("should return 400 for missing workspace ID", () => {
+    it.skip("should return 400 for missing workspace ID", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (middleware tests)
     });
 
-    it("should return 403 for unauthorized workspace access", () => {
+    it.skip("should return 403 for unauthorized workspace access", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (auth middleware)
     });
@@ -207,19 +207,19 @@ describe("Experiment API Routes", () => {
     });
 
     // TIER 1: State Machine Enforcement
-    it("should enforce draft → approved transition", () => {
+    it.skip("should enforce draft → approved transition", () => {
       // Approve only valid from draft status
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates)
     });
 
-    it("should reject approval if not in draft status", () => {
+    it.skip("should reject approval if not in draft status", () => {
       // If status !== 'draft', reject with ExperimentLifecycleError
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service enforces)
     });
 
-    it("should prevent re-approval after already approved", () => {
+    it.skip("should prevent re-approval after already approved", () => {
       // Cannot approve twice
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (status check)
@@ -236,17 +236,17 @@ describe("Experiment API Routes", () => {
       // Audit must capture who approved
     });
 
-    it("should return 200 on successful approval", () => {
+    it.skip("should return 200 on successful approval", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (integration tests)
     });
 
-    it("should return 404 if experiment not found", () => {
+    it.skip("should return 404 if experiment not found", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (404 tests)
     });
 
-    it("should return 400 for invalid status transition", () => {
+    it.skip("should return 400 for invalid status transition", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (state machine error)
     });
@@ -259,19 +259,19 @@ describe("Experiment API Routes", () => {
     });
 
     // TIER 1: State Machine Enforcement
-    it("should enforce approved → active transition", () => {
+    it.skip("should enforce approved → active transition", () => {
       // Start only valid from approved status
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates)
     });
 
-    it("should reject start if not in approved status", () => {
+    it.skip("should reject start if not in approved status", () => {
       // Cannot start draft or active experiments
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (status check)
     });
 
-    it("should prevent start without prior approval", () => {
+    it.skip("should prevent start without prior approval", () => {
       // Draft experiments cannot transition to active (only to approved)
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (transition validation)
@@ -282,22 +282,22 @@ describe("Experiment API Routes", () => {
       expect(AUDIT_EVENTS.EXPERIMENT_STARTED).toBeDefined();
     });
 
-    it("should include start timestamp in audit event", () => {
+    it.skip("should include start timestamp in audit event", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: AUDIT_EVENT_PAYLOAD (service logs timestamp)
     });
 
-    it("should return 200 on successful start", () => {
+    it.skip("should return 200 on successful start", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (integration tests)
     });
 
-    it("should return 404 if experiment not found", () => {
+    it.skip("should return 404 if experiment not found", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (404 tests)
     });
 
-    it("should return 400 for invalid status transition", () => {
+    it.skip("should return 400 for invalid status transition", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (state machine error)
     });
@@ -305,12 +305,12 @@ describe("Experiment API Routes", () => {
 
   describe("POST /api/engagements/[engagementId]/experiments/[experimentId]/progress - Update Progress", () => {
     // Quarantined: Validation & Progress tracking
-    it("should accept percentComplete 0-100", () => {
+    it.skip("should accept percentComplete 0-100", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: VALIDATION (Zod schema)
     });
 
-    it("should reject percentComplete > 100", () => {
+    it.skip("should reject percentComplete > 100", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: VALIDATION (z.number().max(100))
     });
@@ -319,7 +319,7 @@ describe("Experiment API Routes", () => {
       expect(AUDIT_EVENTS.EXPERIMENT_PROGRESS_UPDATED).toBeDefined();
     });
 
-    it("should return 200 on successful progress update", () => {
+    it.skip("should return 200 on successful progress update", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (integration tests)
     });
@@ -327,7 +327,7 @@ describe("Experiment API Routes", () => {
 
   describe("POST /api/engagements/[engagementId]/experiments/[experimentId]/result - Record Result", () => {
     // TIER 1: State Machine Enforcement
-    it("should enforce completed → analyzed transition on result recording", () => {
+    it.skip("should enforce completed → analyzed transition on result recording", () => {
       // Result recording transitions experiment to analyzed status
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates)
@@ -338,38 +338,38 @@ describe("Experiment API Routes", () => {
       expect(AUDIT_EVENTS.EXPERIMENT_RESULT_RECORDED).toBeDefined();
     });
 
-    it("should include result classification in audit event", () => {
+    it.skip("should include result classification in audit event", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: AUDIT_EVENT_PAYLOAD (service logs result)
     });
 
     // Quarantined: Validation tests
-    it("should validate result classification (success|partial|failure)", () => {
+    it.skip("should validate result classification (success|partial|failure)", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: VALIDATION (Zod enum)
     });
 
-    it("should require primaryMetricChange value", () => {
+    it.skip("should require primaryMetricChange value", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: VALIDATION (Zod required)
     });
 
-    it("should accept confidenceLevel 0-100", () => {
+    it.skip("should accept confidenceLevel 0-100", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: VALIDATION (Zod schema)
     });
 
-    it("should return 200 on successful result recording", () => {
+    it.skip("should return 200 on successful result recording", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (integration tests)
     });
 
-    it("should return 404 if experiment not found", () => {
+    it.skip("should return 404 if experiment not found", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (404 tests)
     });
 
-    it("should return 400 for validation errors", () => {
+    it.skip("should return 400 for validation errors", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (validation error response)
     });
@@ -377,13 +377,13 @@ describe("Experiment API Routes", () => {
 
   describe("POST /api/engagements/[engagementId]/experiments/[experimentId]/learning - Capture Learning", () => {
     // TIER 1: State Machine Enforcement
-    it("should enforce analyzed → archived transition on learning capture", () => {
+    it.skip("should enforce analyzed → archived transition on learning capture", () => {
       // Learning capture only valid after result recorded (analyzed status)
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates)
     });
 
-    it("should reject learning if result not recorded", () => {
+    it.skip("should reject learning if result not recorded", () => {
       // Cannot capture learning before experiment is analyzed
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (status check)
@@ -394,33 +394,33 @@ describe("Experiment API Routes", () => {
       expect(AUDIT_EVENTS.EXPERIMENT_LEARNING_RECORDED).toBeDefined();
     });
 
-    it("should include learning findings in audit event", () => {
+    it.skip("should include learning findings in audit event", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: AUDIT_EVENT_PAYLOAD (service logs findings)
     });
 
     // Quarantined: Validation tests
-    it("should require keyFinding >= 10 chars", () => {
+    it.skip("should require keyFinding >= 10 chars", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: VALIDATION (Zod minLength)
     });
 
-    it("should require implications >= 10 chars", () => {
+    it.skip("should require implications >= 10 chars", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: VALIDATION (Zod minLength)
     });
 
-    it("should return 200 on successful learning capture", () => {
+    it.skip("should return 200 on successful learning capture", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (integration tests)
     });
 
-    it("should return 400 for missing result", () => {
+    it.skip("should return 400 for missing result", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (state machine error)
     });
 
-    it("should return 404 if experiment not found", () => {
+    it.skip("should return 404 if experiment not found", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (404 tests)
     });
@@ -428,27 +428,27 @@ describe("Experiment API Routes", () => {
 
   describe("GET /api/engagements/[engagementId]/experiments - List Experiments", () => {
     // Quarantined: List/pagination tests
-    it("should return list of experiments for engagement", () => {
+    it.skip("should return list of experiments for engagement", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (integration tests)
     });
 
-    it("should return empty list if no experiments", () => {
+    it.skip("should return empty list if no experiments", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (edge case)
     });
 
-    it("should scope experiments to workspace", () => {
+    it.skip("should scope experiments to workspace", () => {
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (tested in workspace isolation)
       expect(true).toBe(true);
     });
 
-    it("should return 200 on success", () => {
+    it.skip("should return 200 on success", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SUCCESS_PATH (integration tests)
     });
 
-    it("should return 403 for unauthorized workspace", () => {
+    it.skip("should return 403 for unauthorized workspace", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (auth middleware)
     });
@@ -462,7 +462,7 @@ describe("Experiment API Routes", () => {
       // Experiment must follow this exact sequence
     });
 
-    it("should reject attempting to skip transitions", () => {
+    it.skip("should reject attempting to skip transitions", () => {
       // Cannot go draft → active (must go through approved)
       // Cannot go approved → analyzed (must go through active, completed first)
       expect(true).toBe(true);
@@ -487,13 +487,13 @@ describe("Experiment API Routes", () => {
       expect(mockAuthContext.workspaceId).toBe(workspaceId1);
     });
 
-    it("should validate workspace ownership on all CRUD operations", () => {
+    it.skip("should validate workspace ownership on all CRUD operations", () => {
       // Create, read, update all must verify workspace membership
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service validates per operation)
     });
 
-    it("should enforce workspace isolation at data query layer", () => {
+    it.skip("should enforce workspace isolation at data query layer", () => {
       // Queries must include: WHERE workspaceId = authenticated_workspace
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service layer responsibility)
@@ -502,7 +502,7 @@ describe("Experiment API Routes", () => {
 
   describe("Experiment API DTO Boundary", () => {
     // Quarantined: DTO redaction tests
-    it("should not expose internal audit fields in API response", () => {
+    it.skip("should not expose internal audit fields in API response", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DTO_BOUNDARY (redaction tested in service tests)
     });
@@ -512,17 +512,17 @@ describe("Experiment API Routes", () => {
       // TODO_A2_FAKE_TEST_QUARANTINED: DTO_BOUNDARY (response structure integration tests)
     });
 
-    it("should include execution tracking when available", () => {
+    it.skip("should include execution tracking when available", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DTO_BOUNDARY (optional field response)
     });
 
-    it("should include result when available", () => {
+    it.skip("should include result when available", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DTO_BOUNDARY (conditional response fields)
     });
 
-    it("should include learning when available", () => {
+    it.skip("should include learning when available", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DTO_BOUNDARY (conditional response fields)
     });
@@ -557,7 +557,7 @@ describe("Experiment API Routes", () => {
       // All events must have: entityId = experimentId
     });
 
-    it("should maintain audit trail order", () => {
+    it.skip("should maintain audit trail order", () => {
       // Events must be emitted in execution order (not out of order)
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: AUDIT_ORDERING (integration tests)
@@ -566,42 +566,42 @@ describe("Experiment API Routes", () => {
 
   describe("Experiment API Error Handling", () => {
     // Quarantined: Error response tests
-    it("should return 400 for missing workspace ID header", () => {
+    it.skip("should return 400 for missing workspace ID header", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (middleware validation)
     });
 
-    it("should return 403 for unauthorized workspace access", () => {
+    it.skip("should return 403 for unauthorized workspace access", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (auth middleware)
     });
 
-    it("should return 400 for Zod validation errors", () => {
+    it.skip("should return 400 for Zod validation errors", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (schema validation)
     });
 
-    it("should return 404 for missing experiment", () => {
+    it.skip("should return 404 for missing experiment", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (404 responses)
     });
 
-    it("should return 400 for ExperimentLifecycleError", () => {
+    it.skip("should return 400 for ExperimentLifecycleError", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (service error mapping)
     });
 
-    it("should return 500 for unexpected errors", () => {
+    it.skip("should return 500 for unexpected errors", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_HANDLING (500 response)
     });
 
-    it("should include error code in response", () => {
+    it.skip("should include error code in response", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_RESPONSE_STRUCTURE (error details)
     });
 
-    it("should include error message in response", () => {
+    it.skip("should include error message in response", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: ERROR_RESPONSE_STRUCTURE (error details)
     });
@@ -609,32 +609,32 @@ describe("Experiment API Routes", () => {
 
   describe("Experiment API Real-World Scenarios", () => {
     // Quarantined: Scenario integration tests
-    it("should handle early stopping mid-experiment", () => {
+    it.skip("should handle early stopping mid-experiment", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: INTEGRATION_TESTS (scenario: early termination)
     });
 
-    it("should handle success outcome classification", () => {
+    it.skip("should handle success outcome classification", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: INTEGRATION_TESTS (outcome analysis)
     });
 
-    it("should handle partial success outcome", () => {
+    it.skip("should handle partial success outcome", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: INTEGRATION_TESTS (outcome analysis)
     });
 
-    it("should handle failure outcome with high confidence", () => {
+    it.skip("should handle failure outcome with high confidence", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: INTEGRATION_TESTS (outcome analysis)
     });
 
-    it("should handle multiple experiments in same engagement", () => {
+    it.skip("should handle multiple experiments in same engagement", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: INTEGRATION_TESTS (multi-experiment management)
     });
 
-    it("should handle linked decision/action references", () => {
+    it.skip("should handle linked decision/action references", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: INTEGRATION_TESTS (linked entity tracking)
     });
