@@ -2,6 +2,18 @@
 
 You are working inside the OpsIQ repository.
 
+## Permanent product objective (authoritative — read first)
+Before any significant work, read `docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md`. It is owner-issued and overrides convenience, beta restrictions, marketing experiments, acquisition channels and customer-segment pressure.
+
+- OpsIQ is a comprehensive, integrated business operating intelligence and execution system that reduces owner workload and improves measurable business outcomes. It must never be narrowed, diluted, downgraded or silently redefined into a diagnosis tool, dashboard, calculator set, CRM, chatbot or task manager.
+- Owner-controlled is never redefined as owner-executed. Material decisions stay with the owner; routine authorized work is delegated or automated where safe and justified.
+- Domains are completed one at a time. That is sequencing, not scope reduction. Delegation, authorization, proof, outcomes, learning and reassessment are shared platform capabilities, not separate future domains.
+- Reuse-first, in order: unchanged, configuration, composition, safe exposure, extension, defect repair, consolidation, new implementation. Name existing alternatives by path before writing new code. No parallel sources of truth, and do not merge metrics with different semantics.
+- A restriction is legitimate only with a justification, a dependency and a closure condition (register in the objective document). Do not let temporary restrictions become permanent.
+- Only the owner can authorize a material strategic deviation. An agent report, a self-issued approval or a roadmap is not an owner decision. Record unknown authorization as "unverified".
+- README and public claims describe only verified, reachable functionality. Internal benchmarks and synthetic scores are not evidence of customer value.
+- RELEASE_HOLD and every existing authorization boundary below stay in force.
+
 ## Product truth
 OpsIQ is a governed business intervention and consulting operating system.
 It must model all four dimensions at all times:

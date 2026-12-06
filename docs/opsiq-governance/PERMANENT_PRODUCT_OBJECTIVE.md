@@ -1,0 +1,83 @@
+# OpsIQ Permanent Product Objective
+
+**Status:** authoritative. Every Claude Code session and every other agent MUST read this before significant work. Referenced from `CLAUDE.md`.
+**Authority:** issued by the owner in the 2026-12-06 strategic directives. The 2026-06-27 owner instructions summarised in section 2 are **recovered paraphrases, not verbatim transcripts**; the original conversation records are not in this repository.
+**Change control:** this document may be changed only with explicit written owner authorization. Neither Claude nor ChatGPT may alter it because of implementation convenience, temporary beta restrictions, marketing experiments, acquisition channels, individual customer segments or unsupported commercial assumptions.
+
+## 1. Objective
+
+OpsIQ shall become a commercially successful, comprehensive, integrated business operating intelligence and execution system. It helps owners start, operate, manage, recover, improve, grow and scale businesses safely and profitably while progressively reducing owner workload and improving measurable business outcomes.
+
+It must not become merely a diagnosis tool, advisory dashboard, collection of calculators, financial reporting application, CRM, chatbot or task manager.
+
+**Owner-controlled is never silently redefined as owner-executed.** Material decisions stay under appropriate owner control. Routine authorized work is delegated or automated where safe, practical and commercially justified. Single-owner businesses and delegated-team businesses are both supported; neither requires unnecessary employees or approvals.
+
+Canonical lifecycle (the common governed backbone for every domain):
+
+Business Facts → Business Condition → Diagnosis → Alternative Evaluation → Decision → Authority Validation → Approval or Standing Policy → Execution → Monitoring → Proof → Outcome → Learning → Reassessment.
+
+Scope: finance, budgets, cash protection, profitability, sales, marketing, customers, operations, processes, SOPs, staff, training, procurement, inventory, equipment, compliance, risk, opportunities, startup guidance, strategy, remote ownership and multi-location management.
+
+## 2. Recovered 2026-06-27 owner instructions (paraphrase)
+
+- Owner-first Jarvis and business command-and-control co-pilot; reduce low-value owner workload; escalate material decisions.
+- Protect profit, cash and business continuity.
+- Personalized, reusable, versioned SOPs, checklists and paperwork; one-time approval of stable procedures, then exception-based escalation where appropriate.
+- Observation-based, personalized staff training; continuous process review and improvement.
+- Equipment, competency and practical capacity constrain recommendations.
+- A 360-degree, owner-controlled, proof-backed, financially disciplined operating system.
+- Reject unsafe growth, unreliable data, bad contracts, inappropriate pricing, fake execution, compliance exposure and excessive owner workload.
+
+Repository corroboration (not the source): the Jarvis-for-business 360° gap audit (2026-06-27) and the Jarvis 360 slices implemented 2026-06-28. The audit file is **no longer in the working tree**: the public-readiness cleanup (`abd37f80c`, PR #448, 2026-09-12) deleted about 8,300 files, including the Owner Mode and Jarvis audit reports, and `a53ae223f` removed the Jarvis cascade audits under `docs/archive/2026-07-04-pre-owner-use-consolidation/`. Recover them from history, for example `git show 6e281f663:OPSIQ_JARVIS_BUSINESS_360_GAP_AUDIT.md`. Deleted historical evidence is not evidence that the objective changed.
+
+## 3. Sequencing is not scope reduction
+
+Domains are completed one at a time, each to a commercially viable, operationally verified standard. That is an implementation and commercialization sequence. The permanent scope in section 1 never shrinks. Shared platform capabilities (delegation, authorization, proof, outcome measurement, learning, reassessment) are not deferred as unrelated future domains: the first commercial domain must demonstrate the minimum complete operating loop.
+
+## 4. Reuse-first rule (every proposed change, in order)
+
+1. Existing capability usable unchanged. 2. Configuration. 3. Composition. 4. Safe runtime exposure. 5. Extension of an existing implementation. 6. Defect repair. 7. Justified consolidation. 8. Genuinely new implementation.
+
+Before new functionality: name the existing alternatives by exact repository path and say why they are insufficient. Minimise total lifecycle complexity, not line count. Do not trade away correctness, security, usability, maintainability or completeness for a lower code count. No duplicate architecture. Do not merge metrics whose names look alike but whose semantics differ.
+
+Every proposed capability states: intended customer outcome; reusable components; canonical source of truth; authorized runtime consumer; required persistence; authorization and isolation; integration with the shared backbone; acceptance criteria; minimum implementation; maintenance implications. No production domain engine without an identified runtime integration.
+
+## 5. Evidence discipline
+
+- A runtime caller's absence does not prove an engine must be rebuilt; an engine, API, test or schema does not prove a working customer capability.
+- Internal benchmarks, self-authored scenario scores and passing tests are not evidence of real customer value. Synthetic fixtures are labelled synthetic; no actual business outcome is claimed without authorized real-world evidence.
+- A domain is complete only when its approved customer workflows are operationally verified.
+- Zero measured customers is not evidence of zero market demand; missing analytics is not proof of zero exposure. Keep lack of measurement, distribution, positioning, onboarding, product-value and pricing failure distinct; preserve UNKNOWN where evidence is unavailable.
+- Public and README claims describe only verified, reachable functionality (see `docs/capability-truth-ledger/`).
+
+## 6. Authorization classes
+
+| Class | Meaning | Examples |
+|---|---|---|
+| Owner-authorized | Owner text or exact-SHA authorization exists | `docs/opsiq/commercial/OWNER_DECISIONS.md`; 2026-11-20 acquisition directive; PR #730 RELEASE_HOLD (exact head `7441ad65`); the 2026-12-06 directives |
+| Agent recommendation | Proposed by Claude/ChatGPT; not an owner decision | roadmaps, audits, ledgers |
+| Self-issued approval | An agent report declaring approval; **not** an owner decision | `ee34fa442` "approved for controlled beta" (2026-05-18) |
+| Unverified | No owner text found | README rewrite `abd37f80c` (2026-09-12); nav presentation `4b0d141d1` (2026-09-10) — these narrowed *exposure and documentation*, not the permanent objective |
+
+Where owner authorization cannot be established, record "unverified", not "unauthorized".
+
+## 7. Temporary restrictions register
+
+A restriction is legitimate only with a justification, a dependency and a closure condition. Restrictions without these are defects to correct. Nothing here narrows section 1.
+
+| Restriction | Source | Justification | Dependency | Closure condition |
+|---|---|---|---|---|
+| Team invitation disabled | `src/app/api/onboarding/invite/route.ts` | Earlier flow created active passwordless members who could not authenticate and were never emailed | Secure invite lifecycle: token issuance, email delivery, redemption, password setup, activation only after redemption, expiry/revoke/resend, session revocation, audit | Lifecycle implemented and verified on the PostgreSQL lane; only then re-enable |
+| Self-serve owner narrowed to `OWNER_SCOPED_CAPABILITIES` | `src/policies/capability-check.ts` | Self-serve owners previously inherited the internal ADMIN_OR_PORTFOLIO_MANAGER bundle | Least-privilege owner/manager/supervisor/staff role set mapped to existing workflows | Minimum permissions added through the central capability layer, with isolation and separation-of-duty tests |
+| Nav "Preview", hidden or unlinked pages | `src/ui/shell/sidebar-nav.tsx` | UX clarity during controlled beta; recorded per-item defects (e.g. missing `businessId`, unwired signals) | Each recorded defect fixed or re-justified | Each item re-evaluated and linked, or its reason re-recorded |
+| Paywall off, price unset, payment disabled | `OWNER_DECISIONS.md` | Owner commercial decisions | Price, live Paddle approval, sandbox E2E | Owner decision |
+| RELEASE_HOLD | `vercel.json`, PR #730 | Owner-authorized freeze of Git-triggered main deploys | Exact-SHA owner release authorization | Owner lifts it in a reviewed change |
+| Cold first-touch outreach paused | `docs/opsiq/acquisition/ACQUISITION_POLICY.md` | Owner directive 2026-11-20 | Owner decision | Owner decision |
+| Remote-operations engine not wired | `src/domain/remote-operations` | Not yet needed by the first commercial domain | First domain with location-scoped work | Persistence and runtime integration added when a domain requires it |
+| Scheduler narrow (daily; budget reassessment only) | `vercel.json`, `src/infra/scheduler-handlers.ts` | Owner-controlled cron cadence | Domain verify-route reassessment wiring | Reassessment, learning and monitoring cover every domain in the loop |
+
+Temporary restrictions must not become permanent through neglect: each is reviewed whenever its dependency changes.
+
+## 8. Course correction
+
+Before each meaningful implementation package, compare the proposed work with this objective. If an unnecessary restriction, duplicate implementation, disconnected capability or strategic deviation is found, propose the smallest safe correction. Do not silently alter permanent objectives, commercial authorization, security policy or production release controls.

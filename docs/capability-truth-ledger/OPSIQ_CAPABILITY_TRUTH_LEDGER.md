@@ -1,5 +1,8 @@
 # OpsIQ Capability Truth Ledger
 
+> **Status notice 2026-12-06 (against `main` 934ed3e9).** This ledger was written 2026-07-07 and its product-reality claims are partly superseded; its governance findings are not re-verified. Superseded: "0 of 35 capabilities are owner-visible" (there are now 51 owner pages of 124 under `src/app`, with a Home/Money/Sales/Operations/Tasks/Results navigation); "No live AI" (`src/services/ai/resolve-provider.ts` selects an OpenAI or Anthropic provider when a key is configured, otherwise an unavailable provider); the test and simulation counts. Still true on current evidence: no real-world outcome data exists and no money-saved or ROI claim is supportable. Do not treat this ledger as current; re-verify before external statements. The permanent objective is in `docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md`.
+
+
 **Date:** 2026-07-07 · **Branch:** `claude/truthful-capability-assessment-promotion-claims-ledger`
 **Classification target:** `TRUTH_LEDGER_COMPLETE`
 

@@ -1,35 +1,39 @@
 # OpsIQ
 
-A governed business-diagnosis tool: feed in your Money, Sales, and Operations numbers and get a prioritized, evidence-backed read on what's actually wrong and what to do about it.
+OpsIQ is being built as a comprehensive, owner-controlled business operating intelligence and execution system: it helps owners start, operate, recover, improve, grow and scale a business while progressively reducing their workload. This README separates four things so none is mistaken for another: the permanent objective, what is verified and reachable today, what is preview or restricted, and what must still be completed.
 
 **[Live beta: o-ps-iq.vercel.app](https://o-ps-iq.vercel.app)**
 
-## What OpsIQ does
+## A. Permanent product objective
 
-Most owners and operators don't lack advice — they lack a clear, honest read on where the pressure actually is and what to do next. OpsIQ turns the numbers you already track into a structured diagnosis:
+The authoritative statement is [`docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md`](docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md). In short:
 
-- **Diagnose** — run a structured diagnosis on Money, Sales, or Operations from your own data.
-- **Prioritize** — findings are ordered by severity and urgency, not just listed.
-- **Act** — every finding comes with a recommended action: who owns it, and a timeframe.
-- **Verify** — record the real outcome of an action afterward, tracked separately from the original recommendation.
+- Every domain runs one governed lifecycle: Business Facts, Business Condition, Diagnosis, Alternative Evaluation, Decision, Authority Validation, Approval or Standing Policy, Execution, Monitoring, Proof, Outcome, Learning, Reassessment.
+- Owner-controlled does not mean owner-executed. Material decisions stay with the owner; routine authorized work is meant to be delegated or automated where it is safe and justified.
+- Domains are completed one at a time. That is a sequencing strategy and does not reduce the scope.
+- Scope: finance and cash protection, sales, marketing, customers, operations and SOPs, staff and training, procurement, inventory, equipment, compliance, risk, opportunities, startup, strategy, and remote or multi-location ownership.
 
-OpsIQ recommends; it never runs, sends, or changes anything in your business on its own.
+## B. Verified and reachable today (controlled beta)
 
-## Current controlled-beta capabilities
+Start Here onboarding, Home dashboard, Money / Sales / Operations diagnosis, Actions and Tasks, Evidence & Trust, Results (recorded outcomes), Vendors, Customer records, a QuickBooks Online read-only connection, and user accounts.
 
-**Available today:** Start Here onboarding, Home dashboard, Money / Sales / Operations diagnosis, Priorities, Actions, Evidence & Trust, Customer records, and user accounts.
+Today an individual owner approves and carries out their own actions. This is a current limit of the beta and not a design principle: team invitations are disabled until a secure invitation lifecycle exists. OpsIQ does not send, change or execute anything in a business without owner approval.
 
-**Preview** (reachable, real functionality, not yet part of the core workflow): Recovery, Strategy, Marketing & Campaigns, Compliance, Procurement, and Starting Up.
+## C. Preview or restricted
 
-**Coming soon** (not yet built): AI Copilot, third-party Integrations.
+Reachable but not yet part of the core beta workflow: Recovery, Strategy, Marketing & Campaigns, Compliance, Procurement, and Starting Up. Some further capabilities exist in the codebase as services or APIs without a customer-facing screen, and are not offered as available. An AI Copilot and additional third-party integrations are not yet customer-facing.
+
+## D. Still to be completed
+
+Secure team invitations and delegated execution with independent proof review, learning and scheduled reassessment across every domain, remote and multi-location operations, offline capture, and live billing. Each restriction and its closure condition are recorded in the objective document. Nothing in this section is available today.
 
 ## How it works
 
 ```
-data → diagnosis → priority → action → verification
+facts -> condition -> diagnosis -> decision -> approval -> execution -> proof -> outcome -> learning -> reassessment
 ```
 
-You bring your business numbers; OpsIQ runs a deterministic diagnosis engine (with an optional LLM-assisted layer) to surface findings, rank them, and attach a recommended owner action to each one. Nothing is executed automatically — every action stays owner-approved and owner-executed, and outcomes are captured and fed back into future diagnoses.
+The beta currently exercises the first part of this loop for one owner: a deterministic diagnosis engine (with an optional LLM-assisted layer) ranks findings into one governed owner decision, attaches a recommended action, and records the verified outcome so it can inform later diagnoses.
 
 ## Tech stack
 
