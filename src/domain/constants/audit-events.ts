@@ -495,6 +495,10 @@ export const AUDIT_EVENTS = {
   SPREADSHEET_ALLOWLIST_ADDED: "external.spreadsheet_allowlist_added",
   SPREADSHEET_ALLOWLIST_REVOKED: "external.spreadsheet_allowlist_revoked",
 
+  // Business condition profile (historical wire names kept: existing rows and readers use these exact strings)
+  BUSINESS_CONDITION_PROFILE_CREATED: "BUSINESS_CONDITION_PROFILE_CREATED",
+  BUSINESS_CONDITION_PROFILE_TRANSITIONED: "BUSINESS_CONDITION_PROFILE_TRANSITIONED",
+
   // Phase 7: Governed Operating Policy Registry
   OPERATING_POLICY_CREATED: "governance.operating_policy_created",
   OPERATING_POLICY_UPDATED: "governance.operating_policy_updated",
