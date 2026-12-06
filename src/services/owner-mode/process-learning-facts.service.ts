@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, NotFoundError } from "@/infra/errors";
-import { AttributionStatus, ProofGateStatus } from "@/domain/execution/learning-gate";
+import { AttributionStatus, ImplementationQualityStatus, ProofGateStatus } from "@/domain/execution/learning-gate";
 import type { ProcessLearningFacts } from "@/domain/execution/process-learning-gate-inputs";
 
 type ProofRow = { status: string; tamperSuspected: boolean; duplicateFlagged: boolean; ownerOverrideStatus: string | null };
@@ -23,6 +23,20 @@ export function proofGateStatusFor(proofs: ProofRow[]): ProofGateStatus {
   return ProofGateStatus.PENDING;
 }
 
+type QualityEvent = { eventType: string; severity: string; status: string };
+
+/**
+ * Implementation quality from governed OperationalEvent (COMPLAINT/REWORK) rows linked to the task's proofs.
+ * Negative evidence only: a live REWORK or HIGH/CRITICAL complaint => POOR; any other live complaint => WEAK.
+ * No linked event proves nothing (null) - absence of complaints is not evidence of quality.
+ */
+export function implementationQualityFor(events: QualityEvent[]): ImplementationQualityStatus | null {
+  const live = events.filter((e) => e.status !== "DISMISSED" && e.status !== "DUPLICATE");
+  if (live.length === 0) return null;
+  if (live.some((e) => e.eventType === "REWORK" || e.severity === "HIGH" || e.severity === "CRITICAL")) return ImplementationQualityStatus.POOR;
+  return ImplementationQualityStatus.WEAK;
+}
+
 export async function recoverProcessLearningFacts(
   workspaceId: string,
   task: { id: string; requiredEvidence: string[] },
@@ -32,7 +46,15 @@ export async function recoverProcessLearningFacts(
     where: { workspaceId, processExecutionTaskId: task.id },
     select: { status: true, tamperSuspected: true, duplicateFlagged: true, ownerOverrideStatus: true },
   })) as ProofRow[];
+  const proofIds = (await db.proof.findMany({ where: { workspaceId, processExecutionTaskId: task.id }, select: { id: true } })) as { id: string }[];
+  const qualityEvents = proofIds.length
+    ? ((await db.operationalEvent.findMany({
+        where: { workspaceId, relatedProofId: { in: proofIds.map((p) => p.id) } },
+        select: { eventType: true, severity: true, status: true },
+      })) as QualityEvent[])
+    : [];
   return {
+    implementationQuality: implementationQualityFor(qualityEvents),
     proofStatus: proofGateStatusFor(proofs),
     proofRequired: task.requiredEvidence.length > 0,
     // Only interference is stored; "clear attribution" has no source and stays unproven (null).

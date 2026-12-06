@@ -166,4 +166,27 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process-outcome learning recovers re
     }
     expect(await run((await seed()).outcomeId, "INCONCLUSIVE")).toBeNull();
   });
+
+  it("implementation quality is sourced from linked complaint/rework events, negative evidence only", async () => {
+    const mk = async (over: Record<string, unknown>) => {
+      const { outcomeId, taskKey } = await seed();
+      const task = await db.processExecutionTask.findFirst({ where: { workspaceId: ws, taskKey } });
+      const proofId = randomUUID();
+      await db.proof.create({ data: { id: proofId, workspaceId: ws, proofType: "document", status: "ACCEPTED", processExecutionTaskId: task!.id, updatedAt: new Date() } as any });
+      if (over) await db.operationalEvent.create({ data: { id: randomUUID(), workspaceId: ws, relatedProofId: proofId, category: "quality", description: "d", updatedAt: new Date(), ...over } as any });
+      return outcomeId;
+    };
+    const q = async (id: string) => (await meta(((await run(id)) as string))).processGate;
+    // live REWORK -> POOR (gate blocks poor execution)
+    const g1 = await q(await mk({ eventType: "REWORK" }));
+    expect(g1.sourcedFacts.implementationQuality).toBe("POOR");
+    expect(JSON.stringify(g1.unprovenFacts ?? [])).not.toContain("implementationQuality");
+    // dismissed event proves nothing; no event proves nothing -> quality stays unproven
+    const g2 = await q(await mk({ eventType: "REWORK", status: "DISMISSED" }));
+    expect(JSON.stringify(g2.unprovenFacts ?? [])).toContain("implementationQuality");
+    expect(g2.sourcedFacts.implementationQuality ?? null).toBeNull();
+    const { implementationQualityFor } = await import("@/services/owner-mode/process-learning-facts.service");
+    expect(implementationQualityFor([{ eventType: "COMPLAINT", severity: "MEDIUM", status: "OPEN" }])).toBe("WEAK");
+    expect(implementationQualityFor([])).toBeNull();
+  });
 });

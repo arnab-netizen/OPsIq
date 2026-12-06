@@ -27,13 +27,14 @@ import {
   type LearningGateInput,
 } from "./learning-gate";
 
-export type ProcessLearningFactSource = "NONE";
+/** NONE = no persisted record. NEGATIVE_ONLY = only adverse evidence is stored; absence proves nothing. PERSISTED = a stored record states the value. */
+export type ProcessLearningFactSource = "NONE" | "NEGATIVE_ONLY" | "PERSISTED";
 
-/** Honest inventory of where each required gate fact would come from. Everything is NONE today. */
+/** Honest inventory of where each required gate fact would come from. Recovered sources are named in `recoverProcessLearningFacts`; the rest are NONE. */
 export const PROCESS_LEARNING_GATE_FACT_SOURCES = {
-  proofStatus: "NONE",
-  implementationQuality: "NONE",
-  attributionStatus: "NONE",
+  proofStatus: "PERSISTED",
+  implementationQuality: "NEGATIVE_ONLY",
+  attributionStatus: "NEGATIVE_ONLY",
   profitImpact: "NONE",
   ownerLearningApproval: "NONE",
   aiMutationStatus: "NONE",
