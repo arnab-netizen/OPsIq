@@ -22,6 +22,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { determineLearningEligibility } from "@/domain/execution/learning-gate";
 import { buildProcessLearningGateInput, type ProcessLearningFacts } from "@/domain/execution/process-learning-gate-inputs";
+import { recoverProcessLearningFacts } from "@/services/owner-mode/process-learning-facts.service";
 import { createReassessmentEvent } from "@/services/owner-mode/reassessment-event.service";
 import { hasEligibleIndependentVerifier } from "@/services/workspace/verifier-eligibility.service";
 
@@ -590,7 +591,9 @@ export async function determineAndCreateLearningCandidate(
   });
   if (!decision) return null;
 
-  const gate = buildProcessLearningGateInput({ ...facts, classification: verificationClassification });
+  // Stored facts win over caller-supplied ones: a caller can never supply a more favourable proof/attribution than the record states.
+  const stored = await recoverProcessLearningFacts(workspaceId, task, { externalEventFlag: outcome.externalEventFlag });
+  const gate = buildProcessLearningGateInput({ ...facts, ...Object.fromEntries(Object.entries(stored).filter(([, v]) => v != null)), classification: verificationClassification });
   const gateVerdict = gate.ok ? determineLearningEligibility(gate.input) : null;
   const independence =
     task.completedByUserId && outcome.verifiedByActorId
@@ -625,7 +628,7 @@ export async function determineAndCreateLearningCandidate(
           completedByUserId: task.completedByUserId ?? null,
           verifiedByActorId: outcome.verifiedByActorId ?? null,
         },
-        processGate: gate.ok ? { ok: true, verdict: gateVerdict } : { ok: false, unprovenFacts: gate.missing },
+        processGate: { ...(gate.ok ? { ok: true, verdict: gateVerdict } : { ok: false, unprovenFacts: gate.missing }), sourcedFacts: stored },
       },
       classificationInput: {
         workspaceId,

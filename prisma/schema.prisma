@@ -5401,35 +5401,38 @@ model ProofRequirement {
 }
 
 model Proof {
-  id                  String    @id @db.Uuid
-  workspaceId         String    @map("workspace_id") @db.Uuid
-  businessId          String?   @map("business_id") @db.Uuid
-  taskId              String?   @map("task_id") @db.Uuid
-  proofRequirementId  String?   @map("proof_requirement_id") @db.Uuid
-  proofType           String    @map("proof_type")
-  status              String    @default("REQUIRED")
-  submittedByUserId   String?   @map("submitted_by_user_id") @db.Uuid
-  fileHash            String?   @map("file_hash")
-  duplicateFlagged    Boolean   @default(false) @map("duplicate_flagged")
-  tamperSuspected     Boolean   @default(false) @map("tamper_suspected")
+  id                     String    @id @db.Uuid
+  workspaceId            String    @map("workspace_id") @db.Uuid
+  businessId             String?   @map("business_id") @db.Uuid
+  taskId                 String?   @map("task_id") @db.Uuid
+  proofRequirementId     String?   @map("proof_requirement_id") @db.Uuid
+  proofType              String    @map("proof_type")
+  status                 String    @default("REQUIRED")
+  submittedByUserId      String?   @map("submitted_by_user_id") @db.Uuid
+  fileHash               String?   @map("file_hash")
+  duplicateFlagged       Boolean   @default(false) @map("duplicate_flagged")
+  tamperSuspected        Boolean   @default(false) @map("tamper_suspected")
   // Server-trusted time the operator was dispatched / marked work started for this proof's job.
   // Nullable + backfill-safe: legacy rows are null → the fast-completion signal treats them as
   // TIMING_MISSING (fail-visible), never fabricating a start time. Paired with submittedAt this
   // yields a trusted measured duration (never inferred from user-supplied text).
-  workStartedAt       DateTime? @map("work_started_at")
-  submittedAt         DateTime? @map("submitted_at")
-  reviewReason        String?   @map("review_reason")
-  reviewedByUserId    String?   @map("reviewed_by_user_id") @db.Uuid
-  reviewedAt          DateTime? @map("reviewed_at")
-  resubmissionOfId    String?   @map("resubmission_of_id") @db.Uuid
-  ownerOverrideStatus String?   @map("owner_override_status")
-  createdAt           DateTime  @default(now()) @map("created_at")
-  updatedAt           DateTime  @default(now()) @map("updated_at")
+  workStartedAt          DateTime? @map("work_started_at")
+  submittedAt            DateTime? @map("submitted_at")
+  reviewReason           String?   @map("review_reason")
+  reviewedByUserId       String?   @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt             DateTime? @map("reviewed_at")
+  resubmissionOfId       String?   @map("resubmission_of_id") @db.Uuid
+  ownerOverrideStatus    String?   @map("owner_override_status")
+  /// Owner-linked process-execution task this proof evidences (soft FK, workspace-checked at link time). Null for delegated-task proofs.
+  processExecutionTaskId String?   @map("process_execution_task_id") @db.Uuid
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @default(now()) @map("updated_at")
 
   @@index([workspaceId, status])
   @@index([workspaceId, fileHash])
   @@index([workspaceId, businessId])
   @@index([workspaceId, tamperSuspected])
+  @@index([workspaceId, processExecutionTaskId])
   @@map("proofs")
 }
 

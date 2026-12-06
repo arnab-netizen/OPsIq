@@ -52,6 +52,10 @@ async function seed(o: { approval?: "approved" | "revoked" | "none" | "foreign";
   });
   return { outcomeId, taskKey };
 }
+const proofFor = async (taskKey: string, over: Record<string, unknown> = {}, workspaceId = ws) => {
+  const task = await db.processExecutionTask.findFirst({ where: { workspaceId: ws, taskKey } });
+  await db.proof.create({ data: { id: randomUUID(), workspaceId, proofType: "document", status: "ACCEPTED", processExecutionTaskId: task!.id, updatedAt: new Date(), ...over } as any });
+};
 const run = (outcomeId: string, cls: any = "SUCCESS") => determineAndCreateLearningCandidate(ws, outcomeId, cls, verifier);
 const meta = async (id: string) => JSON.parse(((await db.controlledLearningCandidate.findUnique({ where: { id } })) as any).metadata);
 
@@ -68,6 +72,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process-outcome learning recovers re
   afterAll(async () => {
     await db.controlledLearningCandidateAuditEntry.deleteMany({ where: { workspaceId: ws } });
     await db.controlledLearningCandidate.deleteMany({ where: { workspaceId: ws } });
+    await db.proof.deleteMany({ where: { workspaceId: { in: [ws, otherWs] } } });
+    await db.auditEvent.deleteMany({ where: { workspaceId: ws } });
     await db.processExecutionTask.deleteMany({ where: { workspaceId: ws } });
     await db.ownerActionOutcome.deleteMany({ where: { workspaceId: ws } });
     await db.ownerApprovalMemory.deleteMany({ where: { workspaceId: { in: [ws, otherWs] } } });
@@ -86,7 +92,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process-outcome learning recovers re
     const m = await meta(id!);
     expect(m.evidenceProvenance.independence).toBe("INDEPENDENT");
     expect(m.processGate.ok).toBe(false);
-    expect(m.processGate.unprovenFacts).toContain("proofStatus");
+    expect(m.processGate.unprovenFacts).toContain("implementationQuality");
+    expect(m.processGate.sourcedFacts.proofStatus).toBe("NO_PROOF");
     expect((await db.ownerActionOutcome.findUnique({ where: { id: outcomeId } }))!.learningCandidateId).toBe(id);
   });
 
@@ -103,6 +110,52 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process-outcome learning recovers re
     expect((await meta(self!)).evidenceProvenance.independence).toBe("SELF_ATTESTED");
     const unknown = await run((await seed({ completedBy: null })).outcomeId);
     expect((await meta(unknown!)).evidenceProvenance.independence).toBeNull();
+  });
+
+  it("sources proof from stored proofs: none, accepted, rejected, tampered/disputed, overridden, and another workspace's proof", async () => {
+    const cases: Array<[string, (k: string) => Promise<void>, string]> = [
+      ["none", async () => {}, "NO_PROOF"],
+      ["accepted", (k) => proofFor(k), "ACCEPTED"],
+      ["rejected", (k) => proofFor(k, { status: "REJECTED" }), "REJECTED"],
+      ["pending", (k) => proofFor(k, { status: "SUBMITTED" }), "PENDING"],
+      ["contradictory: accepted AND tamper-suspected", async (k) => { await proofFor(k); await proofFor(k, { tamperSuspected: true }); }, "DISPUTED"],
+      ["accepted but owner-overridden", (k) => proofFor(k, { ownerOverrideStatus: "OVERRIDDEN" }), "OVERRIDDEN_NOT_VERIFIED"],
+      ["foreign workspace proof ignored", (k) => proofFor(k, {}, otherWs), "NO_PROOF"],
+    ];
+    for (const [label, setup, expected] of cases) {
+      const { outcomeId, taskKey } = await seed();
+      await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey }, data: { requiredEvidence: ["receipt"] } });
+      await setup(taskKey);
+      const id = await run(outcomeId);
+      const m = await meta(id!);
+      expect(m.processGate.sourcedFacts.proofStatus, label).toBe(expected);
+      expect(m.processGate.sourcedFacts.proofRequired, label).toBe(true);
+      // the other five facts have no source, so no case can be gate-eligible
+      expect(m.processGate.ok, label).toBe(false);
+      expect(m.processGate.unprovenFacts, label).not.toContain("proofStatus");
+    }
+  });
+
+  it("external-event interference is recorded as conflicted attribution; caller-supplied favourable facts cannot override stored ones", async () => {
+    const { outcomeId, taskKey } = await seed();
+    await db.ownerActionOutcome.update({ where: { id: outcomeId }, data: { externalEventFlag: true } });
+    await proofFor(taskKey, { tamperSuspected: true });
+    const id = await determineAndCreateLearningCandidate(ws, outcomeId, "SUCCESS", verifier, { proofStatus: "ACCEPTED" as any, attributionStatus: "DIRECT" as any });
+    const m = await meta(id!);
+    expect(m.processGate.sourcedFacts.attributionStatus).toBe("CONFLICTED");
+    expect(m.processGate.sourcedFacts.proofStatus).toBe("DISPUTED");
+  });
+
+  it("owner links a proof to a task once: idempotent, cross-workspace and re-pointing refused, audited", async () => {
+    const { linkProofToProcessTask } = await import("@/services/owner-mode/process-learning-facts.service");
+    const a = await seed(); const b = await seed();
+    const proofId = randomUUID();
+    await db.proof.create({ data: { id: proofId, workspaceId: ws, proofType: "document", status: "ACCEPTED", updatedAt: new Date() } as any });
+    const first = await linkProofToProcessTask(ws, verifier, proofId, a.taskKey);
+    expect((await linkProofToProcessTask(ws, verifier, proofId, a.taskKey)).taskId).toBe(first.taskId);
+    await expect(linkProofToProcessTask(ws, verifier, proofId, b.taskKey)).rejects.toThrow(/already linked/i);
+    await expect(linkProofToProcessTask(otherWs, verifier, proofId, a.taskKey)).rejects.toThrow(/not found/i);
+    expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: proofId, eventName: "owner.process_execution_proof_linked" } })).toBe(1);
   });
 
   it("fabricates nothing: no approval, revoked approval, another workspace's approval, or a non-terminal class → null", async () => {

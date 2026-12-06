@@ -4045,5 +4045,11 @@
   "route": "/api/webhooks/subscribe",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/process-tasks/[taskKey]/proof",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
  }
 ]
