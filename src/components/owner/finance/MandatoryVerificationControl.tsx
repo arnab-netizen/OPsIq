@@ -4,7 +4,7 @@
  * Owner control for the Finance policy "independent verification required". Presentation only: the server decides
  * (OWNER_MANAGE capability, provisioning, enforcement) via /api/owner/policies; this posts the owner's choice.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge, Button } from "@/ui/primitives";
 import { idempotentFetch } from "@/lib/client-idempotency";
 
@@ -18,19 +18,23 @@ export function MandatoryVerificationControl() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(URL_ALL);
-      if (!res.ok) return setEnforced(null);
-      const data = (await res.json()) as { policies?: PolicyRow[] };
-      const row = data.policies?.find((p) => p.policyKey === POLICY_KEY);
-      setEnforced(Boolean(row && row.hardBlock && row.isActive !== false));
-    } catch {
-      setEnforced(null);
-    }
-  }, []);
+  const [reload, setReload] = useState(0);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch(URL_ALL);
+        if (!res.ok) return alive && setEnforced(null);
+        const data = (await res.json()) as { policies?: PolicyRow[] };
+        const row = data.policies?.find((p) => p.policyKey === POLICY_KEY);
+        if (alive) setEnforced(Boolean(row && row.hardBlock && row.isActive !== false));
+      } catch {
+        if (alive) setEnforced(null);
+      }
+    })();
+    return () => { alive = false; };
+  }, [reload]);
 
   async function set(next: boolean) {
     setBusy(true);
@@ -45,7 +49,7 @@ export function MandatoryVerificationControl() {
         const body = await res.json().catch(() => ({}));
         setError(typeof body?.error === "string" ? body.error : "You do not have permission to change this setting.");
       } else {
-        await load();
+        setReload((n) => n + 1);
       }
     } catch {
       setError("Could not save the setting. Try again.");
