@@ -499,6 +499,8 @@ export const AUDIT_EVENTS = {
   BUSINESS_CONDITION_PROFILE_CREATED: "BUSINESS_CONDITION_PROFILE_CREATED",
   BUSINESS_CONDITION_PROFILE_TRANSITIONED: "BUSINESS_CONDITION_PROFILE_TRANSITIONED",
 
+  CONTROLLED_LEARNING_RETENTION_POLICY_SET: "controlled_learning.retention_policy_set",
+
   // Phase 7: Governed Operating Policy Registry
   OPERATING_POLICY_CREATED: "governance.operating_policy_created",
   OPERATING_POLICY_UPDATED: "governance.operating_policy_updated",

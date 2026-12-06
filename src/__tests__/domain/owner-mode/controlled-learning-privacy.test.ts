@@ -44,6 +44,11 @@ const mockPrisma = {
     findFirst: mockCandidateFindFirst,
   },
 } as unknown as PrismaClient;
+// setRetentionPolicy writes the policy and its hash-chained audit event in one transaction.
+Object.assign(mockPrisma, {
+  auditEvent: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn().mockResolvedValue({ id: "audit-1" }) },
+  $transaction: async (fn: (tx: unknown) => unknown) => fn(mockPrisma),
+});
 
 const WORKSPACE_ID = "ws-test-001";
 const CANDIDATE_ID = "cand-test-001";
