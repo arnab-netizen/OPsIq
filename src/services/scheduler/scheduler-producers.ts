@@ -31,7 +31,7 @@
  */
 import { db } from "@/lib/db";
 import { DatabaseSchedulerProvider } from "@/infra/scheduler";
-import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_QUOTA_RESERVATION_SWEEP } from "@/infra/scheduler-handlers";
+import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR } from "@/infra/scheduler-handlers";
 import { findWorkspacesWithExpiredCapabilityReservations } from "@/services/entitlement.service";
 import { OPEN_BUDGET_ACTION_STATUSES } from "@/domain/owner-budget/action-mapping";
 
@@ -193,6 +193,31 @@ export async function enqueueDueRiskReviewScanTasks(): Promise<ProducerScanResul
   }
 
   return { candidatesFound: workspaceIds.length, enqueued };
+}
+
+/** Enqueue one assignment-monitor per workspace with an assigned, overdue, not-yet-stalled assignment (day-bucketed key). */
+export async function enqueueDueAssignmentMonitorTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const now = new Date();
+  const due = await db.ownerActionAssignment.findMany({
+    where: { status: "ASSIGNED", stallDetected: false, dueAt: { lt: now } },
+    select: { workspaceId: true },
+    distinct: ["workspaceId"],
+    take: MAX_ENQUEUE_PER_SCAN,
+  });
+  const dayBucket = now.toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const { workspaceId } of due) {
+    await scheduler.schedule({
+      taskName: TASK_NAME_ASSIGNMENT_MONITOR,
+      scheduledFor: now,
+      maxAttempts: 3,
+      workspaceId,
+      idempotencyKey: `${TASK_NAME_ASSIGNMENT_MONITOR}:${workspaceId}:${dayBucket}`,
+    });
+    enqueued++;
+  }
+  return { candidatesFound: due.length, enqueued };
 }
 
 /**

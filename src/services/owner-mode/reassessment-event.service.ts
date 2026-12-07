@@ -18,6 +18,7 @@
  * convention); callers pass the owner workspace id, which must resolve to that account.
  */
 
+import { toAuditActor } from "@/domain/owner-budget/system-actor";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 
@@ -132,7 +133,7 @@ export async function createReassessmentEvent(
     });
 
     // AUDIT-01: audit inside the same transaction — a failed audit rolls the reassessment back.
-    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_REASSESSMENT_CREATED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "OwnerReassessmentEvent", entityId: id, payload: {
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_REASSESSMENT_CREATED, ...(input.actorId ? toAuditActor(input.actorId) : { actorType: "system" as const }), entityType: "OwnerReassessmentEvent", entityId: id, payload: {
           trigger: input.trigger,
           sourceProofId: input.sourceProofId ?? null,
           outcomeId: input.outcomeId ?? null,

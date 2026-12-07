@@ -108,6 +108,13 @@ export async function updateFinanceAction(
   if (!transitioned) return updated;
 
   if (updated.status === "completed") {
+    // Delegated execution is closed on its own record: an open assignment of this action becomes COMPLETED (same
+    // lifecycle service, audited), so delegation counts and bottleneck measures follow the real execution.
+    const open = await db.ownerActionAssignment.findFirst({ where: { workspaceId, actionId, status: { in: ["ASSIGNED", "STALLED"] } }, select: { id: true } });
+    if (open) {
+      const { recordOutcome } = await import("@/services/owner-mode/owner-action-assignment-lifecycle.service");
+      await recordOutcome({ workspaceId, actorId, assignmentId: open.id, outcome: "COMPLETED", outcomeNote: "Completed through the action's own execution record." });
+    }
     // Attempt automatic re-diagnosis from the causally-linked snapshot (best-effort; non-blocking).
     // Phase E fix: follow the latest cycle → cycle.snapshotId → current (non-superseded) version
     // instead of blindly picking ORDER BY periodEnd DESC.

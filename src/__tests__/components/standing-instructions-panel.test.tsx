@@ -30,4 +30,17 @@ describe("StandingInstructionsPanel", () => {
     fireEvent.click(screen.getByText("Save standing instruction"));
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
+  it("offers revoke only for an effectively active instruction and posts to its revoke route", async () => {
+    const calls: string[] = [];
+    const rows = [{ ...row, effectiveStatus: "active" }, { ...row, id: "i2", scope: "old.scope", effectiveStatus: "expired", validUntil: "2026-01-01T00:00:00.000Z" }];
+    vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
+      if (init?.method === "POST") { calls.push(u); return new Response("{}", { status: 200 }); }
+      return new Response(JSON.stringify({ instructions: rows }), { status: 200 });
+    }));
+    render(<StandingInstructionsPanel />);
+    expect(await screen.findByText("old.scope")).toBeTruthy();
+    expect(screen.queryByText("Revoke old.scope")).toBeNull(); // expired: nothing to revoke
+    fireEvent.click(screen.getByText("Revoke finance.routine"));
+    await waitFor(() => expect(calls).toEqual(["/api/owner/standing-instructions/i1/revoke"]));
+  });
 });

@@ -21,6 +21,8 @@
  */
 
 import { ConflictError } from "@/infra/errors";
+import { recordAttentionEvent } from "@/services/owner-mode/owner-load.service";
+import { revalidateStandingAuthority } from "@/services/owner-mode/owner-approval-resolution.service";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { resolveOwnerGateMode, type PolicyDeps } from "@/services/owner-mode/gate-enforcement-policy";
@@ -309,6 +311,30 @@ export async function enforceOwnerActionGates(input: OwnerActionGateInput, injec
     workspaceId: input.workspaceId, businessId: input.businessId, actionId: input.actionId, domain: input.domain, toStatus: input.toStatus, marginAbstention,
   });
   if (!MATERIAL_ACTION_STATUSES.has(input.toStatus)) return allowed(null);
+  // Queued work authorised by a standing instruction is revalidated against the instruction as it stands NOW.
+  if (!injected) {
+    const authority = await revalidateStandingAuthority({ workspaceId: input.workspaceId, subjectRef: input.actionId });
+    if (authority.status === "lapsed") {
+      const code = authority.reason === "forbidden" ? "STANDING_AUTHORITY_FORBIDDEN" : "STANDING_AUTHORITY_LAPSED";
+      await emitAuditEvent({
+        workspaceId: input.workspaceId,
+        eventName: AUDIT_EVENTS.OWNER_GATE_PROMOTION_BLOCKED,
+        actorType: "system",
+        entityType: "owner_action",
+        entityId: input.actionId,
+        payload: { domain: input.domain, businessId: input.businessId, toStatus: input.toStatus, code, instructionId: authority.instructionId },
+      });
+      if (authority.reason === "needs_owner_approval") {
+        await recordAttentionEvent({ workspaceId: input.workspaceId, eventType: "approval.owner_decision_required", severity: "medium", disposition: "owner_decision", ownerDecisionRequired: true, handledByOpsIQ: false, sourceRef: input.actionId });
+      }
+      throw new ConflictError(
+        authority.reason === "forbidden"
+          ? "A standing instruction now forbids this action; it cannot proceed."
+          : "The standing instruction that authorised this queued work was revoked, expired, superseded or no longer covers it; the owner must approve it.",
+        { codes: [code] }
+      );
+    }
+  }
   const verdict = await assessOwnerActionGate(input, injected);
   if (!verdict.allowed) {
     await emitAuditEvent({

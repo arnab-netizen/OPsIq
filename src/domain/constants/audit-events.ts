@@ -269,6 +269,8 @@ export const AUDIT_EVENTS = {
   OWNER_APPROVAL_MEMORY_RECORDED: "owner.approval_memory_recorded",
   OWNER_APPROVAL_MEMORY_REUSED: "owner.approval_memory_reused",
   OWNER_STANDING_INSTRUCTION_RECORDED: "owner.standing_instruction_recorded",
+  OWNER_STANDING_INSTRUCTION_REVOKED: "owner.standing_instruction_revoked",
+  OWNER_STANDING_INSTRUCTION_SUPERSEDED: "owner.standing_instruction_superseded",
   OWNER_ATTENTION_EVENT_RECORDED: "owner.attention_event_recorded",
   // Jarvis 360 Slice 5–8 — SOP/process/training/equipment lifecycle
   OWNER_SOP_DOC_CREATED: "owner.sop_doc_created",

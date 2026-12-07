@@ -25,7 +25,7 @@ import {
   type ApprovalMemoryDeps,
 } from "@/services/owner-mode/approval-memory.service";
 import {
-  evaluateRequestAgainstStandingInstructions,
+  evaluateStandingAuthority,
   recordAttentionEvent,
   type OwnerLoadDeps,
 } from "@/services/owner-mode/owner-load.service";
@@ -39,6 +39,13 @@ export interface ResolveOwnerApprovalInput {
   riskClass: ApprovalRiskClass;
   actionType: string;
   amount?: number | null;
+  /** Narrows standing-instruction lookup to this business (never another business's instruction). */
+  businessId?: string | null;
+  /**
+   * The governed record this decision is for (an owner action id). It keys the authority record that execution
+   * later revalidates (revalidateStandingAuthority) and correlates decision → execution → proof → outcome.
+   */
+  subjectRef?: string;
 }
 
 export type OwnerApprovalOutcome = "auto_handled" | "forbidden" | "needs_owner_approval";
@@ -66,7 +73,8 @@ async function autoHandled(
   input: ResolveOwnerApprovalInput,
   reason: OwnerApprovalResolution["reason"],
   forbidden: boolean,
-  deps: OwnerApprovalResolutionDeps
+  deps: OwnerApprovalResolutionDeps,
+  instructionId: string | null = null
 ): Promise<OwnerApprovalResolution> {
   const txDb = resolveTransactionDb(deps);
   await txDb.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -78,7 +86,7 @@ async function autoHandled(
         disposition: "auto_handle",
         ownerDecisionRequired: false,
         handledByOpsIQ: true,
-        sourceRef: `${input.scope}:${input.contentHash.slice(0, 12)}`,
+        sourceRef: input.subjectRef ?? `${input.scope}:${input.contentHash.slice(0, 12)}`,
       },
       { ...(deps.load ?? {}), db: tx as unknown as OwnerLoadDeps["db"], auditClient: tx },
     );
@@ -88,8 +96,11 @@ async function autoHandled(
         eventName: AUDIT_EVENTS.OWNER_APPROVAL_AUTO_HANDLED,
         actorType: "system",
         entityType: "owner_approval",
-        entityId: `${input.scope}:${input.contentHash.slice(0, 12)}`,
-        payload: { scope: input.scope, reason, forbidden },
+        entityId: input.subjectRef ?? `${input.scope}:${input.contentHash.slice(0, 12)}`,
+        payload: {
+          scope: input.scope, reason, forbidden,
+          ...(input.subjectRef ? { subjectRef: input.subjectRef, instructionId, businessId: input.businessId ?? null, actionType: input.actionType, amount: input.amount ?? null } : {}),
+        },
       },
       tx,
     );
@@ -113,15 +124,15 @@ export async function resolveOwnerApproval(
   const deps = injected ?? {};
 
   // 1. Standing instruction for this scope.
-  const standing = await evaluateRequestAgainstStandingInstructions(
-    { workspaceId: input.workspaceId, scope: input.scope, actionType: input.actionType, amount: input.amount ?? null },
+  const { outcome: standing, instructionId } = await evaluateStandingAuthority(
+    { workspaceId: input.workspaceId, businessId: input.businessId ?? null, scope: input.scope, actionType: input.actionType, amount: input.amount ?? null },
     deps.load
   );
   if (standing === "forbidden") {
-    return autoHandled(input, "standing_instruction_forbidden", true, deps);
+    return autoHandled(input, "standing_instruction_forbidden", true, deps, instructionId);
   }
   if (standing === "auto_allow") {
-    return autoHandled(input, "standing_instruction_allow", false, deps);
+    return autoHandled(input, "standing_instruction_allow", false, deps, instructionId);
   }
 
   // 2. Recorded approval memory (content-hash + risk reuse).
@@ -144,7 +155,7 @@ export async function resolveOwnerApproval(
         disposition: "owner_decision",
         ownerDecisionRequired: true,
         handledByOpsIQ: false,
-        sourceRef: `${input.scope}:${input.contentHash.slice(0, 12)}`,
+        sourceRef: input.subjectRef ?? `${input.scope}:${input.contentHash.slice(0, 12)}`,
       },
       { ...(deps.load ?? {}), db: tx as unknown as OwnerLoadDeps["db"], auditClient: tx },
     );
@@ -155,4 +166,35 @@ export async function resolveOwnerApproval(
     ownerActionRequired: true,
     handledByOpsIQ: false,
   };
+}
+
+export type StandingAuthorityRevalidation =
+  | { status: "not_applicable" }
+  | { status: "valid"; instructionId: string | null }
+  | { status: "lapsed"; reason: "forbidden" | "needs_owner_approval"; instructionId: string | null };
+
+/**
+ * Queued-work authority revalidation: work whose authority was a standing instruction (recorded by
+ * resolveOwnerApproval for this subject) is re-evaluated against the CURRENT instruction when it executes. A revoked,
+ * expired, superseded or narrowed instruction no longer authorises it: a now-forbidden action is refused outright,
+ * one that merely needs approval returns to the owner. Work with no standing-policy authority record is not governed
+ * here (its authority is the owner's own assignment or approval).
+ */
+export async function revalidateStandingAuthority(
+  input: { workspaceId: string; subjectRef: string },
+  injected?: OwnerLoadDeps
+): Promise<StandingAuthorityRevalidation> {
+  const basis = await db.auditEvent.findFirst({
+    where: { workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_APPROVAL_AUTO_HANDLED, entityId: input.subjectRef },
+    orderBy: { occurredAt: "desc" },
+    select: { payload: true },
+  });
+  const p = basis?.payload as { reason?: string; scope?: string; actionType?: string; amount?: number | null; businessId?: string | null } | null | undefined;
+  if (!p || p.reason !== "standing_instruction_allow" || !p.scope || !p.actionType) return { status: "not_applicable" };
+  const now = await evaluateStandingAuthority(
+    { workspaceId: input.workspaceId, businessId: p.businessId ?? null, scope: p.scope, actionType: p.actionType, amount: p.amount ?? null },
+    injected
+  );
+  if (now.outcome === "auto_allow") return { status: "valid", instructionId: now.instructionId };
+  return { status: "lapsed", reason: now.outcome === "forbidden" ? "forbidden" : "needs_owner_approval", instructionId: now.instructionId };
 }

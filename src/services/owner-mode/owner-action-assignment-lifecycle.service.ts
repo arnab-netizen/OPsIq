@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError, ValidationError } from "@/infra/errors";
+import { toAuditActor } from "@/domain/owner-budget/system-actor";
 
 // ─── Status / priority machine ───────────────────────────────────────────────
 
@@ -317,7 +318,7 @@ export async function evaluateStallDetection(input: {
       stallDetected: false,
       dueAt: { lt: now },
     },
-    select: { id: true, actionId: true, actionDomain: true, assignedTo: true },
+    select: { id: true, actionId: true, actionDomain: true, assignedTo: true, businessId: true },
   });
 
   if (overdue.length === 0) return { stalled: [] };
@@ -332,7 +333,7 @@ export async function evaluateStallDetection(input: {
   for (const r of overdue) {
     await emitAuditEvent({
       workspaceId,
-      actorId,
+      ...toAuditActor(actorId),
       eventName: AUDIT_EVENTS.OWNER_ACTION_STALL_DETECTED,
       entityType: "OwnerActionAssignment",
       entityId: r.id,
@@ -343,6 +344,9 @@ export async function evaluateStallDetection(input: {
         evaluatedAt: now.toISOString(),
       },
     });
+    // A stalled (overdue, unexecuted) assignment is owner/staff non-compliance on an action: it re-enters governed reassessment.
+    const { routeActionStallSignal } = await import("@/services/owner-mode/stage3-signal-router.service");
+    await routeActionStallSignal(workspaceId, actorId, r.actionId, r.businessId, r.id);
   }
 
   return { stalled: ids };

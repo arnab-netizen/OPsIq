@@ -87,6 +87,7 @@ type TableMock = MockedFunction<(...args: unknown[]) => Promise<unknown>>;
 type DbMock = {
   ownerFinanceAction: { findFirst: TableMock; update: TableMock; updateMany: TableMock };
   ownerFinanceCycle: { findFirst: TableMock };
+  ownerActionAssignment: { findFirst: TableMock };
   ownerFinancialSnapshot: { findFirst: TableMock };
   ownerFinanceVerification: { create: TableMock };
   operatingPolicy: { findFirst: TableMock };
@@ -123,6 +124,8 @@ function makeDbMock(): DbMock {
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(mock)),
     ownerFinanceAction: makeTable(BASE_ACTION, { ...BASE_ACTION, status: "completed" }),
     ownerFinanceCycle: { findFirst: vi.fn().mockResolvedValue({ snapshotId: "snap-1" }) },
+    // Completion closes an open delegation of the action (none here).
+    ownerActionAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
     ownerFinancialSnapshot: { findFirst: vi.fn().mockResolvedValue(BASE_SNAPSHOT) },
     ownerFinanceVerification: { create: vi.fn().mockResolvedValue(BASE_VERIFICATION) },
     // Independent-verification policy lookup (finance separation of duty): no policy enforced here.

@@ -116,6 +116,8 @@ export const CAPABILITIES = {
   // Owner Mode
   OWNER_VIEW: "owner:view",
   OWNER_MANAGE: "owner:manage",
+  /** Restricted staff/delegate: execute ONLY owner actions assigned to them (status, completion notes and evidence). No assignment, approval, verification or configuration. */
+  OWNER_EXECUTE_ASSIGNED: "owner:execute_assigned",
 
   // Approval
   CONSULTING_APPROVE: "consulting:approve",

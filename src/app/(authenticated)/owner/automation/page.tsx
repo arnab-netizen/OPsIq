@@ -1,5 +1,6 @@
 "use client";
 
+import { AutomationContextCard } from "@/components/owner/AutomationContextCard";
 import { StandingInstructionsPanel } from "@/components/owner/StandingInstructionsPanel";
 import { useActiveBusiness } from "@/context/active-business-context";
 import { useCallback, useEffect, useState } from "react";
@@ -104,6 +105,8 @@ export default function OwnerAutomationPage() {
         </div>}
         />
       </div>
+
+      <AutomationContextCard />
 
       {error && (
         <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">

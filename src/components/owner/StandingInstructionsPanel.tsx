@@ -9,7 +9,7 @@ import { Badge, Button, Input } from "@/ui/primitives";
 import { idempotentFetch } from "@/lib/client-idempotency";
 import { APPROVAL_RISK_CLASSES } from "@/domain/owner-mode/approval-memory";
 
-type Instruction = { id: string; scope: string; allowedActionTypes: string[]; forbiddenActionTypes: string[]; maxAmount: number | null; riskClass: string; status: string; validUntil: string | null };
+type Instruction = { id: string; scope: string; allowedActionTypes: string[]; forbiddenActionTypes: string[]; maxAmount: number | null; riskClass: string; status: string; effectiveStatus?: string; validUntil: string | null };
 const list = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
 
 export function StandingInstructionsPanel({ businessId }: { businessId?: string | null }) {
@@ -29,11 +29,20 @@ export function StandingInstructionsPanel({ businessId }: { businessId?: string 
     try {
       const res = await idempotentFetch("standing-instruction", "/api/owner/standing-instructions", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...(businessId ? { businessId } : {}), scope: f.scope, riskClass: f.riskClass, allowedActionTypes: list(f.allowed ?? ""), forbiddenActionTypes: list(f.forbidden ?? ""), ...(f.maxAmount?.trim() ? { maxAmount: Number(f.maxAmount) } : {}) }),
+        body: JSON.stringify({ ...(businessId ? { businessId } : {}), scope: f.scope, riskClass: f.riskClass, allowedActionTypes: list(f.allowed ?? ""), forbiddenActionTypes: list(f.forbidden ?? ""), ...(f.maxAmount?.trim() ? { maxAmount: Number(f.maxAmount) } : {}), ...(f.validUntil ? { validUntil: new Date(`${f.validUntil}T23:59:59`).toISOString() } : {}) }),
       });
       if (!res.ok) setError("Could not save. Only an owner can set a standing instruction; check every field.");
       else { setF({ riskClass: "low" }); await load(); }
     } catch { setError("Could not save. Try again."); } finally { setBusy(false); }
+  }
+
+  async function revoke(id: string) {
+    setBusy(true); setError(null);
+    try {
+      const res = await idempotentFetch(`standing-revoke-${id}`, `/api/owner/standing-instructions/${id}/revoke`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+      if (!res.ok) setError("Could not revoke. Only an owner can withdraw a standing instruction.");
+      else await load();
+    } catch { setError("Could not revoke. Try again."); } finally { setBusy(false); }
   }
 
   return (
@@ -43,8 +52,9 @@ export function StandingInstructionsPanel({ businessId }: { businessId?: string 
       <ul className="mt-3 space-y-2">
         {rows.map((r) => (
           <li key={r.id} className="rounded border p-2 text-sm">
-            <strong>{r.scope}</strong> <Badge variant="muted-accessible">{r.status}</Badge> <Badge variant="default-accessible">risk {r.riskClass}</Badge>
-            <div>Allowed: {r.allowedActionTypes.join(", ") || "—"} · Never: {r.forbiddenActionTypes.join(", ") || "—"} · Up to: {r.maxAmount ?? "no limit set"}</div>
+            <strong>{r.scope}</strong> <Badge variant="muted-accessible">{r.effectiveStatus ?? r.status}</Badge> <Badge variant="default-accessible">risk {r.riskClass}</Badge>
+            <div>Allowed: {r.allowedActionTypes.join(", ") || "—"} · Never: {r.forbiddenActionTypes.join(", ") || "—"} · Up to: {r.maxAmount ?? "no limit set"}{r.validUntil ? ` · Until: ${r.validUntil.slice(0, 10)}` : ""}</div>
+            {(r.effectiveStatus ?? r.status) === "active" ? <Button disabled={busy} onClick={() => revoke(r.id)}>Revoke {r.scope}</Button> : null}
           </li>
         ))}
         {rows.length === 0 ? <li className="text-sm text-muted-foreground">No standing instructions yet: every approval comes to you.</li> : null}
@@ -54,6 +64,7 @@ export function StandingInstructionsPanel({ businessId }: { businessId?: string 
         <Input aria-label="Allowed actions" placeholder="Allowed actions (comma-separated)" value={f.allowed ?? ""} onChange={(e) => setF((v) => ({ ...v, allowed: e.target.value }))} />
         <Input aria-label="Forbidden actions" placeholder="Never allowed (comma-separated)" value={f.forbidden ?? ""} onChange={(e) => setF((v) => ({ ...v, forbidden: e.target.value }))} />
         <Input aria-label="Maximum amount" placeholder="Maximum amount (optional)" inputMode="decimal" value={f.maxAmount ?? ""} onChange={(e) => setF((v) => ({ ...v, maxAmount: e.target.value }))} />
+        <Input aria-label="Valid until" type="date" value={f.validUntil ?? ""} onChange={(e) => setF((v) => ({ ...v, validUntil: e.target.value }))} />
         <select aria-label="Risk class" className="border rounded px-2" value={f.riskClass} onChange={(e) => setF((v) => ({ ...v, riskClass: e.target.value }))}>
           {APPROVAL_RISK_CLASSES.map((x) => <option key={x} value={x}>risk: {x}</option>)}
         </select>

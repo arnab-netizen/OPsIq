@@ -33,12 +33,13 @@ const schema = z.object({
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) =>
     ({
-      instructions: await db.ownerStandingInstruction.findMany({
+      // effectiveStatus: a time-limited instruction past its validUntil authorises nothing, whatever its stored status.
+      instructions: (await db.ownerStandingInstruction.findMany({
         where: { workspaceId: ctx.verifiedWorkspaceId },
         orderBy: { createdAt: "desc" },
         take: 100,
         select: { id: true, businessId: true, scope: true, allowedActionTypes: true, forbiddenActionTypes: true, maxAmount: true, riskClass: true, status: true, validUntil: true, createdAt: true },
-      }),
+      })).map((r: { status: string; validUntil: Date | null }) => ({ ...r, effectiveStatus: r.status === "active" && r.validUntil && r.validUntil.getTime() <= Date.now() ? "expired" : r.status })),
     }),
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
 );

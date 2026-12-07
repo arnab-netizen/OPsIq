@@ -15,6 +15,7 @@ import type { TaskHandler, HandlerResult } from "@/infra/scheduler";
 import { retryEmailAlert } from "@/services/alerts/alert-email-retry.service";
 import { reconcileMissingFinanceLearningSignals } from "@/services/owner-finance/learning-bridge.service";
 import { scanDueReassessments } from "@/services/owner-budget/due-reassessment.service";
+import { evaluateStallDetection } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { SCHEDULER_SYSTEM_ACTOR } from "@/domain/owner-budget/system-actor";
 import { scanOverdueRiskAlertsForWorkspace } from "@/services/owner-mode/business-risk.service";
 import { TASK_NAME_QBO_SYNC, createQboSyncTaskHandler } from "@/services/quickbooks/qbo-sync-scheduling";
@@ -28,6 +29,7 @@ export const TASK_NAME_FINANCE_LEARNING_BRIDGE = "finance-learning-bridge";
 export const TASK_NAME_REASSESSMENT_SCAN = "reassessment-scan";
 export const TASK_NAME_RISK_REVIEW_SCAN = "risk-review-scan";
 export const TASK_NAME_QUOTA_RESERVATION_SWEEP = "quota-reservation-sweep";
+export const TASK_NAME_ASSIGNMENT_MONITOR = "assignment-monitor";
 
 /**
  * retryEmailAlert() never throws for a normal delivery outcome (it returns
@@ -184,6 +186,19 @@ const quotaReservationSweepHandler: TaskHandler = async (_payload, context): Pro
   };
 };
 
+/**
+ * Monitoring of delegated work: assignments past their due date that were never executed are marked stalled and
+ * routed into governed reassessment (evaluateStallDetection is idempotent: a stalled row is not re-detected).
+ */
+const assignmentMonitorHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) {
+    throw new Error("assignment-monitor task missing workspaceId — cannot enforce workspace isolation");
+  }
+  const { stalled } = await evaluateStallDetection({ workspaceId: context.workspaceId, actorId: SCHEDULER_SYSTEM_ACTOR });
+  if (stalled.length === 0) return { status: "NO_WORK" };
+  return { status: "SUCCESS", summary: `${stalled.length} overdue assignment(s) marked stalled and sent to reassessment.`, counts: { stalled: stalled.length } };
+};
+
 /** The one production handler registry — pass to processDue() unmodified. */
 export function getProductionTaskHandlers(): Map<string, TaskHandler> {
   return new Map<string, TaskHandler>([
@@ -192,6 +207,7 @@ export function getProductionTaskHandlers(): Map<string, TaskHandler> {
     [TASK_NAME_REASSESSMENT_SCAN, reassessmentScanHandler],
     [TASK_NAME_RISK_REVIEW_SCAN, riskReviewScanHandler],
     [TASK_NAME_QUOTA_RESERVATION_SWEEP, quotaReservationSweepHandler],
+    [TASK_NAME_ASSIGNMENT_MONITOR, assignmentMonitorHandler],
     // QuickBooks Online V1 read-only synchronisation (see src/services/quickbooks/qbo-sync-scheduling.ts).
     [TASK_NAME_QBO_SYNC, createQboSyncTaskHandler(() => ({ env: process.env }))],
     // Unattended first read once canonical evidence is sufficient (see src/services/owner-first-run/first-diagnosis-scheduling.ts).

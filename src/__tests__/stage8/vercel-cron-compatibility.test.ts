@@ -42,6 +42,7 @@ const enqueueDueFinanceLearningBridgeTasks = vi.fn();
 const enqueueDueReassessmentScanTasks = vi.fn();
 const enqueueDueRiskReviewScanTasks = vi.fn();
 const enqueueDueQuotaReservationSweepTasks = vi.fn();
+const enqueueDueAssignmentMonitorTasks = vi.fn();
 
 vi.mock("@/infra/scheduler", () => ({
   DatabaseSchedulerProvider: class {
@@ -59,6 +60,7 @@ vi.mock("@/services/scheduler/scheduler-producers", () => ({
   enqueueDueReassessmentScanTasks,
   enqueueDueRiskReviewScanTasks,
   enqueueDueQuotaReservationSweepTasks,
+  enqueueDueAssignmentMonitorTasks,
 }));
 
 vi.mock("@/services/quickbooks/qbo-sync-scheduling", () => ({
@@ -115,6 +117,7 @@ beforeEach(() => {
   enqueueDueReassessmentScanTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueRiskReviewScanTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueQuotaReservationSweepTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
+  enqueueDueAssignmentMonitorTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   vi.stubEnv("CRON_SECRET", SECRET);
 });
 
