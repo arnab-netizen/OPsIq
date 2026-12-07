@@ -135,4 +135,71 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] audit chain integrity", () => {
     expect((await verifyAuditChainIntegrity(b)).isValid).toBe(true);
     expect(await db.auditEvent.count({ where: { workspaceId: a } })).toBe(2);
   });
+
+  // Lock-ordering rule: business-row writes first, audit chain lock last (emitAuditEvent is always
+  // the final statement of a transaction). These tests prove the rule is deadlock-free and that the
+  // opposite order is detected by PostgreSQL, rolls back whole, and recovers on retry.
+  async function twoClients() {
+    const { PrismaClient } = await import("@/generated/prisma/client");
+    const { PrismaPg } = await import("@prisma/adapter-pg");
+    const mk = () => new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+    return [mk(), mk()] as const;
+  }
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it("canonical order (business row, then audit) never deadlocks across competing transactions", async () => {
+    const w = await newWs();
+    await ev(w, 0);
+    const [c1, c2] = await twoClients();
+    try {
+      const run = (c: typeof c1, tag: string) =>
+        c.$transaction(async (tx) => {
+          await tx.workspace.update({ where: { id: w }, data: { name: `ord-${tag}` } });
+          await sleep(150);
+          await emitAuditEvent({ eventName: "user.email_verified", workspaceId: w, entityId: tag }, tx as never);
+        }, { timeout: 20000 });
+      await Promise.all([run(c1, "a"), run(c2, "b")]);
+    } finally {
+      await Promise.all([c1.$disconnect(), c2.$disconnect()]);
+    }
+    expect(await db.auditEvent.count({ where: { workspaceId: w } })).toBe(3);
+    expect((await verifyAuditChainIntegrity(w)).isValid).toBe(true);
+  });
+
+  it("reverse order is a PostgreSQL deadlock: one side aborts whole, retry in canonical order recovers", async () => {
+    const w = await newWs();
+    await ev(w, 0);
+    const [c1, c2] = await twoClients();
+    const rev = (c: typeof c1) =>
+      c.$transaction(async (tx) => {
+        await emitAuditEvent({ eventName: "user.policy_accepted", workspaceId: w, entityId: "rev" }, tx as never); // audit lock first (wrong)
+        await sleep(300);
+        await tx.workspace.update({ where: { id: w }, data: { name: "rev" } });
+      }, { timeout: 20000 });
+    const canon = async (c: typeof c1) => {
+      await sleep(100);
+      return c.$transaction(async (tx) => {
+        await tx.workspace.update({ where: { id: w }, data: { name: "canon" } }); // row lock first
+        await sleep(300);
+        await emitAuditEvent({ eventName: "user.email_verified", workspaceId: w, entityId: "canon" }, tx as never);
+      }, { timeout: 20000 });
+    };
+    try {
+      const results = await Promise.allSettled([rev(c1), canon(c2)]);
+      const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+      expect(failed.length).toBe(1); // exactly one victim; the other commits
+      expect(String(failed[0].reason)).toMatch(/deadlock|40P01/i);
+      // the victim rolled back whole; the survivor's audit event committed; chain intact
+      const names = (await db.auditEvent.findMany({ where: { workspaceId: w } })).map((e) => e.entityId);
+      expect(names.filter((n) => n === "rev" || n === "canon").length).toBe(1);
+      // recovery: retrying the victim in canonical order succeeds
+      await c1.$transaction(async (tx) => {
+        await tx.workspace.update({ where: { id: w }, data: { name: "retry" } });
+        await emitAuditEvent({ eventName: "user.policy_accepted", workspaceId: w, entityId: "retry" }, tx as never);
+      });
+    } finally {
+      await Promise.all([c1.$disconnect(), c2.$disconnect()]);
+    }
+    expect((await verifyAuditChainIntegrity(w)).isValid).toBe(true);
+  });
 });
