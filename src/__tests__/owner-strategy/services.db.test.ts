@@ -8,7 +8,7 @@
  *
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/owner-strategy/services.db.test.ts
  */
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { buildCsvIntake } from "@/domain/owner-intake/engine";
@@ -96,6 +96,20 @@ describe("[db] Owner Strategy services", () => {
     for (const x of [...cycle.findings, ...cycle.actions]) expect(x.confidence).toBeLessThanOrEqual(f.confidenceCap * 100 + 1e-9);
     if (f.blocksFinalRecommendation) expect(cycle.actions).toHaveLength(0);
     expect(cycle.findings.length).toBeGreaterThan(0); // findings stay visible
+  });
+
+  it("[db] an unreadable evidence basis fails closed: findings capped at 50, ranked actions withheld, reported as unavailable", async () => {
+    const facts = await import("@/services/owner-mode/business-facts-assessment.service");
+    const spy = vi.spyOn(facts, "assessBusinessFacts").mockRejectedValueOnce(new Error("store down"));
+    const workspaceId = ws();
+    const businessId = await newBusiness(workspaceId);
+    const snap = await createStrategySnapshot(businessId, avoidScenario(), actor, workspaceId);
+    const cycle = await runStrategyDiagnosis(businessId, snap.id, actor, workspaceId);
+    expect(cycle.businessFacts).toEqual({ available: false });
+    expect(cycle.actions).toHaveLength(0);
+    expect(cycle.findings.length).toBeGreaterThan(0);
+    for (const f of cycle.findings) expect(f.confidence).toBeLessThanOrEqual(50);
+    spy.mockRestore();
   });
 
   it("[db] persists snapshot -> diagnosis -> findings -> actions and a dashboard reads them", async () => {

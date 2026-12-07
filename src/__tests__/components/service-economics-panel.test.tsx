@@ -31,10 +31,13 @@ describe("ServiceEconomicsPanel", () => {
     fireEvent.change(screen.getByLabelText("Service line"), { target: { value: "Repairs" } });
     fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "900" } });
     fireEvent.change(screen.getByLabelText("Labour cost"), { target: { value: "300" } });
+    fireEvent.change(screen.getByLabelText("Rework cost"), { target: { value: "40" } });
+    fireEvent.change(screen.getByLabelText("Refunds given"), { target: { value: "25" } });
+    fireEvent.change(screen.getByLabelText("Machine hours (optional)"), { target: { value: "8" } });
     fireEvent.click(screen.getByText("Save service economics"));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const post = calls.find((c) => c.method === "POST")!;
-    expect(JSON.parse(post.body!)).toMatchObject({ businessId: "b1", serviceLine: "Repairs", orders: [{ revenue: 900, labourCost: 300 }] });
+    expect(JSON.parse(post.body!)).toMatchObject({ businessId: "b1", serviceLine: "Repairs", orders: [{ revenue: 900, labourCost: 300, reworkCost: 40, refundCost: 25 }], usage: { machineHours: 8 } });
     status = 400;
     fireEvent.change(screen.getByLabelText("Service line"), { target: { value: "Repairs" } });
     fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "-5" } });

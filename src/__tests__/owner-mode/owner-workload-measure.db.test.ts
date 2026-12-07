@@ -21,6 +21,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] measured owner workload", () => {
   });
   afterAll(async () => {
     await db.ownerAttentionEvent.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
+    await db.ownerApprovalRequest.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
     await db.ownerActionAssignment.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
     await db.workspace.deleteMany({ where: { id: { in: [ws, other] } } });
     await db.user.delete({ where: { id: user } }).catch(() => undefined);
@@ -29,20 +30,26 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] measured owner workload", () => {
   it("nothing recorded => null share and no change claimed (unknown stays unknown)", async () => {
     const m = await measureOwnerWorkload(ws, NOW);
     expect(m.current.ownerShare).toBeNull();
-    expect(m.ownerDecisionsChange).toBeNull();
+    expect(m.decisionsRequestedChange).toBeNull();
+    expect(m.ownerShareChange).toBeNull();
   });
 
-  it("counts owner decisions vs handled vs delegated per window, reports the change, and is workspace-isolated", async () => {
-    for (let i = 0; i < 5; i++) await ev(ws, ago(10 + i * 0.1), true, false); // previous window: 5 owner decisions
-    for (let i = 0; i < 2; i++) await ev(ws, ago(2 + i * 0.1), true, false);  // current: 2 owner decisions
-    for (let i = 0; i < 6; i++) await ev(ws, ago(1 + i * 0.1), false, true);  // current: 6 handled by OpsIQ
-    await ev(other, ago(1), true, false);                                     // other tenant: must not leak
+  it("requested != completed; overlap counted once; share is activity-normalised so a quieter week is not read as a reduction", async () => {
+    for (let i = 0; i < 4; i++) await ev(ws, ago(10 + i * 0.1), true, false);  // previous: 4 requested, 0 handled => share 1
+    for (let i = 0; i < 2; i++) await ev(ws, ago(2 + i * 0.1), true, false);   // current: 2 requested
+    for (let i = 0; i < 6; i++) await ev(ws, ago(1 + i * 0.1), false, true);   // current: 6 handled-only
+    await ev(ws, ago(1.5), true, true);                                         // overlap: requested AND handled => requested only
+    await ev(other, ago(1), true, false);                                       // other tenant must not leak
+    // only ONE of the requests was actually decided by the owner, another is still pending
+    await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, requestedBy: user, createdBy: user, status: "APPROVED", decidedById: user, decidedAt: ago(1) } });
+    await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, requestedBy: user, createdBy: user, status: "PENDING" } });
     await db.ownerActionAssignment.create({ data: { id: randomUUID(), workspaceId: ws, businessId: biz, idempotencyKey: randomUUID(), actionId: "a1", actionDomain: "finance", assignedTo: "manager", assignedById: user, createdBy: user, status: "COMPLETED", createdAt: ago(3), updatedAt: ago(1) } });
     const m = await measureOwnerWorkload(ws, NOW);
-    expect(m.current).toMatchObject({ ownerDecisions: 2, handledByOpsIQ: 6, delegated: 1, delegatedCompleted: 1 });
-    expect(m.current.ownerShare).toBeCloseTo(2 / 8);
-    expect(m.previous.ownerDecisions).toBe(5);
-    expect(m.ownerDecisionsChange).toBe(-3);
-    expect((await measureOwnerWorkload(other, NOW)).current.ownerDecisions).toBe(1);
+    expect(m.current).toMatchObject({ decisionsRequested: 3, decisionsCompleted: 1, handledByOpsIQ: 6, overlapping: 1, activityVolume: 9, delegated: 1, delegatedCompleted: 1 });
+    expect(m.current.ownerShare).toBeCloseTo(3 / 9);
+    expect(m.previous).toMatchObject({ decisionsRequested: 4, activityVolume: 4, ownerShare: 1 });
+    expect(m.decisionsRequestedChange).toBe(-1);
+    expect(m.ownerShareChange).toBeCloseTo(3 / 9 - 1);
+    expect((await measureOwnerWorkload(other, NOW)).current.decisionsRequested).toBe(1);
   });
 });

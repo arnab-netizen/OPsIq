@@ -70,12 +70,14 @@ export async function runStrategyDiagnosis(
   // Evidence basis (owner-confirmed non-Finance facts; Finance keeps its own conflict gate) is assessed BEFORE anything is
   // persisted and applies the diagnosis-permission contract (§16): material contradiction/low quality caps confidence at the
   // permission cap, and INSUFFICIENT_DATA/UNSAFE_TO_CONCLUDE withhold the final ranked actions (findings are still shown).
-  // With no confirmed intake the snapshot is the only evidence and nothing is gated; an unreadable store is "unavailable".
+  // With no confirmed intake the snapshot is the only evidence and nothing is gated.
   const facts = await assessBusinessFacts(workspaceId, businessId).then(
     (f) => ({ available: true as const, intakesUsed: f.intakesUsed, permission: f.permission, confidenceCap: f.confidenceCap, hasBlockingContradiction: f.hasBlockingContradiction, blocksFinalRecommendation: f.blocksFinalRecommendation, reasons: f.reasons }),
     () => ({ available: false as const }),
   );
-  const gated = facts.available && facts.intakesUsed > 0 ? facts : null;
+  // Fail closed (diagnosis-permission contract: never optimistic): when the evidence basis cannot be read we cannot rule out a
+  // contradiction, so confidence is capped and final ranked actions are withheld until the diagnosis is re-run.
+  const gated = !facts.available ? { confidenceCap: 0.5, blocksFinalRecommendation: true } : facts.intakesUsed > 0 ? facts : null;
   const capConfidence = (c: number) => (gated ? Math.min(c, gated.confidenceCap * 100) : c);
   const withholdActions = Boolean(gated?.blocksFinalRecommendation);
 

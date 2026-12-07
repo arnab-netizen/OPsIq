@@ -9,9 +9,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Input } from "@/ui/primitives";
 import { idempotentFetch } from "@/lib/client-idempotency";
 
-type Row = { serviceLine: string; revenue: number; directCost: number; contributionMargin: number; contributionMarginPct: number; profitPerLabourHour: number | null; lossMaking: boolean };
+type Row = { serviceLine: string; revenue: number; directCost: number; contributionMargin: number; contributionMarginPct: number; profitPerLabourHour: number | null; profitPerMachineHour?: number | null; lossMaking: boolean };
 const FIELDS = [
-  ["revenue", "Revenue"], ["labourCost", "Labour cost"], ["materialCost", "Material cost"], ["deliveryCost", "Delivery cost"], ["otherDirectCost", "Other direct cost"], ["labourHours", "Labour hours (optional)"],
+  ["revenue", "Revenue"], ["labourCost", "Labour cost"], ["materialCost", "Material cost"], ["deliveryCost", "Delivery cost"], ["reworkCost", "Rework cost"], ["refundCost", "Refunds given"], ["otherDirectCost", "Other direct cost"],
+  ["labourHours", "Labour hours (optional)"], ["machineHours", "Machine hours (optional)"], ["deliveryKm", "Delivery km (optional)"],
 ] as const;
 
 export function ServiceEconomicsPanel({ businessId, currency }: { businessId?: string | null; currency?: string }) {
@@ -34,8 +35,8 @@ export function ServiceEconomicsPanel({ businessId, currency }: { businessId?: s
     const body = {
       ...(businessId ? { businessId } : {}),
       serviceLine,
-      orders: [{ revenue: num("revenue") ?? 0, labourCost: num("labourCost"), materialCost: num("materialCost"), deliveryCost: num("deliveryCost"), otherDirectCost: num("otherDirectCost") }],
-      ...(num("labourHours") !== undefined ? { usage: { labourHours: num("labourHours") } } : {}),
+      orders: [{ revenue: num("revenue") ?? 0, labourCost: num("labourCost"), materialCost: num("materialCost"), deliveryCost: num("deliveryCost"), reworkCost: num("reworkCost"), refundCost: num("refundCost"), otherDirectCost: num("otherDirectCost") }],
+      ...(["labourHours", "machineHours", "deliveryKm"].some((k) => num(k) !== undefined) ? { usage: { labourHours: num("labourHours"), machineHours: num("machineHours"), deliveryKm: num("deliveryKm") } } : {}),
     };
     try {
       const res = await idempotentFetch("service-economics", "/api/owner/finance/service-economics", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -60,12 +61,12 @@ export function ServiceEconomicsPanel({ businessId, currency }: { businessId?: s
       </div>
       {rows.length > 0 ? (
         <table className="mt-4 w-full text-sm">
-          <thead><tr className="text-left"><th>Service</th><th>Revenue</th><th>Direct cost</th><th>Margin</th><th>Margin %</th><th>Per labour hour</th><th /></tr></thead>
+          <thead><tr className="text-left"><th>Service</th><th>Revenue</th><th>Direct cost</th><th>Margin</th><th>Margin %</th><th>Per labour hour</th><th>Per machine hour</th><th /></tr></thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={`${r.serviceLine}-${i}`}>
                 <td>{r.serviceLine}</td><td>{r.revenue}</td><td>{r.directCost}</td><td>{r.contributionMargin}</td>
-                <td>{Math.round(r.contributionMarginPct * 100)}%</td><td>{r.profitPerLabourHour ?? "—"}</td>
+                <td>{Math.round(r.contributionMarginPct * 100)}%</td><td>{r.profitPerLabourHour ?? "—"}</td><td>{r.profitPerMachineHour ?? "—"}</td>
                 <td>{r.lossMaking ? <Badge variant="destructive-accessible">Losing money</Badge> : null}</td>
               </tr>
             ))}
