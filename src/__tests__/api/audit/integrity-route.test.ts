@@ -41,7 +41,7 @@ describe("GET /api/audit/integrity", () => {
       ],
     });
     const out = (await captured.handler!({ verifiedWorkspaceId: "ws-A", workspaceId: "ws-B" })) as Record<string, unknown>;
-    expect(verify).toHaveBeenCalledWith("ws-A");
+    expect(verify).toHaveBeenCalledWith("ws-A", expect.anything());
     const json = JSON.stringify(out);
     expect(json).not.toContain("secret");
     expect(json).not.toContain("u1");

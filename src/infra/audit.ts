@@ -275,11 +275,15 @@ export interface AuditChainVerification {
   verifiedContinuousSince: Date | null;
   /** The newest event is not covered by a successor, so deletion of trailing events is not detectable. */
   trailingEventUnverifiable: boolean;
+  /** Link value the next event will carry. Record it externally to detect later tail truncation. */
+  headLink: string | null;
+  /** Present only when an anchor was supplied. */
+  anchorStatus?: "CURRENT_HEAD" | "IN_CHAIN" | "MISSING";
 }
 
 export async function verifyAuditChainIntegrity(
   workspaceId: string,
-  opts: { since?: Date } = {}
+  opts: { since?: Date; anchor?: string } = {}
 ): Promise<AuditChainVerification> {
   const events = await db.auditEvent.findMany({
     where: {
@@ -305,6 +309,8 @@ export async function verifyAuditChainIntegrity(
     });
   }
 
+  const tail = events[events.length - 1];
+  const headLink = tail ? computeEventHash(tail.id, workspaceId, tail.eventName, tail.occurredAt) : null;
   return {
     isValid: deficiencies.length === 0,
     tamperedAt: deficiencies[0]?.index,
@@ -314,5 +320,9 @@ export async function verifyAuditChainIntegrity(
     broken: deficiencies.filter((d) => d.kind === "BROKEN_LINK").length,
     verifiedContinuousSince: deficiencies.length ? deficiencies[deficiencies.length - 1].occurredAt : null,
     trailingEventUnverifiable: events.length > 0,
+    headLink,
+    anchorStatus: opts.anchor === undefined ? undefined
+      : opts.anchor === headLink ? "CURRENT_HEAD"
+        : events.some((e: { previousHash: string | null }) => e.previousHash === opts.anchor) ? "IN_CHAIN" : "MISSING",
   };
 }

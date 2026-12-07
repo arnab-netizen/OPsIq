@@ -5,7 +5,7 @@ import { verifyAuditChainIntegrity } from "@/infra/audit";
 /** Read-only hash-chain verification for the caller's own workspace. */
 export const GET = withCanonicalEnforcement(
   async (ctx) => {
-    const r = await verifyAuditChainIntegrity(ctx.verifiedWorkspaceId);
+    const r = await verifyAuditChainIntegrity(ctx.verifiedWorkspaceId, { anchor: ctx.request?.nextUrl.searchParams.get("anchor") ?? undefined });
     return {
       isValid: r.isValid,
       eventsChecked: r.eventsChecked,
@@ -13,6 +13,8 @@ export const GET = withCanonicalEnforcement(
       broken: r.broken,
       verifiedContinuousSince: r.verifiedContinuousSince ? r.verifiedContinuousSince.toISOString() : null,
       trailingEventUnverifiable: r.trailingEventUnverifiable,
+      headLink: r.headLink,
+      anchorStatus: r.anchorStatus ?? null,
       deficiencies: r.deficiencies.slice(0, 50).map((d) => ({
         eventId: d.eventId,
         eventName: d.eventName,

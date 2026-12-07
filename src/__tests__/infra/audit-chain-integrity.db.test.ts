@@ -202,4 +202,22 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] audit chain integrity", () => {
     }
     expect((await verifyAuditChainIntegrity(w)).isValid).toBe(true);
   });
+
+  it("tail truncation is detected against a recorded headLink (anchor); deleting the tail is otherwise silent", async () => {
+    const w = await newWs();
+    for (let i = 0; i < 4; i++) await ev(w, i);
+    const before = await verifyAuditChainIntegrity(w);
+    expect(before.headLink).toBeTruthy();
+    const anchor = before.headLink!;
+    expect((await verifyAuditChainIntegrity(w, { anchor })).anchorStatus).toBe("CURRENT_HEAD");
+    // a later event is appended: the old anchor is still a link inside the chain
+    await ev(w, 9);
+    expect((await verifyAuditChainIntegrity(w, { anchor })).anchorStatus).toBe("IN_CHAIN");
+    // truncate the two newest events: chain still self-consistent, but the anchor is gone
+    const tail = await db.auditEvent.findMany({ where: { workspaceId: w }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], take: 2 });
+    await db.auditEvent.deleteMany({ where: { id: { in: tail.map((t) => t.id) } } });
+    const after = await verifyAuditChainIntegrity(w, { anchor });
+    expect(after.isValid).toBe(true); // the limitation: self-consistency alone cannot see it
+    expect(after.anchorStatus).toBe("MISSING");
+  });
 });
