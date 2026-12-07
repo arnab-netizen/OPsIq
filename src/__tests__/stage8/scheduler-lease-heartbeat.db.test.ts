@@ -412,3 +412,24 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] lease heartbeat", () => {
     });
   });
 });
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] claimed batch executes in scheduled_for order", () => {
+  // The claim CTE orders by scheduled_for, but UPDATE ... FROM ... RETURNING does not promise to return rows in
+  // that order: the join plan decides. Rows are inserted newest-first so heap order is the opposite of due order,
+  // and the planner is steered to a hash join, where output follows the scanned table, not the CTE.
+  it("processDue runs a claimed batch oldest-first whatever order the database returns the claimed rows", async () => {
+    const name = nextName();
+    const base = Date.now() - 60000;
+    const byDue: string[] = [];
+    for (let i = 29; i >= 0; i--) byDue.unshift(await seed(name, { scheduledFor: new Date(base + i * 100) }));
+    const ran: string[] = [];
+    const handler: TaskHandler = async (_p, ctx) => { ran.push(ctx.taskId); return { status: "SUCCESS" }; };
+    await db.$executeRawUnsafe("SET enable_nestloop = off; SET enable_mergejoin = off; SET enable_indexscan = off; SET enable_bitmapscan = off");
+    try {
+      expect(await provider().processDue(new Map([[name, handler]]))).toBe(30);
+    } finally {
+      await db.$executeRawUnsafe("RESET enable_nestloop; RESET enable_mergejoin; RESET enable_indexscan; RESET enable_bitmapscan");
+    }
+    expect(ran).toEqual(byDue);
+  });
+});

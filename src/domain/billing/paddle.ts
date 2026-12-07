@@ -105,7 +105,8 @@ export function commercialStateFromStatus(status: string | null | undefined): Co
 /**
  * Payment-recovery policy (deterministic; Paddle owns the actual retries — OpsIQ runs no dunning).
  *
- *   active   → "paid"   full access
+ *   active   → "paid"   full access while the paid period (+ the same grace) has not lapsed; a lapsed
+ *                       "active" row (renewal/cancel webhook never arrived) → "denied"
  *   past_due → "grace"  access continues for PAST_DUE_GRACE_DAYS after the missed renewal date
  *                       (currentPeriodEnd — Paddle does not advance the period until payment
  *                       succeeds), with a visible payment problem; after that → "denied"
@@ -131,7 +132,17 @@ export function resolveAccess(
 ): AccessDecision {
   const denied: AccessDecision = { access: "denied", entitled: false, paymentProblem: false, graceEndsAt: null };
   if (!sub) return denied;
-  if (sub.status === "active") return { access: "paid", entitled: true, paymentProblem: false, graceEndsAt: null };
+  if (sub.status === "active") {
+    // Webhooks can be delayed or lost, so "active" is only trusted while the paid period (plus the existing
+    // grace) has not lapsed: a renewal advances currentPeriodEnd, a lost cancel/past_due event cannot keep
+    // access open indefinitely. A missing period end keeps the prior behaviour.
+    const end = sub.currentPeriodEnd;
+    if (end && !Number.isNaN(end.getTime())) {
+      const staleAt = new Date(end.getTime() + PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000);
+      if (now.getTime() >= staleAt.getTime()) return { ...denied, paymentProblem: true };
+    }
+    return { access: "paid", entitled: true, paymentProblem: false, graceEndsAt: null };
+  }
   if (sub.status === "past_due") {
     if (!sub.currentPeriodEnd || Number.isNaN(sub.currentPeriodEnd.getTime())) return { ...denied, paymentProblem: true };
     const graceEndsAt = new Date(sub.currentPeriodEnd.getTime() + PAST_DUE_GRACE_DAYS * 24 * 60 * 60 * 1000);
