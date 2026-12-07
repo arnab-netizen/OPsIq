@@ -14,6 +14,7 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { recordStandingInstruction } from "@/services/owner-mode/owner-load.service";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,6 +28,20 @@ const schema = z.object({
   riskClass: z.string().trim().min(1),
   validUntil: z.string().datetime().optional(),
 });
+
+/** GET — the workspace's standing instructions, newest first (OWNER_VIEW), so the owner can see exactly what OpsIQ may do without asking. */
+export const GET = withCanonicalEnforcement(
+  async (ctx: CanonicalAuthContext) =>
+    ({
+      instructions: await db.ownerStandingInstruction.findMany({
+        where: { workspaceId: ctx.verifiedWorkspaceId },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: { id: true, businessId: true, scope: true, allowedActionTypes: true, forbiddenActionTypes: true, maxAmount: true, riskClass: true, status: true, validUntil: true, createdAt: true },
+      }),
+    }),
+  { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
+);
 
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {

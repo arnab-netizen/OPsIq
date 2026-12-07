@@ -4093,5 +4093,11 @@
   "route": "/api/owner/workload",
   "classification": "FREE_READ",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/standing-instructions",
+  "classification": "FREE_READ",
+  "enforcement": "none"
  }
 ]

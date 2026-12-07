@@ -1,5 +1,7 @@
 "use client";
 
+import { StandingInstructionsPanel } from "@/components/owner/StandingInstructionsPanel";
+import { useActiveBusiness } from "@/context/active-business-context";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
@@ -48,6 +50,7 @@ function toLoadErrorMessage(e: unknown): string {
 }
 
 export default function OwnerAutomationPage() {
+  const { activeBusinessId } = useActiveBusiness();
   const [status, setStatus] = useState<SchedulerStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -201,6 +204,7 @@ export default function OwnerAutomationPage() {
           </div>
         </>
       )}
+      <StandingInstructionsPanel businessId={activeBusinessId} />
     </PageContainer>
   );
 }
