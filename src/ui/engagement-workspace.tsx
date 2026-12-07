@@ -89,7 +89,12 @@ export function EngagementWorkspace({
   return (
     <div className="space-y-6">
       {/* Header with Report Button */}
-      <div className="flex items-center justify-end">
+      <div className="flex items-center justify-end gap-2">
+        <Link href={`/engagements/${engagement.id}/experiments`}>
+          <Button size="sm" variant="outline">
+            Experiments
+          </Button>
+        </Link>
         <Link href={`/engagements/${engagement.id}/report`}>
           <Button size="sm" variant="outline">
             View Report
