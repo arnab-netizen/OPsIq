@@ -4,7 +4,9 @@
  *      profit-per-resource from the owner's own order figures (OWNER_MANAGE). Reuses the existing
  *      unit-economics domain and service-economics service unchanged.
  */
+import { randomUUID } from "crypto";
 import { z } from "zod/v4";
+import type { Prisma } from "@/generated/prisma/client";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
@@ -13,7 +15,7 @@ import { parseRequestBody, uuidSchema } from "@/lib/validation";
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { NotFoundError } from "@/infra/errors";
-import { listServiceEconomics, saveServiceEconomics } from "@/services/owner-finance/service-economics.service";
+import { listServiceEconomics, saveServiceEconomics, type SEDb } from "@/services/owner-finance/service-economics.service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,12 +44,19 @@ export const POST = withCanonicalEnforcement(
       const business = await db.ownerBusiness.findFirst({ where: { id: input.businessId, workspaceId: ctx.verifiedWorkspaceId }, select: { id: true } });
       if (!business) throw new NotFoundError("OwnerBusiness", input.businessId);
     }
-    const result = await saveServiceEconomics({ ...input, workspaceId: ctx.verifiedWorkspaceId, createdByUserId: ctx.verifiedActorId });
-    await emitAuditEvent({
-      eventName: AUDIT_EVENTS.OWNER_SERVICE_ECONOMICS_RECORDED, actorId: ctx.verifiedActorId, workspaceId: ctx.verifiedWorkspaceId,
-      entityType: "OwnerServiceEconomics", entityId: input.businessId ?? ctx.verifiedWorkspaceId,
-      payload: { serviceLine: result.serviceLine, orders: input.orders.length, lossMaking: result.lossMaking, contributionMarginPct: result.contributionMarginPct },
-      visibility: "internal",
+    // Record and audit commit together (existing tx-aware audit helper); an audit failure rolls the record back.
+    const result = await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      const saved = await saveServiceEconomics(
+        { ...input, workspaceId: ctx.verifiedWorkspaceId, createdByUserId: ctx.verifiedActorId },
+        { db: tx as unknown as SEDb, uuid: () => randomUUID() },
+      );
+      await emitAuditEvent({
+        eventName: AUDIT_EVENTS.OWNER_SERVICE_ECONOMICS_RECORDED, actorId: ctx.verifiedActorId, workspaceId: ctx.verifiedWorkspaceId,
+        entityType: "OwnerServiceEconomics", entityId: input.businessId ?? ctx.verifiedWorkspaceId,
+        payload: { serviceLine: saved.serviceLine, orders: input.orders.length, lossMaking: saved.lossMaking, contributionMarginPct: saved.contributionMarginPct },
+        visibility: "internal",
+      }, tx);
+      return saved;
     });
     return canonicalJson(result, { status: 201 });
   },

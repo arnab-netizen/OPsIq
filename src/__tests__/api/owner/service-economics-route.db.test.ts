@@ -56,6 +56,15 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] service-economics route", () => {
     expect(list.map((r: { serviceLine: string }) => r.serviceLine)).toEqual(["Installation"]);
   });
 
+  it("audit failure rolls the record back (record and audit commit together)", async () => {
+    const audit = await import("@/infra/audit");
+    const spy = vi.spyOn(audit, "emitAuditEvent").mockRejectedValueOnce(new Error("audit store down"));
+    const res = await call("POST", { serviceLine: "Atomic", orders });
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(await db.ownerServiceEconomics.count({ where: { workspaceId: wsA, serviceLine: "Atomic" } })).toBe(0);
+    spy.mockRestore();
+  });
+
   it("rejects invalid input and another tenant's businessId; nothing is persisted", async () => {
     expect((await call("POST", { serviceLine: "X", orders: [{ revenue: -5 }] })).status).toBeGreaterThanOrEqual(400);
     expect((await call("POST", { serviceLine: "X", orders: [] })).status).toBeGreaterThanOrEqual(400);

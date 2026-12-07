@@ -11,6 +11,8 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
+import { buildCsvIntake } from "@/domain/owner-intake/engine";
+import { INTAKE_FIELD_SPECS } from "@/domain/owner-intake/field-specs";
 import { teardownOwnerBusiness } from "../test-helpers/owner-business-teardown";
 import { createBusiness } from "@/services/founder-recovery/business.service";
 import {
@@ -71,7 +73,31 @@ function avoidScenario() {
   };
 }
 
+const salesCsv = (revenue: number) => `periodStart,periodEnd,currency,leads,qualifiedLeads,orders,revenue\n2026-04-01,2026-04-30,INR,100,40,20,${revenue}`;
+async function confirmedSalesIntake(workspaceId: string, businessId: string, revenue: number) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const r = buildCsvIntake("csv_upload", salesCsv(revenue), (INTAKE_FIELD_SPECS as any).sales, { now: new Date("2026-05-01T00:00:00Z") });
+  await db.ownerDataIntake.create({ data: { id: randomUUID(), workspaceId, businessId, source: r.source, targetDomain: "sales", rowCount: r.rowCount, validationStatus: r.validationStatus, normalizationStatus: r.normalizationStatus, mappedFields: r.mappedFields, unmappedColumns: r.unmappedColumns, records: r.records, errorReport: r.errorReport, ownerConfirmed: true, confirmedAt: new Date(), confirmedBy: actor } as never });
+}
+
 describe("[db] Owner Strategy services", () => {
+  it("[db] a material contradiction in confirmed facts applies the diagnosis-permission treatment BEFORE persistence (capped confidence; ranked actions withheld when final recommendation is blocked)", async () => {
+    const workspaceId = ws();
+    const businessId = await newBusiness(workspaceId);
+    await confirmedSalesIntake(workspaceId, businessId, 500000);
+    await confirmedSalesIntake(workspaceId, businessId, 900000);
+    const snap = await createStrategySnapshot(businessId, avoidScenario(), actor, workspaceId);
+    const cycle = await runStrategyDiagnosis(businessId, snap.id, actor, workspaceId);
+    const f = cycle.businessFacts;
+    if (!f.available) throw new Error("facts unavailable");
+    expect(f.intakesUsed).toBe(2);
+    expect(f.hasBlockingContradiction).toBe(true);
+    expect(f.confidenceCap).toBeLessThanOrEqual(0.5);
+    for (const x of [...cycle.findings, ...cycle.actions]) expect(x.confidence).toBeLessThanOrEqual(f.confidenceCap * 100 + 1e-9);
+    if (f.blocksFinalRecommendation) expect(cycle.actions).toHaveLength(0);
+    expect(cycle.findings.length).toBeGreaterThan(0); // findings stay visible
+  });
+
   it("[db] persists snapshot -> diagnosis -> findings -> actions and a dashboard reads them", async () => {
     const workspaceId = ws();
     const businessId = await newBusiness(workspaceId);

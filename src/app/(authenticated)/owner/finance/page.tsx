@@ -32,6 +32,7 @@ import { httpResponseErrorFromBody } from "@/lib/operator-safe-errors";
 import { presentDomainError } from "@/lib/owner-domain-error-presentation";
 import { QuickFinancialPicture } from "@/components/owner/QuickFinancialPicture";
 import { EVIDENCE_QUALITIES, EVIDENCE_QUALITY_LABEL } from "@/domain/owner-finance/evidence-quality";
+import { ServiceEconomicsPanel } from "@/components/owner/finance/ServiceEconomicsPanel";
 import { FinancePeriodEditor } from "@/components/owner/finance/FinancePeriodEditor";
 import { FinanceRecordedPeriods, periodTextOf } from "@/components/owner/finance/FinanceRecordedPeriods";
 import { presentSnapshotFormError, type SnapshotFormError } from "@/domain/owner-finance/snapshot-form-errors";
@@ -727,6 +728,7 @@ export default function OwnerFinancePage() {
               </div>
             ) : null;
           })()}
+          <ServiceEconomicsPanel businessId={currentBusiness?.id} currency={currentBusiness?.currency} />
           <div id="saved-periods">
             <FinanceRecordedPeriods
               rows={periods}
