@@ -1,7 +1,7 @@
 "use client";
 import { classifyOperatorError, type ErrorGovernanceContext } from "@/lib/operator-error-governance";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import Link from "next/link";
 import { Badge, Button } from "@/ui/primitives";
 import { FindingsManager } from "@/ui/findings-manager";
@@ -10,12 +10,12 @@ import { ActionCenter } from "@/ui/action-center";
 import { ExecutionCertaintyCard } from "@/ui/execution-certainty-card";
 
 interface EngagementWorkspaceProps {
-  engagement: any;
-  initialFindings?: any[];
-  initialRecommendations?: any[];
-  initialActions?: any[];
-  initialKPIs?: any[];
-  initialEvidence?: any[];
+  engagement: { id: string; status: string; clientAccount: { id: string; name: string }; interventionMode?: string | null; interventionPhase?: string | null; [key: string]: unknown };
+  initialFindings?: ComponentProps<typeof FindingsManager>["findings"];
+  initialRecommendations?: ComponentProps<typeof RecommendationsManager>["recommendations"];
+  initialActions?: ComponentProps<typeof ActionCenter>["actions"];
+  initialKPIs?: unknown[];
+  initialEvidence?: Array<{ id: string; sourceLabel?: string | null; title?: string | null; category?: string | null; sourceType?: string | null }>;
 }
 
 const STATUS_VARIANTS: Record<string, "default" | "success" | "warning" | "destructive" | "muted"> = {
