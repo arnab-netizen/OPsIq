@@ -17,14 +17,12 @@ import { assertEngagementInWorkspace, assertExperimentLinksInEngagement, insertE
 import { assertCapability } from "@/services/entitlement.service";
 import { PlanLimitError, ValidationError } from "@/infra/errors";
 import { z } from "zod/v4";
-import type {
-  Experiment,
-} from "@/domain/experiment/experiment";
+import { HYPOTHESIS_TYPES, RISK_LEVELS, RIGOR_LEVELS, type Experiment } from "@/domain/experiment/experiment";
 
 // Zod schemas for request validation
 const hypothesisSchema = z.object({
   statement: z.string().min(20),
-  type: z.enum(["revenue_growth", "retention_improvement", "cost_reduction", "market_expansion", "product_pivot", "operational_efficiency", "risk_mitigation"]),
+  type: z.enum(HYPOTHESIS_TYPES),
   successCriterion: z.string().min(10),
   successThreshold: z.number().positive(),
   successMetric: z.string(),
@@ -47,8 +45,8 @@ const experimentPlanSchema = z.object({
   requiredCapabilities: z.array(z.string()),
   dependencies: z.array(z.string()).default([]),
   requiredApprovals: z.array(z.string()).default([]),
-  riskLevel: z.enum(["low", "medium", "high", "critical"]),
-  rigorLevel: z.enum(["exploratory", "standard", "strict", "controlled"]),
+  riskLevel: z.enum(RISK_LEVELS),
+  rigorLevel: z.enum(RIGOR_LEVELS),
 });
 
 const createExperimentSchema = z.object({

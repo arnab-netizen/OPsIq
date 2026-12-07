@@ -33,7 +33,45 @@ describe("Experiments page", () => {
     vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => (init?.method === "POST" ? new Response("{}", { status: 403 }) : new Response(JSON.stringify({ experiments: [] }), { status: 200 }))));
     mount();
     expect(await screen.findByText("No experiments yet.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Hypothesis type"), { target: { value: "cost_reduction" } });
     fireEvent.click(screen.getByText("Save as draft"));
     expect(await screen.findByRole("alert")).toBeTruthy();
+  });
+
+  it("offers every recovered hypothesis type and posts approvals/dependencies; records result for completed and learning for analyzed", async () => {
+    const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") { posts.push({ url, body: JSON.parse((init.body as string) ?? "{}") }); return new Response("{}", { status: 200 }); }
+      return new Response(JSON.stringify({ experiments: [exp("d", "completed"), exp("e", "analyzed")] }), { status: 200 });
+    }));
+    mount();
+    await screen.findByText("Exp d");
+    expect(screen.getByLabelText("Hypothesis type").querySelectorAll("option")).toHaveLength(8); // placeholder + 7 recovered types
+    // result
+    fireEvent.change(screen.getByLabelText("Outcome d"), { target: { value: "success" } });
+    fireEvent.change(screen.getByLabelText("Trend d"), { target: { value: "increasing" } });
+    fireEvent.change(screen.getByLabelText("Measured value d"), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText("Change d"), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Actual cost d"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("ROI d"), { target: { value: "1.5" } });
+    fireEvent.change(screen.getByLabelText("Data quality d"), { target: { value: "high" } });
+    fireEvent.click(screen.getByText("Record result"));
+    await waitFor(() => expect(posts.some((p) => p.url.endsWith("/d/result"))).toBe(true));
+    expect(posts.find((p) => p.url.endsWith("/d/result"))!.body).toMatchObject({ classification: "success", primaryMetricValue: 12, roi: 1.5, dataQuality: "high" });
+    // learning
+    fireEvent.change(screen.getByLabelText("Key finding e"), { target: { value: "Outreach by phone converts better" } });
+    fireEvent.change(screen.getByLabelText("Implications e"), { target: { value: "Shift effort to phone first" } });
+    fireEvent.change(screen.getByLabelText("Confidence e"), { target: { value: "medium" } });
+    fireEvent.click(screen.getByText("Save learning"));
+    await waitFor(() => expect(posts.some((p) => p.url.endsWith("/e/learning"))).toBe(true));
+    // proposal carries approvals + dependencies
+    fireEvent.change(screen.getByLabelText("Hypothesis type"), { target: { value: "risk_mitigation" } });
+    fireEvent.change(screen.getByLabelText("Who must approve (comma-separated, e.g. finance, legal)"), { target: { value: "finance, legal" } });
+    fireEvent.change(screen.getByLabelText("What it is waiting on (comma-separated)"), { target: { value: "data pipeline" } });
+    fireEvent.click(screen.getByText("Save as draft"));
+    await waitFor(() => expect(posts.some((p) => p.url.endsWith("/experiments") && (p.body.plan as { hypothesis: { type: string } }).hypothesis.type === "risk_mitigation")).toBe(true));
+    const proposal = posts.find((p) => p.url.endsWith("/experiments"))!.body.plan as { requiredApprovals: string[]; dependencies: string[] };
+    expect(proposal.requiredApprovals).toEqual(["finance", "legal"]);
+    expect(proposal.dependencies).toEqual(["data pipeline"]);
   });
 });
