@@ -89,6 +89,7 @@ type DbMock = {
   ownerFinanceCycle: { findFirst: TableMock };
   ownerFinancialSnapshot: { findFirst: TableMock };
   ownerFinanceVerification: { create: TableMock };
+  operatingPolicy: { findFirst: TableMock };
   ownerOperationsAction: { findFirst: TableMock; update: TableMock; updateMany: TableMock };
   ownerOperationsSnapshot: { findFirst: TableMock };
   ownerOperationsVerification: { create: TableMock };
@@ -124,6 +125,8 @@ function makeDbMock(): DbMock {
     ownerFinanceCycle: { findFirst: vi.fn().mockResolvedValue({ snapshotId: "snap-1" }) },
     ownerFinancialSnapshot: { findFirst: vi.fn().mockResolvedValue(BASE_SNAPSHOT) },
     ownerFinanceVerification: { create: vi.fn().mockResolvedValue(BASE_VERIFICATION) },
+    // Independent-verification policy lookup (finance separation of duty): no policy enforced here.
+    operatingPolicy: { findFirst: vi.fn().mockResolvedValue(null) },
 
     ownerOperationsAction: makeTable(BASE_ACTION, { ...BASE_ACTION, status: "completed" }),
     ownerOperationsSnapshot: { findFirst: vi.fn().mockResolvedValue(BASE_SNAPSHOT) },
