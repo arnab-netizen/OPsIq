@@ -1,5 +1,6 @@
 "use client";
 
+import { OwnerWorkloadCard } from "@/components/owner/OwnerWorkloadCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, Select, CardDashboardSkeleton, Disclosure, PageHeader, PageContainer } from "@/ui/primitives";
@@ -764,6 +765,8 @@ export default function OwnerCommandCenterPage() {
                   These are heuristic 0–100 readings, not probabilities. Health averages each area&apos;s own score; the risk figures show the highest single area in their group; growth opportunity is the highest single area. Scores from different areas are not directly comparable.
                 </div>
               </section>
+
+              <OwnerWorkloadCard />
 
               {control && (
                 <section className="border-2 border-foreground/20 rounded-lg p-4 bg-card" data-testid="owner-control-center">

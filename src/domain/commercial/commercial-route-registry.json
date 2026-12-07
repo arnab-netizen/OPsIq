@@ -4087,5 +4087,11 @@
   "route": "/api/owner/finance/service-economics",
   "classification": "NON_COMMERCIAL",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/workload",
+  "classification": "FREE_READ",
+  "enforcement": "none"
  }
 ]
