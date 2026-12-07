@@ -5,7 +5,7 @@
  * a favourable value is returned only when a stored record states it (OutcomeLearningFact, independent provenance).
  */
 import { db } from "@/lib/db";
-import { emitAuditEvent } from "@/infra/audit";
+import { emitAuditEvent, verifyAuditChainIntegrity } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, NotFoundError } from "@/infra/errors";
 import { AiMutationAttemptStatus, AttributionStatus, ImplementationQualityStatus, ProofGateStatus } from "@/domain/execution/learning-gate";
@@ -43,6 +43,7 @@ export function implementationQualityFor(events: QualityEvent[]): Implementation
  *  - ATTEMPTED: the AI ledger holds a call tied to this task/outcome that the validator rejected as an unauthorised action.
  *  - NONE (positive): the hash-chained audit trail holds the task completion and an outcome verification, and EVERY lifecycle
  *    event on the task/outcome was written by an authenticated user actor, and no unauthorised AI action is on the ledger.
+ *  - NONE additionally requires the audit hash chain to verify over the task window; human-authored events are supporting evidence, not proof of complete mutation coverage.
  *  - null (unknown) otherwise - a missing event, a system-actor event or an unreadable ledger never counts as "no AI mutation".
  */
 export async function aiMutationAttemptFor(workspaceId: string, taskId: string, outcomeId: string): Promise<AiMutationAttemptStatus | null> {
@@ -53,12 +54,17 @@ export async function aiMutationAttemptFor(workspaceId: string, taskId: string, 
   if (ledger.some((r) => r.payload?.validator_result === "REJECTED_UNAUTHORIZED_ACTION")) return AiMutationAttemptStatus.ATTEMPTED;
   const events = (await db.auditEvent.findMany({
     where: { workspaceId, OR: [{ entityType: "process_execution_task", entityId: taskId }, { entityType: "owner_action_outcome", entityId: outcomeId }] },
-    select: { eventName: true, actorType: true, actorId: true },
-  })) as { eventName: string; actorType: string; actorId: string | null }[];
+    select: { eventName: true, actorType: true, actorId: true, occurredAt: true },
+  })) as { eventName: string; actorType: string; actorId: string | null; occurredAt: Date }[];
   const humanOnly = events.length > 0 && events.every((e) => e.actorType === "user" && !!e.actorId);
   const completed = events.some((e) => e.eventName === AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_COMPLETED);
   const verified = events.some((e) => e.eventName === AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_OUTCOME_VERIFIED);
-  return humanOnly && completed && verified ? AiMutationAttemptStatus.NONE : null;
+  if (!(humanOnly && completed && verified)) return null;
+  // Human-authored events are supporting evidence only: they count solely while the hash chain is intact over the whole
+  // window in which the task could have been mutated (earliest task event -> now). A broken/unlinked link => unknown.
+  const since = events.reduce((m, e) => (e.occurredAt < m ? e.occurredAt : m), events[0].occurredAt);
+  const chain = await verifyAuditChainIntegrity(workspaceId, { since });
+  return chain.isValid ? AiMutationAttemptStatus.NONE : null;
 }
 
 export async function recoverProcessLearningFacts(

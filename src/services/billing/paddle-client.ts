@@ -149,3 +149,8 @@ export async function cancelSubscriptionImmediately(subscriptionId: string, fetc
 export async function getSubscription(subscriptionId: string, fetchImpl?: FetchLike): Promise<Record<string, unknown>> {
   return paddleRequest<Record<string, unknown>>("GET", `/subscriptions/${encodeURIComponent(subscriptionId)}`, undefined, fetchImpl);
 }
+
+/** Reads one transaction from the provider (refund scoping: which billing period was refunded). Read-only. */
+export async function getTransaction(transactionId: string, fetchImpl?: FetchLike): Promise<Record<string, unknown>> {
+  return paddleRequest<Record<string, unknown>>("GET", `/transactions/${encodeURIComponent(transactionId)}`, undefined, fetchImpl);
+}

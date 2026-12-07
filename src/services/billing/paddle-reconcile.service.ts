@@ -6,7 +6,6 @@
 import { db } from "@/lib/db";
 import { DatabaseSchedulerProvider } from "@/infra/scheduler";
 import type { HandlerResult, TaskHandler } from "@/infra/scheduler";
-import { PAST_DUE_GRACE_DAYS } from "@/domain/billing/paddle";
 import { getSubscription } from "@/services/billing/paddle-client";
 import { processPaddleEvent } from "@/services/billing/paddle-webhook.service";
 
@@ -25,11 +24,10 @@ export async function reconcilePaddleSubscription(paddleSubscriptionId: string):
   });
 }
 
-/** Producer: one idempotent task per lapsed local subscription (per day), bounded. */
+/** Producer: one idempotent task per local subscription whose period end has passed (per day), bounded. Runs at period end, i.e. BEFORE resolveAccess denies after the grace window. */
 export async function enqueueDuePaddleReconcileTasks(now: Date = new Date()): Promise<{ candidatesFound: number; enqueued: number }> {
-  const cutoff = new Date(now.getTime() - PAST_DUE_GRACE_DAYS * 86400000);
   const lapsed = await db.subscription.findMany({
-    where: { paddleSubscriptionId: { not: null }, status: { in: ["active", "past_due"] }, currentPeriodEnd: { lt: cutoff } },
+    where: { paddleSubscriptionId: { not: null }, status: { in: ["active", "past_due"] }, currentPeriodEnd: { lt: now } },
     select: { paddleSubscriptionId: true, billingAccount: { select: { workspaceId: true } } },
     take: MAX_PER_SCAN,
     orderBy: { currentPeriodEnd: "asc" },

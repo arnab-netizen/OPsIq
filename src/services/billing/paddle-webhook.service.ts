@@ -19,7 +19,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { PaddleApiError, cancelSubscriptionImmediately } from "@/services/billing/paddle-client";
+import { PaddleApiError, cancelSubscriptionImmediately, getTransaction } from "@/services/billing/paddle-client";
 import { applyClaimedWebhookEvent, isUniqueViolation } from "@/services/webhook.service";
 import {
   PADDLE_EVENT_KEY_PREFIX,
@@ -242,7 +242,7 @@ async function applySubscriptionEvent(tx: Tx, envelope: PaddleEnvelope): Promise
 }
 
 /** Approved full refund / chargeback: end the local entitlement (idempotent; a provider event that still says "active" cannot resurrect it). */
-async function applyAdjustmentEvent(tx: Tx, envelope: PaddleEnvelope): Promise<PaddleProcessOutcome> {
+async function applyAdjustmentEvent(tx: Tx, envelope: PaddleEnvelope, refundedPeriodEnd: Date | null): Promise<PaddleProcessOutcome> {
   const parsed = paddleAdjustmentDataSchema.safeParse(envelope.data);
   if (!parsed.success) throw new PaddleEventRejectedError("invalid_adjustment_payload");
   const data = parsed.data;
@@ -250,6 +250,9 @@ async function applyAdjustmentEvent(tx: Tx, envelope: PaddleEnvelope): Promise<P
   const sub = await tx.subscription.findUnique({ where: { paddleSubscriptionId: data.subscription_id }, include: { billingAccount: { select: { workspaceId: true } } } });
   if (!sub) return "ignored"; // no tenant to attribute; never creates state
   if (sub.cancelReason === "refunded") return "ignored"; // already revoked
+  // A refund of a transaction whose billing period ended at/before the current period start is historical:
+  // it must not revoke the currently paid period. Unverifiable scope (no provider period) is never revoked.
+  if (!refundedPeriodEnd || refundedPeriodEnd.getTime() <= sub.currentPeriodStart.getTime()) return "ignored";
   await tx.subscription.update({ where: { id: sub.id }, data: { status: "canceled", canceledAt: new Date(envelope.occurred_at), cancelReason: "refunded", cancelAtPeriodEnd: false } });
   await emitAuditEvent(
     {
@@ -295,10 +298,21 @@ async function auditTransactionEvent(tx: Tx, envelope: PaddleEnvelope): Promise<
 }
 
 /** Route one validated event to its applier on the caller's transaction. */
-async function applyPaddleEvent(tx: Tx, envelope: PaddleEnvelope): Promise<PaddleProcessOutcome> {
+/** Provider lookup done BEFORE the transaction: end of the billing period the refunded transaction paid for. */
+async function resolveRefundedPeriodEnd(envelope: PaddleEnvelope): Promise<Date | null> {
+  if (!isPaddleAdjustmentEvent(envelope.event_type)) return null;
+  const parsed = paddleAdjustmentDataSchema.safeParse(envelope.data);
+  if (!parsed.success || !adjustmentRevokesEntitlement(parsed.data) || !parsed.data.transaction_id) return null;
+  const txn = await getTransaction(parsed.data.transaction_id); // provider failure => retryable, never a silent revoke
+  const end = (txn.billing_period as { ends_at?: unknown } | null | undefined)?.ends_at;
+  const d = typeof end === "string" ? new Date(end) : null;
+  return d && !Number.isNaN(d.getTime()) ? d : null;
+}
+
+async function applyPaddleEvent(tx: Tx, envelope: PaddleEnvelope, refundedPeriodEnd: Date | null = null): Promise<PaddleProcessOutcome> {
   if (isPaddleSubscriptionEvent(envelope.event_type)) return applySubscriptionEvent(tx, envelope);
   if (isPaddleTransactionEvent(envelope.event_type)) return auditTransactionEvent(tx, envelope);
-  if (isPaddleAdjustmentEvent(envelope.event_type)) return applyAdjustmentEvent(tx, envelope);
+  if (isPaddleAdjustmentEvent(envelope.event_type)) return applyAdjustmentEvent(tx, envelope, refundedPeriodEnd);
   return "ignored";
 }
 
@@ -322,7 +336,8 @@ async function retryCreateRace<T>(run: () => Promise<T>): Promise<T> {
  * For callers that hold no delivery claim; the webhook route must use processClaimedPaddleEvent.
  */
 export async function processPaddleEvent(envelope: PaddleEnvelope): Promise<PaddleProcessOutcome> {
-  return retryCreateRace(() => db.$transaction((tx: Prisma.TransactionClient) => applyPaddleEvent(tx, envelope)));
+  const refundedPeriodEnd = await resolveRefundedPeriodEnd(envelope);
+  return retryCreateRace(() => db.$transaction((tx: Prisma.TransactionClient) => applyPaddleEvent(tx, envelope, refundedPeriodEnd)));
 }
 
 /**
@@ -331,8 +346,9 @@ export async function processPaddleEvent(envelope: PaddleEnvelope): Promise<Padd
  * PaddleEventRejectedError rolls the transaction back (claim still held) for recordRejectedPaddleEvent.
  */
 export async function processClaimedPaddleEvent(eventKey: string, envelope: PaddleEnvelope): Promise<PaddleProcessOutcome> {
+  const refundedPeriodEnd = await resolveRefundedPeriodEnd(envelope);
   return retryCreateRace(() =>
-    applyClaimedWebhookEvent(eventKey, "paddle-webhook.apply", (tx) => applyPaddleEvent(tx, envelope)),
+    applyClaimedWebhookEvent(eventKey, "paddle-webhook.apply", (tx) => applyPaddleEvent(tx, envelope, refundedPeriodEnd)),
   );
 }
 

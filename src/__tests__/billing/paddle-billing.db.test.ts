@@ -332,13 +332,26 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] Paddle commercial minimum — real P
     expect(await processPaddleEvent(evt("adjustment.created", T(2), adj({ type: "partial" })))).toBe("ignored");
     expect(await processPaddleEvent(evt("adjustment.created", T(3), adj({ status: "pending_approval" })))).toBe("ignored");
     expect((await getBillingStatus(WS_A)).entitled).toBe(true);
+    const txnPeriod = (startDays: number, endDays: number) =>
+      new Response(JSON.stringify({ data: { id: `txn_${RUN}`, billing_period: { starts_at: new Date(Date.now() + startDays * DAY).toISOString(), ends_at: new Date(Date.now() + endDays * DAY).toISOString() } } }), { status: 200 });
+    // A full refund of a HISTORICAL transaction (period ended before the current paid period began) must not revoke the current period.
+    fetchMock.mockResolvedValueOnce(txnPeriod(-40, -11));
+    expect(await processPaddleEvent(evt("adjustment.updated", T(3.5), adj({ id: `adj_old_${RUN}`, transaction_id: `txn_old_${RUN}` })))).toBe("ignored");
+    expect((await getBillingStatus(WS_A)).entitled).toBe(true);
+    // Provider lookup failure is retryable and never a silent revoke.
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    await expect(processPaddleEvent(evt("adjustment.updated", T(3.6), adj({})))).rejects.toThrow();
+    expect((await getBillingStatus(WS_A)).entitled).toBe(true);
+    fetchMock.mockResolvedValueOnce(txnPeriod(-10, 20)); // the current paid period
     expect(await processPaddleEvent(evt("adjustment.updated", T(4), adj({})))).toBe("applied");
     expect(await getBillingStatus(WS_A)).toMatchObject({ state: "canceled", entitled: false });
     await expect(assertCommercialAccess(WS_A)).rejects.toMatchObject({ statusCode: 402 });
+    fetchMock.mockResolvedValueOnce(txnPeriod(-10, 20));
     expect(await processPaddleEvent(evt("adjustment.updated", T(5), adj({})))).toBe("ignored"); // idempotent replay
     expect(await processPaddleEvent(evt("subscription.updated", T(6), subData()))).toBe("ignored"); // provider still says active: no resurrection
     expect((await getBillingStatus(WS_A)).entitled).toBe(false);
     expect(await auditCount(WS_A, "billing.entitlement_revoked_refund")).toBe(1);
+    fetchMock.mockResolvedValueOnce(txnPeriod(-10, 20));
     expect(await processPaddleEvent(evt("adjustment.created", T(7), adj({ subscription_id: `sub_unknown_${RUN}` })))).toBe("ignored"); // unknown subscription: no tenant, no state
   });
 
@@ -350,6 +363,10 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] Paddle commercial minimum — real P
     await processPaddleEvent(evt("subscription.created", new Date(Date.now() - 41 * DAY).toISOString(), subData({ current_billing_period: { starts_at: new Date(Date.now() - 70 * DAY).toISOString(), ends_at: old.toISOString() } })));
     expect(await getBillingStatus(WS_A)).toMatchObject({ entitled: false, access: "denied" }); // renewal webhook lost: expiry enforced
     expect((await enqueueDuePaddleReconcileTasks()).candidatesFound).toBeGreaterThanOrEqual(1);
+    // reconciliation is due as soon as the paid period ends (before the grace window denies access)
+    await db.subscription.updateMany({ where: { paddleSubscriptionId: SUB_A }, data: { currentPeriodEnd: new Date(Date.now() - 1 * DAY) } });
+    expect(await getBillingStatus(WS_A)).toMatchObject({ entitled: true, access: "paid" });
+    expect((await enqueueDuePaddleReconcileTasks(new Date(Date.now() + 1000))).candidatesFound).toBeGreaterThanOrEqual(1);
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: subData({ updated_at: new Date().toISOString() }) }), { status: 200 }));
     expect(await reconcilePaddleSubscription(SUB_A)).toBe("applied");
     expect(await getBillingStatus(WS_A)).toMatchObject({ entitled: true, access: "paid" });

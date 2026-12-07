@@ -96,6 +96,16 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] OutcomeLearningFact + governed eligi
     expect((await reconcileCandidateEligibility(ws, verifier, b.candidateId)).changed).toBe(false);
   });
 
+  it("a broken audit-chain link inside the task window makes AI-mutation provenance unknown (human-authored events alone are not proof)", async () => {
+    const t = await seed();
+    await attestAll(t);
+    await review(t.candidateId, "APPROVED");
+    expect(((await reassessLearningEligibility(ws, verifier, t.candidateId)) as any).unprovenFacts ?? []).not.toContain("aiMutationStatus");
+    const last = await db.auditEvent.findFirst({ where: { workspaceId: ws }, orderBy: [{ occurredAt: "desc" }, { id: "desc" }], select: { id: true } });
+    await db.$executeRawUnsafe(`UPDATE audit_events SET previous_hash = 'tampered' WHERE id = '${last!.id}'`);
+    expect(((await reassessLearningEligibility(ws, verifier, t.candidateId)) as any).unprovenFacts).toContain("aiMutationStatus");
+  });
+
   it("subsequent rejection supersedes an earlier approval: demoted, and admission reads the LATEST review", async () => {
     const s = await seed();
     await attestAll(s);
