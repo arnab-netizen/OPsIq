@@ -130,6 +130,8 @@ export const CAPABILITIES = {
   AUDIT_VIEW: "audit:view",
   /** Read-only, own-workspace hash-chain verification (counts and head only). Deliberately not audit:view. */
   AUDIT_VERIFY_INTEGRITY: "audit:verify_integrity",
+  /** Narrow human attestation of positive outcome-learning facts (quality, attribution, profit confidence). */
+  LEARNING_ATTEST_OUTCOME_FACT: "learning:attest_outcome_fact",
   AUDIT_EXPORT: "audit:export",
 
   // Webhooks

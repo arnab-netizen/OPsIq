@@ -33,9 +33,9 @@ export type ProcessLearningFactSource = "NONE" | "NEGATIVE_ONLY" | "PERSISTED";
 /** Honest inventory of where each required gate fact would come from. Recovered sources are named in `recoverProcessLearningFacts`; the rest are NONE. */
 export const PROCESS_LEARNING_GATE_FACT_SOURCES = {
   proofStatus: "PERSISTED",
-  implementationQuality: "NEGATIVE_ONLY",
-  attributionStatus: "NEGATIVE_ONLY",
-  profitImpact: "NONE",
+  implementationQuality: "PERSISTED", // OperationalEvent (adverse) + OutcomeLearningFact QUALITY (independent attestation)
+  attributionStatus: "PERSISTED", // external-event flag (adverse) + OutcomeLearningFact ATTRIBUTION (independent attestation)
+  profitImpact: "PERSISTED", // OutcomeLearningFact PROFIT_CONFIDENCE (independent attestation)
   ownerLearningApproval: "NONE",
   aiMutationStatus: "NONE",
 } as const satisfies Record<string, ProcessLearningFactSource>;

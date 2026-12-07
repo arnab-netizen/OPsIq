@@ -2,7 +2,7 @@
  * Governed sources for process-execution learning-gate facts that are actually persisted.
  * Only facts with a real record are returned; everything else stays null (unproven → the gate fails closed).
  * Negative evidence (disputed/tampered/rejected/overridden proof, external-event interference) is always honoured;
- * a favourable value is returned only when a stored record states it.
+ * a favourable value is returned only when a stored record states it (OutcomeLearningFact, independent provenance).
  */
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
@@ -10,6 +10,7 @@ import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, NotFoundError } from "@/infra/errors";
 import { AttributionStatus, ImplementationQualityStatus, ProofGateStatus } from "@/domain/execution/learning-gate";
 import type { ProcessLearningFacts } from "@/domain/execution/process-learning-gate-inputs";
+import { currentOutcomeFacts, gateFactsFromAttestations } from "./outcome-learning-fact.service";
 
 type ProofRow = { status: string; tamperSuspected: boolean; duplicateFlagged: boolean; ownerOverrideStatus: string | null };
 
@@ -39,7 +40,7 @@ export function implementationQualityFor(events: QualityEvent[]): Implementation
 
 export async function recoverProcessLearningFacts(
   workspaceId: string,
-  task: { id: string; requiredEvidence: string[] },
+  task: { id: string; requiredEvidence: string[]; outcomeId?: string | null },
   outcome: { externalEventFlag: boolean },
 ): Promise<Omit<ProcessLearningFacts, "classification">> {
   const proofs = (await db.proof.findMany({
@@ -53,12 +54,17 @@ export async function recoverProcessLearningFacts(
         select: { eventType: true, severity: true, status: true },
       })) as QualityEvent[])
     : [];
+  // Positive facts come only from append-only human attestations (favourable ones need independent provenance).
+  const attested = task.outcomeId ? gateFactsFromAttestations(await currentOutcomeFacts(workspaceId, task.outcomeId)) : {};
   return {
-    implementationQuality: implementationQualityFor(qualityEvents),
+    // Stored adverse evidence outranks any attested quality.
+    implementationQuality: implementationQualityFor(qualityEvents) ?? attested.implementationQuality ?? null,
     proofStatus: proofGateStatusFor(proofs),
     proofRequired: task.requiredEvidence.length > 0,
-    // Only interference is stored; "clear attribution" has no source and stays unproven (null).
-    attributionStatus: outcome.externalEventFlag ? AttributionStatus.CONFLICTED : null,
+    // Recorded external interference outranks any attested attribution.
+    attributionStatus: outcome.externalEventFlag ? AttributionStatus.CONFLICTED : attested.attributionStatus ?? null,
+    profitImpactRequired: attested.profitImpactRequired ?? null,
+    profitImpactConfidence: attested.profitImpactConfidence ?? null,
   };
 }
 

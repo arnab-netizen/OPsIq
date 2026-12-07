@@ -572,6 +572,8 @@ export const AUDIT_EVENTS = {
   OWNER_PROCESS_EXECUTION_OUTCOME_RECORDED: "owner.process_execution_outcome_recorded",
   OWNER_PROCESS_EXECUTION_OUTCOME_VERIFIED: "owner.process_execution_outcome_verified",
   OWNER_PROCESS_EXECUTION_PROOF_LINKED: "owner.process_execution_proof_linked",
+  OWNER_OUTCOME_LEARNING_FACT_ATTESTED: "owner.outcome_learning_fact_attested",
+  OWNER_OUTCOME_LEARNING_REASSESSED: "owner.outcome_learning_reassessed",
   OWNER_PROCESS_EXECUTION_OUTCOME_DISPUTED: "owner.process_execution_outcome_disputed",
   OWNER_PROCESS_EXECUTION_OUTCOME_REOPENED: "owner.process_execution_outcome_reopened",
   OWNER_PROCESS_EXECUTION_REASSESSMENT_TRIGGERED: "owner.process_execution_reassessment_triggered",

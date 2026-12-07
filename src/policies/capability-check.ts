@@ -10,6 +10,7 @@ const ROLE_CAPABILITIES: Record<RoleName, readonly CapabilityName[]> = {
 
   [ROLES.ADMIN_OR_PORTFOLIO_MANAGER]: [
     CAPABILITIES.AUDIT_VERIFY_INTEGRITY,
+    CAPABILITIES.LEARNING_ATTEST_OUTCOME_FACT,
     CAPABILITIES.USER_VIEW,
     CAPABILITIES.USER_CREATE,
     CAPABILITIES.USER_UPDATE,
@@ -259,6 +260,8 @@ const ROLE_CAPABILITIES: Record<RoleName, readonly CapabilityName[]> = {
 // future/internal-ops path that sets a WorkspaceMembership.role other than
 // "owner") keeps the full bundle unchanged.
 const OWNER_SCOPED_CAPABILITIES: readonly CapabilityName[] = [
+  CAPABILITIES.AUDIT_VERIFY_INTEGRITY,
+  CAPABILITIES.LEARNING_ATTEST_OUTCOME_FACT,
   CAPABILITIES.USER_VIEW,
   CAPABILITIES.FILE_UPLOAD,
   CAPABILITIES.FILE_VIEW,

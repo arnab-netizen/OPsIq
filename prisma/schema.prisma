@@ -7511,3 +7511,30 @@ model EngagementExperiment {
   @@index([workspaceId, status])
   @@map("engagement_experiments")
 }
+
+/// Append-only human attestation of the POSITIVE evidence the governed learning gate needs for a process outcome
+/// (implementation quality, attribution, profit confidence). No other record states these: OperationalEvent holds
+/// negative quality only, OwnerActionOutcome.evidenceQuality is a mutable owner self-report, and no attribution or
+/// profit-confidence record exists. A correction is a new row whose supersedesId points at the row it replaces;
+/// the head of a chain (no row supersedes it) is the current fact. UPDATE/DELETE are blocked by the existing
+/// owner_outcome_persistence_append_only guard (DELETE only under a separately authorised privacy erasure).
+model OutcomeLearningFact {
+  id           String   @id @db.Uuid
+  workspaceId  String   @map("workspace_id") @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  outcomeId    String   @map("outcome_id")
+  taskKey      String   @map("task_key")
+  factKey      String   @map("fact_key") // QUALITY | ATTRIBUTION | PROFIT_CONFIDENCE
+  value        String // QUALITY: ImplementationQualityStatus; ATTRIBUTION: AttributionStatus; PROFIT_CONFIDENCE: ProfitImpactConfidence
+  /// INDEPENDENT = attester differs from the task's completer; SELF_ATTESTED = same person; UNKNOWN = completer not recorded.
+  provenance   String
+  attestedById String   @map("attested_by_id") @db.Uuid
+  evidenceRef  String   @map("evidence_ref") @db.Text
+  uncertainty  String?  @db.Text
+  supersedesId String?  @unique @map("supersedes_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, outcomeId, factKey])
+  @@index([workspaceId, businessId])
+  @@map("outcome_learning_facts")
+}

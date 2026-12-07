@@ -52,10 +52,10 @@ describe("process learning gate inputs", () => {
       if (!r.ok) expect(r.missing).toContain(name);
     }
   });
-  it("no fact has a favourable default: unrecovered sources are NONE, recovered quality/attribution are negative-only", () => {
+  it("no fact has a favourable default: sources without a stored record are NONE; AI-mutation absence stays unproven", () => {
     expect(PROCESS_LEARNING_GATE_FACT_SOURCES).toMatchObject({
-      implementationQuality: "NEGATIVE_ONLY", attributionStatus: "NEGATIVE_ONLY",
-      profitImpact: "NONE", ownerLearningApproval: "NONE", aiMutationStatus: "NONE",
+      implementationQuality: "PERSISTED", attributionStatus: "PERSISTED",
+      profitImpact: "PERSISTED", ownerLearningApproval: "NONE", aiMutationStatus: "NONE",
     });
   });
   it("with all real facts the unchanged gate decides", () => {
