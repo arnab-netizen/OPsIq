@@ -9,6 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { PrismaClient } from "@/generated/prisma/client";
 
 // ─── Route-level tests (service mocked) ──────────────────────────────────────
 
@@ -66,7 +67,7 @@ describe("POST /api/owner/learning-admissions — route service contract", () =>
     const input = baseInput();
     // Verify the input type has no eligibilityStatus field
     expect("eligibilityStatus" in input).toBe(false);
-    await svc.admitCandidate({} as any, input);
+    await svc.admitCandidate({} as unknown as PrismaClient, input);
     expect(svc.admitCandidate).toHaveBeenCalledOnce();
     const callArg = vi.mocked(svc.admitCandidate).mock.calls[0][1];
     expect(callArg).not.toHaveProperty("eligibilityStatus");
@@ -78,7 +79,7 @@ describe("POST /api/owner/learning-admissions — route service contract", () =>
       violations: [],
       admission: { id: "adm-001" },
     });
-    const result = await svc.admitCandidate({} as any, baseInput());
+    const result = await svc.admitCandidate({} as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(true);
     expect(result.violations).toHaveLength(0);
   });
@@ -88,7 +89,7 @@ describe("POST /api/owner/learning-admissions — route service contract", () =>
       admitted: false,
       violations: ['Evidence origin "ai_generated" is forbidden and may never be admitted'],
     });
-    const result = await svc.admitCandidate({} as any, {
+    const result = await svc.admitCandidate({} as unknown as PrismaClient, {
       ...baseInput(),
       evidenceOrigin: "ai_generated",
     });
@@ -101,7 +102,7 @@ describe("POST /api/owner/learning-admissions — route service contract", () =>
       admitted: false,
       violations: ["Candidate not found or wrong workspace"],
     });
-    const result = await svc.admitCandidate({} as any, {
+    const result = await svc.admitCandidate({} as unknown as PrismaClient, {
       ...baseInput(),
       candidateId: "nonexistent",
     });
@@ -115,20 +116,20 @@ describe("POST /api/owner/learning-admissions — route service contract", () =>
 describe("GET /api/owner/learning-admissions — list contract", () => {
   it("calls listAdmissionsForWorkspace with workspaceId", async () => {
     vi.mocked(svc.listAdmissionsForWorkspace).mockResolvedValue([]);
-    await svc.listAdmissionsForWorkspace({} as any, WS);
+    await svc.listAdmissionsForWorkspace({} as unknown as PrismaClient, WS);
     expect(svc.listAdmissionsForWorkspace).toHaveBeenCalledWith({}, WS);
   });
 
   it("returns empty array when no admissions", async () => {
     vi.mocked(svc.listAdmissionsForWorkspace).mockResolvedValue([]);
-    const result = await svc.listAdmissionsForWorkspace({} as any, WS);
+    const result = await svc.listAdmissionsForWorkspace({} as unknown as PrismaClient, WS);
     expect(result).toEqual([]);
   });
 
   it("returns admissions scoped to workspace", async () => {
     const admission = { id: "adm-001", workspaceId: WS, candidateId: CAND_ID };
     vi.mocked(svc.listAdmissionsForWorkspace).mockResolvedValue([admission]);
-    const result = await svc.listAdmissionsForWorkspace({} as any, WS);
+    const result = await svc.listAdmissionsForWorkspace({} as unknown as PrismaClient, WS);
     expect(result).toHaveLength(1);
   });
 });
@@ -169,7 +170,7 @@ describe("admitCandidate service — review gate (BLOCKER-2)", () => {
     const prisma = makePrisma({
       controlledLearningReview: { findFirst: vi.fn().mockResolvedValue(null) },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("APPROVED review");
   });
@@ -180,7 +181,7 @@ describe("admitCandidate service — review gate (BLOCKER-2)", () => {
         findFirst: vi.fn().mockResolvedValue(null), // no APPROVED row found
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("APPROVED review");
   });
@@ -191,13 +192,13 @@ describe("admitCandidate service — review gate (BLOCKER-2)", () => {
         findFirst: vi.fn().mockResolvedValue(null),
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
   });
 
   it("allows admission when APPROVED review exists and all other guards pass", async () => {
     const prisma = makePrisma(); // default has approvedReview
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(true);
     expect(result.violations).toHaveLength(0);
   });
@@ -207,7 +208,7 @@ describe("admitCandidate service — review gate (BLOCKER-2)", () => {
     const prisma = makePrisma({
       controlledLearningReview: { findFirst },
     });
-    await realAdmitCandidate(prisma as any, baseInput());
+    await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -234,7 +235,7 @@ describe("admitCandidate service — eligibility from DB only (BLOCKER-3)", () =
       },
     });
     // Even though input has a valid-looking origin, DB status blocks it
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("LEARNING_INELIGIBLE_UNVERIFIED");
   });
@@ -252,7 +253,7 @@ describe("admitCandidate service — eligibility from DB only (BLOCKER-3)", () =
         }),
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("LEARNING_INELIGIBLE_AI_GENERATED");
   });
@@ -270,7 +271,7 @@ describe("admitCandidate service — eligibility from DB only (BLOCKER-3)", () =
         }),
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("LEARNING_INELIGIBLE_PUBLIC_SOURCE_UNVERIFIED");
   });
@@ -283,7 +284,7 @@ describe("admitCandidate service — eligibility from DB only (BLOCKER-3)", () =
         create: createFn,
       },
     });
-    await realAdmitCandidate(prisma as any, baseInput());
+    await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     const createCall = createFn.mock.calls[0][0];
     expect(createCall.data.eligibilityStatus).toBe("LEARNING_ELIGIBLE_VERIFIED_OUTCOME");
   });
@@ -295,7 +296,7 @@ describe("admitCandidate service — forbidden evidence origins (independent gua
     const prisma = makePrisma({
       controlledLearningCandidate: { findFirst: candidateFindFirst },
     });
-    const result = await realAdmitCandidate(prisma as any, {
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, {
       ...baseInput(),
       evidenceOrigin: "ai_generated",
     });
@@ -309,7 +310,7 @@ describe("admitCandidate service — forbidden evidence origins (independent gua
     const prisma = makePrisma({
       controlledLearningCandidate: { findFirst: candidateFindFirst },
     });
-    const result = await realAdmitCandidate(prisma as any, {
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, {
       ...baseInput(),
       evidenceOrigin: "synthetic_benchmark",
     });
@@ -323,7 +324,7 @@ describe("admitCandidate service — forbidden evidence origins (independent gua
     const prisma = makePrisma({
       controlledLearningCandidate: { findFirst: candidateFindFirst },
     });
-    const result = await realAdmitCandidate(prisma as any, {
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, {
       ...baseInput(),
       evidenceOrigin: "search_snippet_only",
     });
@@ -337,7 +338,7 @@ describe("admitCandidate service — forbidden evidence origins (independent gua
     const prisma = makePrisma({
       controlledLearningCandidate: { findFirst: candidateFindFirst },
     });
-    const result = await realAdmitCandidate(prisma as any, {
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, {
       ...baseInput(),
       evidenceOrigin: "public_source_unverified",
     });
@@ -361,7 +362,7 @@ describe("admitCandidate service — cross-workspace and workspace scoping", () 
         }),
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("Cross-workspace");
   });
@@ -372,7 +373,7 @@ describe("admitCandidate service — cross-workspace and workspace scoping", () 
         findFirst: vi.fn().mockResolvedValue(null), // DB returns null for mismatched workspace
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("not found");
   });
@@ -380,7 +381,7 @@ describe("admitCandidate service — cross-workspace and workspace scoping", () 
   it("throws assertWorkspaceScopedQuery error for blank workspaceId", async () => {
     const prisma = makePrisma();
     await expect(
-      realAdmitCandidate(prisma as any, { ...baseInput(), workspaceId: "" })
+      realAdmitCandidate(prisma as unknown as PrismaClient, { ...baseInput(), workspaceId: "" })
     ).rejects.toThrow();
   });
 });
@@ -392,7 +393,7 @@ describe("admitCandidate service — CRITICAL harm event guard (HIGH-6)", () => 
         findFirst: vi.fn().mockResolvedValue({ id: "harm-001" }),
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("CRITICAL harm event");
   });
@@ -403,7 +404,7 @@ describe("admitCandidate service — CRITICAL harm event guard (HIGH-6)", () => 
         findFirst: vi.fn().mockResolvedValue(null),
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(true);
   });
 
@@ -412,7 +413,7 @@ describe("admitCandidate service — CRITICAL harm event guard (HIGH-6)", () => 
     const prisma = makePrisma({
       controlledLearningHarmEvent: { findFirst },
     });
-    await realAdmitCandidate(prisma as any, baseInput());
+    await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -434,7 +435,7 @@ describe("admitCandidate service — duplicate guard", () => {
         create: vi.fn(),
       },
     });
-    const result = await realAdmitCandidate(prisma as any, baseInput());
+    const result = await realAdmitCandidate(prisma as unknown as PrismaClient, baseInput());
     expect(result.admitted).toBe(false);
     expect(result.violations[0]).toContain("already admitted");
   });
@@ -451,7 +452,7 @@ describe("security invariants — route does not accept caller eligibilityStatus
 
   it("listAdmissionsForWorkspace always receives workspaceId", async () => {
     vi.mocked(svc.listAdmissionsForWorkspace).mockResolvedValue([]);
-    await svc.listAdmissionsForWorkspace({} as any, WS);
+    await svc.listAdmissionsForWorkspace({} as unknown as PrismaClient, WS);
     expect(svc.listAdmissionsForWorkspace).toHaveBeenCalledWith(expect.anything(), WS);
   });
 });
