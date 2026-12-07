@@ -1,3 +1,5 @@
+import { ValidationError } from "@/infra/errors";
+import { assertEngagementAccess } from "@/lib/visibility";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { parseOrThrow } from "@/lib/validation";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
@@ -32,11 +34,14 @@ const constraintCheckSchema = z.object({
  * Validates: data sufficiency, contradictions, capacity, cash runway, legal/compliance
  */
 export const POST = withCanonicalEnforcement(
-  async (ctx: CanonicalAuthContext) => {
+  async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
 
     const body = ctx.request ? await ctx.request.json() : {};
     const validated = parseOrThrow(constraintCheckSchema, body);
+    // The body's engagement must be the path engagement, and the caller an active member of it.
+    if (validated.engagementId !== params.engagementId) throw new ValidationError("engagementId in body must match the path");
+    await assertEngagementAccess(ctx.verifiedActorId, validated.engagementId, workspaceId);
 
     const enforcer = new ConstraintEnforcer();
 

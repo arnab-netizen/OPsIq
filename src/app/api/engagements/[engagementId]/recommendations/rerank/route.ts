@@ -1,3 +1,4 @@
+import { assertEngagementAccess } from "@/lib/visibility";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
@@ -7,6 +8,7 @@ import { checkIdempotencyKey, recordIdempotencyResponse, recordIdempotencyError 
 
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, ctx.verifiedWorkspaceId); // active engagement member required
     const { engagementId } = params;
     parseOrThrow(uuidSchema, engagementId);
 
