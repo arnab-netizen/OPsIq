@@ -42,6 +42,29 @@ export async function assertEngagementInWorkspace(workspaceId: string, engagemen
   if (!engagement) throw new NotFoundError("Engagement", engagementId);
 }
 
+/**
+ * Linked decision / action / recommendation must belong to this workspace's engagement. Ids are only
+ * UUID-shaped in the request schema, so without this an experiment could point at another tenant's record.
+ */
+export async function assertExperimentLinksInEngagement(
+  workspaceId: string,
+  engagementId: string,
+  links: { decisionId?: string; actionId?: string; recommendationId?: string },
+): Promise<void> {
+  if (links.decisionId) {
+    const d = await db.decisionSnapshot.findFirst({ where: { id: links.decisionId, engagementId, engagement: { workspaceId } }, select: { id: true } });
+    if (!d) throw new NotFoundError("Decision", links.decisionId);
+  }
+  if (links.actionId) {
+    const a = await db.action.findFirst({ where: { id: links.actionId, engagementId, engagement: { workspaceId } }, select: { id: true } });
+    if (!a) throw new NotFoundError("Action", links.actionId);
+  }
+  if (links.recommendationId) {
+    const r = await db.recommendation.findFirst({ where: { id: links.recommendationId, engagementId, workspaceId }, select: { id: true } });
+    if (!r) throw new NotFoundError("Recommendation", links.recommendationId);
+  }
+}
+
 export async function insertExperiment(e: Experiment): Promise<void> {
   await db.engagementExperiment.create({
     data: {

@@ -12,7 +12,7 @@ import { CAPABILITIES } from "@/domain/constants/capabilities";
 import {
   createExperiment,
 } from "@/services/experiment/experiment-lifecycle.service";
-import { assertEngagementInWorkspace, insertExperiment, listExperiments } from "@/services/experiment/experiment.repository";
+import { assertEngagementInWorkspace, assertExperimentLinksInEngagement, insertExperiment, listExperiments } from "@/services/experiment/experiment.repository";
 import { assertCapability } from "@/services/entitlement.service";
 import { PlanLimitError, ValidationError } from "@/infra/errors";
 import { z } from "zod/v4";
@@ -103,6 +103,11 @@ export const POST = withCanonicalEnforcement(
     }
 
     await assertEngagementInWorkspace(workspaceId, validated.engagementId);
+    await assertExperimentLinksInEngagement(workspaceId, validated.engagementId, {
+      decisionId: validated.linkedDecisionId,
+      actionId: validated.linkedActionId,
+      recommendationId: validated.linkedRecommendationId,
+    });
     const experiment = await createExperiment(
       workspaceId,
       validated.engagementId,

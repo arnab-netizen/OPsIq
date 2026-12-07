@@ -11,7 +11,7 @@ import {
   createExperiment, approveExperiment, startExperiment, updateExecution, recordResult, captureLearning,
 } from "@/services/experiment/experiment-lifecycle.service";
 import {
-  assertEngagementInWorkspace, insertExperiment, listExperiments, loadExperiment, transitionExperiment,
+  assertEngagementInWorkspace, assertExperimentLinksInEngagement, insertExperiment, listExperiments, loadExperiment, transitionExperiment,
 } from "@/services/experiment/experiment.repository";
 import type { ExperimentPlan } from "@/domain/experiment/experiment";
 
@@ -105,5 +105,22 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] engagement experiment persistence", 
     await expect(transitionExperiment(ws, eng, e.id, (x) => approveExperiment(x, ws, actor))).rejects.toThrow(/status|approved/i);
     expect((await loadExperiment(ws, eng, e.id)).version).toBe(2);
     expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: e.id, eventName: "experiment.approved" } })).toBe(1);
+  });
+
+  it("linked recommendation/action must belong to the same workspace engagement (cross-tenant and unknown ids rejected)", async () => {
+    const rec = await db.recommendation.create({ data: { engagementId: eng, workspaceId: ws, title: "r", priority: "high" } });
+    const act = await db.action.create({ data: { id: randomUUID(), engagementId: eng, title: "a", status: "open" } });
+    const foreignRec = await db.recommendation.create({ data: { engagementId: otherEng, workspaceId: otherWs, title: "r2", priority: "high" } });
+    const foreignAct = await db.action.create({ data: { id: randomUUID(), engagementId: otherEng, title: "a2", status: "open" } });
+    try {
+      await expect(assertExperimentLinksInEngagement(ws, eng, { recommendationId: rec.id, actionId: act.id })).resolves.toBeUndefined();
+      await expect(assertExperimentLinksInEngagement(ws, eng, {})).resolves.toBeUndefined();
+      await expect(assertExperimentLinksInEngagement(ws, eng, { recommendationId: foreignRec.id })).rejects.toThrow(/not found/i);
+      await expect(assertExperimentLinksInEngagement(ws, eng, { actionId: foreignAct.id })).rejects.toThrow(/not found/i);
+      await expect(assertExperimentLinksInEngagement(ws, eng, { decisionId: randomUUID() })).rejects.toThrow(/not found/i);
+    } finally {
+      await db.recommendation.deleteMany({ where: { id: { in: [rec.id, foreignRec.id] } } });
+      await db.action.deleteMany({ where: { id: { in: [act.id, foreignAct.id] } } });
+    }
   });
 });
