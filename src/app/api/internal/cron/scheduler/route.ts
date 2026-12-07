@@ -52,6 +52,7 @@ import {
   enqueueDueRiskReviewScanTasks,
   enqueueDueQuotaReservationSweepTasks,
 } from "@/services/scheduler/scheduler-producers";
+import { enqueueDuePaddleReconcileTasks } from "@/services/billing/paddle-reconcile.service";
 import { enqueueDueQboSyncTasks } from "@/services/quickbooks/qbo-sync-scheduling";
 import { captureError } from "@/infra/observability";
 import { logger } from "@/infra/logger";
@@ -130,6 +131,15 @@ export async function GET(request: Request): Promise<NextResponse> {
     (results.producers as Record<string, unknown>).quotaReservationSweep = await enqueueDueQuotaReservationSweepTasks();
   } catch (err) {
     errors.push("producers.quotaReservationSweep: failed to enqueue plan-quota reservation sweep tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Missed-webhook recovery for lapsed Paddle subscriptions; independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).paddleReconcile = await enqueueDuePaddleReconcileTasks();
+  } catch (err) {
+    errors.push("producers.paddleReconcile: failed to enqueue Paddle reconciliation tasks");
     captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
   }
 

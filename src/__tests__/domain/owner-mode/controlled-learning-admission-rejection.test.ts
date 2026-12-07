@@ -82,7 +82,7 @@ describe("admitCandidate", () => {
 
   it("succeeds when candidate is LEARNING_ELIGIBLE_ and not already admitted", async () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(null);
     const admissionRecord = makeAdmission();
@@ -108,7 +108,7 @@ describe("admitCandidate", () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(
       makeCandidate({ eligibilityStatus: "LEARNING_ELIGIBLE_HUMAN_REVIEWED" })
     );
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.create.mockResolvedValue(
@@ -190,7 +190,7 @@ describe("admitCandidate", () => {
 
   it("returns violation when candidate already admitted", async () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(makeAdmission());
 
@@ -267,7 +267,7 @@ describe("admitCandidate", () => {
 
   it("passes workspaceId to admission create", async () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.create.mockResolvedValue(makeAdmission());
@@ -351,7 +351,7 @@ describe("admitCandidate — SCENARIO-29: admittedBy validation", () => {
 
   it("accepts valid non-empty admittedBy", async () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.create.mockResolvedValue(makeAdmission());
@@ -434,7 +434,7 @@ describe("admitCandidate — HIGH-3: outcome window", () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(
       makeCandidate({ outcomeRecordedAt: oldOutcome })
     );
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.create.mockResolvedValue(makeAdmission());
@@ -827,7 +827,7 @@ describe("audit emission — admitCandidate", () => {
 
   it("emits ADMISSION_CREATED audit entry on success", async () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.create.mockResolvedValue(makeAdmission());
@@ -906,7 +906,7 @@ describe("audit emission — admitCandidate", () => {
 
   it("emits ADMISSION_BLOCKED_CRITICAL_HARM when unmitigated critical harm exists", async () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue({ id: "harm-1" });
 
     await admitCandidate(mockPrisma, {
@@ -932,7 +932,7 @@ describe("audit emission — admitCandidate", () => {
 
   it("audit emission failure does not block admission success", async () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.create.mockResolvedValue(makeAdmission());
@@ -955,7 +955,7 @@ describe("audit emission — admitCandidate", () => {
 
   it("audit entry includes workspaceId on success", async () => {
     (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1" });
+    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     (mockPrisma as any).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.findFirst.mockResolvedValue(null);
     (mockPrisma as any).controlledLearningAdmission.create.mockResolvedValue(makeAdmission());

@@ -32,6 +32,7 @@ export const PADDLE_SUBSCRIPTION_EVENT_TYPES = [
 ] as const;
 
 /** Transaction events are audited only; they never grant or remove entitlement. */
+export const PADDLE_ADJUSTMENT_EVENT_TYPES = ["adjustment.created", "adjustment.updated"] as const;
 export const PADDLE_TRANSACTION_EVENT_TYPES = ["transaction.completed", "transaction.payment_failed"] as const;
 
 const isoDate = z.string().min(1).refine((v) => !Number.isNaN(Date.parse(v)), "invalid date");
@@ -72,6 +73,27 @@ export const paddleTransactionDataSchema = z.object({
   custom_data: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 export type PaddleTransactionData = z.infer<typeof paddleTransactionDataSchema>;
+
+export const paddleAdjustmentDataSchema = z.object({
+  id: z.string().min(1),
+  action: z.string().min(1),
+  status: z.string().min(1),
+  type: z.string().nullable().optional(),
+  subscription_id: z.string().nullable().optional(),
+  transaction_id: z.string().nullable().optional(),
+  customer_id: z.string().nullable().optional(),
+});
+export type PaddleAdjustmentData = z.infer<typeof paddleAdjustmentDataSchema>;
+
+export function isPaddleAdjustmentEvent(type: string): boolean {
+  return (PADDLE_ADJUSTMENT_EVENT_TYPES as readonly string[]).includes(type);
+}
+
+/** An approved FULL refund or any approved chargeback ends the entitlement; partial refunds and pending/rejected adjustments do not. */
+export function adjustmentRevokesEntitlement(a: { action: string; status: string; type?: string | null }): boolean {
+  if (a.status !== "approved") return false;
+  return a.action === "chargeback" || (a.action === "refund" && a.type === "full");
+}
 
 export function isPaddleSubscriptionEvent(type: string): boolean {
   return (PADDLE_SUBSCRIPTION_EVENT_TYPES as readonly string[]).includes(type);

@@ -20,6 +20,7 @@ import { scanOverdueRiskAlertsForWorkspace } from "@/services/owner-mode/busines
 import { TASK_NAME_QBO_SYNC, createQboSyncTaskHandler } from "@/services/quickbooks/qbo-sync-scheduling";
 import { TASK_NAME_FIRST_DIAGNOSIS, firstDiagnosisTaskHandler } from "@/services/owner-first-run/first-diagnosis-scheduling";
 import { reconcileExpiredCapabilityReservations } from "@/services/entitlement.service";
+import { TASK_NAME_PADDLE_RECONCILE, paddleReconcileTaskHandler } from "@/services/billing/paddle-reconcile.service";
 import { TASK_NAME_ACTION_BLOCKER_REEVALUATION, actionBlockerReEvaluationHandler } from "@/services/action-reevaluation-scheduling";
 
 export const TASK_NAME_ALERT_EMAIL_RETRY = "alert-email-retry";
@@ -197,5 +198,7 @@ export function getProductionTaskHandlers(): Map<string, TaskHandler> {
     [TASK_NAME_FIRST_DIAGNOSIS, firstDiagnosisTaskHandler],
     // Deferred governed re-evaluation of a newly blocked action (see src/services/action-reevaluation-scheduling.ts).
     [TASK_NAME_ACTION_BLOCKER_REEVALUATION, actionBlockerReEvaluationHandler],
+    // Missed-webhook recovery for lapsed Paddle subscriptions (see src/services/billing/paddle-reconcile.service.ts).
+    [TASK_NAME_PADDLE_RECONCILE, paddleReconcileTaskHandler],
   ]);
 }

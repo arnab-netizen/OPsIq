@@ -4063,5 +4063,17 @@
   "route": "/api/owner/businesses/[businessId]/facts-assessment",
   "classification": "FREE_READ",
   "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/outcomes/[outcomeId]/learning-facts",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/learning-candidates/[candidateId]/reassess",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
  }
 ]

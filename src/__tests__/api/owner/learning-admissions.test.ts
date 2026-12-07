@@ -144,7 +144,7 @@ function makePrisma(overrides: Record<string, unknown> = {}) {
     promotionLocked: false,
     outcomeRecordedAt: new Date("2026-04-01T00:00:00Z"),
   };
-  const approvedReview = { id: "rev-001" };
+  const approvedReview = { id: "rev-001", decision: "APPROVED" };
 
   return {
     controlledLearningCandidate: {
@@ -202,8 +202,8 @@ describe("admitCandidate service — review gate (BLOCKER-2)", () => {
     expect(result.violations).toHaveLength(0);
   });
 
-  it("review query uses candidateId + workspaceId + decision=APPROVED", async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: "rev-001" });
+  it("review query is scoped to candidateId + workspaceId and takes the LATEST review (a later REJECTED supersedes an earlier APPROVED)", async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: "rev-001", decision: "APPROVED" });
     const prisma = makePrisma({
       controlledLearningReview: { findFirst },
     });
@@ -213,7 +213,6 @@ describe("admitCandidate service — review gate (BLOCKER-2)", () => {
         where: expect.objectContaining({
           candidateId: CAND_ID,
           workspaceId: WS,
-          decision: "APPROVED",
         }),
       })
     );

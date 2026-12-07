@@ -324,6 +324,41 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] Paddle commercial minimum — real P
     await expect(assertCommercialAccess(WS_A)).rejects.toMatchObject({ statusCode: 402 });
   });
 
+  it("20. refund/chargeback revocation: an approved FULL refund ends the entitlement, partial/pending do not, a later provider 'active' cannot resurrect it, replays are idempotent", async () => {
+    await startCheckout(WS_A, USER_A);
+    process.env.BILLING_PAYWALL_ENFORCEMENT = "on";
+    await processPaddleEvent(evt("subscription.created", T(1), subData()));
+    const adj = (over: Record<string, unknown>) => ({ id: `adj_${RUN}`, action: "refund", status: "approved", type: "full", subscription_id: SUB_A, transaction_id: `txn_${RUN}`, customer_id: CUST_A, ...over });
+    expect(await processPaddleEvent(evt("adjustment.created", T(2), adj({ type: "partial" })))).toBe("ignored");
+    expect(await processPaddleEvent(evt("adjustment.created", T(3), adj({ status: "pending_approval" })))).toBe("ignored");
+    expect((await getBillingStatus(WS_A)).entitled).toBe(true);
+    expect(await processPaddleEvent(evt("adjustment.updated", T(4), adj({})))).toBe("applied");
+    expect(await getBillingStatus(WS_A)).toMatchObject({ state: "canceled", entitled: false });
+    await expect(assertCommercialAccess(WS_A)).rejects.toMatchObject({ statusCode: 402 });
+    expect(await processPaddleEvent(evt("adjustment.updated", T(5), adj({})))).toBe("ignored"); // idempotent replay
+    expect(await processPaddleEvent(evt("subscription.updated", T(6), subData()))).toBe("ignored"); // provider still says active: no resurrection
+    expect((await getBillingStatus(WS_A)).entitled).toBe(false);
+    expect(await auditCount(WS_A, "billing.entitlement_revoked_refund")).toBe(1);
+    expect(await processPaddleEvent(evt("adjustment.created", T(7), adj({ subscription_id: `sub_unknown_${RUN}` })))).toBe("ignored"); // unknown subscription: no tenant, no state
+  });
+
+  it("21. missed-webhook recovery: a lapsed 'active' row is denied, reconciliation re-reads the provider and restores a renewed customer (no webhook ever arrived)", async () => {
+    const { reconcilePaddleSubscription, enqueueDuePaddleReconcileTasks } = await import("@/services/billing/paddle-reconcile.service");
+    await startCheckout(WS_A, USER_A);
+    process.env.BILLING_PAYWALL_ENFORCEMENT = "on";
+    const old = new Date(Date.now() - 40 * DAY);
+    await processPaddleEvent(evt("subscription.created", new Date(Date.now() - 41 * DAY).toISOString(), subData({ current_billing_period: { starts_at: new Date(Date.now() - 70 * DAY).toISOString(), ends_at: old.toISOString() } })));
+    expect(await getBillingStatus(WS_A)).toMatchObject({ entitled: false, access: "denied" }); // renewal webhook lost: expiry enforced
+    expect((await enqueueDuePaddleReconcileTasks()).candidatesFound).toBeGreaterThanOrEqual(1);
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: subData({ updated_at: new Date().toISOString() }) }), { status: 200 }));
+    expect(await reconcilePaddleSubscription(SUB_A)).toBe("applied");
+    expect(await getBillingStatus(WS_A)).toMatchObject({ entitled: true, access: "paid" });
+    // provider says canceled while the webhook was lost
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ data: subData({ status: "canceled", canceled_at: new Date().toISOString(), updated_at: new Date(Date.now() + 1000).toISOString() }) }), { status: 200 }));
+    await reconcilePaddleSubscription(SUB_A);
+    expect(await getBillingStatus(WS_A)).toMatchObject({ state: "canceled", entitled: false });
+  });
+
   it("14. resubscription after cancellation replaces the lineage; a second live subscription is rejected", async () => {
     await startCheckout(WS_A, USER_A);
     await processPaddleEvent(evt("subscription.created", T(1), subData()));

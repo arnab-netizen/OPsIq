@@ -66,7 +66,7 @@ export async function admitCandidate(
   }
 
   // Guard 2: fetch candidate from DB — eligibilityStatus comes from DB only, never from caller
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
     select: {
       id: true,
@@ -92,7 +92,7 @@ export async function admitCandidate(
   const outcomeRecordedAt: Date | null = candidate.outcomeRecordedAt ?? null;
   if (!outcomeRecordedAt) {
     try {
-      await (prisma as any).controlledLearningCandidateAuditEntry.create({
+      await prisma.controlledLearningCandidateAuditEntry.create({
         data: {
           workspaceId,
           candidateId,
@@ -113,7 +113,7 @@ export async function admitCandidate(
   const daysSinceOutcome = (admittedAt.getTime() - outcomeRecordedAt.getTime()) / (1000 * 60 * 60 * 24);
   if (daysSinceOutcome < OUTCOME_WINDOW_MIN_DAYS) {
     try {
-      await (prisma as any).controlledLearningCandidateAuditEntry.create({
+      await prisma.controlledLearningCandidateAuditEntry.create({
         data: {
           workspaceId,
           candidateId,
@@ -144,7 +144,7 @@ export async function admitCandidate(
   const allowsPromotion = ELIGIBILITY_ALLOWS_PROMOTION[dbEligibilityStatus] ?? false;
   if (!allowsPromotion) {
     try {
-      await (prisma as any).controlledLearningCandidateAuditEntry.create({
+      await prisma.controlledLearningCandidateAuditEntry.create({
         data: {
           workspaceId,
           candidateId,
@@ -167,7 +167,7 @@ export async function admitCandidate(
 
   // Guard 4: an APPROVED review must exist — cannot skip the review step
   // The LATEST review is authoritative: a later REJECTED/DEFERRED supersedes an earlier APPROVED.
-  const latestReview = await (prisma as any).controlledLearningReview.findFirst({
+  const latestReview = await prisma.controlledLearningReview.findFirst({
     where: { candidateId, workspaceId },
     orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
     select: { id: true, decision: true },
@@ -175,7 +175,7 @@ export async function admitCandidate(
   const approvedReview = latestReview?.decision === "APPROVED" ? latestReview : null;
   if (!approvedReview) {
     try {
-      await (prisma as any).controlledLearningCandidateAuditEntry.create({
+      await prisma.controlledLearningCandidateAuditEntry.create({
         data: {
           workspaceId,
           candidateId,
@@ -197,13 +197,13 @@ export async function admitCandidate(
   }
 
   // Guard 5 (HIGH-6): block admission if a CRITICAL unmitigated harm event exists
-  const criticalHarm = await (prisma as any).controlledLearningHarmEvent.findFirst({
+  const criticalHarm = await prisma.controlledLearningHarmEvent.findFirst({
     where: { candidateId, workspaceId, severity: "CRITICAL", mitigated: false },
     select: { id: true },
   });
   if (criticalHarm) {
     try {
-      await (prisma as any).controlledLearningCandidateAuditEntry.create({
+      await prisma.controlledLearningCandidateAuditEntry.create({
         data: {
           workspaceId,
           candidateId,
@@ -225,7 +225,7 @@ export async function admitCandidate(
   }
 
   // Guard 6: duplicate admission guard
-  const existing = await (prisma as any).controlledLearningAdmission.findFirst({
+  const existing = await prisma.controlledLearningAdmission.findFirst({
     where: { workspaceId, candidateId },
     select: { id: true },
   });
@@ -234,7 +234,7 @@ export async function admitCandidate(
   }
 
   // All guards passed — write admission using DB eligibilityStatus, not caller input
-  const admission = await (prisma as any).controlledLearningAdmission.create({
+  const admission = await prisma.controlledLearningAdmission.create({
     data: {
       workspaceId,
       candidateId,
@@ -248,7 +248,7 @@ export async function admitCandidate(
   });
 
   try {
-    await (prisma as any).controlledLearningCandidateAuditEntry.create({
+    await prisma.controlledLearningCandidateAuditEntry.create({
       data: {
         workspaceId,
         candidateId,
@@ -271,7 +271,7 @@ export async function getAdmission(
   candidateId: string
 ): Promise<object | null> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningAdmission.findFirst({
+  return prisma.controlledLearningAdmission.findFirst({
     where: { workspaceId, candidateId },
   });
 }
@@ -281,7 +281,7 @@ export async function listAdmissionsForWorkspace(
   workspaceId: string
 ): Promise<object[]> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningAdmission.findMany({
+  return prisma.controlledLearningAdmission.findMany({
     where: { workspaceId },
   });
 }

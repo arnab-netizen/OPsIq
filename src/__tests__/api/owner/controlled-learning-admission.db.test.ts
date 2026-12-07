@@ -33,7 +33,7 @@ function makePrisma(overrides: Record<string, unknown> = {}) {
       findFirst: vi.fn().mockResolvedValue(eligibleCandidate),
     },
     controlledLearningReview: {
-      findFirst: vi.fn().mockResolvedValue({ id: "rev-001" }),
+      findFirst: vi.fn().mockResolvedValue({ id: "rev-001", decision: "APPROVED" }),
     },
     controlledLearningHarmEvent: {
       findFirst: vi.fn().mockResolvedValue(null),
@@ -81,8 +81,8 @@ describe("controlled-learning-admission — review gate (BLOCKER-2)", () => {
     expect(result.admitted).toBe(true);
   });
 
-  it("queries review with decision=APPROVED scoped to candidateId+workspaceId", async () => {
-    const findFirst = vi.fn().mockResolvedValue({ id: "rev-001" });
+  it("queries the latest review scoped to candidateId+workspaceId", async () => {
+    const findFirst = vi.fn().mockResolvedValue({ id: "rev-001", decision: "APPROVED" });
     const prisma = makePrisma({ controlledLearningReview: { findFirst } });
     await admitCandidate(prisma as any, baseInput());
     expect(findFirst).toHaveBeenCalledWith(
@@ -90,7 +90,6 @@ describe("controlled-learning-admission — review gate (BLOCKER-2)", () => {
         where: expect.objectContaining({
           candidateId: CAND,
           workspaceId: WS,
-          decision: "APPROVED",
         }),
       })
     );

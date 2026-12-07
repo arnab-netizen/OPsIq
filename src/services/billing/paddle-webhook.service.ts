@@ -24,9 +24,12 @@ import { applyClaimedWebhookEvent, isUniqueViolation } from "@/services/webhook.
 import {
   PADDLE_EVENT_KEY_PREFIX,
   PADDLE_PROVIDER,
+  adjustmentRevokesEntitlement,
+  isPaddleAdjustmentEvent,
   isPaddleSubscriptionEvent,
   isPaddleTransactionEvent,
   mapPaddleStatus,
+  paddleAdjustmentDataSchema,
   paddleSubscriptionDataSchema,
   paddleTransactionDataSchema,
   readWorkspaceIdFromCustomData,
@@ -118,6 +121,8 @@ async function applySubscriptionEvent(tx: Tx, envelope: PaddleEnvelope): Promise
   if (!plan) throw new PaddleEventRejectedError("unknown_price", account.workspaceId);
 
   const existing = await tx.subscription.findUnique({ where: { billingAccountId: account.id } });
+  // A refunded/charged-back subscription stays revoked: only its own cancellation may update it.
+  if (existing?.cancelReason === "refunded" && existing.paddleSubscriptionId === data.id && data.status !== "canceled") return "ignored";
   // Any other non-canceled row (including a legacy row with no Paddle id) occupies the single slot.
   if (existing && existing.paddleSubscriptionId !== data.id && existing.status !== "canceled") {
     // A late event of the duplicate's own cancellation is harmless; anything else means the owner
@@ -236,6 +241,31 @@ async function applySubscriptionEvent(tx: Tx, envelope: PaddleEnvelope): Promise
   return "applied";
 }
 
+/** Approved full refund / chargeback: end the local entitlement (idempotent; a provider event that still says "active" cannot resurrect it). */
+async function applyAdjustmentEvent(tx: Tx, envelope: PaddleEnvelope): Promise<PaddleProcessOutcome> {
+  const parsed = paddleAdjustmentDataSchema.safeParse(envelope.data);
+  if (!parsed.success) throw new PaddleEventRejectedError("invalid_adjustment_payload");
+  const data = parsed.data;
+  if (!adjustmentRevokesEntitlement(data) || !data.subscription_id) return "ignored";
+  const sub = await tx.subscription.findUnique({ where: { paddleSubscriptionId: data.subscription_id }, include: { billingAccount: { select: { workspaceId: true } } } });
+  if (!sub) return "ignored"; // no tenant to attribute; never creates state
+  if (sub.cancelReason === "refunded") return "ignored"; // already revoked
+  await tx.subscription.update({ where: { id: sub.id }, data: { status: "canceled", canceledAt: new Date(envelope.occurred_at), cancelReason: "refunded", cancelAtPeriodEnd: false } });
+  await emitAuditEvent(
+    {
+      eventName: AUDIT_EVENTS.BILLING_ENTITLEMENT_REVOKED_REFUND,
+      workspaceId: sub.billingAccount.workspaceId,
+      actorType: "system",
+      entityType: "Subscription",
+      entityId: sub.id,
+      payload: { providerEventId: envelope.event_id, adjustmentId: data.id, action: data.action, previousStatus: sub.status, subscriptionId: data.subscription_id },
+      visibility: "internal",
+    },
+    tx,
+  );
+  return "applied";
+}
+
 async function auditTransactionEvent(tx: Tx, envelope: PaddleEnvelope): Promise<PaddleProcessOutcome> {
   const parsed = paddleTransactionDataSchema.safeParse(envelope.data);
   if (!parsed.success) throw new PaddleEventRejectedError("invalid_transaction_payload");
@@ -268,6 +298,7 @@ async function auditTransactionEvent(tx: Tx, envelope: PaddleEnvelope): Promise<
 async function applyPaddleEvent(tx: Tx, envelope: PaddleEnvelope): Promise<PaddleProcessOutcome> {
   if (isPaddleSubscriptionEvent(envelope.event_type)) return applySubscriptionEvent(tx, envelope);
   if (isPaddleTransactionEvent(envelope.event_type)) return auditTransactionEvent(tx, envelope);
+  if (isPaddleAdjustmentEvent(envelope.event_type)) return applyAdjustmentEvent(tx, envelope);
   return "ignored";
 }
 
