@@ -141,7 +141,10 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS || !ON_DEDICATED_DB)("[db] opsiq_app runtim
       [`GRANT CREATE ON SCHEMA public TO ${RUNTIME}`, "runtime CREATE on schema"],
       [`ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${RUNTIME}`, "default privilege"],
       [`GRANT EXECUTE ON FUNCTION public.qbo_erasure_authorized(uuid, uuid) TO PUBLIC`, "definer EXECUTE to PUBLIC"],
-      [`REVOKE DELETE ON TABLE public.audit_events FROM ${RUNTIME}`, "missing grant"],
+      [`REVOKE INSERT ON TABLE public.audit_events FROM ${RUNTIME}`, "missing grant"],
+      [`GRANT UPDATE ON TABLE public.audit_events TO ${RUNTIME}`, "audit ledger UPDATE (append-only)"],
+      [`GRANT DELETE ON TABLE public.audit_events TO ${RUNTIME}`, "audit ledger DELETE (append-only)"],
+      [`GRANT UPDATE (payload) ON TABLE public.audit_events TO ${RUNTIME}`, "audit ledger column UPDATE (append-only)"],
     ];
     for (const [sql, label] of drift) {
       await admin.query(sql);
@@ -150,6 +153,29 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS || !ON_DEDICATED_DB)("[db] opsiq_app runtim
       expect(r.committed, `drift not repaired: ${label}`).toBe(true);
       expect((await verifyRoleTopology(admin, NAMES)).result, label).toBe("PASS");
     }
+  });
+
+  it("audit_events is APPEND-ONLY for the runtime: SELECT/INSERT work, UPDATE/DELETE/TRUNCATE are denied, nothing cascades into it, the eraser role keeps its authorised path", async () => {
+    const rt = await asRuntime();
+    try {
+      const id = (await admin.query(`SELECT gen_random_uuid() AS id`)).rows[0].id;
+      const cols = (await admin.query(`SELECT column_name FROM information_schema.columns WHERE table_name='audit_events' AND is_nullable='NO' AND column_default IS NULL`)).rows.map((r) => r.column_name);
+      expect(cols.length).toBeGreaterThan(0); // required columns exist; INSERT is exercised through the application path in the suites below
+      expect(await attempt(rt, `SELECT count(*) FROM public.audit_events`)).toBe("OK");
+      expect(await attempt(rt, `UPDATE public.audit_events SET payload = '{}'::jsonb WHERE id = '${id}'`)).toMatch(/permission denied/);
+      expect(await attempt(rt, `DELETE FROM public.audit_events WHERE id = '${id}'`)).toMatch(/permission denied/);
+      expect(await attempt(rt, `TRUNCATE public.audit_events`)).toMatch(/permission denied/);
+      const priv = (await admin.query(`SELECT has_table_privilege($1,'public.audit_events','INSERT') AS i, has_table_privilege($1,'public.audit_events','SELECT') AS s`, [RUNTIME])).rows[0];
+      expect(priv).toEqual({ i: true, s: true });
+      // no foreign key cascades into audit_events (a cascade would delete audit rows with the parent, bypassing the revoked privilege)
+      const casc = (await admin.query(`SELECT count(*)::int AS n FROM pg_constraint WHERE confrelid = 'public.audit_events'::regclass AND confdeltype IN ('c','n','d')`)).rows[0].n;
+      expect(casc).toBe(0);
+      const own = (await admin.query(`SELECT count(*)::int AS n FROM pg_constraint WHERE conrelid = 'public.audit_events'::regclass AND contype = 'f' AND confdeltype = 'c'`)).rows[0].n;
+      expect(own).toBe(0);
+      // the separately authorised erasure path is intact: the eraser group holds UPDATE/DELETE on the ledger, the runtime does not
+      const er = (await admin.query(`SELECT has_table_privilege('opsiq_privacy_eraser','public.audit_events','UPDATE') AS u, has_table_privilege('opsiq_privacy_eraser','public.audit_events','DELETE') AS d`)).rows[0];
+      expect(er).toEqual({ u: true, d: true });
+    } finally { await rt.end(); }
   });
 
   it("FUTURE objects: a new table is DENIED to the runtime (fail closed) until reconciled; the erasure ledger stays denied after every reconcile", async () => {

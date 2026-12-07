@@ -34,6 +34,12 @@ export const RUNTIME_DENIED_TABLES = ["privacy_erasure_requests"] as const;
 /** Runtime may READ the migration ledger (startup + release-gate checks) but never write it. */
 export const RUNTIME_READONLY_TABLES = ["_prisma_migrations"] as const;
 /**
+ * Runtime may SELECT and INSERT but never UPDATE/DELETE: the hash-chained audit ledger is append-only at the privilege level.
+ * Legitimate separately authorised erasure still works: the erasure group role (not the runtime) holds UPDATE/DELETE on it
+ * (HANDLED_TABLES); referential actions run as the table owner, not the runtime.
+ */
+export const RUNTIME_APPEND_ONLY_TABLES = ["audit_events"] as const;
+/**
  * SECURITY DEFINER functions OpsIQ ships. Each one's EXECUTE is revoked from PUBLIC and granted only to the roles that can legitimately
  * reach the guarded tables (runtime + eraser). A migration that adds another SECURITY DEFINER function fails the governance test until it
  * is classified here (src/__tests__/privacy-erasure/runtime-role-governance.test.ts).
@@ -72,7 +78,7 @@ export function readModeledTables(schemaPath = resolve(process.cwd(), "prisma", 
 
 /** The set the runtime receives DML on. */
 export function runtimeWritableTables(modeled: readonly string[]): string[] {
-  const denied = new Set<string>([...RUNTIME_DENIED_TABLES, ...RUNTIME_READONLY_TABLES]);
+  const denied = new Set<string>([...RUNTIME_DENIED_TABLES, ...RUNTIME_READONLY_TABLES, ...RUNTIME_APPEND_ONLY_TABLES]);
   return [...new Set(modeled)].filter((t) => !denied.has(t)).sort();
 }
 
@@ -87,6 +93,7 @@ export function roleTopologyStatements(names: RoleTopologyNames, database: strin
   const writable = runtimeWritableTables(options.modeledTables ?? readModeledTables());
   const writableArray = `ARRAY[${writable.map(lit).join(", ")}]::text[]`;
   const readonlyArray = `ARRAY[${RUNTIME_READONLY_TABLES.map(lit).join(", ")}]::text[]`;
+  const appendOnlyArray = `ARRAY[${RUNTIME_APPEND_ONLY_TABLES.map(lit).join(", ")}]::text[]`;
   const handledArray = `ARRAY[${[...HANDLED_TABLES].filter((x) => x !== "privacy_erasure_requests").sort().map(lit).join(", ")}]::text[]`;
   const s: string[] = [];
 
@@ -124,13 +131,13 @@ export function roleTopologyStatements(names: RoleTopologyNames, database: strin
   s.push(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC`);
   s.push(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC`);
   s.push(
-    `DO $$ DECLARE r record; c record; writable text[] := ${writableArray}; readonly text[] := ${readonlyArray}; BEGIN ` +
+    `DO $$ DECLARE r record; c record; writable text[] := ${writableArray}; readonly text[] := ${readonlyArray}; appendonly text[] := ${appendOnlyArray}; BEGIN ` +
       `FOR r IN SELECT cl.oid, cl.relname FROM pg_class cl WHERE cl.relnamespace = 'public'::regnamespace AND cl.relkind IN ('r', 'p') LOOP ` +
       `EXECUTE format('REVOKE ALL ON TABLE public.%I FROM ${rt}', r.relname); ` +
       `FOR c IN SELECT a.attname FROM pg_attribute a WHERE a.attrelid = r.oid AND a.attnum > 0 AND NOT a.attisdropped AND a.attacl IS NOT NULL LOOP ` +
       `EXECUTE format('REVOKE ALL (%I) ON TABLE public.%I FROM ${rt}', c.attname, r.relname); END LOOP; ` +
       `IF r.relname = ANY (writable) THEN EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.%I TO ${rt}', r.relname); ` +
-      `ELSIF r.relname = ANY (readonly) THEN EXECUTE format('GRANT SELECT ON TABLE public.%I TO ${rt}', r.relname); END IF; ` +
+      `ELSIF r.relname = ANY (readonly) THEN EXECUTE format('GRANT SELECT ON TABLE public.%I TO ${rt}', r.relname); ELSIF r.relname = ANY (appendonly) THEN EXECUTE format('GRANT SELECT, INSERT ON TABLE public.%I TO ${rt}', r.relname); END IF; ` +
       `END LOOP; END $$`,
   );
   // Sequences: usable by the runtime unless they back a table the runtime may not touch (owned-by dependency).
@@ -224,6 +231,12 @@ export async function verifyRoleTopology(c: ClientBase, names: RoleTopologyNames
       const r = await one(`SELECT has_table_privilege($1, $2, 'SELECT') AS r, (has_table_privilege($1, $2, 'INSERT') OR has_table_privilege($1, $2, 'UPDATE') OR has_table_privilege($1, $2, 'DELETE') OR has_table_privilege($1, $2, 'TRUNCATE') OR has_table_privilege($1, $2, 'TRIGGER') OR has_table_privilege($1, $2, 'REFERENCES') OR has_any_column_privilege($1, $2, 'INSERT, UPDATE, REFERENCES')) AS w`, [rt, `public.${t}`]);
       add(`runtime has SELECT only (no write) on ${t}`, !!r.r && !r.w);
     }
+    for (const t of RUNTIME_APPEND_ONLY_TABLES) {
+      const e = await one(`SELECT to_regclass($1) IS NOT NULL AS present`, [`public.${t}`]);
+      if (!e.present) continue;
+      const r = await one(`SELECT (has_table_privilege($1, $2, 'SELECT') AND has_table_privilege($1, $2, 'INSERT')) AS ok, (has_table_privilege($1, $2, 'UPDATE') OR has_table_privilege($1, $2, 'DELETE') OR has_table_privilege($1, $2, 'TRUNCATE') OR has_table_privilege($1, $2, 'TRIGGER') OR has_table_privilege($1, $2, 'REFERENCES') OR has_any_column_privilege($1, $2, 'UPDATE, REFERENCES')) AS w`, [rt, `public.${t}`]);
+      add(`runtime has SELECT and INSERT only (append-only; no UPDATE/DELETE) on ${t}`, !!r.ok && !r.w);
+    }
     add("runtime has no TRUNCATE / TRIGGER / REFERENCES on any public table", Number((await one(`SELECT count(*)::int AS n FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','p') AND (has_table_privilege($1, c.oid, 'TRUNCATE') OR has_table_privilege($1, c.oid, 'TRIGGER') OR has_table_privilege($1, c.oid, 'REFERENCES'))`, [rt])).n) === 0);
     // Grant coverage: every Prisma model table has full DML, every other table is classified (ledger / denied) — nothing else is reachable.
     const tables = (await c.query<{ relname: string; dml: boolean; any_priv: boolean }>(
@@ -231,10 +244,10 @@ export async function verifyRoleTopology(c: ClientBase, names: RoleTopologyNames
               (has_table_privilege($1, c.oid, 'SELECT') OR has_table_privilege($1, c.oid, 'INSERT') OR has_table_privilege($1, c.oid, 'UPDATE') OR has_table_privilege($1, c.oid, 'DELETE') OR has_any_column_privilege($1, c.oid, 'SELECT, INSERT, UPDATE')) AS any_priv
          FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','p')`, [rt])).rows;
     const writableSet = new Set(writable);
-    const classified = new Set<string>([...RUNTIME_DENIED_TABLES, ...RUNTIME_READONLY_TABLES]);
+    const classified = new Set<string>([...RUNTIME_DENIED_TABLES, ...RUNTIME_READONLY_TABLES, ...RUNTIME_APPEND_ONLY_TABLES]);
     const gaps = tables.filter((t) => writableSet.has(t.relname) && !t.dml).map((t) => t.relname);
     const unclassified = tables.filter((t) => !writableSet.has(t.relname) && !classified.has(t.relname)).map((t) => t.relname);
-    const excess = tables.filter((t) => !writableSet.has(t.relname) && !RUNTIME_READONLY_TABLES.includes(t.relname as never) && t.any_priv).map((t) => t.relname);
+    const excess = tables.filter((t) => !writableSet.has(t.relname) && !RUNTIME_READONLY_TABLES.includes(t.relname as never) && !RUNTIME_APPEND_ONLY_TABLES.includes(t.relname as never) && t.any_priv).map((t) => t.relname);
     facts.grant_gap_tables = gaps.slice(0, 20);
     facts.unclassified_tables = unclassified.slice(0, 20);
     facts.public_tables = tables.length;
