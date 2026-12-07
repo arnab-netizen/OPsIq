@@ -4075,5 +4075,17 @@
   "route": "/api/owner/learning-candidates/[candidateId]/reassess",
   "classification": "NON_COMMERCIAL",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/finance/service-economics",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/finance/service-economics",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
  }
 ]

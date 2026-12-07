@@ -20,6 +20,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
+import { assessBusinessFacts } from "@/services/owner-mode/business-facts-assessment.service";
 import { diagnoseStrategySnapshot } from "@/domain/owner-strategy/diagnosis";
 import { planStrategyActionsFromDiagnosis } from "@/domain/owner-strategy/actions";
 import { getStrategySnapshot, rowToStrategyInput } from "./snapshot.service";
@@ -212,6 +213,13 @@ export async function runStrategyDiagnosis(
     { maxWait: 10000, timeout: 20000 }
   );
 
+  // Evidence basis of this diagnosis: the owner-confirmed non-Finance facts (Finance keeps its own conflict gate).
+  // Advisory only: it never blocks or alters the finding set, and an unreadable store is reported as unavailable, not as clean.
+  const facts = await assessBusinessFacts(workspaceId, businessId).then(
+    (f) => ({ available: true as const, intakesUsed: f.intakesUsed, permission: f.permission, confidenceCap: f.confidenceCap, hasBlockingContradiction: f.hasBlockingContradiction, reasons: f.reasons }),
+    () => ({ available: false as const }),
+  );
+
   await emitAuditEvent({
     eventName: AUDIT_EVENTS.OWNER_STRATEGY_DIAGNOSIS_RUN,
     actorId,
@@ -229,10 +237,11 @@ export async function runStrategyDiagnosis(
       decisionModelVersion: plan.decision.modelVersion,
       decision: plan.decision.code,
       primaryStep: plan.decision.primaryStep.recommendationCode,
+      businessFacts: facts,
     },
   });
 
-  return getStrategyDiagnosis(cycleId, workspaceId);
+  return { ...(await getStrategyDiagnosis(cycleId, workspaceId)), businessFacts: facts };
 }
 
 export async function getStrategyDiagnosis(cycleId: string, workspaceId: string) {

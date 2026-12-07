@@ -81,6 +81,8 @@ describe("[db] Owner Strategy services", () => {
     expect(snap.workspaceId).toBe(workspaceId);
 
     const cycle = await runStrategyDiagnosis(businessId, snap.id, actor, workspaceId);
+    // evidence basis is reported with every diagnosis; no confirmed non-Finance intake => unknown stays unknown, findings unchanged
+    expect(cycle.businessFacts).toMatchObject({ available: true, intakesUsed: 0, permission: "INSUFFICIENT_DATA" });
     expect(cycle.id).toBeTruthy();
     expect(cycle.findings.length).toBeGreaterThan(0);
     expect(cycle.actions.length).toBeGreaterThan(0);
