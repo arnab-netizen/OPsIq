@@ -37,7 +37,7 @@ export const PROCESS_LEARNING_GATE_FACT_SOURCES = {
   attributionStatus: "PERSISTED", // external-event flag (adverse) + OutcomeLearningFact ATTRIBUTION (independent attestation)
   profitImpact: "PERSISTED", // OutcomeLearningFact PROFIT_CONFIDENCE (independent attestation)
   ownerLearningApproval: "NONE",
-  aiMutationStatus: "NONE",
+  aiMutationStatus: "PERSISTED", // hash-chained audit trail (all-user actors) + AI ledger; unknown stays null
 } as const satisfies Record<string, ProcessLearningFactSource>;
 
 export type OwnerOutcomeClassificationName =

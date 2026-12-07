@@ -75,6 +75,7 @@ export async function admitCandidate(
       evidenceSourceType: true,
       promotionLocked: true,
       outcomeRecordedAt: true,
+      metadata: true,
     },
   });
 
@@ -131,6 +132,13 @@ export async function admitCandidate(
     };
   }
 
+  // Guard 2c: a process-execution candidate's stored status must follow its current evidence/review before it is read (stale approvals, withdrawn proof).
+  if ((candidate as { metadata?: string }).metadata?.includes('"domain":"process_execution"')) {
+    const { reconcileCandidateEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
+    const r = await reconcileCandidateEligibility(workspaceId, admittedBy, candidateId);
+    candidate.eligibilityStatus = r.to;
+  }
+
   // Guard 3: revalidate eligibility using stored DB status — caller-provided status is never used
   const dbEligibilityStatus = candidate.eligibilityStatus as ControlledLearningEligibilityStatus;
   const allowsPromotion = ELIGIBILITY_ALLOWS_PROMOTION[dbEligibilityStatus] ?? false;
@@ -158,10 +166,13 @@ export async function admitCandidate(
   }
 
   // Guard 4: an APPROVED review must exist — cannot skip the review step
-  const approvedReview = await (prisma as any).controlledLearningReview.findFirst({
-    where: { candidateId, workspaceId, decision: "APPROVED" },
-    select: { id: true },
+  // The LATEST review is authoritative: a later REJECTED/DEFERRED supersedes an earlier APPROVED.
+  const latestReview = await (prisma as any).controlledLearningReview.findFirst({
+    where: { candidateId, workspaceId },
+    orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, decision: true },
   });
+  const approvedReview = latestReview?.decision === "APPROVED" ? latestReview : null;
   if (!approvedReview) {
     try {
       await (prisma as any).controlledLearningCandidateAuditEntry.create({

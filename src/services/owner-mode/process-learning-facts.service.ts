@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, NotFoundError } from "@/infra/errors";
-import { AttributionStatus, ImplementationQualityStatus, ProofGateStatus } from "@/domain/execution/learning-gate";
+import { AiMutationAttemptStatus, AttributionStatus, ImplementationQualityStatus, ProofGateStatus } from "@/domain/execution/learning-gate";
 import type { ProcessLearningFacts } from "@/domain/execution/process-learning-gate-inputs";
 import { currentOutcomeFacts, gateFactsFromAttestations } from "./outcome-learning-fact.service";
 
@@ -38,6 +38,29 @@ export function implementationQualityFor(events: QualityEvent[]): Implementation
   return ImplementationQualityStatus.WEAK;
 }
 
+/**
+ * AI-mutation provenance from governed records. AI is a system actor and never a user (ai/ledger-persistence.ts):
+ *  - ATTEMPTED: the AI ledger holds a call tied to this task/outcome that the validator rejected as an unauthorised action.
+ *  - NONE (positive): the hash-chained audit trail holds the task completion and an outcome verification, and EVERY lifecycle
+ *    event on the task/outcome was written by an authenticated user actor, and no unauthorised AI action is on the ledger.
+ *  - null (unknown) otherwise - a missing event, a system-actor event or an unreadable ledger never counts as "no AI mutation".
+ */
+export async function aiMutationAttemptFor(workspaceId: string, taskId: string, outcomeId: string): Promise<AiMutationAttemptStatus | null> {
+  const ledger = (await db.auditEvent.findMany({
+    where: { workspaceId, eventName: AUDIT_EVENTS.AI_CALL_RECORDED, OR: [{ payload: { path: ["outcome_id"], equals: outcomeId } }, { payload: { path: ["action_id"], equals: taskId } }] },
+    select: { payload: true },
+  })) as { payload: { validator_result?: string } | null }[];
+  if (ledger.some((r) => r.payload?.validator_result === "REJECTED_UNAUTHORIZED_ACTION")) return AiMutationAttemptStatus.ATTEMPTED;
+  const events = (await db.auditEvent.findMany({
+    where: { workspaceId, OR: [{ entityType: "process_execution_task", entityId: taskId }, { entityType: "owner_action_outcome", entityId: outcomeId }] },
+    select: { eventName: true, actorType: true, actorId: true },
+  })) as { eventName: string; actorType: string; actorId: string | null }[];
+  const humanOnly = events.length > 0 && events.every((e) => e.actorType === "user" && !!e.actorId);
+  const completed = events.some((e) => e.eventName === AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_COMPLETED);
+  const verified = events.some((e) => e.eventName === AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_OUTCOME_VERIFIED);
+  return humanOnly && completed && verified ? AiMutationAttemptStatus.NONE : null;
+}
+
 export async function recoverProcessLearningFacts(
   workspaceId: string,
   task: { id: string; requiredEvidence: string[]; outcomeId?: string | null },
@@ -45,8 +68,8 @@ export async function recoverProcessLearningFacts(
 ): Promise<Omit<ProcessLearningFacts, "classification">> {
   const proofs = (await db.proof.findMany({
     where: { workspaceId, processExecutionTaskId: task.id },
-    select: { status: true, tamperSuspected: true, duplicateFlagged: true, ownerOverrideStatus: true },
-  })) as ProofRow[];
+    select: { id: true, status: true, tamperSuspected: true, duplicateFlagged: true, ownerOverrideStatus: true },
+  })) as (ProofRow & { id: string })[];
   const proofIds = (await db.proof.findMany({ where: { workspaceId, processExecutionTaskId: task.id }, select: { id: true } })) as { id: string }[];
   const qualityEvents = proofIds.length
     ? ((await db.operationalEvent.findMany({
@@ -55,7 +78,9 @@ export async function recoverProcessLearningFacts(
       })) as QualityEvent[])
     : [];
   // Positive facts come only from append-only human attestations (favourable ones need independent provenance).
-  const attested = task.outcomeId ? gateFactsFromAttestations(await currentOutcomeFacts(workspaceId, task.outcomeId)) : {};
+  // A favourable attestation counts only while the proof it cites is still ACCEPTED (revoked/disputed/overridden proof withdraws it).
+  const validProofIds = new Set(proofs.filter((p) => proofGateStatusFor([p]) === ProofGateStatus.ACCEPTED).map((p) => p.id));
+  const attested = task.outcomeId ? gateFactsFromAttestations(await currentOutcomeFacts(workspaceId, task.outcomeId), validProofIds) : {};
   return {
     // Stored adverse evidence outranks any attested quality.
     implementationQuality: implementationQualityFor(qualityEvents) ?? attested.implementationQuality ?? null,
@@ -65,6 +90,7 @@ export async function recoverProcessLearningFacts(
     attributionStatus: outcome.externalEventFlag ? AttributionStatus.CONFLICTED : attested.attributionStatus ?? null,
     profitImpactRequired: attested.profitImpactRequired ?? null,
     profitImpactConfidence: attested.profitImpactConfidence ?? null,
+    aiMutationAttempt: task.outcomeId ? await aiMutationAttemptFor(workspaceId, task.id, task.outcomeId) : null,
   };
 }
 
