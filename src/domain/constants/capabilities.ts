@@ -128,6 +128,8 @@ export const CAPABILITIES = {
 
   // Audit Trail
   AUDIT_VIEW: "audit:view",
+  /** Read-only, own-workspace hash-chain verification (counts and head only). Deliberately not audit:view. */
+  AUDIT_VERIFY_INTEGRITY: "audit:verify_integrity",
   AUDIT_EXPORT: "audit:export",
 
   // Webhooks

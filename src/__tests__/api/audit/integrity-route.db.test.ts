@@ -72,9 +72,13 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] GET /api/audit/integrity real enforc
     expect(res.status).toBe(403);
   });
 
-  it("workspace admin/portfolio manager does not hold audit:view: 403 (endpoint is system-admin only)", async () => {
+  it("workspace admin/portfolio manager holds audit:verify_integrity: own chain, counts only, no deficiency list", async () => {
     mockRoles = [{ role: ROLES.ADMIN_OR_PORTFOLIO_MANAGER, scope: "workspace", scopeId: wsA }];
-    expect((await get()).status).toBe(403);
+    const res = await get(`?workspaceId=${wsB}`);
+    expect(res.status).toBe(200);
+    const j = await res.json(); const data = j.data ?? j;
+    expect(data.eventsChecked).toBe(2);
+    expect(data.deficiencies).toBeUndefined();
   });
 
   it("authorised caller sees only their own chain; a foreign workspaceId parameter is ignored", async () => {

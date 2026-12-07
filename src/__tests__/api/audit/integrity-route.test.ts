@@ -23,9 +23,9 @@ beforeAll(async () => {
 });
 
 describe("GET /api/audit/integrity", () => {
-  it("requires a workspace and AUDIT_VIEW", () => {
+  it("requires a workspace and audit:verify_integrity (not audit:view)", () => {
     expect(captured.options?.requireWorkspace).toBe(true);
-    expect(captured.options?.requireCapabilities).toEqual(["audit:view"]);
+    expect(captured.options?.requireCapabilities).toEqual(["audit:verify_integrity"]);
   });
 
   it("verifies only the verified workspace and exposes no payload or actor data", async () => {
@@ -40,11 +40,13 @@ describe("GET /api/audit/integrity", () => {
         { eventId: "e1", eventName: "X", occurredAt: new Date("2026-12-02T00:00:00Z"), kind: "BROKEN_LINK", payload: { secret: 1 }, actorId: "u1" },
       ],
     });
-    const out = (await captured.handler!({ verifiedWorkspaceId: "ws-A", workspaceId: "ws-B" })) as Record<string, unknown>;
+    const out = (await captured.handler!({ verifiedWorkspaceId: "ws-A", workspaceId: "ws-B", verifiedCapabilities: new Set(["audit:verify_integrity"]) })) as Record<string, unknown>;
     expect(verify).toHaveBeenCalledWith("ws-A", expect.anything());
     const json = JSON.stringify(out);
     expect(json).not.toContain("secret");
     expect(json).not.toContain("u1");
-    expect((out.deficiencies as unknown[]).length).toBe(1);
+    expect(out.deficiencies).toBeUndefined(); // owners get counts only
+    const admin = (await captured.handler!({ verifiedWorkspaceId: "ws-A", verifiedCapabilities: new Set(["audit:verify_integrity", "audit:view"]) })) as Record<string, unknown>;
+    expect((admin.deficiencies as unknown[]).length).toBe(1);
   });
 });
