@@ -3,6 +3,7 @@
  * Update experiment execution progress
  */
 
+import { assertEngagementAccess } from "@/lib/visibility";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { parseOrThrow } from "@/lib/validation";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
@@ -39,6 +40,7 @@ function toExperimentDTO(exp: Experiment) {
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, workspaceId); // active engagement member required
     const actorId = ctx.verifiedActorId;
     const { experimentId, engagementId } = params;
 
