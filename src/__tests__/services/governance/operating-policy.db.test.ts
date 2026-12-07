@@ -237,7 +237,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
       });
       const after = new Date();
 
-      const row = await (db as any).operatingPolicyOverride.findUnique({ where: { id: overrideId } });
+      const row = await db.operatingPolicyOverride.findUnique({ where: { id: overrideId } });
       expect(row?.expiresAt).not.toBeNull();
       // expiresAt should be ~48h from now
       const diffMs = new Date(row!.expiresAt!).getTime() - before.getTime();
@@ -259,7 +259,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
 
       await revokeOverride(overrideId, workspaceId, userId);
 
-      const row = await (db as any).operatingPolicyOverride.findUnique({ where: { id: overrideId } });
+      const row = await db.operatingPolicyOverride.findUnique({ where: { id: overrideId } });
       expect(row?.revokedAt).not.toBeNull();
       expect(row?.revokedBy).toBe(userId);
 

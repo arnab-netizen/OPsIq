@@ -136,7 +136,7 @@ describe("applyPrivacyControl", () => {
     const result = await applyPrivacyControl(mockPrisma, {
       workspaceId: WORKSPACE_ID,
       candidateId: CANDIDATE_ID,
-      controlType: "INVALID" as any,
+      controlType: "INVALID" as unknown as never,
       appliedBy: APPLIED_BY,
       appliedAt: APPLIED_AT,
       reason: "test",
@@ -339,7 +339,7 @@ describe("recordConsent", () => {
       consentGiven: true,
       consentBy: APPLIED_BY,
       consentAt: APPLIED_AT,
-      consentScope: "INVALID" as any,
+      consentScope: "INVALID" as unknown as never,
       consentNotes: "",
     });
 

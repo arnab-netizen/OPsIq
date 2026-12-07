@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
@@ -43,7 +43,7 @@ export async function setRetentionPolicy(
   }
 
   // Policy write and its audit evidence commit together (hash-chained via emitAuditEvent); no swallowed failure.
-  const policy = await (prisma as any).$transaction(async (tx: any) => {
+  const policy = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const saved = await tx.controlledLearningRetentionPolicy.upsert({
       where: { workspaceId: input.workspaceId },
       update: {
@@ -81,7 +81,7 @@ export async function getRetentionPolicy(
   workspaceId: string
 ): Promise<object | null> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningRetentionPolicy.findFirst({
+  return prisma.controlledLearningRetentionPolicy.findFirst({
     where: { workspaceId },
   });
 }

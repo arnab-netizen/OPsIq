@@ -13,7 +13,10 @@ interface BundleDetail {
   description: string | null;
   status: string;
   createdAt: string;
-  items: Array<{
+  items: BundleItem[];
+}
+
+interface BundleItem {
     evidenceItem: {
       id: string;
       title: string;
@@ -21,7 +24,6 @@ interface BundleDetail {
       validationStatus: string;
       visibility: string;
     };
-  }>;
 }
 
 const CATEGORY_COLORS: Record<string, "default" | "success" | "warning" | "destructive" | "muted"> = {
@@ -246,7 +248,7 @@ export default function BundleDetailPage({
               {
                 key: "title",
                 header: "Title",
-                render: (item: any) => (
+                render: (item: BundleItem) => (
                   <Link
                     href={`/engagements/${engagementId}/evidence/${item.evidenceItem.id}`}
                     className="font-medium text-[var(--primary-text)] hover:underline"
@@ -258,7 +260,7 @@ export default function BundleDetailPage({
               {
                 key: "category",
                 header: "Category",
-                render: (item: any) => (
+                render: (item: BundleItem) => (
                   <Badge
                     variant={
                       CATEGORY_COLORS[item.evidenceItem.category] ?? "muted"
@@ -271,7 +273,7 @@ export default function BundleDetailPage({
               {
                 key: "validationStatus",
                 header: "Status",
-                render: (item: any) => (
+                render: (item: BundleItem) => (
                   <Badge
                     variant={
                       VALIDATION_COLORS[item.evidenceItem.validationStatus] ??
@@ -285,7 +287,7 @@ export default function BundleDetailPage({
               {
                 key: "visibility",
                 header: "Visibility",
-                render: (item: any) => (
+                render: (item: BundleItem) => (
                   <span className="text-xs text-muted-foreground">
                     {item.evidenceItem.visibility.replace(/_/g, " ")}
                   </span>
@@ -294,7 +296,7 @@ export default function BundleDetailPage({
               {
                 key: "actions",
                 header: "",
-                render: (item: any) => (
+                render: (item: BundleItem) => (
                   <button
                     onClick={() => handleRemoveEvidence(item.evidenceItem.id)}
                     className="text-xs text-destructive hover:text-destructive/80 transition-colors"

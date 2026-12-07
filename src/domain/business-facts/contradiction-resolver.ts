@@ -21,6 +21,7 @@ import {
   CONTRADICTION_STATUSES,
 } from "./contract";
 import { sourceEvidenceLevel } from "./evidence-hierarchy";
+import type { SourceDocumentKind } from "./contract";
 
 // --- Conflict severity classification ----------------------------------------
 
@@ -108,14 +109,14 @@ function classifySeverity(
  */
 function determineResolution(
   conflictingFacts: BusinessFact[],
-  sourceDocuments: Map<string, { kind: string }>,
+  sourceDocuments: Map<string, { kind: SourceDocumentKind }>,
 ): (typeof CONTRADICTION_STATUSES)[number] {
   if (conflictingFacts.length < 2) return "no_conflict";
 
   // Get evidence levels for each fact by looking up its source document
   const evidenceLevels = conflictingFacts.map((f) => {
     const sourceDoc = sourceDocuments.get(f.source_document_id);
-    const kind = sourceDoc?.kind as any || "other";
+    const kind = sourceDoc?.kind ?? "other";
     return {
       fact: f,
       evidenceLevel: sourceEvidenceLevel(kind),
