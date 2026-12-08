@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { lockCandidateRow } from "@/services/controlled-learning-candidate.service";
 import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
 
 export type ReviewDecision = "APPROVED" | "REJECTED" | "DEFERRED";
@@ -59,7 +60,9 @@ export async function createReview(
     return { violations: ["Candidate not found or wrong workspace"] };
   }
 
-  const review = await (prisma as any).controlledLearningReview.create({
+  type Tx = { controlledLearningReview: { create(a: unknown): Promise<ReviewRecord> }; $queryRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> };
+  const p = prisma as unknown as Tx & { $transaction?: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> };
+  const insert = (c: Tx) => c.controlledLearningReview.create({
     data: {
       workspaceId,
       candidateId,
@@ -79,6 +82,11 @@ export async function createReview(
       createdAt: true,
     },
   });
+
+  // Same candidate row lock as promotion: a review decision and a promotion are strictly ordered.
+  const review = typeof p.$transaction === "function"
+    ? await p.$transaction(async (tx) => { await lockCandidateRow(tx, workspaceId, candidateId); return insert(tx); })
+    : await insert(p);
 
   try {
     await (prisma as any).controlledLearningCandidateAuditEntry.create({

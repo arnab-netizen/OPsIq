@@ -54,6 +54,11 @@ function computeAuditFingerprint(
   return [workspaceId, sourceOwnerDecisionId, sourceActionId, sourceOutcomeId].join("::");
 }
 
+/** Row lock serialising promotion against review decisions for one candidate (released at commit). */
+export async function lockCandidateRow(tx: { $queryRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> }, workspaceId: string, candidateId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM controlled_learning_candidates WHERE id = ${candidateId} AND "workspaceId" = ${workspaceId}::uuid FOR UPDATE`;
+}
+
 // ─── createLearningCandidate ──────────────────────────────────────────────────
 
 export async function createLearningCandidate(
@@ -220,30 +225,32 @@ export async function promoteLearningCandidate(
     return { promoted: false, violations: promotionResult.violations };
   }
 
-  // Compare-and-set: of two concurrent promotions exactly one locks the candidate.
-  const locked = await (prisma as unknown as { controlledLearningCandidate: { updateMany(a: unknown): Promise<{ count: number }> } }).controlledLearningCandidate.updateMany({
-    where: { id: candidateId, workspaceId, promotionLocked: false },
-    data: {
-      promotionLocked: true,
-      promotedAt: new Date(promotionInput.approvedAt),
-      humanReviewed: true,
-      reviewerId: promotionInput.approvedBy,
-    },
-  });
-  if (locked.count !== 1) return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
-
-  await (prisma as any).controlledLearningCandidateAuditEntry.create({
-    data: {
-      workspaceId,
-      candidateId,
-      action: "PROMOTED",
-      actorId: promotionInput.approvedBy,
-      detail: `Promoted by ${promotionInput.approvedBy} at ${promotionInput.approvedAt}`,
-      timestamp: new Date(promotionInput.approvedAt),
-    },
-  });
-
-  return { promoted: true, violations: [] };
+  // One transaction: candidate row lock -> latest review re-read -> compare-and-set -> PROMOTED audit entry.
+  // createReview takes the same lock, so a concurrent withdrawal (REJECTED/DEFERRED) is ordered strictly before or after promotion:
+  // promotion can never commit on a review that was already withdrawn, and the lock and its audit entry are atomic.
+  const governed = typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata);
+  const write = async (c: any): Promise<{ promoted: boolean; violations: string[] }> => {
+    if (typeof c.$queryRaw === "function") await lockCandidateRow(c, workspaceId, candidateId);
+    if (governed) {
+      const latest = await c.controlledLearningReview.findFirst({
+        where: { candidateId, workspaceId }, orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }], select: { decision: true },
+      });
+      if (latest?.decision !== "APPROVED") return { promoted: false, violations: ["The latest review is no longer APPROVED; promotion refused"] };
+    }
+    const locked = await c.controlledLearningCandidate.updateMany({
+      where: { id: candidateId, workspaceId, promotionLocked: false },
+      data: {
+        promotionLocked: true, promotedAt: new Date(promotionInput.approvedAt), humanReviewed: true, reviewerId: promotionInput.approvedBy,
+      },
+    });
+    if (locked.count !== 1) return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
+    await c.controlledLearningCandidateAuditEntry.create({
+      data: { workspaceId, candidateId, action: "PROMOTED", actorId: promotionInput.approvedBy, detail: `Promoted by ${promotionInput.approvedBy} at ${promotionInput.approvedAt}`, timestamp: new Date(promotionInput.approvedAt) },
+    });
+    return { promoted: true, violations: [] };
+  };
+  const p = prisma as any;
+  return typeof p.$transaction === "function" ? p.$transaction((tx: unknown) => write(tx)) : write(p);
 }
 
 // ─── rejectLearningCandidate ──────────────────────────────────────────────────

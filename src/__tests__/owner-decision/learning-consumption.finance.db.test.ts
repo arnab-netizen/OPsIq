@@ -139,6 +139,25 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed learning consumed by the ne
     expect(await db.controlledLearningCandidateAuditEntry.count({ where: { workspaceId: ws, candidateId: first, action: "PROMOTED" } })).toBe(1);
     for (const id of good.slice(1)) expect((await promote(id)).promoted).toBe(true);
 
+    // Review withdrawal racing promotion: ordered by the candidate row lock, never a promotion on a withdrawn review, and the
+    // lock and its PROMOTED audit entry are one atomic outcome (a promotion that did not commit leaves neither).
+    for (let i = 0; i < 4; i++) {
+      const id = await outcome();
+      await review(id, owner, "APPROVED");
+      await reconcileCandidateEligibility(ws, owner, id);
+      const [pr] = await Promise.all([promote(id), review(id, owner, "REJECTED")]);
+      const row = (await db.controlledLearningCandidate.findFirst({ where: { id } }))!;
+      const audits = await db.controlledLearningCandidateAuditEntry.count({ where: { workspaceId: ws, candidateId: id, action: "PROMOTED" } });
+      expect(row.promotionLocked).toBe(pr.promoted);
+      expect(audits).toBe(pr.promoted ? 1 : 0);
+      if (pr.promoted) { // promotion won the lock: the rejection is ordered after it
+        const rev = await db.controlledLearningReview.findMany({ where: { candidateId: id }, orderBy: { createdAt: "asc" } });
+        expect(rev.map((r: any) => r.decision)).toEqual(["APPROVED", "REJECTED"]);
+      } else {
+        expect(pr.violations.join()).toMatch(/no longer APPROVED|not eligible|does not allow/i);
+      }
+    }
+
     // Promoted but NOT admitted: the observation-window gate is not passed, so nothing is consumed
     expect(await confidenceNow()).toBeCloseTo(baseline, 6);
 
