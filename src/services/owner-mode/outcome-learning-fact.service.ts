@@ -188,26 +188,44 @@ const ELIGIBLE = new Set(["LEARNING_ELIGIBLE_VERIFIED_OUTCOME", "LEARNING_ELIGIB
  * human approval, and only for an INDEPENDENT verification of a completed action reviewed by someone who neither completed the action
  * nor recorded the verification. Anything else stays (or returns to) awaiting human approval.
  */
-async function assessFinance(workspaceId: string, candidate: { id: string; metadata: string; sourceOwnerDecisionId: string; sourceActionId: string; sourceOutcomeId: string; evidenceSourceType: string }): Promise<{ a: { eligible: boolean; reviewerId: string | null; verdict: string }; outcomeId: string }> {
+async function assessFinance(workspaceId: string, candidate: { id: string; metadata: string; sourceOwnerDecisionId: string; sourceActionId: string; sourceOutcomeId: string; evidenceSourceType: string }, now: Date = new Date()): Promise<{ a: { eligible: boolean; reviewerId: string | null; verdict: string }; outcomeId: string }> {
   const meta = JSON.parse(candidate.metadata || "{}") as { verificationId?: string };
   const outcomeId = candidate.sourceOutcomeId;
   const none = { outcomeId, a: { eligible: false, reviewerId: null, verdict: "LEARNING_INELIGIBLE_UNVERIFIED" } };
   if (!meta.verificationId) return none;
   const v = await db.ownerFinanceVerification.findFirst({
     where: { id: meta.verificationId, workspaceId },
-    select: { independence: true, recordedByActorId: true, action: { select: { id: true, status: true, completedByActorId: true } } },
+    select: { status: true, independence: true, recordedByActorId: true, baselineSource: true, beforeValue: true, measuredBeforeValue: true,
+      action: { select: { id: true, status: true, completedAt: true, completedByActorId: true, findingId: true } } },
   });
   const review = await latestLearningReview(workspaceId, candidate.id);
   if (!v?.action || !review || review.decision !== "APPROVED") return none;
   if (v.independence !== "INDEPENDENT" || v.action.status !== "completed") return none;
   if (review.reviewerId === v.action.completedByActorId || review.reviewerId === v.recordedByActorId) return none; // separation of duty
+
+  // Classifier facts come from persisted records, never from favourable defaults. Missing evidence stays "not established".
+  // Owner decision: the owner's own ACCEPTED/MODIFIED decision on this action (owner_decision_records); legacy actions with none stay ineligible.
+  const decision = await db.ownerDecisionRecord.findFirst({
+    where: { workspaceId, candidateSource: "domain_action", sourceId: v.action.id }, orderBy: { sequence: "desc" },
+    select: { id: true, decisionState: true, observationWindowDays: true },
+  });
+  const approved = decision != null && (decision.decisionState === "ACCEPTED" || decision.decisionState === "MODIFIED");
+  // Observation window: the window the owner committed to, counted from completion. Unknown window or completion = not elapsed.
+  const windowElapsed = !!decision?.observationWindowDays && !!v.action.completedAt &&
+    now.getTime() - v.action.completedAt.getTime() >= decision.observationWindowDays * 86_400_000;
+  // Conflict: a disputed/inconclusive/unverified verification, or an owner-reported baseline that contradicts the measured one.
+  const contradictsMeasured = v.baselineSource === "OWNER_REPORTED" && v.beforeValue != null && v.measuredBeforeValue != null && v.beforeValue !== v.measuredBeforeValue;
+  const conflicting = !["verified_improved", "verified_not_improved"].includes(v.status) || contradictsMeasured;
+  // Safety: the deterministic safety rule already withholds learning from critical findings; the same persisted severity marks the outcome safety-related.
+  const finding = v.action.findingId ? await db.ownerFinanceFinding.findFirst({ where: { id: v.action.findingId, workspaceId }, select: { severity: true } }) : null;
+  const safetyRelated = finding?.severity === "critical";
   const verdict = classifyLearningCandidate({
     workspaceId, sourceLabel: "SYNTHETIC_ONLY_CANDIDATE", evidenceOrigin: candidate.evidenceSourceType as never,
-    publicSourceFullTextVerified: false, originatingWorkspaceId: workspaceId, involvesSafetyRelatedFailure: false, hasConflictingEvidence: false,
+    publicSourceFullTextVerified: false, originatingWorkspaceId: workspaceId, involvesSafetyRelatedFailure: safetyRelated, hasConflictingEvidence: conflicting,
     candidateRecord: {
-      ownerDecisionId: candidate.sourceOwnerDecisionId, ownerDecisionVerdict: "approved", ownerDecisionWorkspaceId: workspaceId,
+      ownerDecisionId: decision?.id ?? candidate.sourceOwnerDecisionId, ownerDecisionVerdict: approved ? "approved" : "none", ownerDecisionWorkspaceId: workspaceId,
       actionId: candidate.sourceActionId, actionWasTaken: true, actionWorkspaceId: workspaceId,
-      outcomeId, outcomeWindowElapsed: true, outcomeWorkspaceId: workspaceId,
+      outcomeId, outcomeWindowElapsed: windowElapsed, outcomeWorkspaceId: workspaceId,
       humanApprovedBy: review.reviewerId, humanApprovedAt: review.reviewedAt.toISOString(), humanReviewWorkspaceId: workspaceId,
     },
   } as never);

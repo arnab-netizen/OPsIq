@@ -132,8 +132,8 @@ export async function admitCandidate(
     };
   }
 
-  // Guard 2c: a process-execution candidate's stored status must follow its current evidence/review before it is read (stale approvals, withdrawn proof).
-  if ((candidate as { metadata?: string }).metadata?.includes('"domain":"process_execution"')) {
+  // Guard 2c: a finance or process-execution candidate's stored status must follow its current evidence/review before it is read (stale approvals, withdrawn proof).
+  if (/"domain":"(finance|process_execution)"/.test((candidate as { metadata?: string }).metadata ?? "")) {
     const { reconcileCandidateEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
     const r = await reconcileCandidateEligibility(workspaceId, admittedBy, candidateId);
     candidate.eligibilityStatus = r.to;

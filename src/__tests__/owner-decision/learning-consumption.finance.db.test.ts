@@ -17,6 +17,8 @@ import { recordFinanceVerification } from "@/services/owner-finance/verification
 import { promoteLearningCandidate } from "@/services/controlled-learning-candidate.service";
 import { createReview } from "@/services/controlled-learning-review.service";
 import { reconcileCandidateEligibility } from "@/services/owner-mode/outcome-learning-fact.service";
+import { recordOwnerDecision } from "@/services/owner-outcome/owner-decision.service";
+import { admitCandidate } from "@/services/controlled-learning-admission.service";
 import { MIN_SAMPLE } from "@/domain/owner-finance/outcome-signals";
 
 const DAY = 86_400_000; const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -35,6 +37,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed learning consumed by the ne
   });
   afterAll(async () => {
     await db.ownerFinanceOutcomeSignal.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
+    await db.controlledLearningAdmission.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
+    await db.ownerDecisionRecord.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
     await db.controlledLearningReview.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
     await db.controlledLearningCandidateAuditEntry.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
     await db.controlledLearningCandidate.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
@@ -57,74 +61,94 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed learning consumed by the ne
     return runFinanceDiagnosis(biz, snapshotId, owner, ws);
   }
 
-  it("the next diagnosis moves only after human approval of enough independently verified outcomes", async () => {
+  it("the next diagnosis moves only after review, admission (observation window) and promotion of enough independently verified outcomes", async () => {
     const c1 = await diagnose();
     const actions = await db.ownerFinanceAction.findMany({ where: { cycleId: c1.id }, include: { finding: true } });
     const target = actions.find((a: any) => a.finding && a.finding.severity !== "critical");
     expect(target).toBeTruthy();
     const code = target!.findingCode; const baseline = target!.confidence;
 
-    // MIN_SAMPLE independently verified, successful outcomes for this finding (each completed by staff, verified by someone else)
-    const candidateIds: string[] = [];
-    for (let i = 0; i < MIN_SAMPLE; i++) {
+    // One governed outcome: an action the owner ACCEPTED (persisted decision with an observation window), completed by staff
+    // `daysAgo` days ago, then verified by someone else. opts shape the persisted evidence the classifier reads.
+    async function outcome(o: { decide?: boolean; windowDays?: number; disputed?: boolean; daysAgo?: number } = {}) {
       const id = randomUUID();
-      await db.ownerFinanceAction.create({ data: { id, workspaceId: ws, businessId: biz, cycleId: c1.id, findingId: target!.findingId, recommendationCode: target!.recommendationCode, findingCode: code, title: `t${i}`, description: "d", ownerRole: "owner", status: "completed", completedAt: new Date(), completedByActorId: staff, completionNotes: "done", completionEvidence: ["e"], priorityScore: 5, effortScore: 5, expectedImpactScore: 5, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "m", expectedTimeframeDays: 7, updatedAt: new Date() } });
-      const { verification } = await recordFinanceVerification(id, { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15, evidence: ["bank statement"] } as any, verifier, ws);
+      await db.ownerFinanceAction.create({ data: { id, workspaceId: ws, businessId: biz, cycleId: c1.id, findingId: target!.findingId, recommendationCode: target!.recommendationCode, findingCode: code, title: "t", description: "d", ownerRole: "owner", status: "assigned", priorityScore: 5, effortScore: 5, expectedImpactScore: 5, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "m", expectedTimeframeDays: 7, updatedAt: new Date() } });
+      if (o.decide !== false) await recordOwnerDecision(ws, owner, biz, { candidateId: `domain_action:finance:${id}`, state: "ACCEPTED", contract: { observationWindowDays: o.windowDays ?? 14, targetDirection: "up" } } as any);
+      await db.ownerFinanceAction.update({ where: { id }, data: { status: "completed", completedAt: new Date(Date.now() - (o.daysAgo ?? 20) * DAY), completedByActorId: staff, completionNotes: "done", completionEvidence: ["e"] } });
+      const { verification } = await recordFinanceVerification(id, { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15, evidence: ["bank statement"], disputed: o.disputed } as any, verifier, ws);
       const sig = await db.ownerFinanceOutcomeSignal.findFirst({ where: { workspaceId: ws, verificationId: verification.id } });
-      expect(sig).toMatchObject({ findingCode: code, reachedTarget: true });
-      candidateIds.push(sig!.learningCandidateId!);
+      expect(sig).toMatchObject({ findingCode: code });
+      return sig!.learningCandidateId!;
     }
-
-    // Admitted but unapproved: the next diagnosis does not consume them
-    const c2 = await diagnose();
-    const before = await db.ownerFinanceAction.findFirst({ where: { cycleId: c2.id, findingCode: code } });
-    expect(before!.confidence).toBeCloseTo(baseline, 6);
-
     const review = (id: string, reviewerId: string, decision: "APPROVED" | "REJECTED" | "DEFERRED") =>
       createReview(db as any, { workspaceId: ws, candidateId: id, reviewerId, decision, reviewNotes: "n", reviewedAt: new Date() } as any);
-    const status = async (id: string) => (await db.controlledLearningCandidate.findFirst({ where: { id } }))!.eligibilityStatus;
     const promote = (id: string) => promoteLearningCandidate(db as any, ws, id, { approvedBy: owner, approvedAt: new Date().toISOString(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE" } as any);
-    const first = candidateIds[0];
+    const admit = (id: string, at: Date) => admitCandidate(db as any, { workspaceId: ws, candidateId: id, admittedBy: owner, admittedAt: at, sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", admissionNotes: "n" });
+    const confidenceNow = async () => { const c = await diagnose(); return (await db.ownerFinanceAction.findFirst({ where: { cycleId: c.id, findingCode: code } }))!.confidence; };
 
-    // Gates stay intact: approval by the person who completed the action, or who recorded the verification, does not make it eligible
+    const good: string[] = [];
+    for (let i = 0; i < MIN_SAMPLE; i++) good.push(await outcome());
+
+    // Unapproved outcomes do not move the diagnosis
+    expect(await confidenceNow()).toBeCloseTo(baseline, 6);
+
+    // Evidence the classifier must not read favourably, even with owner approval: no owner decision on record (legacy),
+    // a disputed verification (conflicting evidence), an observation window that has not elapsed
+    for (const bad of [await outcome({ decide: false }), await outcome({ disputed: true }), await outcome({ windowDays: 90 })]) {
+      await review(bad, owner, "APPROVED");
+      expect((await reconcileCandidateEligibility(ws, owner, bad)).changed).toBe(false);
+      expect((await promote(bad)).promoted).toBe(false);
+    }
+
+    // Reviewer separation, rejected/deferred reviews and tenant isolation
+    const first = good[0];
     for (const who of [staff, verifier]) {
       await review(first, who, "APPROVED");
       expect((await reconcileCandidateEligibility(ws, owner, first)).changed).toBe(false);
       expect((await promote(first)).promoted).toBe(false);
     }
-    // A rejection or deferral is never eligibility
     for (const d of ["REJECTED", "DEFERRED"] as const) {
       await review(first, owner, d);
       expect((await reconcileCandidateEligibility(ws, owner, first)).changed).toBe(false);
       expect((await promote(first)).promoted).toBe(false);
     }
-    // Another tenant cannot move this candidate
     await expect(reconcileCandidateEligibility(randomUUID(), owner, first)).rejects.toThrow();
 
     // An outcome whose independence cannot be established (unknown completer) is not eligible even with owner approval
     const uid = randomUUID();
-    await db.ownerFinanceAction.create({ data: { id: uid, workspaceId: ws, businessId: biz, cycleId: c1.id, findingId: target!.findingId, recommendationCode: target!.recommendationCode, findingCode: code, title: "u", description: "d", ownerRole: "owner", status: "completed", completedAt: new Date(), completionNotes: "done", completionEvidence: ["e"], priorityScore: 5, effortScore: 5, expectedImpactScore: 5, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "m", expectedTimeframeDays: 7, updatedAt: new Date() } });
+    await db.ownerFinanceAction.create({ data: { id: uid, workspaceId: ws, businessId: biz, cycleId: c1.id, findingId: target!.findingId, recommendationCode: target!.recommendationCode, findingCode: code, title: "u", description: "d", ownerRole: "owner", status: "completed", completedAt: new Date(Date.now() - 20 * DAY), completionNotes: "done", completionEvidence: ["e"], priorityScore: 5, effortScore: 5, expectedImpactScore: 5, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "m", expectedTimeframeDays: 7, updatedAt: new Date() } });
     const uv = (await recordFinanceVerification(uid, { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15, evidence: ["bank statement"] } as any, verifier, ws)).verification;
     const unknownCand = (await db.ownerFinanceOutcomeSignal.findFirst({ where: { workspaceId: ws, verificationId: uv.id } }))!.learningCandidateId!;
     await review(unknownCand, owner, "APPROVED");
     expect((await reconcileCandidateEligibility(ws, owner, unknownCand)).changed).toBe(false);
     expect((await promote(unknownCand)).promoted).toBe(false);
 
-    // Proper approval by an independent owner, through the actual review -> reconcile -> promotion path
-    for (const id of candidateIds) {
+    // Proper approval -> eligible. A review rejected AFTER eligibility was stored blocks promotion at runtime (stale status is revalidated)
+    for (const id of good) {
       await review(id, owner, "APPROVED");
       expect(await reconcileCandidateEligibility(ws, owner, id)).toMatchObject({ to: "LEARNING_ELIGIBLE_HUMAN_REVIEWED" });
     }
-    // Below the sample requirement: promoted outcomes do not yet move the recommendation
-    for (const id of candidateIds.slice(0, MIN_SAMPLE - 1)) expect((await promote(id)).promoted).toBe(true);
-    const cBelow = await diagnose();
-    expect((await db.ownerFinanceAction.findFirst({ where: { cycleId: cBelow.id, findingCode: code } }))!.confidence).toBeCloseTo(baseline, 6);
-    expect((await promote(candidateIds[MIN_SAMPLE - 1])).promoted).toBe(true);
-    expect(await status(candidateIds[0])).toBe("LEARNING_ELIGIBLE_HUMAN_REVIEWED");
+    await review(first, owner, "REJECTED");
+    expect((await promote(first)).promoted).toBe(false);
+    expect((await db.controlledLearningCandidate.findFirst({ where: { id: first } }))!.promotionLocked).toBe(false);
+    await review(first, owner, "APPROVED");
 
-    // Consumed: the same finding's confidence now carries the governed modifier
-    const c3 = await diagnose();
-    const after = await db.ownerFinanceAction.findFirst({ where: { cycleId: c3.id, findingCode: code } });
-    expect(after!.confidence).toBeGreaterThan(baseline);
-  }, 120_000);
+    // Concurrent promotion: exactly one wins, one PROMOTED audit entry
+    const races = await Promise.all([promote(first), promote(first)]);
+    expect(races.filter((r) => r.promoted)).toHaveLength(1);
+    expect(await db.controlledLearningCandidateAuditEntry.count({ where: { workspaceId: ws, candidateId: first, action: "PROMOTED" } })).toBe(1);
+    for (const id of good.slice(1)) expect((await promote(id)).promoted).toBe(true);
+
+    // Promoted but NOT admitted: the observation-window gate is not passed, so nothing is consumed
+    expect(await confidenceNow()).toBeCloseTo(baseline, 6);
+
+    // Admission enforces the 30-day window from the recorded outcome: refused now, accepted once it has elapsed
+    expect((await admit(good[0], new Date())).admitted).toBe(false);
+    const elapsed = new Date(Date.now() + 31 * DAY);
+    for (const id of good.slice(0, MIN_SAMPLE - 1)) expect((await admit(id, elapsed)).admitted).toBe(true);
+    expect(await confidenceNow()).toBeCloseTo(baseline, 6); // below the minimum sample
+
+    expect((await admit(good[MIN_SAMPLE - 1], elapsed)).admitted).toBe(true);
+    expect(await confidenceNow()).toBeGreaterThan(baseline); // consumed
+  }, 180_000);
 });

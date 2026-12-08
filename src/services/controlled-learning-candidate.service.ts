@@ -8,6 +8,7 @@
  * All mutations emit audit entries.
  */
 
+import { ConflictError } from "@/infra/errors";
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
   classifyLearningCandidate,
@@ -181,7 +182,21 @@ export async function promoteLearningCandidate(
     return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
   }
 
-  const eligibilityStatus = candidate.eligibilityStatus as ControlledLearningEligibilityStatus;
+  let eligibilityStatus = candidate.eligibilityStatus as ControlledLearningEligibilityStatus;
+  // The stored status must follow CURRENT review and evidence (a later rejection, withdrawn proof or changed verification demotes it)
+  // before it is read: re-run the governed reconciliation for the domains that have one.
+  if (typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata)) {
+    const { reconcileCandidateEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
+    try {
+      eligibilityStatus = (await reconcileCandidateEligibility(workspaceId, promotionInput.approvedBy, candidateId)).to as ControlledLearningEligibilityStatus;
+    } catch (err) {
+      // A concurrent reconciliation/promotion changed the row first: re-read the stored state and let the compare-and-set below decide.
+      if (!(err instanceof ConflictError)) throw err;
+      const fresh = await (prisma as unknown as { controlledLearningCandidate: { findFirst(a: unknown): Promise<{ eligibilityStatus: string; promotionLocked: boolean } | null> } }).controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { eligibilityStatus: true, promotionLocked: true } });
+      if (!fresh || fresh.promotionLocked) return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
+      eligibilityStatus = fresh.eligibilityStatus as ControlledLearningEligibilityStatus;
+    }
+  }
   const allowedStatuses: ControlledLearningEligibilityStatus[] = [
     "LEARNING_ELIGIBLE_VERIFIED_OUTCOME",
     "LEARNING_ELIGIBLE_HUMAN_REVIEWED",
@@ -205,8 +220,9 @@ export async function promoteLearningCandidate(
     return { promoted: false, violations: promotionResult.violations };
   }
 
-  await (prisma as any).controlledLearningCandidate.update({
-    where: { id: candidateId },
+  // Compare-and-set: of two concurrent promotions exactly one locks the candidate.
+  const locked = await (prisma as unknown as { controlledLearningCandidate: { updateMany(a: unknown): Promise<{ count: number }> } }).controlledLearningCandidate.updateMany({
+    where: { id: candidateId, workspaceId, promotionLocked: false },
     data: {
       promotionLocked: true,
       promotedAt: new Date(promotionInput.approvedAt),
@@ -214,6 +230,7 @@ export async function promoteLearningCandidate(
       reviewerId: promotionInput.approvedBy,
     },
   });
+  if (locked.count !== 1) return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
 
   await (prisma as any).controlledLearningCandidateAuditEntry.create({
     data: {

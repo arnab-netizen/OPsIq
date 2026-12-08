@@ -89,6 +89,7 @@ afterAll(async () => {
   await db.ownerFinanceVerification.deleteMany({ where: { businessId } });
   // CLC audit entries before CLCs (default RESTRICT FK)
   await db.controlledLearningCandidateAuditEntry.deleteMany({ where: { workspaceId } });
+  await db.controlledLearningAdmission.deleteMany({ where: { workspaceId } });
   await db.controlledLearningCandidate.deleteMany({ where: { workspaceId } });
   // business cascades: cycles, findings, actions, snapshots
   await db.ownerBusiness.delete({ where: { id: businessId } });
@@ -154,6 +155,7 @@ async function makeCLC(promotionLocked: boolean): Promise<string> {
     },
     select: { id: true },
   });
+  if (promotionLocked) await db.controlledLearningAdmission.create({ data: { workspaceId: workspaceId, candidateId: clc.id, admittedBy: "t", admittedAt: new Date(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", admissionNotes: "fixture: admitted after the observation window" } });
   return clc.id;
 }
 
@@ -262,6 +264,7 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
       const verBId = randomUUID();
       await db.ownerFinanceVerification.create({ data: { id: verBId, workspaceId: wsB, businessId: bizB, actionId: actionBId, verificationMetric: "cashReserve", beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70, status: "verified_improved", verifiedAt: new Date(), confidence: 0.8, evidence: [], independence: "INDEPENDENT", recordedByActorId: VERIFIER, updatedAt: new Date() } });
       const clcB = await db.controlledLearningCandidate.create({ data: { workspaceId: wsB, businessId: bizB, sourceOwnerDecisionId: cycleBId, sourceActionId: actionBId, sourceOutcomeId: randomUUID(), eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", rejectionReasons: "[]", evidenceSourceType: "owner_manual_entry", evidenceSummary: "ws-b signal", auditFingerprint: fpB, metadata: "{}", promotionLocked: true, promotedAt: new Date(), updatedAt: new Date() }, select: { id: true } });
+      await db.controlledLearningAdmission.create({ data: { workspaceId: wsB, candidateId: clcB.id, admittedBy: "t", admittedAt: new Date(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", admissionNotes: "fixture: admitted after the observation window" } });
       clcIds.push(clcB.id);
       await db.ownerFinanceOutcomeSignal.create({ data: { id: randomUUID(), workspaceId: wsB, businessId: bizB, verificationId: verBId, actionId: actionBId, findingCode: fc, recommendationCode: "FINREC_B", verificationStatus: "verified_improved", reachedTarget: true, beforeValue: 60, afterValue: 80, learningCandidateId: clcB.id, recordedAt: new Date(), updatedAt: new Date() } });
     }
@@ -279,6 +282,7 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
       await db.ownerFinanceOutcomeSignal.deleteMany({ where: { businessId: bizB } });
       await db.ownerFinanceVerification.deleteMany({ where: { businessId: bizB } });
       await db.controlledLearningCandidateAuditEntry.deleteMany({ where: { workspaceId: wsB } });
+      await db.controlledLearningAdmission.deleteMany({ where: { workspaceId: wsB } });
       await db.controlledLearningCandidate.deleteMany({ where: { workspaceId: wsB } });
       await db.ownerBusiness.delete({ where: { id: bizB } });
       await db.clientAccount.delete({ where: { id: wsB } });
@@ -303,7 +307,11 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
       data: { promotionLocked: true, promotedAt: new Date(), updatedAt: new Date() },
     });
 
-    // After promotion: signal is eligible (n=1 < MIN_SAMPLE → modifier=0, but map has entry)
+    // Promoted but not admitted (observation window gate): still not consumed
+    expect((await getFinanceEffectivenessMap(workspaceId, [fc])).has(fc)).toBe(false);
+    await db.controlledLearningAdmission.create({ data: { workspaceId, candidateId: clcId, admittedBy: "t", admittedAt: new Date(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", admissionNotes: "fixture: admitted after the observation window" } });
+
+    // After promotion and admission: signal is eligible (n=1 < MIN_SAMPLE → modifier=0, but map has entry)
     const mapAfter = await getFinanceEffectivenessMap(workspaceId, [fc]);
     expect(mapAfter.has(fc)).toBe(true);
     const agg = mapAfter.get(fc)!;

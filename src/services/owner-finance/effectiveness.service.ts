@@ -79,6 +79,9 @@ export async function getFinanceEffectivenessMap(
       where: {
         id: { in: candidateIds },
         promotionLocked: true,
+        // Admission is the observation-window gate (outcome window elapsed, approved review, no unmitigated critical harm);
+        // promotion is the human approval lock. Learning is consumed only when BOTH have happened.
+        admissions: { some: { workspaceId } },
       },
       select: { id: true },
     }) as Array<{ id: string }>;
