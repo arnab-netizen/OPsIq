@@ -11,7 +11,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, NotFoundError } from "@/infra/errors";
 import { proofGateStatusFor, recoverProcessLearningFacts } from "./process-learning-facts.service";
-import { ELIGIBILITY_IS_TERMINAL, type ControlledLearningEligibilityStatus } from "@/domain/owner-mode/controlled-learning";
+import { ELIGIBILITY_IS_TERMINAL, classifyLearningCandidate, type ControlledLearningEligibilityStatus } from "@/domain/owner-mode/controlled-learning";
 import {
   AttributionStatus, ImplementationQualityStatus, LEARNING_ELIGIBLE_STATUSES, OwnerLearningApproval, ProfitImpactConfidence, ProofGateStatus, determineLearningEligibility,
 } from "@/domain/execution/learning-gate";
@@ -164,9 +164,10 @@ async function assess(workspaceId: string, candidate: { id: string; metadata: st
 
 /** Read-only verdict (audited); does not change the candidate. */
 export async function reassessLearningEligibility(workspaceId: string, actorId: string, candidateId: string) {
-  const candidate = await db.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { id: true, metadata: true } });
+  const candidate = await db.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { id: true, metadata: true, sourceOwnerDecisionId: true, sourceActionId: true, sourceOutcomeId: true, evidenceSourceType: true } });
   if (!candidate) throw new NotFoundError("ControlledLearningCandidate", candidateId);
-  const { a, outcomeId } = await assess(workspaceId, candidate);
+  const isFinance = (JSON.parse(candidate.metadata || "{}") as { domain?: string }).domain === "finance";
+  const { a, outcomeId } = isFinance ? await assessFinance(workspaceId, candidate) : await assess(workspaceId, candidate);
   await emitAuditEvent({
     eventName: AUDIT_EVENTS.OWNER_OUTCOME_LEARNING_REASSESSED, actorId, entityType: "controlled_learning_candidate", entityId: candidateId, workspaceId,
     payload: { outcomeId, ...a }, visibility: "internal",
@@ -182,13 +183,46 @@ const ELIGIBLE = new Set(["LEARNING_ELIGIBLE_VERIFIED_OUTCOME", "LEARNING_ELIGIB
  * corrected attestation or stale approval demotes it. Terminal rejections are never overturned. Optimistic concurrency; every change is audited
  * on the candidate trail and the audit chain (history is never rewritten).
  */
+/**
+ * Finance candidates reach the same governed transition: the unchanged classifier is re-run with the latest APPROVED review as the
+ * human approval, and only for an INDEPENDENT verification of a completed action reviewed by someone who neither completed the action
+ * nor recorded the verification. Anything else stays (or returns to) awaiting human approval.
+ */
+async function assessFinance(workspaceId: string, candidate: { id: string; metadata: string; sourceOwnerDecisionId: string; sourceActionId: string; sourceOutcomeId: string; evidenceSourceType: string }): Promise<{ a: { eligible: boolean; reviewerId: string | null; verdict: string }; outcomeId: string }> {
+  const meta = JSON.parse(candidate.metadata || "{}") as { verificationId?: string };
+  const outcomeId = candidate.sourceOutcomeId;
+  const none = { outcomeId, a: { eligible: false, reviewerId: null, verdict: "LEARNING_INELIGIBLE_UNVERIFIED" } };
+  if (!meta.verificationId) return none;
+  const v = await db.ownerFinanceVerification.findFirst({
+    where: { id: meta.verificationId, workspaceId },
+    select: { independence: true, recordedByActorId: true, action: { select: { id: true, status: true, completedByActorId: true } } },
+  });
+  const review = await latestLearningReview(workspaceId, candidate.id);
+  if (!v?.action || !review || review.decision !== "APPROVED") return none;
+  if (v.independence !== "INDEPENDENT" || v.action.status !== "completed") return none;
+  if (review.reviewerId === v.action.completedByActorId || review.reviewerId === v.recordedByActorId) return none; // separation of duty
+  const verdict = classifyLearningCandidate({
+    workspaceId, sourceLabel: "SYNTHETIC_ONLY_CANDIDATE", evidenceOrigin: candidate.evidenceSourceType as never,
+    publicSourceFullTextVerified: false, originatingWorkspaceId: workspaceId, involvesSafetyRelatedFailure: false, hasConflictingEvidence: false,
+    candidateRecord: {
+      ownerDecisionId: candidate.sourceOwnerDecisionId, ownerDecisionVerdict: "approved", ownerDecisionWorkspaceId: workspaceId,
+      actionId: candidate.sourceActionId, actionWasTaken: true, actionWorkspaceId: workspaceId,
+      outcomeId, outcomeWindowElapsed: true, outcomeWorkspaceId: workspaceId,
+      humanApprovedBy: review.reviewerId, humanApprovedAt: review.reviewedAt.toISOString(), humanReviewWorkspaceId: workspaceId,
+    },
+  } as never);
+  return { outcomeId, a: { eligible: verdict.eligible, reviewerId: review.reviewerId, verdict: verdict.status } };
+}
+
 export async function reconcileCandidateEligibility(workspaceId: string, actorId: string, candidateId: string): Promise<{ from: string; to: string; changed: boolean }> {
-  const candidate = (await db.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { id: true, metadata: true, eligibilityStatus: true, promotionLocked: true } })) as
-    { id: string; metadata: string; eligibilityStatus: string; promotionLocked: boolean } | null;
+  const candidate = (await db.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { id: true, metadata: true, eligibilityStatus: true, promotionLocked: true, sourceOwnerDecisionId: true, sourceActionId: true, sourceOutcomeId: true, evidenceSourceType: true } })) as
+    { id: string; metadata: string; eligibilityStatus: string; promotionLocked: boolean; sourceOwnerDecisionId: string; sourceActionId: string; sourceOutcomeId: string; evidenceSourceType: string } | null;
   if (!candidate) throw new NotFoundError("ControlledLearningCandidate", candidateId);
   const from = candidate.eligibilityStatus;
   if (ELIGIBILITY_IS_TERMINAL[from as ControlledLearningEligibilityStatus]) return { from, to: from, changed: false };
-  const { a, outcomeId } = await assess(workspaceId, candidate);
+  const isFinance = (JSON.parse(candidate.metadata || "{}") as { domain?: string }).domain === "finance";
+  if (candidate.promotionLocked && isFinance) return { from, to: from, changed: false }; // a promoted candidate is immutable
+  const { a, outcomeId } = isFinance ? await assessFinance(workspaceId, candidate) : await assess(workspaceId, candidate);
   let to = from;
   if (a.eligible && a.reviewerId) {
     to = "LEARNING_ELIGIBLE_HUMAN_REVIEWED"; // classifier rule CL-RULE-15: human approval present, evidence owner-supplied, window elapsed
