@@ -24,52 +24,75 @@ Prepared 2026-12-08 on `claude/r6-integration-candidate`. **Nothing here is exec
 
 No invariant waivers. Stage 7 contract and S7-I3 `executable_evidence` text are unchanged until the amendment is applied with the transition.
 
-## 3. Production state observed (read-only SQL, 2026-12-08)
+## 3. Production identity (read-only metadata, 2026-12-08; credentials never read)
 
-Neon project `patient-lake-61323111` ("OPSIQ NEW"; the only project with a live compute and the 193-row ledger — **confirm against `expected_database_host` before any dispatch**):
+Correction: an earlier draft of this section read ledger and privilege facts from the disposable restore-proof Neon branch (the MCP default). They were re-queried on the production branch and the values match.
 
-* `_prisma_migrations`: 193 finished, 0 unfinished; newest `20261119140000_subscription_stripe_subscription_created_at`. The 2026-11-20 batch is therefore applied; the five R6 migrations are pending.
-* Ledger anchor for the next batch: count 193, sha256 `633630d1ea76f700f26ec986ba14a98b09b8f1135bde695381478d045411305d` (ordered `name|checksum`, byte order; the workflow recomputes and refuses on mismatch).
-* `opsiq_app` exists (no superuser/bypassRLS) but **holds SELECT, INSERT, UPDATE and DELETE on `audit_events`** (1,520 rows, no non-internal triggers). The append-only privilege cutover has not happened.
-* `outcome_learning_facts` does not exist.
-* Unverified (Vercel MCP disconnected): which role Vercel Production `DATABASE_URL` uses, and `OPSIQ_REQUIRE_RUNTIME_ROLE`.
+| Item | Confirmed value | Source |
+|---|---|---|
+| Vercel Production deployment | `dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6`, built from `c807a485` (a `release/*` commit; **not** on `main`) | Vercel MCP |
+| Neon project / branch | `patient-lake-61323111` ("OPSIQ NEW") / production branch `br-purple-boat-ayjn6zl6` (a second branch, `br-odd-wind-ayut9bkh`, is the disposable restore proof) | Neon MCP |
+| Database / endpoint | `neondb` / `ep-empty-sky-ay1e6c27` (the owner pins the direct, non-pooler host as `expected_database_host`) | Neon MCP |
+| Effective runtime role | `opsiq_app` (no superuser, no bypassRLS), pooled | SQL on the production branch |
+| Ledger | 193 finished, 0 unfinished; newest `20261119140000_subscription_stripe_subscription_created_at`; anchor count 193, sha256 `633630d1ea76f700f26ec986ba14a98b09b8f1135bde695381478d045411305d` | SQL |
+| `audit_events` | 1,520 rows; `opsiq_app` currently holds SELECT, INSERT, **UPDATE, DELETE** | `has_table_privilege` |
+| `outcome_learning_facts` | does not exist | SQL |
+| `OPSIQ_REQUIRE_RUNTIME_ROLE` value | **unverified** (value not read) | n/a |
 
-## 4. The five pending migrations (existing tooling, scanner not bypassed)
+Production-only commits: `c807a485` and 20 other `release/*` commits are ancestors of the R6 branch but not of `main` (`934ed3e9`). They reach `main` only through PR-B (the full R6 tree), which therefore also preserves the FirstTry website separation. PR-A carries none of them and is never deployed.
+
+## 4. The five pending migrations and the two-merge plan (existing tooling, scanner not bypassed)
 
 | Migration | Scanner | Path |
 |---|---|---|
-| `20261206000000_finance_verification_separation_of_duty` | was FAIL (CHECK on an existing table must be NOT VALID); **fixed** in the unmerged file (`NOT VALID`, enforced for new rows, existing rows are NULL) | MAIN_BATCH |
+| `20261206000000_finance_verification_separation_of_duty` | was FAIL (CHECK on an existing table must be NOT VALID); **fixed** (`NOT VALID`; enforced for new rows) | MAIN_BATCH |
 | `20261206010000_engagement_experiments` | PASS | MAIN_BATCH |
 | `20261206020000_proof_process_task_link` | PASS | MAIN_BATCH |
 | `20261207010000_outcome_learning_facts` | PASS | MAIN_BATCH |
-| `20261207010001_outcome_learning_facts_guards` | FAIL by design (functions, triggers, dollar quoting) | **MAIN mode, `migration_name` = this, as the sole pending migration** |
+| `20261207010001_outcome_learning_facts_guards` | FAIL by design (functions, triggers, dollar quoting) | **MAIN, `migration_name` = this, sole pending migration** |
 
-`MAIN_BATCH` refuses any extra pending migration (`PENDING_SET_MISMATCH`, `migration-batch.mjs:252`) and `MAIN` refuses more than one, so the two paths cannot share a merge. Therefore **two merges**:
+`MAIN_BATCH` refuses any extra pending migration (`PENDING_SET_MISMATCH`) and `MAIN` refuses more than one, so the two paths cannot share a merge. Two merges remain necessary. They are made safe by construction:
 
-* **PR-A** = this branch without `prisma/migrations/20261207010001_outcome_learning_facts_guards/` and without the two raw `UPDATE`/`DELETE … rejects.toThrow(/append-only/)` assertions in `src/__tests__/owner-mode/outcome-learning-fact.db.test.ts` (they test the trigger). Verified on a fresh database: that test file plus `production-migration-release-gate.db.test.ts` pass (15/15) on the PR-A tree.
-* **PR-B** = restores that directory and those two assertions. Nothing else.
+* **PR-A is schema / migration / release tooling only** (no operational R6 code). Base `934ed3e9` (current `main`), head `1f561c021c622b0e429e9bf61789d78823587984` (local, **not pushed**, no PR). Exact 10 changed files: `.claude/deployment_preflight_report.json`; `.claude/production-migration-batches/2026-12-08-r6-governed-learning-additive.json`; `docs/opsiq/ci/PRODUCTION_BATCH_MIGRATION_RUNBOOK.md`; the four additive `prisma/migrations/2026120*/migration.sql` files (`20261206000000`, `20261206010000`, `20261206020000`, `20261207010000`); `prisma/schema.prisma`; `src/__tests__/deployment/migration-batch-gates.test.ts`; `src/lib/prisma-workspace-enforcement.ts`. All changes are additive (new tables, new nullable columns, a `NOT VALID` CHECK); no learning service, route, UI or guard is included.
+* **PR-B** = the full R6 tree on top of `M1` (adds the guards migration, learning services, the append-only triggers and all runtime guards). Its tree must equal the R6 code tree (D-1, section 8).
 
-Manifest: `.claude/production-migration-batches/2026-12-08-r6-governed-learning-additive.json` (4 migrations, anchor above, per-file sha256, derived `creates`, `rollbackSql`). Its shape and file hashes are enforced by the existing `migration-batch-gates` suite.
+**Intermediate-state safety (M1 merged and migrated, PR-B not yet merged):**
+1. *No intermediate deployment.* `vercel.json` sets `git.deploymentEnabled.main=false` and `scripts/vercel-ignore-build.mjs`; deployments only come from `release/*` or the deploy hook; `redeploy_after_migration=NO` for the batch. Nothing deploys M1.
+2. *No unguarded learning reachability.* PR-A contains no operational learning code, so nothing can write the new tables. The new tables are inert until PR-B.
+3. *Old-runtime compatibility.* Production's running build (`c807a485`) predates these migrations; every change is additive (new tables, nullable columns, NOT VALID CHECK, no drops/renames, no NOT NULL without default), so the old runtime reads and writes as before. The disposable upgrade proof confirms the schema applies cleanly under the old table set.
+4. *Final guard coverage.* The guards migration is applied via MAIN as the sole pending migration after M2 is merged; the CI release gate refuses a production build while any migration is unapplied (`PRODUCTION MIGRATION REQUIRED`), so M2 cannot be deployed before its guards migration is applied.
+5. *Exact-SHA acceptance.* Each merge and each migration run is approved at its own named SHA (section 6).
 
-**Disposable upgrade proof (D-2), local PostgreSQL 16:** 193 migrations applied (matching production's count) → 4 additive applied → guards applied (2 triggers present) → manifest `rollbackSql` run in reverse (tables and columns gone) → all five re-applied. No data was seeded; production touched-table row counts are captured by the workflow's recovery-point step. **Not proven:** a rehearsal on a production-sized copy, and Neon branch behaviour.
+**PR-A verification (local, fresh database `opsiq_pra`, ran in a separate worktree at the exact head):** `npx tsc --noEmit` clean; `npx prisma validate` valid; additive scan PASS on the four files; `npm run build` exit 0 (Next 16.4.5 Turbopack); `lint:ratchet` `LINT_RATCHET_PASS` (0 changed-file errors, warnings 825 vs baseline 871); `migration-batch-gates`, `migration-additive-scan`, `migration-release-signal`, `production-migration-release-gate` = 4 files / 258 tests passed. Full local suite at the exact head (db `opsiq_pra`): 2026 files passed, 3 failed, 4 skipped; 42,641 tests passed, 5 failed, 1 expected failure, 93 skipped. The 3 failing files (`admin-operability-db`, `customer-access.db`, `capacity-alerts.db`) fail identically (6 tests) when the same files run on the unmodified base `934ed3e9` against the same local database, so they are local-database-state failures (leftover rows from the full run), not caused by PR-A; they are **not** proven green here and must be green in remote CI on a fresh database. **Not yet remote CI**: `ci.yml` runs only on `pull_request`, and no PR may be opened without approval (section 17).
 
-**Hazard:** editing the unmerged `20261206000000` changes its checksum. Any database that already applied the old text (the local test DB did, producing `APPLIED_MIGRATION_MODIFIED`) must be recreated. Production never applied it. Confirm that no Neon sandbox/staging database used by owner-visible work applied it.
+Manifest: `.claude/production-migration-batches/2026-12-08-r6-governed-learning-additive.json` (4 migrations, anchor above, per-file sha256, derived `creates`, `rollbackSql`).
 
-## 5. Append-only audit runtime privilege cutover
+**Disposable upgrade proof (D-2), local PostgreSQL 16:** 193 migrations applied → 4 additive applied → guards applied → manifest `rollbackSql` run in reverse → all five re-applied. **Not proven:** a production-sized rehearsal and Neon branch behaviour (section 13).
 
-Already implemented, not yet applied: `RUNTIME_APPEND_ONLY_TABLES = ["audit_events"]` in `role-topology.ts`; the reconcile revokes then re-grants exactly. No runtime code updates or deletes `audit_events` (the only writer is the erasure role in `qbo-erasure.service.ts`). **Rehearsal on the disposable DB:** before `UPDATE/DELETE = true/true`; after `apply --only-if-present --target local` → `SELECT/INSERT/UPDATE/DELETE = true/true/false/false`, new tables granted, `ROLE_TOPOLOGY_VERIFY=PASS`.
-Applied by the existing gate: it runs automatically after every MAIN/MAIN_BATCH migration (standing authorisation 2026-11-18). If `DATABASE_URL` is still the owner role, the privilege change has **no runtime effect** until step 6 below (`RUNTIME_ROLE_CUTOVER.md` §6).
+**Hazard:** the unmerged `20261206000000` text changed, so any database that applied the old text must be recreated. Production never applied it.
 
-## 6. Exact-SHA sequence (to be executed only on written owner authorisation)
+## 5. Append-only audit privilege cutover (inside the migration approval boundary)
 
-0. Owner names, in writing: the deployment candidate SHA (D-1) and the evidence subject (D-19).
-1. PR-A: CI green at its exact head; owner authorises that exact SHA; merge → main SHA `M1`.
-2. `Migrate Production Database` from `main`: `mode=MAIN_BATCH`, `confirm="MIGRATE PRODUCTION BATCH"`, `batch_id=2026-12-08-r6-governed-learning-additive`, `expected_main_sha=M1`, `expected_database_host=<owner-pinned direct host>`, `redeploy_after_migration=NO`; approve `production-operator`. The reconcile gate runs.
-3. PR-B at its exact head; merge → `M2`.
-4. Same workflow: `mode=MAIN`, `confirm="MIGRATE PRODUCTION"`, `migration_name=20261207010001_outcome_learning_facts_guards`, `expected_database_host` as above, `redeploy_after_migration=NO`.
-5. AI attestation (section 9), then deploy `M2` once (deploy hook, `redeploy_after_migration=YES` on step 4 if the attestation is set first).
-6. Runtime-role cutover and privilege proof per `RUNTIME_ROLE_CUTOVER.md` §6: `verify --phase pre`, `apply --dry-run`, `apply`, `probe`; then Vercel `DATABASE_URL` → `opsiq_app` pooled; `OPSIQ_REQUIRE_RUNTIME_ROLE=opsiq_app`; redeploy `M2`; smoke; observe logs for `42501`.
-7. Hosted acceptance (section 7), then evidence capture at the named subject.
+Implemented, not applied: `RUNTIME_APPEND_ONLY_TABLES = ["audit_events"]`; the reconcile revokes then re-grants exactly. Production's runtime identity is already `opsiq_app` (section 3), so **no `DATABASE_URL` switch and no redeploy is needed** for the privilege change to take effect.
+
+The runtime-role reconcile gate runs **automatically after every MAIN/MAIN_BATCH production migration** (standing authorisation 2026-11-18). It is therefore explicitly part of the migration approval boundary: approving the batch migration (step 2) approves the reconcile that follows it, and the first reconcile (after the batch) already narrows `opsiq_app` on `audit_events` to SELECT/INSERT. The owner should expect that effect at step 2, not at the end.
+
+Verification uses the **actual runtime identity**: after the reconcile, query `has_table_privilege('opsiq_app','public.audit_events','UPDATE'|'DELETE')` (expected false/false) and `…'SELECT'|'INSERT'` (true/true) on the production branch, then run `opsiq-role-cutover.ts verify --phase post` and `probe`. Disposable-branch rehearsal result: before U/D = true/true; after = false/false, `ROLE_TOPOLOGY_VERIFY=PASS`. Rollback of this class: re-run reconcile; to widen (emergency, owner-authorised) restore `OLD_RUNTIME_URL`.
+
+## 6. Exact-SHA sequence (per-gate owner approvals; production execution is not authorised by this document)
+
+Ordering conflict resolved: the deployment candidate cannot be an unknown future SHA. Instead:
+* **D-1 candidate rule (named now, bound later):** the candidate is the final merge `M2` **iff** `git diff --exit-code <R6 code head> M2 -- . ':!docs' ':!.claude'` is empty (tree equality of all code and migrations at the named R6 code head `f201297e…`/its successor documented in section 1). The owner then confirms `M2` in writing at gate 3; no SHA is authorised before it exists.
+* **D-19 is activated only after the M2 deployment is READY** (section 8), never earlier.
+
+Gates (each a separate explicit written approval at an exact SHA; nothing executes before):
+0. Approve pushing `claude/r6-pr-a-schema-release` (head `1f561c02`) so LANE_B and branch checks give remote evidence. **No PR is opened.**
+1. Approve opening PR-A and merging it at its exact CI-green head → `M1`.
+2. `Migrate Production Database`, `mode=MAIN_BATCH`, `confirm="MIGRATE PRODUCTION BATCH"`, `batch_id=2026-12-08-r6-governed-learning-additive`, `expected_main_sha=M1`, `expected_database_host=<owner-pinned direct host>`, `redeploy_after_migration=NO`; approval of `production-operator` **includes the automatic runtime-role reconcile** (section 5). Precondition: a fresh Neon snapshot (section 13).
+3. Approve PR-B at its exact CI-green head, with the tree-equality check above → `M2`.
+4. Same workflow, `mode=MAIN`, `confirm="MIGRATE PRODUCTION"`, `migration_name=20261207010001_outcome_learning_facts_guards`, `expected_main_sha=M2`, `redeploy_after_migration=NO`; reconcile runs again.
+5. Set `AI_BOUNDARY_ATTESTED_SHA=M2` (section 9), then **one** production deployment of `M2` (deploy hook, `RUNTIME_ROLE_RECONCILED=true` satisfied by step 4). Minimum deployments: none for PR-A/M1, exactly one for M2. No second deployment for the privilege change.
+6. Post-deploy: smoke, privilege proof with `opsiq_app`, log observation for `42501`, hosted acceptance (section 7), then D-19 (section 8).
 
 ## 7. D-3 and hosted acceptance (existing tooling)
 
@@ -77,11 +100,11 @@ Applied by the existing gate: it runs automatically after every MAIN/MAIN_BATCH 
 
 ## 8. D-19 transition proposal (inactive)
 
-Subject becomes the **final merged release identity** (`M2` or later) only when: both merges and migrations are done, the deployment candidate SHA equals it (D-1), LANE_B and main integration are green at it, and the Vercel deployment at it is READY. Until then D-18 stays authoritative. The proposal changes `closure_subject_sha` and lineage in the contract and ledger in one owner-authorised commit; it does not carry D-18's artifacts forward (each artifact is bound to its subject; the nine existing artifacts stay INTERNAL_ONLY at `0c06fe43`).
+Subject becomes the **final merged release identity `M2`** only after: both merges and both migrations are done; `M2` satisfies the D-1 tree-equality rule; LANE_B and main integration are green at `M2`; the Vercel deployment of `M2` is READY and `AI_BOUNDARY_ATTESTED_SHA=M2`. Until then D-18 `0c06fe43` stays authoritative. The activation is one owner-authorised commit changing `closure_subject_sha` and lineage in the contract and ledger; it does not carry D-18's artifacts forward.
 
 ## 9. AI_BOUNDARY_ATTESTED_SHA (not provisioned)
 
-Code (`runtimeMatchesBoundaryAttestation`) returns NONE only when the running build's `VERCEL_GIT_COMMIT_SHA` (or `GITHUB_SHA`) equals `AI_BOUNDARY_ATTESTED_SHA` **and** the audit chain verifies. Preparation: at the release SHA `M2`, CI must pass `ai-mutation-boundary.test.ts` and `outcome-learning-fact.db.test.ts`; the owner then records `AI_BOUNDARY_ATTESTED_SHA=M2` as a Vercel Production variable **before** the deployment of `M2` is built. Any later commit is automatically unattested (UNKNOWN). Operations before attestation, or without provenance, remain UNKNOWN. A static test is evidence for that commit only, never universal proof.
+`runtimeMatchesBoundaryAttestation` returns NONE only when the running build's `VERCEL_GIT_COMMIT_SHA` (or `GITHUB_SHA`) equals `AI_BOUNDARY_ATTESTED_SHA` and the audit chain verifies. Procedure against the final reviewed runtime `M2`: (1) CI at `M2` passes `ai-mutation-boundary.test.ts` and `outcome-learning-fact.db.test.ts`; (2) the owner approves setting the Vercel Production variable `AI_BOUNDARY_ATTESTED_SHA=M2` **before** the M2 deployment is built (Vercel env writes are owner-approved; no secret value is involved); (3) after deployment `/api/internal/build-info` must show `M2`. Any later commit is automatically unattested. Operations before attestation, or without provenance, stay UNKNOWN. A static test is evidence for that commit only.
 
 ## 10. Signing key and protected environments (G-1…G-8, live metadata, names only)
 
@@ -89,12 +112,16 @@ Code (`runtimeMatchesBoundaryAttestation`) returns NONE only when the running bu
 |---|---|---|
 | G-1 | `proof_artifacts` still free strings | follow-up wiring; no invariant closes without an ACCEPTED artifact |
 | G-2 | `EVIDENCE_SIGNING_KEY` **is** provisioned (environment secret, 2026-09-01) | none (rotation is separate) |
-| G-3 | `stage7-evidence-signing` has a branch policy only: **no required reviewers; admins can bypass** | owner adds required reviewers and disables admin bypass |
+| G-3 | `stage7-evidence-signing` has a branch policy only: **no required reviewers; admins can bypass** | **Preparation done, not applied** (section 10a) |
 | G-4 | capture, control-plane, owner-attestation and trusted-verifier workflows exist; 9 artifacts | owner authorises captures for the invariants with none |
-| G-5 | `EVIDENCE_OWNER_LOGINS` not verifiable from repository secrets (variable/secret not listed) | owner confirms the allowlist |
+| G-5 | `EVIDENCE_OWNER_LOGINS` not verifiable from repository secrets (variable/secret not listed) | `EVIDENCE_OWNER_LOGINS` is **not a repository or environment variable** (only `GSC_*` variables exist; environment has none): it must be created; owner confirms the allowlist value (section 10a) |
 | G-6 | A1 (D-1), A2 (D-2, D-3) issued, not applied | applied with the transition |
 | G-7 | runtime-log retention ~1 h: LANE_C capture must be synchronous with the observation | operational constraint, not a decision |
 | G-8 | `main` **is** in the environment's branch policy | none |
+
+### 10a. Evidence-signing environment hardening (prepared, not executed)
+
+Live state: `stage7-evidence-signing` (id 21009232197) has a custom branch policy only; `can_admins_bypass=true`; no required reviewers; secret `EVIDENCE_SIGNING_KEY` present. Existing tooling can perform it: Composio `GITHUB_CREATE_OR_UPDATE_AN_ENVIRONMENT` (PUT) with `reviewers=[{"id":238303885,"type":"User"}]`, `prevent_self_review=false` (sole owner cannot self-review otherwise), `deployment_branch_policy.custom_branch_policies=true`; environment PUT does not delete secrets or branch policies. Admin bypass is **not** a parameter of the available tool schema, so disabling it needs the GitHub UI or `gh api` with admin scope (owner-only unless approved). Verification after approval: GET the environment (reviewer present, `can_admins_bypass=false`, branch policy intact) and confirm the secret name is still listed. Owner-only: choosing the allowlist value for `EVIDENCE_OWNER_LOGINS` and (if Composio cannot) the bypass toggle. Not executed: repository settings are unchanged until the owner approves.
 
 `production-operator` and `production-smoke` require reviewer `arnab-netizen` (`prevent_self_review=false`, admin bypass off). Credentials were never read or exposed.
 
@@ -120,16 +147,16 @@ None of this is hosted-environment or real-owner evidence. I4, I5 and I10(C) rec
 
 Owner-run, in the production application: finance snapshot → diagnosis → governed action (owner approval) → completion by the owner or delegate → independent verification (separation of duty is enforced; the reviewer must differ from the completer and the verifier) → learning candidate → human review → 30-day observation → admission → promotion; the next diagnosis consumes only admitted, promoted, independent outcomes after `MIN_SAMPLE` (3). A single real cycle gives I6–I9 and I13–I15 inputs; it cannot satisfy the sample minimum for influence.
 
-## 13. Recovery — four distinct classes
+## 13. Recovery — four distinct classes (target corrected)
 
 | Class | Instrument | Not covered by it |
 |---|---|---|
-| Application | Vercel rollback/redeploy of the previous READY deployment (`dpl_8owYgFhBFFwCPUfs2LMHBeQdGzgm` is the last D-18 deployment) | database state, grants |
-| Database | Neon point-in-time restore / branch from the LSN recorded by the workflow's recovery point; manifest `rollbackSql` is **documentation only** and destroys any data written after migration | privilege and config |
+| Application | Vercel rollback to the **current** Production deployment `dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6` (`c807a485`). The September D-18 deployment is **not** the rollback target | database state, grants |
+| Database | Neon restore. **Verified facts:** retention window 21,600 s (**6 hours**, plan `launch_v3`); the only manual snapshot is `snap-calm-wind-ayw5rdka` (2026-11-22, stale); **no snapshot schedule**. A restore from a point inside 6 h is the only recovery that does not need a new snapshot. Manifest `rollbackSql` is **documentation only** | privilege, config |
 | Runtime configuration | restore the previous Vercel env set (`DATABASE_URL`, `OPSIQ_REQUIRE_RUNTIME_ROLE`, `AI_BOUNDARY_ATTESTED_SHA`) and redeploy | database content |
-| Privilege | re-run reconcile; to widen (emergency only, owner-authorised) restore `OLD_RUNTIME_URL` — this re-opens `UPDATE/DELETE` on `audit_events`; keep the owner credential staged until the observation window ends | schema, data |
+| Privilege | re-run reconcile; to widen (emergency) restore `OLD_RUNTIME_URL`; keep owner credential staged | schema, data |
 
-`OLD_RUNTIME_URL` alone is configuration recovery, not database, application or privilege recovery.
+**Restore feasibility:** a disposable branch (`br-odd-wind-ayut9bkh`) exists and was created from production, which shows branch creation works; a **point-in-time restore of the production branch was not performed** (it would be destructive). Needs owner approval before gate 2: (a) a fresh manual snapshot immediately before the batch migration (Neon `create_snapshot`, non-destructive, small cost) and (b) a restore rehearsal onto a new branch from that snapshot, recording row counts. Until (a) is done, recovery depends on the 6 h window, so gates 2 and 4 must each run within 6 h of their pre-migration recovery point. `OLD_RUNTIME_URL` alone is configuration recovery only.
 
 ## 14. Verification added in this package (reproduced defects only)
 
@@ -147,10 +174,22 @@ Owner-run, in the production application: finance snapshot → diagnosis → gov
 ## 16. Unresolved owner decisions
 
 1. Authorise the deployment candidate SHA (D-1) and, when ready, activate D-19.
-2. Approve the two-merge migration plan (section 4) or specify another existing path.
+2. Approve the redefined two-merge plan (section 4: PR-A schema/migration/tooling-only) and gate 0 (push of the PR-A branch).
 3. Add required reviewers to `stage7-evidence-signing` (G-3); confirm `EVIDENCE_OWNER_LOGINS` (G-5).
-4. Authorise captures per invariant; decide I4/I5/I10(C) investigations.
+4. Authorise captures per invariant. I4/I5/I10(C) root cause is known (section 17); re-provisioning the acceptance owner account is an owner approval.
 5. `AI_BOUNDARY_ATTESTED_SHA` provisioning at `M2`.
 6. Apply or hold `audit_events` privilege cutover and runtime-role switch (section 6, step 6).
 7. Stage 8: the original contract text is not in the repository; its functionality is preserved; ratification remains the owner's.
 8. Final pricing and RB4 stay open and do not block this package.
+
+## 17. Finalisation record (2026-12-08) — I4/I5/I10, invariants, first approval
+
+**I4/I5/I10(C) root cause (no waiver).** The LANE_C probes authenticate as the acceptance-account owner; that login returned **401**, so the auth, boundary and privilege probes could not run — a credential/provisioning fault, not evidence of a product defect and not evidence of success. Resolution path: owner approves governed re-provisioning of the acceptance account using the existing `scripts/production-acceptance-password-reset.mjs` and its workflow (no new mechanism), then LANE_C is recaptured at the D-19 subject after the privilege cutover. Until then I4, I5 and I10 stay FAIL/none.
+
+**Preserved unchanged:** the sixteen invariants S7-I1…I16, the five closure conditions, the `closure_subject_sha` D-18 `0c06fe43` until D-19, and all Stage 8 functionality. No invariant is proven by this document; nothing is self-accepted.
+
+**PR-A remote evidence:** none yet. `ci.yml` runs on `pull_request` only; the branch has not been pushed and no PR exists. Local evidence is in section 4.
+
+**Genuine owner-only actions** (everything else was prepared with existing tooling): (1) approve gate 0 (push) and later gates 1–6; (2) approve a pre-migration Neon snapshot and restore rehearsal; (3) disable admin bypass on `stage7-evidence-signing` if Composio cannot, and choose `EVIDENCE_OWNER_LOGINS`; (4) approve acceptance-account re-provisioning; (5) set `AI_BOUNDARY_ATTESTED_SHA` and pin `expected_database_host`; (6) name the D-1 candidate at gate 3.
+
+**First execution approval required:** gate 0 — written permission to `git push -u origin claude/r6-pr-a-schema-release` (head `1f561c021c622b0e429e9bf61789d78823587984`) so LANE_B can produce remote evidence. No PR, merge, migration, grant change, secret, deployment or spend follows from it.
