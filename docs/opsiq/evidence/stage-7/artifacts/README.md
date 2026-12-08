@@ -1,6 +1,6 @@
 # Stage 7 evidence artifacts
 
-**This directory is empty of artifacts, and that is the correct state.**
+**Reconciled 2026-12-08:** nine CI-produced artifacts exist here (S7-I1, I2, I4, I5, I10 x2, I11 x2, I12); all are `INTERNAL_ONLY`, none supersedes another, and the contract proves no invariant from them (0/16 PROVEN; I4, I5 and the LANE_C I10 artifact record FAIL). The statements below describe the standard, not the current contents.
 
 An empty directory means no Stage 7 observation has been captured. It is neither a pass
 nor a failure, it is not progress, and it must never be cited as either. Sixteen

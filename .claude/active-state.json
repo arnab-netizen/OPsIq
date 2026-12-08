@@ -293,11 +293,10 @@
     "date": "2026-08-02",
     "base_sha": "4fe42fa8fcd536d44d97ccb3c6e46a23dcffe068",
     "owner_decisions_applied": ["D-5 (option b)", "D-6 (option a)"],
-    "amendments_applied": ["A3", "A5", "A6", "A7", "A8"],
+    "amendments_applied": ["A3", "A5", "A6", "A7", "A8", "A4 (D-4: ci, 2026-09-01)"],
     "amendments_deferred": {
       "A1": "blocked by owner decision D-1 (deployment candidate SHA)",
-      "A2": "blocked by owner decisions D-2, D-3 (migration status authorization, REQUIRED config set)",
-      "A4": "blocked by owner decision D-4 (isolated environment for S7-I11)"
+      "A2": "blocked by owner decisions D-2, D-3 (migration status authorization, REQUIRED config set)"
     },
     "enforcement_status": "DECLARATIVE_ONLY — PR-1A changed no validator. The closure gate still reads only the four evidence fields. PR-1B implements invariant and waiver enforcement.",
     "scope": "GOVERNANCE_ARTIFACTS_ONLY — no runtime, production, Prisma, CI-workflow, or validator change",

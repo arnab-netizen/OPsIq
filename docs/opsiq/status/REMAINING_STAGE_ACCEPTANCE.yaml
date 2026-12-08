@@ -583,9 +583,10 @@ stages:
     overall_status: AUTHORIZED_CONTRACT_DEFINED
     # CONTRACT FREEZE (PR-1A, 2026-08-02). Owner decisions D-5 (option b) and D-6
     # (option a) approved 2026-08-02. Amendments A3, A5, A6, A7, A8 applied to
-    # docs/opsiq/bundles/factory-stage-7-closure.yaml. Amendments A1, A2 and A4 are
-    # deferred pending owner decisions D-1, D-2, D-3 and D-4 and are recorded under
-    # deferred_amendments in the contract.
+    # docs/opsiq/bundles/factory-stage-7-closure.yaml. Amendments A1 and A2 remain
+    # deferred (D-1; D-2, D-3) and are recorded under deferred_amendments in the contract.
+    # RECONCILED: A4 / D-4 was applied 2026-09-01 (s7_i11_environment_target=ci; owner text "D-4: ci");
+    # the earlier "A4 (D-4) deferred" listing was stale. D-18 (2026-09-05) is the active evidence subject.
     #
     # Stage 7 closure now requires FIVE conditions, not four. The fifth is invariant-level
     # proof (status PROVEN plus a non-empty proof_artifacts entry) or an explicit owner
@@ -599,8 +600,8 @@ stages:
       date: "2026-08-02"
       base_sha: "4fe42fa8fcd536d44d97ccb3c6e46a23dcffe068"
       owner_decisions_applied: ["D-5 (option b)", "D-6 (option a)"]
-      amendments_applied: ["A3", "A5", "A6", "A7", "A8"]
-      amendments_deferred: ["A1 (D-1)", "A2 (D-2, D-3)", "A4 (D-4)"]
+      amendments_applied: ["A3", "A5", "A6", "A7", "A8", "A4 (D-4, 2026-09-01)"]
+      amendments_deferred: ["A1 (D-1)", "A2 (D-2, D-3)"]
       enforcement_status: "DECLARATIVE_ONLY — validator logic deferred to PR-1B"
     bundles:
       - id: factory-stage-7-closure
