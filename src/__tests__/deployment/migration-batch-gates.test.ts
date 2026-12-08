@@ -22,7 +22,12 @@ type Manifest = { schemaVersion: number; batchId: string; description: string; l
 
 const loaded = batch.readManifest(ROOT, BATCH_ID);
 const real: Manifest = loaded.manifest;
-const local: Map<string, { sha256: string | null; sql: string | null }> = batch.readLocalMigrations(ROOT);
+// This suite pins the 2026-11-20 batch, so it evaluates the tree AS OF that batch: migrations added to main later belong to later batches
+// (each with its own manifest) and are not part of this batch's pending set.
+const lastOfBatch = real.migrations[real.migrations.length - 1].name;
+const local: Map<string, { sha256: string | null; sql: string | null }> = new Map(
+  [...(batch.readLocalMigrations(ROOT) as Map<string, { sha256: string | null; sql: string | null }>)].filter(([name]) => name <= lastOfBatch),
+);
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 describe("the committed manifest is exactly consistent with main", () => {
