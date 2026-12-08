@@ -188,6 +188,17 @@ const ELIGIBLE = new Set(["LEARNING_ELIGIBLE_VERIFIED_OUTCOME", "LEARNING_ELIGIB
  * human approval, and only for an INDEPENDENT verification of a completed action reviewed by someone who neither completed the action
  * nor recorded the verification. Anything else stays (or returns to) awaiting human approval.
  */
+/**
+ * Separation of duty for a finance learning review, evaluated against ANY client (the module client or a transaction): the reviewer must be
+ * neither the actor who completed the action nor the actor who recorded the verification. Fail closed when either record cannot be read.
+ */
+export async function financeReviewerIsConflicted(client: typeof db, workspaceId: string, metadata: string, reviewerId: string): Promise<boolean> {
+  const verificationId = (JSON.parse(metadata || "{}") as { verificationId?: string }).verificationId;
+  if (!verificationId) return true;
+  const v = await client.ownerFinanceVerification.findFirst({ where: { id: verificationId, workspaceId }, select: { recordedByActorId: true, action: { select: { completedByActorId: true } } } });
+  return !v?.action || reviewerId === v.action.completedByActorId || reviewerId === v.recordedByActorId;
+}
+
 async function assessFinance(workspaceId: string, candidate: { id: string; metadata: string; sourceOwnerDecisionId: string; sourceActionId: string; sourceOutcomeId: string; evidenceSourceType: string }, now: Date = new Date()): Promise<{ a: { eligible: boolean; reviewerId: string | null; verdict: string }; outcomeId: string }> {
   const meta = JSON.parse(candidate.metadata || "{}") as { verificationId?: string };
   const outcomeId = candidate.sourceOutcomeId;

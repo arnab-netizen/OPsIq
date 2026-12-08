@@ -158,6 +158,30 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed learning consumed by the ne
       }
     }
 
+    // Independent-review identity is re-verified under the promotion lock: a conflicted APPROVED review (the action completer) that lands
+    // after the pre-lock reconcile but before the lock must block promotion (deterministic: the test holds the row lock while it inserts).
+    {
+      const id = await outcome();
+      await review(id, owner, "APPROVED");
+      await reconcileCandidateEligibility(ws, owner, id);
+      // The shared pool has max 1 connection, so the lock is held on a separate connection (a second app instance).
+      const { Client } = await import("pg");
+      const holder = new Client({ connectionString: process.env.DATABASE_URL }); await holder.connect();
+      let pending: ReturnType<typeof promote> | undefined;
+      try {
+        await holder.query("BEGIN");
+        await holder.query(`SELECT id FROM controlled_learning_candidates WHERE id = $1 FOR UPDATE`, [id]);
+        pending = promote(id); // reconcile (sees only the owner's approval), then blocks on the row lock
+        await new Promise((r) => setTimeout(r, 2500));
+        await holder.query(`INSERT INTO controlled_learning_reviews (id, "workspaceId", "candidateId", "reviewerId", decision, "reviewNotes", "reviewedAt", "updatedAt") VALUES ($1,$2,$3,$4,'APPROVED','conflicted',now() + interval '5 seconds',now())`, [randomUUID(), ws, id, staff]);
+        await holder.query("COMMIT");
+      } finally { await holder.end(); }
+      const conflicted = await pending!;
+      expect(conflicted.promoted).toBe(false);
+      expect(conflicted.violations.join()).toMatch(/separation|not independent|no longer/i);
+      expect((await db.controlledLearningCandidate.findFirst({ where: { id } }))!.promotionLocked).toBe(false);
+    }
+
     // Promoted but NOT admitted: the observation-window gate is not passed, so nothing is consumed
     expect(await confidenceNow()).toBeCloseTo(baseline, 6);
 

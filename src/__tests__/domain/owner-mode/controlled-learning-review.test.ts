@@ -17,6 +17,9 @@ const mockPrisma = {
   controlledLearningCandidate: {
     findFirst: vi.fn(),
   },
+  controlledLearningCandidateAuditEntry: {
+    create: vi.fn(),
+  },
 } as unknown as PrismaClient;
 
 const mockCandidate = {
@@ -38,6 +41,39 @@ const mockReview = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+describe("createReview audit atomicity", () => {
+  const input = { workspaceId: "ws-1", candidateId: "cand-1", reviewerId: "user-1", decision: "REJECTED" as const, reviewNotes: "n", reviewedAt: new Date("2026-06-19T10:00:00Z") };
+  function txClient(auditFails: boolean) {
+    const committed: string[] = [];
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      controlledLearningReview: { create: vi.fn(async () => ({ ...mockReview, decision: "REJECTED" })) },
+      controlledLearningCandidateAuditEntry: { create: vi.fn(async () => { if (auditFails) throw new Error("audit store unavailable"); }) },
+    };
+    const client = {
+      controlledLearningCandidate: { findFirst: vi.fn().mockResolvedValue(mockCandidate) },
+      // A real transaction rolls back when the callback throws; record commit only on success.
+      $transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) => { const r = await fn(tx); committed.push("commit"); return r; }),
+    };
+    return { client: client as unknown as PrismaClient, tx, committed };
+  }
+
+  it("writes the review and its audit entry through the same transaction client, after the row lock", async () => {
+    const { client, tx, committed } = txClient(false);
+    await createReview(client, input);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.controlledLearningReview.create).toHaveBeenCalledTimes(1);
+    expect(tx.controlledLearningCandidateAuditEntry.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "REVIEW_REJECTED", candidateId: "cand-1" }) }));
+    expect(committed).toEqual(["commit"]);
+  });
+
+  it("an audit failure fails the whole decision (nothing commits) instead of leaving an unaudited review", async () => {
+    const { client, committed } = txClient(true);
+    await expect(createReview(client, input)).rejects.toThrow("audit store unavailable");
+    expect(committed).toEqual([]);
+  });
 });
 
 describe("createReview", () => {

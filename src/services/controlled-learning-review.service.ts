@@ -60,48 +60,28 @@ export async function createReview(
     return { violations: ["Candidate not found or wrong workspace"] };
   }
 
-  type Tx = { controlledLearningReview: { create(a: unknown): Promise<ReviewRecord> }; $queryRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> };
+  type Tx = {
+    controlledLearningReview: { create(a: unknown): Promise<ReviewRecord> };
+    controlledLearningCandidateAuditEntry: { create(a: unknown): Promise<unknown> };
+    $queryRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown>;
+  };
   const p = prisma as unknown as Tx & { $transaction?: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> };
-  const insert = (c: Tx) => c.controlledLearningReview.create({
-    data: {
-      workspaceId,
-      candidateId,
-      reviewerId,
-      decision,
-      reviewNotes,
-      reviewedAt,
-    },
-    select: {
-      id: true,
-      workspaceId: true,
-      candidateId: true,
-      reviewerId: true,
-      decision: true,
-      reviewNotes: true,
-      reviewedAt: true,
-      createdAt: true,
-    },
-  });
+  const insert = async (c: Tx) => {
+    const created = await c.controlledLearningReview.create({
+      data: { workspaceId, candidateId, reviewerId, decision, reviewNotes, reviewedAt },
+      select: { id: true, workspaceId: true, candidateId: true, reviewerId: true, decision: true, reviewNotes: true, reviewedAt: true, createdAt: true },
+    });
+    // The review and its audit entry commit together: a decision with no audit record cannot exist.
+    await c.controlledLearningCandidateAuditEntry.create({
+      data: { workspaceId, candidateId, action: `REVIEW_${decision}`, actorId: reviewerId, detail: `Review recorded: decision=${decision} by reviewer=${reviewerId}`, timestamp: reviewedAt },
+    });
+    return created;
+  };
 
   // Same candidate row lock as promotion: a review decision and a promotion are strictly ordered.
   const review = typeof p.$transaction === "function"
     ? await p.$transaction(async (tx) => { await lockCandidateRow(tx, workspaceId, candidateId); return insert(tx); })
     : await insert(p);
-
-  try {
-    await (prisma as any).controlledLearningCandidateAuditEntry.create({
-      data: {
-        workspaceId,
-        candidateId,
-        action: `REVIEW_${decision}`,
-        actorId: reviewerId,
-        detail: `Review recorded: decision=${decision} by reviewer=${reviewerId}`,
-        timestamp: reviewedAt,
-      },
-    });
-  } catch (auditErr) {
-    console.error("[audit] Failed to write review audit entry", { candidateId, workspaceId, auditErr });
-  }
 
   return review;
 }

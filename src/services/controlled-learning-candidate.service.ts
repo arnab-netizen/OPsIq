@@ -233,9 +233,16 @@ export async function promoteLearningCandidate(
     if (typeof c.$queryRaw === "function") await lockCandidateRow(c, workspaceId, candidateId);
     if (governed) {
       const latest = await c.controlledLearningReview.findFirst({
-        where: { candidateId, workspaceId }, orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }], select: { decision: true },
+        where: { candidateId, workspaceId }, orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }], select: { decision: true, reviewerId: true },
       });
       if (latest?.decision !== "APPROVED") return { promoted: false, violations: ["The latest review is no longer APPROVED; promotion refused"] };
+      // The reviewer's independence is part of the decision being committed: re-verify it on the review that is latest under the lock.
+      if (/"domain":"finance"/.test(candidate.metadata)) {
+        const { financeReviewerIsConflicted } = await import("@/services/owner-mode/outcome-learning-fact.service");
+        if (await financeReviewerIsConflicted(c, workspaceId, candidate.metadata, latest.reviewerId)) {
+          return { promoted: false, violations: ["The latest approving reviewer is not independent of the action and its verification (separation of duty); promotion refused"] };
+        }
+      }
     }
     const locked = await c.controlledLearningCandidate.updateMany({
       where: { id: candidateId, workspaceId, promotionLocked: false },
