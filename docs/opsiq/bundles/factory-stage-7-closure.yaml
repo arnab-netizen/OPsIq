@@ -949,9 +949,13 @@ deferred_amendments:
   - id: A1
     blocked_by_owner_decision: D-1
     summary: "Add deployment_candidate_sha. S7-I1 requires the deployed SHA to match an authorized deployment candidate; no candidate SHA has ever been named."
+    owner_decision: "D-1 issued 2026-12-08 (present-day decision, not a reconstructed historical approval): require an explicitly authorised exact deployment candidate SHA."
+    disposition: "REQUIREMENT_ISSUED_TEXT_NOT_APPLIED: no candidate SHA is authorised yet; closure_subject_sha (D-18) is NOT treated as the deployment candidate. The text amendment is applied only with the exact-SHA transition (docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md)."
   - id: A2
     blocked_by_owner_decision: "D-3 (and D-2 for the migration half)"
     summary: "Rewrite S7-I3 executable_evidence. As written it names scripts/deployment-preflight.mjs 'against live environment', which that script cannot do: it reads local process.env and exits 0 on WARNING."
+    owner_decision: "D-2 issued 2026-12-08: require an exact migration inventory, disposable upgrade proof, compatibility verification and verified recovery. D-3 issued 2026-12-08: require actual deployed-environment fail-closed configuration acceptance, not merely a successful local preflight command."
+    disposition: "REQUIREMENT_ISSUED_TEXT_NOT_APPLIED: S7-I3 executable_evidence is unchanged until the amendment is applied; a local preflight exit code remains non-evidence for S7-I3."
 
 # ─── S7-I11 isolated environment target (owner decision D-4) ──────────────────
 # Set by amendment A4 above (authorized 2026-09-01).

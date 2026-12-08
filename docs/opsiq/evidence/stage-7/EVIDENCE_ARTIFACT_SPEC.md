@@ -357,13 +357,13 @@ These are owner actions or follow-up PRs. None can be closed by an agent session
 | # | Gap | Blocks | Owner action |
 |---|---|---|---|
 | G-1 | `proof_artifacts` entries are still free strings; nothing requires them to name an `ACCEPTED` artifact | all invariants | follow-up PR after PR-1B merges, wiring `invariant-closure.mjs` to this validator |
-| G-2 | `EVIDENCE_SIGNING_KEY` is not provisioned | every lane — no artifact can exceed `UNVERIFIED` | create the Actions secret |
-| G-3 | The signing key should be an **environment** secret with required reviewers, so a merged rogue workflow still cannot sign unattended | integrity of G-2 | configure a protected `stage-7-evidence` environment |
+| G-2 | RECONCILED 2026-12-08: `EVIDENCE_SIGNING_KEY` IS provisioned as a secret of the `stage7-evidence-signing` environment (created 2026-09-01; secret names read via the GitHub API, values never read). The earlier "not provisioned" text was stale | — | none; rotation is a separate owner action |
+| G-3 | OPEN, reconciled 2026-12-08: environment `stage7-evidence-signing` exists but has **no required reviewers** (only a deployment-branch policy; admins can bypass). A merged workflow on an allowed ref can therefore still sign unattended. (`production-operator` and `production-smoke` DO require a reviewer.) | integrity of the signing key | owner adds required reviewers to `stage7-evidence-signing` and disables admin bypass; the older `stage-7-evidence` environment has no rules and holds no secret named in this spec |
 | G-4 | No workflow calls the capture action yet — deliberately, capturing is evidence generation | LANE_C, LANE_D, LANE_E, LANE_F | owner authorises a capture PR per invariant |
 | G-5 | `EVIDENCE_OWNER_LOGINS` allowlist is unset; owner-lane provenance falls back to the repository owner | LANE_F, OWNER_ACCEPTANCE | confirm or set the allowlist |
 | G-6 | Deferred contract amendments A1 (deployment candidate SHA; D-1) and A2 (S7-I3 evidence text; D-2, D-3) remain open. A4 / D-4 was applied 2026-09-01 (`ci`) and is no longer deferred | S7-I1, S7-I3 | issue D-1, D-2, D-3 or record their disposition |
 | G-7 | Production runtime-log retention is ~1h; LANE_C capture must be synchronous with the observation | LANE_C | none — the framework's design constraint, recorded so it is not rediscovered |
-| G-8 | The `stage7-evidence-signing` GitHub Environment's deployment branch/tag policy currently allows only `stage7-evidence-subject-*` tags; `stage7-capture-control-plane.yml` (§6.4) runs from `refs/heads/main` and cannot reach `EVIDENCE_SIGNING_KEY` until `main` is added to that policy | control-plane captures (S7-I4, S7-I5, S7-I10-LANE_C corrections) — fails closed (UNVERIFIED) until done, not a security gap | add `main` to the environment's allowed deployment branches |
+| G-8 | RECONCILED 2026-12-08: the environment's branch policy now lists `main` (branch) and `stage7-evidence-subject-*` (tag); the earlier text was stale | control-plane captures | none |
 
 ## Related
 
