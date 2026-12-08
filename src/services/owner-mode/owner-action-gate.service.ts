@@ -54,6 +54,37 @@ import { loadOwnerDnrOverrides, type DnrOwnerOverrideDb } from "@/services/owner
 
 export { MATERIAL_ACTION_STATUSES, OWNER_MARGIN_ABSTENTION_CODE };
 
+/** Standing authority that covered queued work no longer does: refused (forbidden) or returned to the owner (needs approval). */
+export class StandingAuthorityLapsedError extends ConflictError {
+  constructor(readonly reason: "forbidden" | "needs_owner_approval") {
+    super(
+      reason === "forbidden"
+        ? "A standing instruction now forbids this action; it cannot proceed."
+        : "The standing instruction that authorised this queued work was revoked, expired, superseded or no longer covers it; the owner must approve it.",
+      { codes: [reason === "forbidden" ? "STANDING_AUTHORITY_FORBIDDEN" : "STANDING_AUTHORITY_LAPSED"] }
+    );
+  }
+}
+
+/** Audit the block; a lapse that merely needs approval also raises an owner decision. Written outside any rolled-back transaction. */
+export async function recordStandingAuthorityBlock(
+  input: { workspaceId: string; businessId: string | null; actionId: string; domain: string; toStatus: string },
+  reason: "forbidden" | "needs_owner_approval",
+  instructionId: string | null
+): Promise<void> {
+  await emitAuditEvent({
+    workspaceId: input.workspaceId,
+    eventName: AUDIT_EVENTS.OWNER_GATE_PROMOTION_BLOCKED,
+    actorType: "system",
+    entityType: "owner_action",
+    entityId: input.actionId,
+    payload: { domain: input.domain, businessId: input.businessId, toStatus: input.toStatus, code: reason === "forbidden" ? "STANDING_AUTHORITY_FORBIDDEN" : "STANDING_AUTHORITY_LAPSED", instructionId },
+  });
+  if (reason === "needs_owner_approval") {
+    await recordAttentionEvent({ workspaceId: input.workspaceId, eventType: "approval.owner_decision_required", severity: "medium", disposition: "owner_decision", ownerDecisionRequired: true, handledByOpsIQ: false, sourceRef: input.actionId });
+  }
+}
+
 interface ActionGateDb extends ProvisionalCashFinanceDb, DnrOwnerOverrideDb {
   clientAccount: PolicyDeps["db"]["clientAccount"];
   ownerBusiness: {
@@ -311,28 +342,13 @@ export async function enforceOwnerActionGates(input: OwnerActionGateInput, injec
     workspaceId: input.workspaceId, businessId: input.businessId, actionId: input.actionId, domain: input.domain, toStatus: input.toStatus, marginAbstention,
   });
   if (!MATERIAL_ACTION_STATUSES.has(input.toStatus)) return allowed(null);
-  // Queued work authorised by a standing instruction is revalidated against the instruction as it stands NOW.
+  // Queued work authorised by a standing instruction is revalidated against the instruction as it stands NOW
+  // (and again, row-locked, inside the executing transaction — see updateFinanceAction).
   if (!injected) {
     const authority = await revalidateStandingAuthority({ workspaceId: input.workspaceId, subjectRef: input.actionId });
     if (authority.status === "lapsed") {
-      const code = authority.reason === "forbidden" ? "STANDING_AUTHORITY_FORBIDDEN" : "STANDING_AUTHORITY_LAPSED";
-      await emitAuditEvent({
-        workspaceId: input.workspaceId,
-        eventName: AUDIT_EVENTS.OWNER_GATE_PROMOTION_BLOCKED,
-        actorType: "system",
-        entityType: "owner_action",
-        entityId: input.actionId,
-        payload: { domain: input.domain, businessId: input.businessId, toStatus: input.toStatus, code, instructionId: authority.instructionId },
-      });
-      if (authority.reason === "needs_owner_approval") {
-        await recordAttentionEvent({ workspaceId: input.workspaceId, eventType: "approval.owner_decision_required", severity: "medium", disposition: "owner_decision", ownerDecisionRequired: true, handledByOpsIQ: false, sourceRef: input.actionId });
-      }
-      throw new ConflictError(
-        authority.reason === "forbidden"
-          ? "A standing instruction now forbids this action; it cannot proceed."
-          : "The standing instruction that authorised this queued work was revoked, expired, superseded or no longer covers it; the owner must approve it.",
-        { codes: [code] }
-      );
+      await recordStandingAuthorityBlock(input, authority.reason, authority.instructionId);
+      throw new StandingAuthorityLapsedError(authority.reason);
     }
   }
   const verdict = await assessOwnerActionGate(input, injected);

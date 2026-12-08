@@ -9,6 +9,7 @@
  */
 
 import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError, ValidationError } from "@/infra/errors";
@@ -121,8 +122,8 @@ const assignmentSelect = {
   updatedAt: true,
 };
 
-async function loadAssignment(id: string, workspaceId: string): Promise<AssignmentRow> {
-  const row = await db.ownerActionAssignment.findFirst({
+async function loadAssignment(id: string, workspaceId: string, c: Pick<typeof db, "ownerActionAssignment"> = db): Promise<AssignmentRow> {
+  const row = await c.ownerActionAssignment.findFirst({
     where: { id, workspaceId },
     select: assignmentSelect,
   });
@@ -248,13 +249,15 @@ export interface RecordOutcomeInput {
   outcomeNote?: string;
 }
 
-export async function recordOutcome(input: RecordOutcomeInput): Promise<PublicAssignmentDTO> {
+/** `tx`: run inside the caller's transaction (its reads, the update and the audit commit or roll back with it). */
+export async function recordOutcome(input: RecordOutcomeInput, tx?: Prisma.TransactionClient): Promise<PublicAssignmentDTO> {
+  const c = tx ?? db;
   const { workspaceId, actorId, assignmentId, outcomeNote } = input;
 
   assertOutcomeStatus(input.outcome);
   const outcome = input.outcome as AssignmentStatus;
 
-  const existing = await loadAssignment(assignmentId, workspaceId);
+  const existing = await loadAssignment(assignmentId, workspaceId, c);
 
   if (existing.status !== "ASSIGNED" && existing.status !== "STALLED") {
     throw new ValidationError(
@@ -262,7 +265,7 @@ export async function recordOutcome(input: RecordOutcomeInput): Promise<PublicAs
     );
   }
 
-  const updated = await db.ownerActionAssignment.update({
+  const updated = await c.ownerActionAssignment.update({
     where: { id: assignmentId },
     data: {
       status: outcome,
@@ -279,11 +282,11 @@ export async function recordOutcome(input: RecordOutcomeInput): Promise<PublicAs
     entityType: "OwnerActionAssignment",
     entityId: assignmentId,
     payload: { outcome, actionId: existing.actionId, actionDomain: existing.actionDomain },
-  });
+  }, tx);
 
   // FAILED outcome → business condition re-evaluation (fire-and-forget, Bundle 4.1).
   // Failed action is an execution health signal → owner reassessment event.
-  if (outcome === "FAILED") {
+  if (outcome === "FAILED" && !tx) {
     void fireActionFailedSignal(workspaceId, actorId, assignmentId, existing.businessId);
   }
 

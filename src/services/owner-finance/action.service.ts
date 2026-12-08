@@ -16,8 +16,10 @@ import {
   requiresCompletionEvidence,
   type RecoveryActionStatus,
 } from "@/domain/founder-recovery/action-status";
-import { enforceOwnerActionGates, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
+import { enforceOwnerActionGates, MATERIAL_ACTION_STATUSES, StandingAuthorityLapsedError, recordStandingAuthorityBlock, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
+import { revalidateStandingAuthority } from "@/services/owner-mode/owner-approval-resolution.service";
+import { recordOutcome } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { resolveCurrentSnapshotId } from "@/services/owner-finance/snapshot.service";
 import type { FinanceActionUpdateInput } from "@/domain/owner-finance/validation";
 import { currentEffectiveFinancialSnapshotQuery } from "@/services/owner-finance/financial-snapshot-selection";
@@ -27,7 +29,9 @@ export async function updateFinanceAction(
   actionId: string,
   input: FinanceActionUpdateInput,
   actorId: string,
-  workspaceId: string
+  workspaceId: string,
+  /** `expectedAssignee`: a delegate's authority (assignee-only) is held to the commit, not just checked beforehand. */
+  opts: { expectedAssignee?: string } = {}
 ) {
   const action = await db.ownerFinanceAction.findFirst({
     where: { id: actionId, workspaceId },
@@ -80,9 +84,25 @@ export async function updateFinanceAction(
   // Compare-and-set on the status the transition was validated against, atomically with its audit events
   // and the accepted gate assessment (a double submission never applies twice; a lost race with different
   // data is a conflict, never reported as applied).
-  const { row: updated, transitioned } = await applyGuardedActionTransition<typeof action>({
+  let guarded: Awaited<ReturnType<typeof applyGuardedActionTransition<typeof action>>>;
+  try {
+    guarded = await applyGuardedActionTransition<typeof action>({
     model: "ownerFinanceAction", entity: "OwnerFinanceAction", actionId, workspaceId, expectedStatus: action.status, data, request,
     gateAssessment,
+    ...(opts.expectedAssignee ? { expectedAssignee: opts.expectedAssignee } : {}),
+    // In the same transaction as the transition: standing authority is re-checked with the deciding instruction locked
+    // (a concurrent revocation or expiry cannot slip between check and commit), and a completing delegate's open
+    // assignment is closed — the completion and its delegation commit or roll back together.
+    inTransaction: async (tx, row) => {
+      if (input.status !== undefined && MATERIAL_ACTION_STATUSES.has(input.status)) {
+        const authority = await revalidateStandingAuthority({ workspaceId, subjectRef: actionId }, undefined, tx);
+        if (authority.status === "lapsed") throw new StandingAuthorityLapsedError(authority.reason);
+      }
+      if (row.status === "completed" && action.status !== "completed") {
+        const open = await tx.ownerActionAssignment.findFirst({ where: { workspaceId, actionId, status: { in: ["ASSIGNED", "STALLED"] } }, select: { id: true } });
+        if (open) await recordOutcome({ workspaceId, actorId, assignmentId: open.id, outcome: "COMPLETED", outcomeNote: "Completed through the action's own execution record." }, tx);
+      }
+    },
     audits: (row) => [
       {
         eventName: AUDIT_EVENTS.OWNER_FINANCE_ACTION_UPDATED,
@@ -104,17 +124,16 @@ export async function updateFinanceAction(
         : []),
     ],
   });
+  } catch (e) {
+    // Authority lapsed between the gate and the commit: the transaction rolled back; the block is audited here.
+    if (e instanceof StandingAuthorityLapsedError) await recordStandingAuthorityBlock({ workspaceId, businessId: action.businessId, actionId, domain: "finance", toStatus: input.status ?? action.status }, e.reason, null);
+    throw e;
+  }
+  const { row: updated, transitioned } = guarded;
   // An identical concurrent request already applied this transition: nothing more to record or trigger.
   if (!transitioned) return updated;
 
   if (updated.status === "completed") {
-    // Delegated execution is closed on its own record: an open assignment of this action becomes COMPLETED (same
-    // lifecycle service, audited), so delegation counts and bottleneck measures follow the real execution.
-    const open = await db.ownerActionAssignment.findFirst({ where: { workspaceId, actionId, status: { in: ["ASSIGNED", "STALLED"] } }, select: { id: true } });
-    if (open) {
-      const { recordOutcome } = await import("@/services/owner-mode/owner-action-assignment-lifecycle.service");
-      await recordOutcome({ workspaceId, actorId, assignmentId: open.id, outcome: "COMPLETED", outcomeNote: "Completed through the action's own execution record." });
-    }
     // Attempt automatic re-diagnosis from the causally-linked snapshot (best-effort; non-blocking).
     // Phase E fix: follow the latest cycle → cycle.snapshotId → current (non-superseded) version
     // instead of blindly picking ORDER BY periodEnd DESC.

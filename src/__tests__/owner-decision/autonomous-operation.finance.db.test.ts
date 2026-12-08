@@ -91,9 +91,9 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] autonomous operation on Finance: cor
     }
 
     // Authority: a standing instruction (owner) authorises routine A and B; each decision is keyed by its action id
-    await recordStandingInstruction({ workspaceId: ws, businessId: biz, actorId: owner, actorIsOwner: true, scope: "finance.routine", allowedActionTypes: ["send_payment_reminder"], forbiddenActionTypes: ["pay_vendor"], maxAmount: 5000, riskClass: "low" });
+    await recordStandingInstruction({ workspaceId: ws, businessId: biz, actorId: owner, actorIsOwner: true, scope: "finance.routine", allowedActionTypes: [A.recommendationCode, B.recommendationCode], forbiddenActionTypes: ["pay_vendor"], riskClass: "low" });
     for (const a of [A, B]) {
-      const r = await resolveOwnerApproval({ workspaceId: ws, scope: "finance.routine", contentHash: a.id.replace(/-/g, "").padEnd(64, "0"), riskClass: "low", actionType: "send_payment_reminder", amount: 1000, businessId: biz, subjectRef: a.id });
+      const r = await resolveOwnerApproval({ workspaceId: ws, scope: "finance.routine", contentHash: a.id.replace(/-/g, "").padEnd(64, "0"), riskClass: "low", actionType: a.recommendationCode, businessId: biz, subjectRef: a.id });
       expect(r).toMatchObject({ outcome: "auto_handled", handledByOpsIQ: true });
     }
     const authority = await db.auditEvent.findFirst({ where: { workspaceId: ws, eventName: "owner.approval_auto_handled", entityId: A.id } });

@@ -23,7 +23,7 @@ export const PATCH = withCanonicalEnforcement(
     const action = await db.ownerFinanceAction.findFirst({ where: { id: actionId, workspaceId: ctx.verifiedWorkspaceId }, select: { assignedTo: true } });
     if (!action) throw new NotFoundError("OwnerFinanceAction", actionId);
     assertDelegateMayExecute(action, ctx.verifiedActorId, input);
-    return updateFinanceAction(actionId, input, ctx.verifiedActorId, ctx.verifiedWorkspaceId);
+    return updateFinanceAction(actionId, input, ctx.verifiedActorId, ctx.verifiedWorkspaceId, { expectedAssignee: ctx.verifiedActorId });
   },
   { requireCommercial: "governed_execution", requireCapabilities: [CAPABILITIES.OWNER_EXECUTE_ASSIGNED], requireWorkspace: true }
 );

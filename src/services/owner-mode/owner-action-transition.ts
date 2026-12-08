@@ -83,6 +83,8 @@ export interface GuardedActionTransition<T> {
   expectedStatus: string;
   /** The version the update was validated against, for models that carry one. */
   expectedVersion?: number;
+  /** The assignee the caller's authority was validated against (a delegate): the update applies only while it still holds. */
+  expectedAssignee?: string;
   /** The fields to write. */
   data: Record<string, unknown>;
   /** The fields the request itself set (status included when sent) — what a lost race is compared on. */
@@ -116,6 +118,7 @@ export async function applyGuardedActionTransition<T extends { status: string }>
     const delegate = (tx as unknown as Record<string, TxDelegate<T>>)[u.model];
     const where: Record<string, unknown> = { id: u.actionId, workspaceId: u.workspaceId, status: u.expectedStatus };
     if (u.expectedVersion !== undefined) where.version = u.expectedVersion;
+    if (u.expectedAssignee !== undefined) where.assignedTo = u.expectedAssignee;
     const res = await delegate.updateMany({ where, data: u.data });
     const row = await delegate.findFirst({ where: { id: u.actionId, workspaceId: u.workspaceId } });
     if (!row) throw new NotFoundError(u.entity, u.actionId);
@@ -124,6 +127,9 @@ export async function applyGuardedActionTransition<T extends { status: string }>
       if (u.gateAssessment) await recordOwnerGateAssessment(u.gateAssessment, tx);
       const after = u.inTransaction ? await u.inTransaction(tx, row) : undefined;
       return { row: after ?? row, transitioned: true };
+    }
+    if (u.expectedAssignee !== undefined && (row as unknown as { assignedTo?: string | null }).assignedTo !== u.expectedAssignee) {
+      throw new ConflictError("This action is no longer assigned to you.", { expectedAssignee: u.expectedAssignee });
     }
     const sent = Object.fromEntries(Object.entries(u.request).filter(([, v]) => v !== undefined));
     const compare = u.compareRow ? await u.compareRow(tx, row) : (row as unknown as Record<string, unknown>);

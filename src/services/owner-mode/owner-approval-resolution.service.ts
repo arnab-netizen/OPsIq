@@ -18,6 +18,7 @@
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { db } from "@/lib/db";
+import { ValidationError } from "@/infra/errors";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ApprovalRiskClass } from "@/domain/owner-mode/approval-memory";
 import {
@@ -46,6 +47,28 @@ export interface ResolveOwnerApprovalInput {
    * later revalidates (revalidateStandingAuthority) and correlates decision → execution → proof → outcome.
    */
   subjectRef?: string;
+}
+
+/** A governed action carries no monetary amount, so a request bound to one is evaluated as "amount unknown": it can
+ *  never pass an instruction's maximum (unknown is not zero). */
+const UNKNOWN_AMOUNT = Number.MAX_VALUE;
+
+/**
+ * Standing authority for a subject is bound to the governed action itself, never to the caller's description: the
+ * action must exist in THIS workspace, its business and action type come from its own record (a caller's differing
+ * claim is refused), and the policy scope must belong to the action's domain. Finance is the domain with delegated
+ * execution; any other subject is refused rather than trusted.
+ */
+async function bindToGovernedAction(input: ResolveOwnerApprovalInput): Promise<ResolveOwnerApprovalInput> {
+  const action = await db.ownerFinanceAction.findFirst({
+    where: { id: input.subjectRef, workspaceId: input.workspaceId },
+    select: { businessId: true, recommendationCode: true },
+  });
+  if (!action) throw new ValidationError("The subject is not a governed action in this workspace.");
+  if (input.businessId && input.businessId !== action.businessId) throw new ValidationError("The subject belongs to a different business.");
+  if (input.actionType !== action.recommendationCode) throw new ValidationError("The action type does not match the governed action.");
+  if (!input.scope.startsWith("finance.")) throw new ValidationError("The standing-policy scope does not cover this action's domain.");
+  return { ...input, businessId: action.businessId, actionType: action.recommendationCode, amount: UNKNOWN_AMOUNT };
 }
 
 export type OwnerApprovalOutcome = "auto_handled" | "forbidden" | "needs_owner_approval";
@@ -99,7 +122,7 @@ async function autoHandled(
         entityId: input.subjectRef ?? `${input.scope}:${input.contentHash.slice(0, 12)}`,
         payload: {
           scope: input.scope, reason, forbidden,
-          ...(input.subjectRef ? { subjectRef: input.subjectRef, instructionId, businessId: input.businessId ?? null, actionType: input.actionType, amount: input.amount ?? null } : {}),
+          ...(input.subjectRef ? { subjectRef: input.subjectRef, instructionId, businessId: input.businessId ?? null, actionType: input.actionType, bound: true } : {}),
         },
       },
       tx,
@@ -118,10 +141,11 @@ async function autoHandled(
  * instruction or remembered approval) or the owner must decide. Workspace-scoped.
  */
 export async function resolveOwnerApproval(
-  input: ResolveOwnerApprovalInput,
+  rawInput: ResolveOwnerApprovalInput,
   injected?: OwnerApprovalResolutionDeps
 ): Promise<OwnerApprovalResolution> {
   const deps = injected ?? {};
+  const input = rawInput.subjectRef ? await bindToGovernedAction(rawInput) : rawInput;
 
   // 1. Standing instruction for this scope.
   const { outcome: standing, instructionId } = await evaluateStandingAuthority(
@@ -182,19 +206,35 @@ export type StandingAuthorityRevalidation =
  */
 export async function revalidateStandingAuthority(
   input: { workspaceId: string; subjectRef: string },
-  injected?: OwnerLoadDeps
+  injected?: OwnerLoadDeps,
+  /** Inside the executing transaction: the deciding instruction is row-locked (FOR SHARE) until it commits, so a concurrent revocation is ordered after this execution, never between check and commit. */
+  tx?: Prisma.TransactionClient
 ): Promise<StandingAuthorityRevalidation> {
-  const basis = await db.auditEvent.findFirst({
+  const c = tx ?? db;
+  const basis = await c.auditEvent.findFirst({
     where: { workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_APPROVAL_AUTO_HANDLED, entityId: input.subjectRef },
     orderBy: { occurredAt: "desc" },
     select: { payload: true },
   });
-  const p = basis?.payload as { reason?: string; scope?: string; actionType?: string; amount?: number | null; businessId?: string | null } | null | undefined;
+  const p = basis?.payload as { reason?: string; scope?: string; actionType?: string; amount?: number | null; businessId?: string | null; bound?: boolean } | null | undefined;
   if (!p || p.reason !== "standing_instruction_allow" || !p.scope || !p.actionType) return { status: "not_applicable" };
+  let { actionType, businessId, amount } = { actionType: p.actionType, businessId: p.businessId ?? null, amount: p.amount ?? null };
+  if (p.bound) {
+    // Re-derived from the governed action as it stands now, not from what was recorded.
+    const action = await c.ownerFinanceAction.findFirst({ where: { id: input.subjectRef, workspaceId: input.workspaceId }, select: { businessId: true, recommendationCode: true } });
+    if (!action) return { status: "lapsed", reason: "needs_owner_approval", instructionId: null };
+    actionType = action.recommendationCode; businessId = action.businessId; amount = UNKNOWN_AMOUNT;
+  }
   const now = await evaluateStandingAuthority(
-    { workspaceId: input.workspaceId, businessId: p.businessId ?? null, scope: p.scope, actionType: p.actionType, amount: p.amount ?? null },
-    injected
+    { workspaceId: input.workspaceId, businessId, scope: p.scope, actionType, amount },
+    tx ? ({ db: tx as unknown as OwnerLoadDeps["db"] } satisfies OwnerLoadDeps) : injected
   );
-  if (now.outcome === "auto_allow") return { status: "valid", instructionId: now.instructionId };
+  if (now.outcome === "auto_allow") {
+    if (tx && now.instructionId) {
+      const held = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM owner_standing_instruction WHERE id = ${now.instructionId}::uuid AND status = 'active' FOR SHARE`;
+      if (held.length === 0) return { status: "lapsed", reason: "needs_owner_approval", instructionId: now.instructionId };
+    }
+    return { status: "valid", instructionId: now.instructionId };
+  }
   return { status: "lapsed", reason: now.outcome === "forbidden" ? "forbidden" : "needs_owner_approval", instructionId: now.instructionId };
 }
