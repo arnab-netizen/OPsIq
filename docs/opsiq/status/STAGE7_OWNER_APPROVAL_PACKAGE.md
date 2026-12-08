@@ -88,11 +88,11 @@ Ordering conflict resolved: the deployment candidate cannot be an unknown future
 * **D-19 is activated only after the M2 deployment is READY** (section 8), never earlier.
 
 Gates (each a separate explicit written approval at an exact SHA; nothing executes before):
-0. Approve pushing `claude/r6-pr-a-schema-release` (head `1f561c02`) so LANE_B and branch checks give remote evidence. **No PR is opened.**
-1. Approve opening PR-A and merging it at its exact CI-green head → `M1`.
+0. Push of `claude/r6-pr-a-schema-release` (head `1f561c02`): **done** (Gate 0 accepted); LANE_B success. Gate 1A: PR #743 opened for verification only.
+1. Approve merging PR-A (#743) at its exact CI-green head → `M1`.
 2. `Migrate Production Database`, `mode=MAIN_BATCH`, `confirm="MIGRATE PRODUCTION BATCH"`, `batch_id=2026-12-08-r6-governed-learning-additive`, `expected_main_sha=M1`, `expected_database_host=<owner-pinned direct host>`, `redeploy_after_migration=NO`; approval of `production-operator` **includes the automatic runtime-role reconcile**, which at this gate has no append-only effect (section 5). Precondition: a fresh Neon snapshot (section 13).
 3. Approve PR-B at its exact CI-green head, with the tree-equality check above → `M2`.
-4. Same workflow, `mode=MAIN`, `confirm="MIGRATE PRODUCTION"`, `migration_name=20261207010001_outcome_learning_facts_guards`, `expected_main_sha=M2`, `redeploy_after_migration=NO`; the reconcile now applies the append-only topology (section 5).
+4. Same workflow, `mode=MAIN`, `confirm="MIGRATE PRODUCTION"`, `migration_name=20261207010001_outcome_learning_facts_guards`, **no `expected_main_sha` input is enforced in MAIN mode** (it is enforced for MAIN_BATCH only); MAIN's identity control is the dispatch-identity guard: the job fails unless the checked-out HEAD equals `GITHUB_SHA`, the SHA the run was dispatched on. The owner therefore dispatches from `main` only when `main` HEAD is exactly the authorised `M2` and verifies `M2` in the run's first log lines before approving `production-operator`; `redeploy_after_migration=NO`; the reconcile now applies the append-only topology (section 5).
 5. Set `AI_BOUNDARY_ATTESTED_SHA=M2` (section 9), then **one** production deployment of `M2` (deploy hook, `RUNTIME_ROLE_RECONCILED=true` satisfied by step 4). Minimum deployments: none for PR-A/M1, exactly one for M2. No second deployment for the privilege change.
 6. Post-deploy: smoke, privilege proof with `opsiq_app`, log observation for `42501`, hosted acceptance (section 7), then D-19 (section 8).
 
@@ -190,8 +190,8 @@ Owner-run, in the production application: finance snapshot → diagnosis → gov
 
 **Preserved unchanged:** the sixteen invariants S7-I1…I16, the five closure conditions, the `closure_subject_sha` D-18 `0c06fe43` until D-19, and all Stage 8 functionality. No invariant is proven by this document; nothing is self-accepted.
 
-**PR-A remote evidence:** none yet. `ci.yml` runs on `pull_request` only; the branch has not been pushed and no PR exists. Local evidence is in section 4.
+**PR-A remote evidence:** Gate 0 is complete: branch pushed, remote SHA `1f561c02…` read back, 9-file diff confirmed, LANE_B run 48119523239 success (section 4). Gate 1A: PR #743 opened at that head against unchanged base `934ed3e9`; required status check `branch-protection`; no merge without separate exact-SHA approval.
 
-**Genuine owner-only actions** (everything else was prepared with existing tooling): (1) approve gate 0 (push) and later gates 1–6; (2) approve a pre-migration Neon snapshot and restore rehearsal; (3) disable admin bypass on `stage7-evidence-signing` if Composio cannot, and choose `EVIDENCE_OWNER_LOGINS`; (4) approve acceptance-account re-provisioning; (5) set `AI_BOUNDARY_ATTESTED_SHA` and pin `expected_database_host`; (6) name the D-1 candidate at gate 3.
+**Genuine owner-only actions** (everything else was prepared with existing tooling): (1) approve the merge gate and later gates 2–6; (2) approve a pre-migration Neon snapshot and restore rehearsal; (3) disable admin bypass on `stage7-evidence-signing` if Composio cannot, and choose `EVIDENCE_OWNER_LOGINS`; (4) approve acceptance-account re-provisioning; (5) set `AI_BOUNDARY_ATTESTED_SHA` and pin `expected_database_host`; (6) name the D-1 candidate at gate 3.
 
-**First execution approval required:** gate 0 — written permission to `git push -u origin claude/r6-pr-a-schema-release` (head `1f561c021c622b0e429e9bf61789d78823587984`) so LANE_B can produce remote evidence. No PR, merge, migration, grant change, secret, deployment or spend follows from it.
+**Next approval required:** gate 1 — written merge approval for PR #743 at exact head `1f561c021c622b0e429e9bf61789d78823587984`, after all blocking checks pass. Merging does not migrate, deploy or change grants.
