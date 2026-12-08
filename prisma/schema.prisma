@@ -3103,6 +3103,8 @@ model OwnerFinanceAction {
   dueAt                 DateTime?                   @map("due_at")
   assignedTo            String?                     @map("assigned_to") @db.Uuid
   completedAt           DateTime?                   @map("completed_at")
+  /// Actor who moved the action to completed (null = completed before identity was recorded; never backfilled).
+  completedByActorId    String?                     @map("completed_by_actor_id") @db.Uuid
   completionNotes       String?                     @map("completion_notes")
   completionEvidence    Json?                       @map("completion_evidence")
   createdAt             DateTime                    @default(now()) @map("created_at")
@@ -3139,6 +3141,12 @@ model OwnerFinanceVerification {
   confidence          Float
   evidence            Json
   verifiedAt          DateTime?                  @map("verified_at")
+  /// Actor who recorded this verification (null on rows created before identity was recorded; never backfilled).
+  recordedByActorId   String?                    @map("recorded_by_actor_id") @db.Uuid
+  /// INDEPENDENT (recorder known and different from the action's completer) | SELF_ATTESTED (sole-operator exception).
+  /// null = independence not established (legacy row, or the action had no recorded completer): never read as independent.
+  independence        String?
+  selfAttestReason    String?                    @map("self_attest_reason")
   createdAt           DateTime                   @default(now()) @map("created_at")
   updatedAt           DateTime                   @updatedAt @map("updated_at")
   business            OwnerBusiness              @relation(fields: [businessId], references: [id], onDelete: Restrict)
@@ -5393,35 +5401,38 @@ model ProofRequirement {
 }
 
 model Proof {
-  id                  String    @id @db.Uuid
-  workspaceId         String    @map("workspace_id") @db.Uuid
-  businessId          String?   @map("business_id") @db.Uuid
-  taskId              String?   @map("task_id") @db.Uuid
-  proofRequirementId  String?   @map("proof_requirement_id") @db.Uuid
-  proofType           String    @map("proof_type")
-  status              String    @default("REQUIRED")
-  submittedByUserId   String?   @map("submitted_by_user_id") @db.Uuid
-  fileHash            String?   @map("file_hash")
-  duplicateFlagged    Boolean   @default(false) @map("duplicate_flagged")
-  tamperSuspected     Boolean   @default(false) @map("tamper_suspected")
+  id                     String    @id @db.Uuid
+  workspaceId            String    @map("workspace_id") @db.Uuid
+  businessId             String?   @map("business_id") @db.Uuid
+  taskId                 String?   @map("task_id") @db.Uuid
+  proofRequirementId     String?   @map("proof_requirement_id") @db.Uuid
+  proofType              String    @map("proof_type")
+  status                 String    @default("REQUIRED")
+  submittedByUserId      String?   @map("submitted_by_user_id") @db.Uuid
+  fileHash               String?   @map("file_hash")
+  duplicateFlagged       Boolean   @default(false) @map("duplicate_flagged")
+  tamperSuspected        Boolean   @default(false) @map("tamper_suspected")
   // Server-trusted time the operator was dispatched / marked work started for this proof's job.
   // Nullable + backfill-safe: legacy rows are null → the fast-completion signal treats them as
   // TIMING_MISSING (fail-visible), never fabricating a start time. Paired with submittedAt this
   // yields a trusted measured duration (never inferred from user-supplied text).
-  workStartedAt       DateTime? @map("work_started_at")
-  submittedAt         DateTime? @map("submitted_at")
-  reviewReason        String?   @map("review_reason")
-  reviewedByUserId    String?   @map("reviewed_by_user_id") @db.Uuid
-  reviewedAt          DateTime? @map("reviewed_at")
-  resubmissionOfId    String?   @map("resubmission_of_id") @db.Uuid
-  ownerOverrideStatus String?   @map("owner_override_status")
-  createdAt           DateTime  @default(now()) @map("created_at")
-  updatedAt           DateTime  @default(now()) @map("updated_at")
+  workStartedAt          DateTime? @map("work_started_at")
+  submittedAt            DateTime? @map("submitted_at")
+  reviewReason           String?   @map("review_reason")
+  reviewedByUserId       String?   @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt             DateTime? @map("reviewed_at")
+  resubmissionOfId       String?   @map("resubmission_of_id") @db.Uuid
+  ownerOverrideStatus    String?   @map("owner_override_status")
+  /// Owner-linked process-execution task this proof evidences (soft FK, workspace-checked at link time). Null for delegated-task proofs.
+  processExecutionTaskId String?   @map("process_execution_task_id") @db.Uuid
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @default(now()) @map("updated_at")
 
   @@index([workspaceId, status])
   @@index([workspaceId, fileHash])
   @@index([workspaceId, businessId])
   @@index([workspaceId, tamperSuspected])
+  @@index([workspaceId, processExecutionTaskId])
   @@map("proofs")
 }
 
@@ -7476,4 +7487,54 @@ model SearchConsoleMetric {
   @@unique([rowKey], map: "search_console_metrics_row_key_key")
   @@index([siteUrl, date])
   @@map("search_console_metrics")
+}
+
+/// Persistent engagement experiment (domain/experiment/experiment.ts). The lifecycle document (plan, execution, result,
+/// learning) is stored whole as JSON; scoping, status and links are columns. `version` guards concurrent transitions.
+/// Distinct from StartupExperiment (Startup Mode) — different entity, different lifecycle.
+model EngagementExperiment {
+  id                     String   @id
+  workspaceId            String   @map("workspace_id") @db.Uuid
+  engagementId           String   @map("engagement_id") @db.Uuid
+  status                 String
+  name                   String
+  document               Json
+  linkedDecisionId       String?  @map("linked_decision_id")
+  linkedActionId         String?  @map("linked_action_id")
+  linkedRecommendationId String?  @map("linked_recommendation_id")
+  createdBy              String   @map("created_by")
+  version                Int      @default(1)
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([workspaceId, engagementId])
+  @@index([workspaceId, status])
+  @@map("engagement_experiments")
+}
+
+/// Append-only human attestation of the POSITIVE evidence the governed learning gate needs for a process outcome
+/// (implementation quality, attribution, profit confidence). No other record states these: OperationalEvent holds
+/// negative quality only, OwnerActionOutcome.evidenceQuality is a mutable owner self-report, and no attribution or
+/// profit-confidence record exists. A correction is a new row whose supersedesId points at the row it replaces;
+/// the head of a chain (no row supersedes it) is the current fact. UPDATE/DELETE are blocked by the existing
+/// owner_outcome_persistence_append_only guard (DELETE only under a separately authorised privacy erasure).
+model OutcomeLearningFact {
+  id           String   @id @db.Uuid
+  workspaceId  String   @map("workspace_id") @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  outcomeId    String   @map("outcome_id")
+  taskKey      String   @map("task_key")
+  factKey      String   @map("fact_key") // QUALITY | ATTRIBUTION | PROFIT_CONFIDENCE
+  value        String // QUALITY: ImplementationQualityStatus; ATTRIBUTION: AttributionStatus; PROFIT_CONFIDENCE: ProfitImpactConfidence
+  /// INDEPENDENT = attester differs from the task's completer; SELF_ATTESTED = same person; UNKNOWN = completer not recorded.
+  provenance   String
+  attestedById String   @map("attested_by_id") @db.Uuid
+  evidenceRef  String   @map("evidence_ref") @db.Text
+  uncertainty  String?  @db.Text
+  supersedesId String?  @unique @map("supersedes_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@index([workspaceId, outcomeId, factKey])
+  @@index([workspaceId, businessId])
+  @@map("outcome_learning_facts")
 }

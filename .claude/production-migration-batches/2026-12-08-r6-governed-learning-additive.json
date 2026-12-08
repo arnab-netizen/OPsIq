@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "batchId": "2026-12-08-r6-governed-learning-additive",
+  "description": "Brings production from the 193-migration ledger (through 20261119140000_subscription_stripe_subscription_created_at) to R6: finance verification separation of duty, engagement experiments, proof/process-task link and outcome learning facts. Additive only. The guards migration (functions/triggers) is NOT in this batch; it is applied by MAIN mode afterwards.",
+  "ledgerAnchor": {
+    "count": 193,
+    "sha256": "633630d1ea76f700f26ec986ba14a98b09b8f1135bde695381478d045411305d"
+  },
+  "migrations": [
+    {
+      "name": "20261206000000_finance_verification_separation_of_duty",
+      "sha256": "78a4516a3510cc3d2726e9283758d5bbd3b2f812d0f93e8d5f8f912b17e3cc91",
+      "creates": {
+        "columns": [
+          {
+            "table": "owner_finance_actions",
+            "column": "completed_by_actor_id",
+            "nullable": true
+          },
+          {
+            "table": "owner_finance_verifications",
+            "column": "recorded_by_actor_id",
+            "nullable": true
+          },
+          {
+            "table": "owner_finance_verifications",
+            "column": "independence",
+            "nullable": true
+          },
+          {
+            "table": "owner_finance_verifications",
+            "column": "self_attest_reason",
+            "nullable": true
+          }
+        ],
+        "constraints": [
+          {
+            "table": "owner_finance_verifications",
+            "name": "owner_finance_verifications_independence_check"
+          }
+        ]
+      },
+      "rollbackSql": "ALTER TABLE \"owner_finance_verifications\" DROP CONSTRAINT IF EXISTS \"owner_finance_verifications_independence_check\"; ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"completed_by_actor_id\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"recorded_by_actor_id\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"independence\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"self_attest_reason\";"
+    },
+    {
+      "name": "20261206010000_engagement_experiments",
+      "sha256": "0ab6bbb953cd0cf0c06d75774785e485645a033dae431c66f48ed619e7deb7c2",
+      "creates": {
+        "tables": [
+          "engagement_experiments"
+        ],
+        "indexes": [
+          {
+            "table": "engagement_experiments",
+            "name": "engagement_experiments_workspace_id_engagement_id_idx",
+            "unique": false
+          },
+          {
+            "table": "engagement_experiments",
+            "name": "engagement_experiments_workspace_id_status_idx",
+            "unique": false
+          }
+        ]
+      },
+      "rollbackSql": "DROP INDEX IF EXISTS \"engagement_experiments_workspace_id_engagement_id_idx\"; DROP INDEX IF EXISTS \"engagement_experiments_workspace_id_status_idx\"; DROP TABLE IF EXISTS \"engagement_experiments\";"
+    },
+    {
+      "name": "20261206020000_proof_process_task_link",
+      "sha256": "f71acd848bb0b6da80053b1c1ad14adaf3f5ac7c9f38081f604fb53c1389c8b5",
+      "creates": {
+        "columns": [
+          {
+            "table": "proofs",
+            "column": "process_execution_task_id",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "table": "proofs",
+            "name": "proofs_workspace_id_process_execution_task_id_idx",
+            "unique": false
+          }
+        ]
+      },
+      "rollbackSql": "DROP INDEX IF EXISTS \"proofs_workspace_id_process_execution_task_id_idx\"; ALTER TABLE \"proofs\" DROP COLUMN IF EXISTS \"process_execution_task_id\";"
+    },
+    {
+      "name": "20261207010000_outcome_learning_facts",
+      "sha256": "ab3a3487a14629f1bab23bb0e84983c804b2742783a3564af4549a0f0b729bbe",
+      "creates": {
+        "tables": [
+          "outcome_learning_facts"
+        ],
+        "indexes": [
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_supersedes_id_key",
+            "unique": true
+          },
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_workspace_id_outcome_id_fact_key_idx",
+            "unique": false
+          },
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_workspace_id_business_id_idx",
+            "unique": false
+          },
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_chain_root_key",
+            "unique": true
+          }
+        ]
+      },
+      "rollbackSql": "DROP INDEX IF EXISTS \"outcome_learning_facts_supersedes_id_key\"; DROP INDEX IF EXISTS \"outcome_learning_facts_workspace_id_outcome_id_fact_key_idx\"; DROP INDEX IF EXISTS \"outcome_learning_facts_workspace_id_business_id_idx\"; DROP INDEX IF EXISTS \"outcome_learning_facts_chain_root_key\"; DROP TABLE IF EXISTS \"outcome_learning_facts\";"
+    }
+  ]
+}
