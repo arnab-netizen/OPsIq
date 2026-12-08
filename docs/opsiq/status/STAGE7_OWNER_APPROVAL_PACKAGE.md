@@ -53,7 +53,7 @@ Production-only commits: `c807a485` and 20 other `release/*` commits are ancesto
 
 `MAIN_BATCH` refuses any extra pending migration (`PENDING_SET_MISMATCH`) and `MAIN` refuses more than one, so the two paths cannot share a merge. Two merges remain necessary. They are made safe by construction:
 
-* **PR-A is schema / migration / release tooling only** (no operational R6 code). Base `934ed3e9` (current `main`), head `1f561c021c622b0e429e9bf61789d78823587984` (local, **not pushed**, no PR). Exact 10 changed files: `.claude/deployment_preflight_report.json`; `.claude/production-migration-batches/2026-12-08-r6-governed-learning-additive.json`; `docs/opsiq/ci/PRODUCTION_BATCH_MIGRATION_RUNBOOK.md`; the four additive `prisma/migrations/2026120*/migration.sql` files (`20261206000000`, `20261206010000`, `20261206020000`, `20261207010000`); `prisma/schema.prisma`; `src/__tests__/deployment/migration-batch-gates.test.ts`; `src/lib/prisma-workspace-enforcement.ts`. All changes are additive (new tables, new nullable columns, a `NOT VALID` CHECK); no learning service, route, UI or guard is included.
+* **PR-A is schema / migration / release tooling only** (no operational R6 code). Base `934ed3e9` (current `main`), head `1f561c021c622b0e429e9bf61789d78823587984` (local, **not pushed**, no PR). Exact **9** changed files (an earlier "10" wrongly counted `.claude/deployment_preflight_report.json`, a build-regenerated working-tree file that is not in the commit; remote diff vs `934ed3e9` read back = 9): `.claude/production-migration-batches/2026-12-08-r6-governed-learning-additive.json`; `docs/opsiq/ci/PRODUCTION_BATCH_MIGRATION_RUNBOOK.md`; the four additive `prisma/migrations/2026120*/migration.sql` files (`20261206000000`, `20261206010000`, `20261206020000`, `20261207010000`); `prisma/schema.prisma`; `src/__tests__/deployment/migration-batch-gates.test.ts`; `src/lib/prisma-workspace-enforcement.ts`. All changes are additive (new tables, new nullable columns, a `NOT VALID` CHECK); no learning service, route, UI or guard is included.
 * **PR-B** = the full R6 tree on top of `M1` (adds the guards migration, learning services, the append-only triggers and all runtime guards). Its tree must equal the R6 code tree (D-1, section 8).
 
 **Intermediate-state safety (M1 merged and migrated, PR-B not yet merged):**
@@ -71,13 +71,15 @@ Manifest: `.claude/production-migration-batches/2026-12-08-r6-governed-learning-
 
 **Hazard:** the unmerged `20261206000000` text changed, so any database that applied the old text must be recreated. Production never applied it.
 
-## 5. Append-only audit privilege cutover (inside the migration approval boundary)
+## 5. Append-only audit privilege cutover (corrected)
 
-Implemented, not applied: `RUNTIME_APPEND_ONLY_TABLES = ["audit_events"]`; the reconcile revokes then re-grants exactly. Production's runtime identity is already `opsiq_app` (section 3), so **no `DATABASE_URL` switch and no redeploy is needed** for the privilege change to take effect.
+Correction: `RUNTIME_APPEND_ONLY_TABLES` is **absent** from `main` `934ed3e9`, from production `c807a485` and from PR-A (`1f561c02…`; PR-A does not change `role-topology.ts`); it exists only in the full R6 candidate (PR-B). The earlier statement that the first migration establishes append-only audit privileges was **unsupported**.
 
-The runtime-role reconcile gate runs **automatically after every MAIN/MAIN_BATCH production migration** (standing authorisation 2026-11-18). It is therefore explicitly part of the migration approval boundary: approving the batch migration (step 2) approves the reconcile that follows it, and the first reconcile (after the batch) already narrows `opsiq_app` on `audit_events` to SELECT/INSERT. The owner should expect that effect at step 2, not at the end.
-
-Verification uses the **actual runtime identity**: after the reconcile, query `has_table_privilege('opsiq_app','public.audit_events','UPDATE'|'DELETE')` (expected false/false) and `…'SELECT'|'INSERT'` (true/true) on the production branch, then run `opsiq-role-cutover.ts verify --phase post` and `probe`. Disposable-branch rehearsal result: before U/D = true/true; after = false/false, `ROLE_TOPOLOGY_VERIFY=PASS`. Rollback of this class: re-run reconcile; to widen (emergency, owner-authorised) restore `OLD_RUNTIME_URL`.
+Corrected sequence. The reconcile gate runs automatically after every MAIN/MAIN_BATCH migration (standing authorisation 2026-11-18) using the code at `expected_main_sha`:
+* After PR-A/`M1` (gate 2): the reconcile runs the **old** topology. It grants `opsiq_app` access to the new tables but leaves `audit_events` SELECT/INSERT/UPDATE/DELETE unchanged. No append-only effect is claimed or expected at gate 2.
+* After PR-B/`M2` (gate 4): the reconcile runs the R6 topology and is the **first** point at which `opsiq_app` loses UPDATE/DELETE on `audit_events`. Production's runtime identity is already `opsiq_app`, so no `DATABASE_URL` change or extra deployment is needed.
+* Verification at that point with the actual runtime identity: `has_table_privilege('opsiq_app','public.audit_events', …)` UPDATE/DELETE = false, SELECT/INSERT = true, plus `opsiq-role-cutover.ts verify --phase post` and `probe`. Rehearsal on the disposable branch (R6 topology): U/D true/true → false/false, `ROLE_TOPOLOGY_VERIFY=PASS`.
+* Compatibility: no runtime code path updates or deletes `audit_events` except the erasure group role. Emergency widening (owner-authorised): restore `OLD_RUNTIME_URL`.
 
 ## 6. Exact-SHA sequence (per-gate owner approvals; production execution is not authorised by this document)
 
@@ -88,9 +90,9 @@ Ordering conflict resolved: the deployment candidate cannot be an unknown future
 Gates (each a separate explicit written approval at an exact SHA; nothing executes before):
 0. Approve pushing `claude/r6-pr-a-schema-release` (head `1f561c02`) so LANE_B and branch checks give remote evidence. **No PR is opened.**
 1. Approve opening PR-A and merging it at its exact CI-green head → `M1`.
-2. `Migrate Production Database`, `mode=MAIN_BATCH`, `confirm="MIGRATE PRODUCTION BATCH"`, `batch_id=2026-12-08-r6-governed-learning-additive`, `expected_main_sha=M1`, `expected_database_host=<owner-pinned direct host>`, `redeploy_after_migration=NO`; approval of `production-operator` **includes the automatic runtime-role reconcile** (section 5). Precondition: a fresh Neon snapshot (section 13).
+2. `Migrate Production Database`, `mode=MAIN_BATCH`, `confirm="MIGRATE PRODUCTION BATCH"`, `batch_id=2026-12-08-r6-governed-learning-additive`, `expected_main_sha=M1`, `expected_database_host=<owner-pinned direct host>`, `redeploy_after_migration=NO`; approval of `production-operator` **includes the automatic runtime-role reconcile**, which at this gate has no append-only effect (section 5). Precondition: a fresh Neon snapshot (section 13).
 3. Approve PR-B at its exact CI-green head, with the tree-equality check above → `M2`.
-4. Same workflow, `mode=MAIN`, `confirm="MIGRATE PRODUCTION"`, `migration_name=20261207010001_outcome_learning_facts_guards`, `expected_main_sha=M2`, `redeploy_after_migration=NO`; reconcile runs again.
+4. Same workflow, `mode=MAIN`, `confirm="MIGRATE PRODUCTION"`, `migration_name=20261207010001_outcome_learning_facts_guards`, `expected_main_sha=M2`, `redeploy_after_migration=NO`; the reconcile now applies the append-only topology (section 5).
 5. Set `AI_BOUNDARY_ATTESTED_SHA=M2` (section 9), then **one** production deployment of `M2` (deploy hook, `RUNTIME_ROLE_RECONCILED=true` satisfied by step 4). Minimum deployments: none for PR-A/M1, exactly one for M2. No second deployment for the privilege change.
 6. Post-deploy: smoke, privilege proof with `opsiq_app`, log observation for `42501`, hosted acceptance (section 7), then D-19 (section 8).
 
@@ -184,7 +186,7 @@ Owner-run, in the production application: finance snapshot → diagnosis → gov
 
 ## 17. Finalisation record (2026-12-08) — I4/I5/I10, invariants, first approval
 
-**I4/I5/I10(C) root cause (no waiver).** The LANE_C probes authenticate as the acceptance-account owner; that login returned **401**, so the auth, boundary and privilege probes could not run — a credential/provisioning fault, not evidence of a product defect and not evidence of success. Resolution path: owner approves governed re-provisioning of the acceptance account using the existing `scripts/production-acceptance-password-reset.mjs` and its workflow (no new mechanism), then LANE_C is recaptured at the D-19 subject after the privilege cutover. Until then I4, I5 and I10 stay FAIL/none.
+**I4/I5/I10(C) — cause not yet determined (no waiver, no assumption).** Observed: on 2026-09-06 against `dpl_8owYgFhBFFwCPUfs2LMHBeQdGzgm`, the I10 probe logged `owner_login_failed: HTTP 401` for the secret-held acceptance account while the same deployment's unknown-user and wrong-password probes correctly returned 401 (I4 artifact). Run logs have expired (>90 days) and the account email is a repository secret, so the account could not be located by read-only SQL (no user matches accept/stage7/probe). Candidate causes, all unexcluded: stale/rotated `PRODUCTION_ACCEPTANCE_PASSWORD`; wrong `PRODUCTION_ACCEPTANCE_EMAIL`; account absent, inactive or without a hash; login-rate limiting; a login-route behaviour change. Determination needs one owner-approved, read-only check of that account's existence/`is_active`/hash presence via the existing inspector (`scripts/inspect-acceptance-fixture-operator-target.ts` pattern) or a fresh probe run; no reset is performed or implied. LANE_C is recaptured at the D-19 subject after the privilege cutover. Until then I4, I5 and I10 stay FAIL/none.
 
 **Preserved unchanged:** the sixteen invariants S7-I1…I16, the five closure conditions, the `closure_subject_sha` D-18 `0c06fe43` until D-19, and all Stage 8 functionality. No invariant is proven by this document; nothing is self-accepted.
 
