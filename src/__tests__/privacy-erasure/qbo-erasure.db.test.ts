@@ -856,7 +856,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS || !ON_DEDICATED_DB)("[db] learning-era tab
       await admin.query(
         `INSERT INTO outcome_learning_facts (id, workspace_id, business_id, outcome_id, task_key, fact_key, value, provenance, attested_by_id, evidence_ref)
          VALUES ($1,$2,$3,$4,'task','QUALITY','good','INDEPENDENT',$5,$6)`,
-        [id, t.ws, t.biz, how === "linked" ? marker : `outcome-${randomUUID()}`, t.actor, how === "embedded" ? `see ${marker}` : "owner note"]);
+        [id, t.ws, t.biz, how === "linked" ? marker : `outcome-${randomUUID()}`, t.actor, `proof:${how === "embedded" ? marker : randomUUID()}`]);
     }
     return id;
   }
