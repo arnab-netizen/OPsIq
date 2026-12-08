@@ -8,7 +8,7 @@ Prepared 2026-12-08 on `claude/r6-integration-candidate`. **Nothing here is exec
 |---|---|
 | Verified green baseline | `990cf7f0` (LANE_B 47988454114 passed) |
 | Run 47998839237 at `8d2409e1` | **success** |
-| Evidence head for this package | `f201297e` (LANE_B re-dispatched on it; result recorded in the owner report, not asserted here) |
+| Evidence head for this package | `f201297e`: LANE_B run 48011277195 **success** (completed 2026-12-08T08:02Z). Later commits on the branch are documentation only |
 | `origin/main` | `934ed3e9` (2026-12-03); the R6 branch is 89 commits ahead of it |
 | Authorised evidence subject today | D-18 `closure_subject_sha` = `0c06fe43…`; it is **not** a deployment candidate (D-1) |
 
