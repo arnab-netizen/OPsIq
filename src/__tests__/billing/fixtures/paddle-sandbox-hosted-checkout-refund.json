@@ -1,0 +1,1086 @@
+{
+ "note": "GENUINE Paddle sandbox events from a hosted checkout (card payment through Paddle.js on /pay) and a full refund adjustment; personal fields nulled",
+ "transaction": {
+  "id": "txn_01m99ypnjbkvjf84tmzgma68tm",
+  "status": "completed",
+  "customer_id": "ctm_01m99ymm8s3jkv4c7j551azz32",
+  "address_id": "add_01m99yq2d0nj8gzs170dfp9kvg",
+  "business_id": null,
+  "custom_data": {
+   "workspaceId": "00000000-0000-4000-8000-000000000001",
+   "billingAccountId": "00000000-0000-4000-8000-000000000002"
+  },
+  "origin": "api",
+  "collection_mode": "automatic",
+  "subscription_id": "sub_01m99yqf9mbm18ygcjz3xzcxa9",
+  "invoice_id": "inv_01m99yqf9xn8b8g1yktyp46db9",
+  "invoice_number": "141629-10003",
+  "billing_details": null,
+  "billing_period": {
+   "starts_at": "2026-12-08T04:31:27.54798Z",
+   "ends_at": "2027-01-08T04:31:27.54798Z"
+  },
+  "currency_code": "USD",
+  "discount_id": null,
+  "created_at": "2026-12-08T04:31:01.744734Z",
+  "updated_at": "2026-12-08T04:31:29.083879Z",
+  "revised_at": null,
+  "billed_at": "2026-12-08T04:31:27.744731Z",
+  "items": [
+   {
+    "price": {
+     "id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+     "description": "OpsIQ Finance subscription (experimental) 49/month",
+     "type": "standard",
+     "name": null,
+     "product_id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+     "billing_cycle": {
+      "interval": "month",
+      "frequency": 1
+     },
+     "trial_period": null,
+     "tax_mode": "location",
+     "unit_price": {
+      "amount": "4900",
+      "currency_code": "USD"
+     },
+     "unit_price_overrides": [],
+     "custom_data": {
+      "experiment": "r5",
+      "kind": "subscription"
+     },
+     "quantity": {
+      "minimum": 1,
+      "maximum": 100
+     },
+     "status": "active",
+     "created_at": "2026-12-06T21:02:45.656Z",
+     "updated_at": "2026-12-06T21:02:45.656Z",
+     "import_meta": null
+    },
+    "quantity": 1,
+    "proration": null
+   }
+  ],
+  "details": {
+   "tax_rates_used": [
+    {
+     "tax_rate": "0.08875",
+     "totals": {
+      "subtotal": "4900",
+      "discount": "0",
+      "tax": "435",
+      "total": "5335"
+     }
+    }
+   ],
+   "totals": {
+    "subtotal": "4900",
+    "tax": "435",
+    "discount": "0",
+    "total": "5335",
+    "grand_total": "5335",
+    "grand_total_tax": "435",
+    "fee": "317",
+    "credit": "0",
+    "credit_to_balance": "0",
+    "balance": "0",
+    "earnings": "4583",
+    "currency_code": "USD",
+    "exchange_rate": "1"
+   },
+   "adjusted_totals": {
+    "subtotal": "0",
+    "tax": "0",
+    "total": "0",
+    "grand_total": "0",
+    "grand_total_tax": "0",
+    "fee": "0",
+    "retained_fee": "-317",
+    "earnings": "0",
+    "currency_code": "USD"
+   },
+   "payout_totals": {
+    "subtotal": "4900",
+    "tax": "435",
+    "discount": "0",
+    "total": "5335",
+    "credit": "0",
+    "credit_to_balance": "0",
+    "balance": "0",
+    "grand_total": "5335",
+    "grand_total_tax": "435",
+    "fee": "317",
+    "fee_rate": "0.05",
+    "earnings": "4583",
+    "currency_code": "USD",
+    "exchange_rate": "1"
+   },
+   "adjusted_payout_totals": {
+    "subtotal": "0",
+    "tax": "0",
+    "total": "0",
+    "fee": "0",
+    "retained_fee": "-317",
+    "chargeback_fee": {
+     "amount": "0",
+     "original": null
+    },
+    "earnings": "0",
+    "currency_code": "USD",
+    "exchange_rate": "1"
+   },
+   "line_items": [
+    {
+     "id": "txnitm_01m99yq2qrza2yxd51aekek52y",
+     "price_id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+     "quantity": 1,
+     "totals": {
+      "subtotal": "4900",
+      "tax": "435",
+      "discount": "0",
+      "total": "5335"
+     },
+     "product": {
+      "id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+      "name": "OpsIQ Pro - Sandbox",
+      "description": "OpsIQ helps small and mid-size service business owners turn operating and financial information into clearer priorities and next actions.",
+      "type": "standard",
+      "tax_category": "standard",
+      "image_url": null,
+      "custom_data": null,
+      "status": "active",
+      "import_meta": null,
+      "created_at": "2026-10-17T15:10:14.768Z",
+      "updated_at": "2026-10-17T15:10:14.768Z"
+     },
+     "tax_rate": "0.08875",
+     "unit_totals": {
+      "subtotal": "4900",
+      "tax": "435",
+      "discount": "0",
+      "total": "5335"
+     },
+     "proration": null
+    }
+   ]
+  },
+  "payments": [
+   {
+    "payment_attempt_id": "22f3a602-8da5-46a3-917a-104e5184cc5f",
+    "stored_payment_method_id": "becfbeaf-ba5b-4c0f-84cb-cf5fa4acdccd",
+    "payment_method_id": "paymtd_01m99yqdad710e9tfzw1bfnbs9",
+    "amount": "5335",
+    "status": "captured",
+    "error_code": null,
+    "method_details": {
+     "type": "card",
+     "underlying_details": null,
+     "south_korea_local_card": null,
+     "card": null,
+     "paypal": null
+    },
+    "created_at": "2026-12-08T04:31:26.003513Z",
+    "captured_at": "2026-12-08T04:31:27.54798Z"
+   }
+  ],
+  "checkout": {
+   "url": "https://o-ps-iq-git-claude-epic-ride-0hyyq1-opsiq-s-projects.vercel.app/pay?_ptxn=txn_01m99ypnjbkvjf84tmzgma68tm"
+  },
+  "receipt_data": null
+ },
+ "events": [
+  {
+   "event_id": "evt_01m99yqfkkgqn6xypga2yxr9jw",
+   "event_type": "subscription.activated",
+   "occurred_at": "2026-12-08T04:31:28.371580Z",
+   "data": {
+    "id": "sub_01m99yqf9mbm18ygcjz3xzcxa9",
+    "status": "active",
+    "customer_id": "ctm_01m99ymm8s3jkv4c7j551azz32",
+    "address_id": "add_01m99yq2d0nj8gzs170dfp9kvg",
+    "business_id": null,
+    "currency_code": "USD",
+    "created_at": "2026-12-08T04:31:28.052Z",
+    "updated_at": "2026-12-08T04:31:28.052Z",
+    "started_at": "2026-12-08T04:31:27.54798Z",
+    "first_billed_at": "2026-12-08T04:31:27.54798Z",
+    "next_billed_at": "2027-01-08T04:31:27.54798Z",
+    "paused_at": null,
+    "canceled_at": null,
+    "discount": null,
+    "collection_mode": "automatic",
+    "billing_details": null,
+    "current_billing_period": {
+     "ends_at": "2027-01-08T04:31:27.54798Z",
+     "starts_at": "2026-12-08T04:31:27.54798Z"
+    },
+    "billing_cycle": {
+     "interval": "month",
+     "frequency": 1
+    },
+    "scheduled_change": null,
+    "items": [
+     {
+      "price": {
+       "id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+       "name": null,
+       "type": "standard",
+       "status": "active",
+       "quantity": {
+        "maximum": 100,
+        "minimum": 1
+       },
+       "tax_mode": "location",
+       "created_at": "2026-12-06T21:02:45.656Z",
+       "product_id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+       "unit_price": {
+        "amount": "4900",
+        "currency_code": "USD"
+       },
+       "updated_at": "2026-12-06T21:02:45.656Z",
+       "custom_data": {
+        "kind": "subscription",
+        "experiment": "r5"
+       },
+       "description": "OpsIQ Finance subscription (experimental) 49/month",
+       "import_meta": null,
+       "trial_period": null,
+       "billing_cycle": {
+        "interval": "month",
+        "frequency": 1
+       },
+       "unit_price_overrides": []
+      },
+      "status": "active",
+      "product": {
+       "id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+       "name": "OpsIQ Pro - Sandbox",
+       "type": "standard",
+       "status": "active",
+       "image_url": null,
+       "created_at": "2026-10-17T15:10:14.768Z",
+       "updated_at": "2026-10-17T15:10:14.768Z",
+       "custom_data": null,
+       "description": "OpsIQ helps small and mid-size service business owners turn operating and financial information into clearer priorities and next actions.",
+       "tax_category": "standard"
+      },
+      "quantity": 1,
+      "recurring": true,
+      "created_at": "2026-12-08T04:31:28.052Z",
+      "updated_at": "2026-12-08T04:31:28.052Z",
+      "trial_dates": null,
+      "next_billed_at": "2027-01-08T04:31:27.54798Z",
+      "previously_billed_at": "2026-12-08T04:31:27.54798Z"
+     }
+    ],
+    "custom_data": {
+     "workspaceId": "00000000-0000-4000-8000-000000000001",
+     "billingAccountId": "00000000-0000-4000-8000-000000000002"
+    },
+    "consent_requirements": [],
+    "import_meta": null
+   }
+  },
+  {
+   "event_id": "evt_01m99yqfkk1kg5ndjszn6xtfsv",
+   "event_type": "subscription.created",
+   "occurred_at": "2026-12-08T04:31:28.371580Z",
+   "data": {
+    "id": "sub_01m99yqf9mbm18ygcjz3xzcxa9",
+    "status": "active",
+    "customer_id": "ctm_01m99ymm8s3jkv4c7j551azz32",
+    "address_id": "add_01m99yq2d0nj8gzs170dfp9kvg",
+    "business_id": null,
+    "currency_code": "USD",
+    "created_at": "2026-12-08T04:31:28.052Z",
+    "updated_at": "2026-12-08T04:31:28.052Z",
+    "started_at": "2026-12-08T04:31:27.54798Z",
+    "first_billed_at": "2026-12-08T04:31:27.54798Z",
+    "next_billed_at": "2027-01-08T04:31:27.54798Z",
+    "paused_at": null,
+    "canceled_at": null,
+    "discount": null,
+    "collection_mode": "automatic",
+    "billing_details": null,
+    "current_billing_period": {
+     "ends_at": "2027-01-08T04:31:27.54798Z",
+     "starts_at": "2026-12-08T04:31:27.54798Z"
+    },
+    "billing_cycle": {
+     "interval": "month",
+     "frequency": 1
+    },
+    "scheduled_change": null,
+    "items": [
+     {
+      "price": {
+       "id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+       "name": null,
+       "type": "standard",
+       "status": "active",
+       "quantity": {
+        "maximum": 100,
+        "minimum": 1
+       },
+       "tax_mode": "location",
+       "created_at": "2026-12-06T21:02:45.656Z",
+       "product_id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+       "unit_price": {
+        "amount": "4900",
+        "currency_code": "USD"
+       },
+       "updated_at": "2026-12-06T21:02:45.656Z",
+       "custom_data": {
+        "kind": "subscription",
+        "experiment": "r5"
+       },
+       "description": "OpsIQ Finance subscription (experimental) 49/month",
+       "import_meta": null,
+       "trial_period": null,
+       "billing_cycle": {
+        "interval": "month",
+        "frequency": 1
+       },
+       "unit_price_overrides": []
+      },
+      "status": "active",
+      "product": {
+       "id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+       "name": "OpsIQ Pro - Sandbox",
+       "type": "standard",
+       "status": "active",
+       "image_url": null,
+       "created_at": "2026-10-17T15:10:14.768Z",
+       "updated_at": "2026-10-17T15:10:14.768Z",
+       "custom_data": null,
+       "description": "OpsIQ helps small and mid-size service business owners turn operating and financial information into clearer priorities and next actions.",
+       "tax_category": "standard"
+      },
+      "quantity": 1,
+      "recurring": true,
+      "created_at": "2026-12-08T04:31:28.052Z",
+      "updated_at": "2026-12-08T04:31:28.052Z",
+      "trial_dates": null,
+      "next_billed_at": "2027-01-08T04:31:27.54798Z",
+      "previously_billed_at": "2026-12-08T04:31:27.54798Z"
+     }
+    ],
+    "custom_data": {
+     "workspaceId": "00000000-0000-4000-8000-000000000001",
+     "billingAccountId": "00000000-0000-4000-8000-000000000002"
+    },
+    "consent_requirements": [],
+    "transaction_id": "txn_01m99ypnjbkvjf84tmzgma68tm",
+    "import_meta": null
+   }
+  },
+  {
+   "event_id": "evt_01m99yqfxmjxpft9a1bg7s522k",
+   "event_type": "transaction.updated",
+   "occurred_at": "2026-12-08T04:31:28.692699Z",
+   "data": {
+    "id": "txn_01m99ypnjbkvjf84tmzgma68tm",
+    "status": "paid",
+    "customer_id": "ctm_01m99ymm8s3jkv4c7j551azz32",
+    "address_id": "add_01m99yq2d0nj8gzs170dfp9kvg",
+    "business_id": null,
+    "custom_data": {
+     "workspaceId": "00000000-0000-4000-8000-000000000001",
+     "billingAccountId": "00000000-0000-4000-8000-000000000002"
+    },
+    "currency_code": "USD",
+    "origin": "api",
+    "subscription_id": "sub_01m99yqf9mbm18ygcjz3xzcxa9",
+    "invoice_id": null,
+    "invoice_number": null,
+    "collection_mode": "automatic",
+    "discount_id": null,
+    "billing_details": null,
+    "billing_period": {
+     "ends_at": "2027-01-08T04:31:27.54798Z",
+     "starts_at": "2026-12-08T04:31:27.54798Z"
+    },
+    "items": [
+     {
+      "price": {
+       "id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+       "name": null,
+       "type": "standard",
+       "status": "active",
+       "quantity": {
+        "maximum": 100,
+        "minimum": 1
+       },
+       "tax_mode": "location",
+       "created_at": "2026-12-06T21:02:45.656Z",
+       "product_id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+       "unit_price": {
+        "amount": "4900",
+        "currency_code": "USD"
+       },
+       "updated_at": "2026-12-06T21:02:45.656Z",
+       "custom_data": {
+        "kind": "subscription",
+        "experiment": "r5"
+       },
+       "description": "OpsIQ Finance subscription (experimental) 49/month",
+       "trial_period": null,
+       "billing_cycle": {
+        "interval": "month",
+        "frequency": 1
+       },
+       "unit_price_overrides": []
+      },
+      "quantity": 1,
+      "proration": null
+     }
+    ],
+    "details": {
+     "totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "credit": "0",
+      "balance": "0",
+      "discount": "0",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "currency_code": "USD",
+      "grand_total_tax": "435",
+      "credit_to_balance": "0"
+     },
+     "line_items": [
+      {
+       "id": "txnitm_01m99yq2qrza2yxd51aekek52y",
+       "totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       },
+       "product": {
+        "id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+        "name": "OpsIQ Pro - Sandbox",
+        "type": "standard",
+        "status": "active",
+        "image_url": null,
+        "created_at": "2026-10-17T15:10:14.768Z",
+        "updated_at": "2026-10-17T15:10:14.768Z",
+        "custom_data": null,
+        "description": "OpsIQ helps small and mid-size service business owners turn operating and financial information into clearer priorities and next actions.",
+        "tax_category": "standard"
+       },
+       "price_id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+       "quantity": 1,
+       "tax_rate": "0.08875",
+       "unit_totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       }
+      }
+     ],
+     "payout_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "credit": "0",
+      "balance": "0",
+      "discount": "0",
+      "earnings": "4583",
+      "fee_rate": "0.05",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "currency_code": "USD",
+      "exchange_rate": "1",
+      "grand_total_tax": "435",
+      "credit_to_balance": "0"
+     },
+     "tax_rates_used": [
+      {
+       "totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       },
+       "tax_rate": "0.08875"
+      }
+     ],
+     "adjusted_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "retained_fee": "0",
+      "currency_code": "USD",
+      "grand_total_tax": "435"
+     },
+     "adjusted_payout_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "retained_fee": "0",
+      "currency_code": "USD",
+      "exchange_rate": "1",
+      "chargeback_fee": {
+       "amount": "0",
+       "original": null
+      }
+     }
+    },
+    "payments": [
+     {
+      "amount": "5335",
+      "status": "captured",
+      "created_at": "2026-12-08T04:31:26.003513Z",
+      "error_code": null,
+      "captured_at": "2026-12-08T04:31:27.54798Z",
+      "method_details": {
+       "card": {
+        "type": "visa",
+        "last4": "4242",
+        "expiry_year": 2030,
+        "expiry_month": 12,
+        "cardholder_name": "Sandbox Buyer"
+       },
+       "type": "card",
+       "paypal": null,
+       "south_korea_local_card": null
+      },
+      "payment_method_id": "paymtd_01m99yqdad710e9tfzw1bfnbs9",
+      "payment_attempt_id": "22f3a602-8da5-46a3-917a-104e5184cc5f",
+      "stored_payment_method_id": "becfbeaf-ba5b-4c0f-84cb-cf5fa4acdccd"
+     }
+    ],
+    "checkout": {
+     "url": "https://o-ps-iq-git-claude-epic-ride-0hyyq1-opsiq-s-projects.vercel.app/pay?_ptxn=txn_01m99ypnjbkvjf84tmzgma68tm"
+    },
+    "created_at": "2026-12-08T04:31:01.744734Z",
+    "updated_at": "2026-12-08T04:31:28.687843407Z",
+    "billed_at": "2026-12-08T04:31:27.744731Z",
+    "revised_at": null,
+    "receipt_data": null
+   }
+  },
+  {
+   "event_id": "evt_01m99yqga0ws7pdw2z1wv8xp08",
+   "event_type": "transaction.updated",
+   "occurred_at": "2026-12-08T04:31:29.088198Z",
+   "data": {
+    "id": "txn_01m99ypnjbkvjf84tmzgma68tm",
+    "status": "completed",
+    "customer_id": "ctm_01m99ymm8s3jkv4c7j551azz32",
+    "address_id": "add_01m99yq2d0nj8gzs170dfp9kvg",
+    "business_id": null,
+    "custom_data": {
+     "workspaceId": "00000000-0000-4000-8000-000000000001",
+     "billingAccountId": "00000000-0000-4000-8000-000000000002"
+    },
+    "currency_code": "USD",
+    "origin": "api",
+    "subscription_id": "sub_01m99yqf9mbm18ygcjz3xzcxa9",
+    "invoice_id": "inv_01m99yqf9xn8b8g1yktyp46db9",
+    "invoice_number": "141629-10003",
+    "collection_mode": "automatic",
+    "discount_id": null,
+    "billing_details": null,
+    "billing_period": {
+     "ends_at": "2027-01-08T04:31:27.54798Z",
+     "starts_at": "2026-12-08T04:31:27.54798Z"
+    },
+    "items": [
+     {
+      "price": {
+       "id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+       "name": null,
+       "type": "standard",
+       "status": "active",
+       "quantity": {
+        "maximum": 100,
+        "minimum": 1
+       },
+       "tax_mode": "location",
+       "created_at": "2026-12-06T21:02:45.656Z",
+       "product_id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+       "unit_price": {
+        "amount": "4900",
+        "currency_code": "USD"
+       },
+       "updated_at": "2026-12-06T21:02:45.656Z",
+       "custom_data": {
+        "kind": "subscription",
+        "experiment": "r5"
+       },
+       "description": "OpsIQ Finance subscription (experimental) 49/month",
+       "trial_period": null,
+       "billing_cycle": {
+        "interval": "month",
+        "frequency": 1
+       },
+       "unit_price_overrides": []
+      },
+      "quantity": 1,
+      "proration": null
+     }
+    ],
+    "details": {
+     "totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "credit": "0",
+      "balance": "0",
+      "discount": "0",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "currency_code": "USD",
+      "grand_total_tax": "435",
+      "credit_to_balance": "0"
+     },
+     "line_items": [
+      {
+       "id": "txnitm_01m99yq2qrza2yxd51aekek52y",
+       "totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       },
+       "product": {
+        "id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+        "name": "OpsIQ Pro - Sandbox",
+        "type": "standard",
+        "status": "active",
+        "image_url": null,
+        "created_at": "2026-10-17T15:10:14.768Z",
+        "updated_at": "2026-10-17T15:10:14.768Z",
+        "custom_data": null,
+        "description": "OpsIQ helps small and mid-size service business owners turn operating and financial information into clearer priorities and next actions.",
+        "tax_category": "standard"
+       },
+       "price_id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+       "quantity": 1,
+       "tax_rate": "0.08875",
+       "unit_totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       }
+      }
+     ],
+     "payout_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "credit": "0",
+      "balance": "0",
+      "discount": "0",
+      "earnings": "4583",
+      "fee_rate": "0.05",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "currency_code": "USD",
+      "exchange_rate": "1",
+      "grand_total_tax": "435",
+      "credit_to_balance": "0"
+     },
+     "tax_rates_used": [
+      {
+       "totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       },
+       "tax_rate": "0.08875"
+      }
+     ],
+     "adjusted_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "retained_fee": "0",
+      "currency_code": "USD",
+      "grand_total_tax": "435"
+     },
+     "adjusted_payout_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "retained_fee": "0",
+      "currency_code": "USD",
+      "exchange_rate": "1",
+      "chargeback_fee": {
+       "amount": "0",
+       "original": null
+      }
+     }
+    },
+    "payments": [
+     {
+      "amount": "5335",
+      "status": "captured",
+      "created_at": "2026-12-08T04:31:26.003513Z",
+      "error_code": null,
+      "captured_at": "2026-12-08T04:31:27.54798Z",
+      "method_details": {
+       "card": {
+        "type": "visa",
+        "last4": "4242",
+        "expiry_year": 2030,
+        "expiry_month": 12,
+        "cardholder_name": "Sandbox Buyer"
+       },
+       "type": "card",
+       "paypal": null,
+       "south_korea_local_card": null
+      },
+      "payment_method_id": "paymtd_01m99yqdad710e9tfzw1bfnbs9",
+      "payment_attempt_id": "22f3a602-8da5-46a3-917a-104e5184cc5f",
+      "stored_payment_method_id": "becfbeaf-ba5b-4c0f-84cb-cf5fa4acdccd"
+     }
+    ],
+    "checkout": {
+     "url": "https://o-ps-iq-git-claude-epic-ride-0hyyq1-opsiq-s-projects.vercel.app/pay?_ptxn=txn_01m99ypnjbkvjf84tmzgma68tm"
+    },
+    "created_at": "2026-12-08T04:31:01.744734Z",
+    "updated_at": "2026-12-08T04:31:29.083879986Z",
+    "billed_at": "2026-12-08T04:31:27.744731Z",
+    "revised_at": null,
+    "receipt_data": null
+   }
+  },
+  {
+   "event_id": "evt_01m99yqga2sxpx0ngdsyy4bjh5",
+   "event_type": "transaction.completed",
+   "occurred_at": "2026-12-08T04:31:29.090175Z",
+   "data": {
+    "id": "txn_01m99ypnjbkvjf84tmzgma68tm",
+    "status": "completed",
+    "customer_id": "ctm_01m99ymm8s3jkv4c7j551azz32",
+    "address_id": "add_01m99yq2d0nj8gzs170dfp9kvg",
+    "business_id": null,
+    "custom_data": {
+     "workspaceId": "00000000-0000-4000-8000-000000000001",
+     "billingAccountId": "00000000-0000-4000-8000-000000000002"
+    },
+    "currency_code": "USD",
+    "origin": "api",
+    "subscription_id": "sub_01m99yqf9mbm18ygcjz3xzcxa9",
+    "invoice_id": "inv_01m99yqf9xn8b8g1yktyp46db9",
+    "invoice_number": "141629-10003",
+    "collection_mode": "automatic",
+    "discount_id": null,
+    "billing_details": null,
+    "billing_period": {
+     "ends_at": "2027-01-08T04:31:27.54798Z",
+     "starts_at": "2026-12-08T04:31:27.54798Z"
+    },
+    "items": [
+     {
+      "price": {
+       "id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+       "name": null,
+       "type": "standard",
+       "status": "active",
+       "quantity": {
+        "maximum": 100,
+        "minimum": 1
+       },
+       "tax_mode": "location",
+       "created_at": "2026-12-06T21:02:45.656Z",
+       "product_id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+       "unit_price": {
+        "amount": "4900",
+        "currency_code": "USD"
+       },
+       "updated_at": "2026-12-06T21:02:45.656Z",
+       "custom_data": {
+        "kind": "subscription",
+        "experiment": "r5"
+       },
+       "description": "OpsIQ Finance subscription (experimental) 49/month",
+       "trial_period": null,
+       "billing_cycle": {
+        "interval": "month",
+        "frequency": 1
+       },
+       "unit_price_overrides": []
+      },
+      "quantity": 1,
+      "proration": null
+     }
+    ],
+    "details": {
+     "totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "credit": "0",
+      "balance": "0",
+      "discount": "0",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "currency_code": "USD",
+      "grand_total_tax": "435",
+      "credit_to_balance": "0"
+     },
+     "line_items": [
+      {
+       "id": "txnitm_01m99yq2qrza2yxd51aekek52y",
+       "totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       },
+       "product": {
+        "id": "pro_01m556kqqgkxqxm19b3drbbaxy",
+        "name": "OpsIQ Pro - Sandbox",
+        "type": "standard",
+        "status": "active",
+        "image_url": null,
+        "created_at": "2026-10-17T15:10:14.768Z",
+        "updated_at": "2026-10-17T15:10:14.768Z",
+        "custom_data": null,
+        "description": "OpsIQ helps small and mid-size service business owners turn operating and financial information into clearer priorities and next actions.",
+        "tax_category": "standard"
+       },
+       "price_id": "pri_01m96jn4wrr8axga1ybxd7sfac",
+       "quantity": 1,
+       "tax_rate": "0.08875",
+       "unit_totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       }
+      }
+     ],
+     "payout_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "credit": "0",
+      "balance": "0",
+      "discount": "0",
+      "earnings": "4583",
+      "fee_rate": "0.05",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "currency_code": "USD",
+      "exchange_rate": "1",
+      "grand_total_tax": "435",
+      "credit_to_balance": "0"
+     },
+     "tax_rates_used": [
+      {
+       "totals": {
+        "tax": "435",
+        "total": "5335",
+        "discount": "0",
+        "subtotal": "4900"
+       },
+       "tax_rate": "0.08875"
+      }
+     ],
+     "adjusted_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "grand_total": "5335",
+      "retained_fee": "0",
+      "currency_code": "USD",
+      "grand_total_tax": "435"
+     },
+     "adjusted_payout_totals": {
+      "fee": "317",
+      "tax": "435",
+      "total": "5335",
+      "earnings": "4583",
+      "subtotal": "4900",
+      "retained_fee": "0",
+      "currency_code": "USD",
+      "exchange_rate": "1",
+      "chargeback_fee": {
+       "amount": "0",
+       "original": null
+      }
+     }
+    },
+    "payments": [
+     {
+      "amount": "5335",
+      "status": "captured",
+      "created_at": "2026-12-08T04:31:26.003513Z",
+      "error_code": null,
+      "captured_at": "2026-12-08T04:31:27.54798Z",
+      "method_details": {
+       "card": {
+        "type": "visa",
+        "last4": "4242",
+        "expiry_year": 2030,
+        "expiry_month": 12,
+        "cardholder_name": "Sandbox Buyer"
+       },
+       "type": "card",
+       "paypal": null,
+       "south_korea_local_card": null
+      },
+      "payment_method_id": "paymtd_01m99yqdad710e9tfzw1bfnbs9",
+      "payment_attempt_id": "22f3a602-8da5-46a3-917a-104e5184cc5f",
+      "stored_payment_method_id": "becfbeaf-ba5b-4c0f-84cb-cf5fa4acdccd"
+     }
+    ],
+    "checkout": {
+     "url": "https://o-ps-iq-git-claude-epic-ride-0hyyq1-opsiq-s-projects.vercel.app/pay?_ptxn=txn_01m99ypnjbkvjf84tmzgma68tm"
+    },
+    "created_at": "2026-12-08T04:31:01.744734Z",
+    "updated_at": "2026-12-08T04:31:29.083879986Z",
+    "billed_at": "2026-12-08T04:31:27.744731Z",
+    "revised_at": null,
+    "receipt_data": null
+   }
+  },
+  {
+   "event_id": "evt_01m99yrnattrsqdzeepntxfxvk",
+   "event_type": "adjustment.created",
+   "occurred_at": "2026-12-08T04:32:07.002206Z",
+   "data": {
+    "id": "adj_01m99yrna4rk1e4f51g2y4tg29",
+    "action": "refund",
+    "transaction_id": "txn_01m99ypnjbkvjf84tmzgma68tm",
+    "subscription_id": "sub_01m99yqf9mbm18ygcjz3xzcxa9",
+    "customer_id": "ctm_01m99ymm8s3jkv4c7j551azz32",
+    "reason": "error",
+    "credit_applied_to_balance": null,
+    "currency_code": "USD",
+    "status": "pending_approval",
+    "items": [
+     {
+      "id": "adjitm_01m99yrnad3ef7fv1wx36zzrgr",
+      "type": "full",
+      "amount": "5335",
+      "totals": {
+       "tax": "435",
+       "total": "5335",
+       "subtotal": "4900"
+      },
+      "item_id": "txnitm_01m99yq2qrza2yxd51aekek52y",
+      "proration": null
+     }
+    ],
+    "totals": {
+     "fee": "317",
+     "tax": "435",
+     "total": "5335",
+     "earnings": "4583",
+     "subtotal": "4900",
+     "retained_fee": "0",
+     "currency_code": "USD"
+    },
+    "payout_totals": {
+     "fee": "317",
+     "tax": "435",
+     "total": "5335",
+     "earnings": "4583",
+     "subtotal": "4900",
+     "retained_fee": "0",
+     "currency_code": "USD"
+    },
+    "created_at": "2026-12-08T04:32:06.996459Z",
+    "updated_at": "2026-12-08T04:32:06.996459Z",
+    "type": "full",
+    "tax_rates_used": [
+     {
+      "totals": {
+       "tax": "435",
+       "total": "5335",
+       "subtotal": "4900"
+      },
+      "tax_rate": "0.08875"
+     }
+    ]
+   }
+  },
+  {
+   "event_id": "evt_01m99z73vy04ytdtjyncj8djwm",
+   "event_type": "adjustment.updated",
+   "occurred_at": "2026-12-08T04:40:00.638464Z",
+   "data": {
+    "id": "adj_01m99yrna4rk1e4f51g2y4tg29",
+    "action": "refund",
+    "transaction_id": "txn_01m99ypnjbkvjf84tmzgma68tm",
+    "subscription_id": "sub_01m99yqf9mbm18ygcjz3xzcxa9",
+    "customer_id": "ctm_01m99ymm8s3jkv4c7j551azz32",
+    "reason": "error",
+    "credit_applied_to_balance": null,
+    "currency_code": "USD",
+    "status": "approved",
+    "items": [
+     {
+      "id": "adjitm_01m99yrnad3ef7fv1wx36zzrgr",
+      "type": "full",
+      "amount": "5335",
+      "totals": {
+       "tax": "435",
+       "total": "5335",
+       "subtotal": "4900"
+      },
+      "item_id": "txnitm_01m99yq2qrza2yxd51aekek52y",
+      "proration": null
+     }
+    ],
+    "totals": {
+     "fee": "317",
+     "tax": "435",
+     "total": "5335",
+     "earnings": "4583",
+     "subtotal": "4900",
+     "retained_fee": "317",
+     "currency_code": "USD"
+    },
+    "payout_totals": {
+     "fee": "317",
+     "tax": "435",
+     "total": "5335",
+     "earnings": "4583",
+     "subtotal": "4900",
+     "retained_fee": "317",
+     "currency_code": "USD"
+    },
+    "created_at": "2026-12-08T04:32:06.996459Z",
+    "updated_at": "2026-12-08T04:40:00.615844Z",
+    "type": "full",
+    "tax_rates_used": [
+     {
+      "totals": {
+       "tax": "435",
+       "total": "5335",
+       "subtotal": "4900"
+      },
+      "tax_rate": "0.08875"
+     }
+    ]
+   }
+  }
+ ]
+}
