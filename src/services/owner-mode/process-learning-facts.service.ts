@@ -44,6 +44,8 @@ export function implementationQualityFor(events: QualityEvent[]): Implementation
  *  - NONE (positive): the hash-chained audit trail holds the task completion and an outcome verification, and EVERY lifecycle
  *    event on the task/outcome was written by an authenticated user actor, and no unauthorised AI action is on the ledger.
  *  - NONE additionally requires the audit hash chain to verify over the task window; human-authored events are supporting evidence, not proof of complete mutation coverage.
+ *  - The NONE claim is scoped to this operation's entities (process_execution_task, owner_action_outcome) and holds only while the static boundary pinned in
+ *    src/__tests__/governance/ai-mutation-boundary.test.ts holds (pinned writers, no raw-SQL writers, AI layer cannot reach a writer); writers outside it stay unknown.
  *  - null (unknown) otherwise - a missing event, a system-actor event or an unreadable ledger never counts as "no AI mutation".
  */
 export async function aiMutationAttemptFor(workspaceId: string, taskId: string, outcomeId: string): Promise<AiMutationAttemptStatus | null> {
