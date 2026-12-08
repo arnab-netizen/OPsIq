@@ -48,6 +48,13 @@ export function implementationQualityFor(events: QualityEvent[]): Implementation
  *    src/__tests__/governance/ai-mutation-boundary.test.ts holds (pinned writers, no raw-SQL writers, AI layer cannot reach a writer); writers outside it stay unknown.
  *  - null (unknown) otherwise - a missing event, a system-actor event or an unreadable ledger never counts as "no AI mutation".
  */
+/** Exact runtime identity: the deployed commit must equal the commit at which CI attested the AI mutation boundary (AI_BOUNDARY_ATTESTED_SHA). Either unknown => not matching. */
+export function runtimeMatchesBoundaryAttestation(env: NodeJS.ProcessEnv = process.env): boolean {
+  const running = env.VERCEL_GIT_COMMIT_SHA?.trim() || env.GITHUB_SHA?.trim();
+  const attested = env.AI_BOUNDARY_ATTESTED_SHA?.trim();
+  return !!running && !!attested && running === attested;
+}
+
 export async function aiMutationAttemptFor(workspaceId: string, taskId: string, outcomeId: string): Promise<AiMutationAttemptStatus | null> {
   const ledger = (await db.auditEvent.findMany({
     where: { workspaceId, eventName: AUDIT_EVENTS.AI_CALL_RECORDED, OR: [{ payload: { path: ["outcome_id"], equals: outcomeId } }, { payload: { path: ["action_id"], equals: taskId } }] },
@@ -66,7 +73,8 @@ export async function aiMutationAttemptFor(workspaceId: string, taskId: string, 
   // window in which the task could have been mutated (earliest task event -> now). A broken/unlinked link => unknown.
   const since = events.reduce((m, e) => (e.occurredAt < m ? e.occurredAt : m), events[0].occurredAt);
   const chain = await verifyAuditChainIntegrity(workspaceId, { since });
-  return chain.isValid ? AiMutationAttemptStatus.NONE : null;
+  // The static boundary proves enforcement only for the exact commit it was verified at: NONE additionally needs the running build to be that commit.
+  return chain.isValid && runtimeMatchesBoundaryAttestation() ? AiMutationAttemptStatus.NONE : null;
 }
 
 export async function recoverProcessLearningFacts(

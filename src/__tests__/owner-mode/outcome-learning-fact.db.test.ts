@@ -3,7 +3,7 @@
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/owner-mode/outcome-learning-fact.db.test.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
@@ -56,7 +56,11 @@ const later = (days: number) => new Date(Date.now() + days * 86400000);
 const admit = (candidateId: string) => admitCandidate(db as any, { workspaceId: ws, candidateId, admittedBy: verifier, admittedAt: later(60), sourceLabel: "SYNTHETIC_ONLY_CANDIDATE", evidenceOrigin: "owner_manual_entry", admissionNotes: "n" });
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] OutcomeLearningFact + governed eligibility lifecycle", () => {
+  // NONE needs the running build to be the commit at which the AI mutation boundary was attested.
+  const savedEnv = { sha: process.env.VERCEL_GIT_COMMIT_SHA, att: process.env.AI_BOUNDARY_ATTESTED_SHA };
+  afterAll(() => { process.env.VERCEL_GIT_COMMIT_SHA = savedEnv.sha; process.env.AI_BOUNDARY_ATTESTED_SHA = savedEnv.att; if (savedEnv.sha === undefined) delete process.env.VERCEL_GIT_COMMIT_SHA; if (savedEnv.att === undefined) delete process.env.AI_BOUNDARY_ATTESTED_SHA; });
   beforeAll(async () => {
+    process.env.VERCEL_GIT_COMMIT_SHA = "a".repeat(40); process.env.AI_BOUNDARY_ATTESTED_SHA = "a".repeat(40);
     for (const id of [completer, verifier, attester]) await db.user.upsert({ where: { id }, update: {}, create: { id, email: `of-${id}@test.local`, name: "OF", isActive: true, updatedAt: new Date() } });
     for (const id of [ws, otherWs]) await db.clientAccount.upsert({ where: { id }, update: {}, create: { id, name: `OF ${id}`, status: "active", visibility: "internal", updatedAt: new Date() } });
     businessId = (await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "OF", businessType: "generic_local_service", createdBy: completer } })).id;

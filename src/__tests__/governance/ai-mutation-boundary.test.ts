@@ -64,3 +64,14 @@ describe("AI mutation boundary (process-execution task and outcome entities)", (
     expect(reach.filter((f) => PINNED_WRITERS.includes(f))).toEqual([]);
   });
 });
+
+describe("exact runtime identity", () => {
+  it("NONE requires the running commit to equal the attested boundary commit; unknown on either side does not match", async () => {
+    const { runtimeMatchesBoundaryAttestation: ok } = await import("@/services/owner-mode/process-learning-facts.service");
+    expect(ok({ VERCEL_GIT_COMMIT_SHA: "abc", AI_BOUNDARY_ATTESTED_SHA: "abc" } as never)).toBe(true);
+    expect(ok({ VERCEL_GIT_COMMIT_SHA: "abc", AI_BOUNDARY_ATTESTED_SHA: "abd" } as never)).toBe(false);
+    expect(ok({ VERCEL_GIT_COMMIT_SHA: "abc" } as never)).toBe(false);
+    expect(ok({ AI_BOUNDARY_ATTESTED_SHA: "abc" } as never)).toBe(false);
+    expect(ok({} as never)).toBe(false);
+  });
+});
