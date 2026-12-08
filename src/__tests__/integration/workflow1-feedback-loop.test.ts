@@ -46,7 +46,8 @@ vi.mock("@/services/owner-strategy/diagnosis.service", () => ({
 // (the real contract: an allowed transition returns its assessment; the caller records it after its write).
 const mockEnforceOwnerActionGates = vi.fn();
 const mockRecordOwnerGateAssessment = vi.fn().mockResolvedValue(undefined);
-vi.mock("@/services/owner-mode/owner-action-gate.service", () => ({
+vi.mock("@/services/owner-mode/owner-action-gate.service", async (orig) => ({
+  ...(await orig<typeof import("@/services/owner-mode/owner-action-gate.service")>()),
   enforceOwnerActionGates: (...a: unknown[]) => mockEnforceOwnerActionGates(...a),
   recordOwnerGateAssessment: (...a: unknown[]) => mockRecordOwnerGateAssessment(...a),
 }));
@@ -88,6 +89,7 @@ type DbMock = {
   ownerFinanceAction: { findFirst: TableMock; update: TableMock; updateMany: TableMock };
   ownerFinanceCycle: { findFirst: TableMock };
   ownerActionAssignment: { findFirst: TableMock };
+  auditEvent: { findFirst: TableMock };
   ownerFinancialSnapshot: { findFirst: TableMock };
   ownerFinanceVerification: { create: TableMock };
   operatingPolicy: { findFirst: TableMock };
@@ -126,6 +128,8 @@ function makeDbMock(): DbMock {
     ownerFinanceCycle: { findFirst: vi.fn().mockResolvedValue({ snapshotId: "snap-1" }) },
     // Completion closes an open delegation of the action (none here).
     ownerActionAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
+    // Standing-authority revalidation in the executing transaction: no standing basis recorded for this action.
+    auditEvent: { findFirst: vi.fn().mockResolvedValue(null) },
     ownerFinancialSnapshot: { findFirst: vi.fn().mockResolvedValue(BASE_SNAPSHOT) },
     ownerFinanceVerification: { create: vi.fn().mockResolvedValue(BASE_VERIFICATION) },
     // Independent-verification policy lookup (finance separation of duty): no policy enforced here.
