@@ -648,6 +648,9 @@ const REVIEWED_NOT_HANDLED = [
   "owner_strategy_cycles", "owner_strategy_findings", "owner_strategy_verifications", "process_execution_tasks", "recommendations", "recommendations_legacy",
   "recovery_actions", "recovery_cycles", "recovery_findings", "recovery_verifications", "startup_execution_blueprint", "startup_execution_plans",
   "startup_initiatives", "startup_owner_decision",
+  // Classified (never erased by id): both are inspected by the generic runtime residue scan, which BLOCKS erasure while a row in the
+  // erased workspace references an erased id or embeds a company name (see "[db] learning-era tables stay inside residue verification").
+  "engagement_experiments", "outcome_learning_facts",
 ];
 describe.skipIf(!SHOULD_RUN_DB_TESTS || !ON_DEDICATED_DB)("[db] schema-wide soft-link coverage", () => {
   it("every table with a soft-link-looking column is handled or explicitly reviewed (a new one fails until classified)", async () => {
@@ -832,5 +835,88 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS || !ON_DEDICATED_DB)("[db] erasure tombston
     expect(dump).not.toContain("Erasure Test Co");
     expect(dump).not.toMatch(/refresh_token|access_token|intuit_tid|company_name|realm_id|realmId/i);
     for (const v of Object.values(row.result_counts as Record<string, unknown>)) expect(["number", "string"]).toContain(typeof v); // counts and the revocation code only
+  }, 240_000);
+});
+
+/* ───────── Classified-not-handled tables stay inside residue verification (hostile, dedicated non-superuser database) ───────── */
+describe.skipIf(!SHOULD_RUN_DB_TESTS || !ON_DEDICATED_DB)("[db] learning-era tables stay inside residue verification", () => {
+  const reviewed = ["engagement_experiments", "outcome_learning_facts"] as const;
+  type Reviewed = (typeof reviewed)[number];
+
+  /** One human-authored row per table in `ws`; `ref` is embedded in the soft-link columns the residue scan covers. */
+  async function seedRow(table: Reviewed, t: QboTenant, ref: string | null, how: "linked" | "embedded" = "linked") {
+    const id = randomUUID();
+    const marker = ref ?? `unrelated-${randomUUID()}`;
+    if (table === "engagement_experiments") {
+      await admin.query(
+        `INSERT INTO engagement_experiments (id, workspace_id, engagement_id, status, name, document, linked_decision_id, linked_action_id, created_by)
+         VALUES ($1,$2,$3,'draft','owner experiment',$4::jsonb,$5,NULL,$6)`,
+        [id, t.ws, randomUUID(), JSON.stringify({ hypothesis: how === "embedded" ? `compare to ${marker}` : "owner wrote this" }), how === "linked" ? marker : null, t.actor]);
+    } else {
+      await admin.query(
+        `INSERT INTO outcome_learning_facts (id, workspace_id, business_id, outcome_id, task_key, fact_key, value, provenance, attested_by_id, evidence_ref)
+         VALUES ($1,$2,$3,$4,'task','QUALITY','good','INDEPENDENT',$5,$6)`,
+        [id, t.ws, t.biz, how === "linked" ? marker : `outcome-${randomUUID()}`, t.actor, `proof:${how === "embedded" ? marker : randomUUID()}`]);
+    }
+    return id;
+  }
+  const rowCount = (table: Reviewed, ws: string) => count(`SELECT count(*)::int AS n FROM ${table} WHERE workspace_id=$1`, [ws]);
+
+  async function dryRun(t: Pick<QboTenant, "ws" | "biz">) {
+    const c = await asUser("erasure_operator_t");
+    try {
+      const { id } = await createErasureRequest(c, { scope: { workspaceId: t.ws, businessId: t.biz }, reasonCode: "USER_DATA_ERASURE_REQUEST", requestedBy: "operator-a" });
+      return { id, dry: await recordDryRun(c, id), c };
+    } catch (e) { await c.end(); throw e; }
+  }
+
+  for (const table of reviewed) {
+    for (const how of ["linked", "embedded"] as const) {
+      it(`${table}: a row that ${how === "linked" ? "links to" : "embeds"} an erased reference BLOCKS erasure and the row is never destroyed`, async () => {
+        const s = await seedHistory({ diagnose: true });
+        const rowId = await seedRow(table, s.t, s.cycle.id, how);
+        const { id, dry, c } = await dryRun(s.t);
+        try {
+          const blocker = dry.blockers.find((b) => b.code === "UNREGISTERED_REFERENCE" && b.detail.startsWith(`${table}.`));
+          expect(blocker, JSON.stringify(dry.blockers)).toBeTruthy();
+          await expect(approve2(id, "operator-b")).rejects.toMatchObject({ code: "BLOCKERS_PRESENT" });
+        } finally { await c.end(); }
+        expect(await count(`SELECT count(*)::int AS n FROM ${table} WHERE id=$1`, [rowId])).toBe(1);
+        expect((await qboCounts(s.t)).connections).toBe(1); // nothing was erased
+      }, 240_000);
+    }
+
+    it(`${table}: an unrelated human-authored row does not prevent legitimate erasure and survives it`, async () => {
+      const s = await seedHistory({ diagnose: true });
+      const rowId = await seedRow(table, s.t, null);
+      const { dry, c } = await dryRun(s.t);
+      await c.end();
+      expect(dry.blockers, JSON.stringify(dry.blockers)).toEqual([]);
+      await runErasure(s.t);
+      expect(await count(`SELECT count(*)::int AS n FROM ${table} WHERE id=$1`, [rowId])).toBe(1);
+      expect((await qboCounts(s.t)).connections).toBe(0);
+    }, 240_000);
+
+    it(`${table}: cross-workspace isolation — another workspace's row naming an erased id neither blocks nor is touched`, async () => {
+      const s = await seedHistory({ diagnose: true });
+      const other = await seedQboTenant();
+      const foreign = await seedRow(table, other, s.cycle.id, "linked");
+      const foreignEmbedded = await seedRow(table, other, s.cycle.id, "embedded");
+      const { dry, c } = await dryRun(s.t);
+      await c.end();
+      expect(dry.blockers, JSON.stringify(dry.blockers)).toEqual([]);
+      await runErasure(s.t);
+      expect(await rowCount(table, other.ws)).toBe(2);
+      expect(await count(`SELECT count(*)::int AS n FROM ${table} WHERE id::text = ANY($1::text[])`, [[foreign, foreignEmbedded]])).toBe(2);
+    }, 240_000);
+  }
+
+  it("neither table is excluded from the residue verification (not in HANDLED_TABLES; the runtime scan visits both)", async () => {
+    const { HANDLED_TABLES, residueScan } = await import("@/services/privacy-erasure/qbo-erasure.service");
+    for (const t of reviewed) expect(HANDLED_TABLES.has(t)).toBe(false);
+    const s = await seedHistory({ diagnose: true });
+    for (const t of reviewed) await seedRow(t, s.t, s.cycle.id, "linked");
+    const hits = await residueScan(admin as never, s.t.ws, { ids: [s.cycle.id], needles: [] }, HANDLED_TABLES);
+    for (const t of reviewed) expect(hits.some((h) => h.table === t && h.hits > 0), JSON.stringify(hits)).toBe(true);
   }, 240_000);
 });

@@ -2,7 +2,8 @@
   "ignoreCommand": "node scripts/vercel-ignore-build.mjs",
   "git": {
     "deploymentEnabled": {
-      "main": false
+      "main": false,
+      "claude/r6-pr-a-schema-release": false
     }
   },
   "crons": [
