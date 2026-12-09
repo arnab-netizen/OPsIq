@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "main": false,
-      "claude/r6-pr-a-schema-release": false
+      "claude/r6-pr-a-schema-release": false,
+      "claude/r6-integration-candidate": false
     }
   },
   "crons": [
