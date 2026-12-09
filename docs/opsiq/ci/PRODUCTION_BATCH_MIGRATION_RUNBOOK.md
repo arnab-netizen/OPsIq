@@ -29,6 +29,19 @@ Pre-batch ledger anchor: 190 finished rows (everything up to and including `2026
 `52f51a8cbf0ebf7e5c9ce3c266743c11e0724e09f2732eb55639d8dcbd8de68d` over the ordered `name|checksum` lines. The same lines have
 md5 `1c94093789d0735a0c0488e78cd0e418`, the value read from production's `_prisma_migrations` on 2026-11-20.
 
+## Second batch prepared (not authorized to run)
+
+Manifest: `.claude/production-migration-batches/2026-12-08-r6-governed-learning-additive.json`. Pre-batch anchor: 193 finished rows, sha256 `633630d1ea76f700f26ec986ba14a98b09b8f1135bde695381478d045411305d` (read from the production branch's ledger on 2026-12-08).
+
+| # | Migration | Effect (additive only) |
+|---|-----------|------------------------|
+| 1 | `20261206000000_finance_verification_separation_of_duty` | 4 nullable columns + 1 NOT VALID CHECK on two existing tables |
+| 2 | `20261206010000_engagement_experiments` | 1 table + 2 indexes |
+| 3 | `20261206020000_proof_process_task_link` | 1 nullable column + 1 index on `proofs` |
+| 4 | `20261207010000_outcome_learning_facts` | 1 table + 2 indexes + 1 unique index |
+
+The follow-on guards migration (`20261207010001_outcome_learning_facts_guards`: functions and triggers) is not additive-batch eligible by design. It is applied afterwards by `MAIN` mode as the sole pending migration, from a later merge that contains it.
+
 ## Exact dispatch (Actions > Migrate Production Database > Run workflow, from `main`)
 
 | Input | Value |

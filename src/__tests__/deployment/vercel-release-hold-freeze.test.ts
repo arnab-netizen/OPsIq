@@ -21,6 +21,13 @@ describe("vercel.json release-hold freeze", () => {
     expect(config.git?.deploymentEnabled?.main).toBe(false);
   });
 
+  it("suppresses automatic Git deployment of the PR-A verification branch only (no Preview build while Preview database isolation is unverified)", () => {
+    const rules = config.git?.deploymentEnabled ?? {};
+    expect(rules["claude/r6-pr-a-schema-release"]).toBe(false);
+    expect(rules.main).toBe(false);
+    expect(Object.keys(rules).sort()).toEqual(["claude/r6-pr-a-schema-release", "main"]);
+  });
+
   it("has no rule that could re-enable main through a wildcard or pattern", () => {
     const rules = config.git?.deploymentEnabled ?? {};
     expect(typeof rules).toBe("object");
