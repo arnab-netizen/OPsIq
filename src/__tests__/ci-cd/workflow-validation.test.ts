@@ -575,7 +575,11 @@ describe("CI/CD Workflow Validation", () => {
         const installStep = stepNamed(ciWorkflow.jobs[name], "Install dependencies");
         const run = installStep.run ?? "";
         expect(run).toContain("for i in 1 2 3; do");
-        expect(run).toContain("npm ci && break");
+        // The loop must PROPAGATE failure: a bare `npm ci && break` loop exits 0
+        // after three failed attempts and hides a broken install.
+        expect(run).toContain("if npm ci; then ok=1; break; fi");
+        expect(run).toContain('[ "$ok" = 1 ] ||');
+        expect(run).toContain("exit 1");
         expect(run).not.toMatch(/npm (install|i)(\s|$)/);
       }
       for (const job of Object.values(ciWorkflow.jobs)) {
