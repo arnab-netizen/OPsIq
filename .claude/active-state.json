@@ -35,7 +35,7 @@
     }
   },
   "active_requirement": "Repair failed Main Integration at M1 via isolated PR #744, then verify Main Integration on the resulting main SHA",
-  "pending_ci": "PR #744 run 48497786803 at c57c3d6d (in progress). Standalone LANE_B not dispatched: PR run includes DB Verification (throwaway Postgres).",
+  "pending_ci": [],
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
     "lane_b_r6_848d2b94": "success run 48464602894",
@@ -70,22 +70,8 @@
     "actionable_work": [],
     "blockers": [
       {
-        "kind": "EXTERNAL",
-        "dependency": "PR #744 GitHub Actions run 48497786803 (build-and-test, DB Verification) still in progress at c57c3d6d",
-        "authority_source": "GitHub-hosted CI; no local action can complete it",
-        "evidence": {
-          "type": "workflow_run",
-          "ref": "arnab-netizen/OPsIq actions/runs/48497786803"
-        },
-        "blocks": [
-          "read #744 result",
-          "request exact-SHA merge approval",
-          "Main Integration on the resulting main HEAD"
-        ]
-      },
-      {
         "kind": "OWNER",
-        "dependency": "exact-SHA merge approval for #744 (after green checks); Gate 2 and its approvals",
+        "dependency": "Exact-SHA merge approval for PR #744 at c57c3d6d3efae33e36a3c456819bbff48ecaedec (CI green: run 48497786803, mergeable clean); then Gate 2 and its approvals",
         "authority_source": "CLAUDE.md exact-SHA merge policy; owner directives 2026-12-10 keep merge/migration protected",
         "evidence": {
           "type": "policy",
@@ -110,7 +96,7 @@
         ]
       }
     ],
-    "next_action": "Re-check PR #744 run 48497786803 (still in progress at 08:08Z: build-and-test non-DB suite, DB Verification DB suite) via scheduled reminder; then exact-SHA merge request when green. Day 7 commercial checkpoint 2026-12-12T06:30Z.",
+    "next_action": "Awaiting owner exact-SHA merge authorisation for #744 at c57c3d6d. After merge: dispatch and verify Main Integration on resulting main HEAD; then Gate 2 prep/PR-B merge-forward. Day 7 checkpoint 2026-12-12T06:30Z.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*."
