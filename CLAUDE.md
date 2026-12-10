@@ -181,3 +181,15 @@ K. Events emitted
 L. Automated tests added
 
 Keep answers concise and factual.
+
+## Permanent resource protection and continuation (owner directive 2026-12-10)
+Supplements, never replaces, the rules above. Resource exhaustion means checkpoint, recover, continue — never abandon a requirement.
+- Measure disk (`df -h`, `df -i`), memory (`free -m`, cgroup limits), context and token usage at session start, after each substantive checkpoint, and before any CI/build/subagent batch. Unavailable metric = UNKNOWN with reason; never fabricate. Use existing telemetry; build no monitoring platform.
+- Warning (save checkpoint, notify briefly, find largest consumers, reduce output/parallelism): context ≥60%, known token budget ≥60%, disk ≥75% or <10 GB free, memory available <25%, first compaction, unexpected worker/dependency failure.
+- Mandatory intervention (stop launching expensive work, checkpoint, notify, give continuation prompt): context ≥80%, token budget ≥80%, disk ≥85% or <5 GB, memory <15%, repeated compaction without progress, ENOSPC/inode exhaustion/dependency corruption, imminent worker termination. Context/token exhaustion needs a genuinely fresh session; do not claim one started unless confirmed.
+- Disk: one canonical checkout, minimum justified worktrees; never symlink node_modules; keep latest three disposable runs per artifact class; never delete source changes, checkpoints, canonical evidence, migrations, production data/snapshots, credentials, FirstTry, or required git objects; no blanket `git clean`, no `git gc --prune=now`.
+- Tokens: search before reading, filter logs deterministically, never paste whole CI logs, no re-audit of unchanged code, minimum subagents with bounded tasks, no status polling loops. Efficiency never weakens verification.
+- Failure classes: implementation, regression-test, environment, dependency, infrastructure, configuration, baseline, governance blocker, external blocker, unresolved. Reproduce before changing; baseline-also-fails does not prove root cause; "database residue" needs confirmation in a clean DB. Never skip/weaken tests.
+- Main discipline: a branch pass does not repair a failed main gate; do not bury a main repair in a larger release; no merge/deploy without owner authority.
+- Checkpoint into the existing `.claude/active-state.json` (UTC time, HEAD/tree, CI run ids and SHAs, authority, resources, next action; no credentials) at session start, warning, before large builds/CI/compaction, after CI, before awaiting owner approval.
+- Report format (≤200 words): CURRENT_HEAD, REQUIREMENT, COMPLETED, FAILED_AND_ROOT_CAUSE, EXACT_VALIDATION, DISK_USED_PERCENT, DISK_FREE, MEMORY_AVAILABLE, CONTEXT_USED_PERCENT, TOKEN_DELTA_PARENT, TOKEN_DELTA_SUBAGENTS, ACTIVE_CI, NEXT_AUTHORISED_ACTION, OWNER_ONLY_BLOCKERS, EXECUTION_STATUS.
