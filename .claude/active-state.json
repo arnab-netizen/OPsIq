@@ -346,10 +346,10 @@
     "repair_candidate_local_only": "local/main-integration-repair-candidate 376c1934a7db45dec6fdb8b6c993fb1bcbb09c4e (not pushed; no PR; cherry-pick 0a67baa93 848d2b942 onto M1)",
     "lane_b": {
       "848d2b94": "success run 48464602894",
-      "successor_run": "dispatched at R6 head after a8a7b16d; result pending"
+      "6a1b66e5": "success run 48480138902 (code tip a8a7b16d)"
     },
     "release_hold": "active",
     "gate_2": "not executed",
-    "next_authorised_action": "read LANE_B result; continue PR-B preparation, Gate 2 read-only recovery preparation; await owner permission for repair branch push"
+    "next_authorised_action": "Gate 2 read-only recovery preparation and PR-B preparation; await owner permission to push the isolated repair branch (376c1934, local only) and for all owner-only gates"
   }
 }
