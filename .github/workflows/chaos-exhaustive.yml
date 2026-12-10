@@ -40,11 +40,13 @@ jobs:
           cache: npm
       - name: Install dependencies (bounded retry on transient npm failure)
         run: |
+          ok=0
           for i in 1 2 3; do
-            npm ci && break
+            if npm ci; then ok=1; break; fi
             echo "npm ci failed (attempt $i/3); retrying in $((i*10))s..."
             sleep $((i*10))
           done
+          [ "$ok" = 1 ] || { echo "::error::npm ci failed after 3 attempts"; exit 1; }
       - name: Prisma migrate + generate
         run: |
           npx prisma migrate deploy
@@ -108,11 +110,13 @@ jobs:
           cache: npm
       - name: Install dependencies (bounded retry on transient npm failure)
         run: |
+          ok=0
           for i in 1 2 3; do
-            npm ci && break
+            if npm ci; then ok=1; break; fi
             echo "npm ci failed (attempt $i/3); retrying in $((i*10))s..."
             sleep $((i*10))
           done
+          [ "$ok" = 1 ] || { echo "::error::npm ci failed after 3 attempts"; exit 1; }
       - name: Configure .env.local
         run: |
           cat > .env.local <<'EOF'

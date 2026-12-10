@@ -155,11 +155,13 @@ jobs:
       - name: Install dependencies
         if: needs.classify.outputs.risk_class != 'DOCS_ONLY'
         run: |
+          ok=0
           for i in 1 2 3; do
-            npm ci && break
+            if npm ci; then ok=1; break; fi
             echo "npm ci failed (attempt $i); retrying in $((i*10))s..."
             sleep $((i*10))
           done
+          [ "$ok" = 1 ] || { echo "::error::npm ci failed after 3 attempts"; exit 1; }
 
       # governance:scan:a77 shells out to the `rg` binary and was silently
       # reporting every gate as PASS on runners that don't have it (ubuntu-latest
@@ -521,11 +523,13 @@ jobs:
 
       - name: Install dependencies
         run: |
+          ok=0
           for i in 1 2 3; do
-            npm ci && break
+            if npm ci; then ok=1; break; fi
             echo "npm ci failed (attempt $i); retrying in $((i*10))s..."
             sleep $((i*10))
           done
+          [ "$ok" = 1 ] || { echo "::error::npm ci failed after 3 attempts"; exit 1; }
 
       - name: Verify rolldown native binding
         run: node -e "require.resolve('@rolldown/binding-linux-x64-gnu'); console.log('✓ rolldown binding present')"
