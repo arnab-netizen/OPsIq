@@ -90,16 +90,10 @@
     }
   },
   "stop_control": {
-    "state": "CONTINUE",
-    "actionable_work": [
-      "PR #744 checks: read and repair any confirmed failure",
-      "Gate 2 read-only recovery preparation (exact MAIN_BATCH inputs; expected_main_sha = actual main HEAD at dispatch)",
-      "PR-B preparation (R6 tree verification; no PR opened)",
-      "Commercial programme within boundaries (Day 7 = 2026-12-12; no cold email)",
-      "Stage 7/8 requirement accounting against REMAINING_STAGE_ACCEPTANCE.yaml"
-    ],
-    "next_action": "Read PR #744 check results; dispatch LANE_B for claude/main-integration-repair; then Gate 2 read-only preparation",
-    "stopping_record": "",
+    "state": "EXTERNAL_BLOCKED",
+    "actionable_work": [],
+    "next_action": "Scheduled re-check of PR #744 required checks (DB Verification, build-and-test) at c57c3d6d; repair any confirmed failure; then request exact-SHA merge approval. Day 7 commercial checkpoint reminder set for 2026-12-12T06:30Z.",
+    "stopping_record": "Requirement: repair failed Main Integration at M1 (PR #744, head c57c3d6d). Deferred: (1) #744 CI - checks in_progress on GitHub runners, nothing to repair until they report; wake scheduled. (2) Merge of #744 and Gate 2 - owner-only (exact-SHA merge; production migration); authority source: CLAUDE.md exact-SHA policy + owner directive 2026-12-10 keeping them protected. (3) Team-invitation lifecycle - new feature phase; CLAUDE.md rule 10 forbids a new phase before main CI is green, and email delivery is an outward communication needing authority; restriction already registered in PERMANENT_PRODUCT_OBJECTIVE.md section 7. (4) Commercial Day 7 - no scheduled posts 12-10..12-14, measurement due 2026-12-12; reminder set. (5) Raw lint vs ratchet policy - needs owner confirmation of authority; ratchet recorded as the enforced gate. Alternatives done: governance reconciliation, Stop hook, Gate 2 read-only prep, PR-B lint/test closure, stage-7 doc reconciliation. Resources: disk 21%/55GB free, memory ~97% available, context/tokens UNKNOWN. No further authorised independent work can proceed before #744 CI reports.",
     "rule": "Set state to OWNER_BLOCKED/EXTERNAL_BLOCKED only with actionable_work empty AND a stopping_record naming exact requirement, blocking dependency per deferred task, authority source, alternatives tried, resource status and next action; RESOURCE_INTERVENTION or COMPLETE per CLAUDE.md"
   }
 }
