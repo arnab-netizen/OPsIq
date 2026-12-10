@@ -66,15 +66,53 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "CONTINUE",
-    "actionable_work": [
-      "Governance corrections 2026-12-10 (lint authority, Stop-hook hardening, state cleanup) - commit and push",
-      "PR #744 run 48497786803 - read result when complete",
-      "Verify Stop hook invocation by Claude Code via <tmp>/opsiq-stop-hook/invocations.jsonl"
+    "state": "EXTERNAL_BLOCKED",
+    "actionable_work": [],
+    "blockers": [
+      {
+        "kind": "EXTERNAL",
+        "dependency": "PR #744 GitHub Actions run 48497786803 (build-and-test, DB Verification) still in progress at c57c3d6d",
+        "authority_source": "GitHub-hosted CI; no local action can complete it",
+        "evidence": {
+          "type": "workflow_run",
+          "ref": "arnab-netizen/OPsIq actions/runs/48497786803"
+        },
+        "blocks": [
+          "read #744 result",
+          "request exact-SHA merge approval",
+          "Main Integration on the resulting main HEAD"
+        ]
+      },
+      {
+        "kind": "OWNER",
+        "dependency": "exact-SHA merge approval for #744 (after green checks); Gate 2 and its approvals",
+        "authority_source": "CLAUDE.md exact-SHA merge policy; owner directives 2026-12-10 keep merge/migration protected",
+        "evidence": {
+          "type": "policy",
+          "ref": "CLAUDE.md#exact-sha-merge-policy"
+        },
+        "blocks": [
+          "merge #744",
+          "Gate 2 MAIN_BATCH",
+          "PR-B merge"
+        ]
+      },
+      {
+        "kind": "EXTERNAL",
+        "dependency": "Team-invitation lifecycle is a new feature phase; main CI must be green first (CLAUDE.md rule 10) and email delivery is an outward communication",
+        "authority_source": "CLAUDE.md PR Cost Control rule 10; PERMANENT_PRODUCT_OBJECTIVE.md section 7 restriction register",
+        "evidence": {
+          "type": "policy",
+          "ref": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md#7"
+        },
+        "blocks": [
+          "secure team invitation implementation (original requirement, not complete)"
+        ]
+      }
     ],
-    "next_action": "Commit and push governance corrections; then read PR #744 checks; prepare exact-SHA merge request when green",
-    "blockers": [],
-    "acceptance_evidence": []
+    "next_action": "Scheduled re-check of PR #744 checks (trigger trig_01LvwkdMURpcs1VbupipRwFv, 2026-12-10T08:08Z, verified listed active); verify Stop-hook invocation log at <tmp>/opsiq-stop-hook/invocations.jsonl; Day 7 commercial checkpoint 2026-12-12T06:30Z (trigger trig_01REjyGjpRTtiNeME55JcJBt).",
+    "acceptance_evidence": [],
+    "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a"
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation."
