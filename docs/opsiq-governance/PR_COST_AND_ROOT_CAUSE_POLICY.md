@@ -59,11 +59,11 @@ Fix commits contain only the changes required to close the identified root cause
 Before any push (not just test-specific pushes):
 
 ```
-npm run lint
 npx tsc --noEmit
+npm run lint:ratchet
 ```
 
-Both must exit clean. A lint or type error that CI catches is a violation of this rule.
+Both must pass. **Owner decision 2026-12-10:** the lint ratchet (`scripts/lint-ratchet.mjs`, baseline `.claude/lint-baseline.json`) is the authorised incremental and pre-merge lint acceptance gate for existing historical baseline debt. Mandatory: zero changed-file lint errors; no increase in repository-wide lint debt; no baseline inflation; no weakened lint configuration, suppression or exclusion; TypeScript clean; raw `npm run lint` results reported truthfully; historical security-related debt remains subject to existing acceptance requirements. No unrelated repository-wide lint cleanup is authorised by this decision. A lint or type error that CI catches is a violation of this rule.
 
 ### Rule 7 — One PR Per Root-Cause Class
 
@@ -91,7 +91,7 @@ A phase is not complete until its PR is merged and `main` is green end-to-end. C
 Before opening any PR, verify:
 
 - [ ] Local test run passes for all affected test files
-- [ ] `npm run lint` exits clean
+- [ ] `npm run lint:ratchet` passes (owner decision 2026-12-10); raw `npm run lint` result reported truthfully
 - [ ] `npx tsc --noEmit` exits clean
 - [ ] Root-cause diagnosis is written for any defects being fixed
 - [ ] All instances of the root cause in scope are fixed in this commit

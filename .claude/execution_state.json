@@ -4408,6 +4408,20 @@
         "gate_2": "not executed",
         "next_authorised_action": "Gate 2 read-only recovery preparation and PR-B preparation; await owner permission to push the isolated repair branch (376c1934, local only) and for all owner-only gates"
       }
+    },
+    "checkpoint_2026_12_10_at_reconciliation": {
+      "utc": "2026-12-10T05:30:49Z",
+      "main_M1": "08482e1c100b3d3d3436d7ae340eddd50b488754",
+      "main_integration_at_M1": "FAILED run 48410351364 (pre-existing; two root causes fixed on R6 branch, unproven on main)",
+      "r6_branch": "claude/r6-integration-candidate",
+      "repair_candidate_local_only": "local/main-integration-repair-candidate 376c1934a7db45dec6fdb8b6c993fb1bcbb09c4e (not pushed; no PR; cherry-pick 0a67baa93 848d2b942 onto M1)",
+      "lane_b": {
+        "848d2b94": "success run 48464602894",
+        "6a1b66e5": "success run 48480138902 (code tip a8a7b16d)"
+      },
+      "release_hold": "active",
+      "gate_2": "not executed",
+      "next_authorised_action": "Gate 2 read-only recovery preparation and PR-B preparation; await owner permission to push the isolated repair branch (376c1934, local only) and for all owner-only gates"
     }
   }
 }

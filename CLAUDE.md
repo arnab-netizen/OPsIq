@@ -101,7 +101,7 @@ Ten rules (enforced):
 3. **Batch all instances**: Search the full codebase for every instance of the root cause before fixing any one of them.
 4. **Close the root cause, not the symptom**: Fix passes only when no other file can produce the same failure by the same mechanism.
 5. **No scope creep in fix commits**: Fix commits contain only the root-cause fix. Nothing else.
-6. **Local lint + type check before push**: `npm run lint` and `npx tsc --noEmit` must both exit clean.
+6. **Local lint + type check before push**: `npx tsc --noEmit` must exit clean, and `npm run lint:ratchet` must pass (owner decision 2026-12-10: the ratchet is the incremental and pre-merge lint acceptance gate for existing historical baseline debt — zero changed-file lint errors, no increase in repository-wide lint debt, no baseline inflation, no weakened lint config/suppression/exclusion). Raw `npm run lint` is still run and reported truthfully; its historical baseline debt is not cleaned up repository-wide, and security-related historical debt stays subject to existing acceptance requirements.
 7. **One PR per root-cause class**: Do not mix unrelated root causes in a single PR.
 8. **No fix-on-fix commits**: If a fix introduces a new failure, revert → rediagnose → push corrected fix.
 9. **Commit message states root cause and local verification**: Must include defect class and "ran vitest run X, Y/Y pass".
@@ -115,7 +115,7 @@ npx tsc --noEmit
 npx prisma validate
 npm run build
 npx vitest run <affected-test-file>
-npm run lint
+npm run lint:ratchet   # owner-authorised lint gate (2026-12-10); also run `npm run lint` and report its raw result truthfully
 ```
 
 For Prisma schema changes, also run: `npx prisma format`
@@ -209,7 +209,7 @@ Complete autonomous build/repair/verification/completion rules. These supplement
 
 **Standing authority (granted):** routine feature-branch engineering — local investigation, repair, tests, rebuilds, commits, safe feature-branch pushes, opening necessary isolated verification PRs, repeated CI corrections within existing requirement and release scope. Apply branch-specific deployment suppression (`vercel.json` `git.deploymentEnabled`, evaluated from the incoming commit) before pushing any new branch. **Owner-only (never self-authorise):** exact-SHA merges, production migrations and Gate 2, deployments and release-freeze changes, grants and role changes, secrets and credentials, account creation/reset, snapshot create/restore, destructive operations, expenditure, live billing, policy changes, stage acceptance, invariant waivers, protected-environment approvals, prohibited communications. Never expose or decrypt credentials.
 
-**Failure handling:** classify every failure (implementation, regression-test, environment, dependency, infrastructure, configuration, baseline, governance blocker, external blocker, unresolved). Reproduce before changing code. Never skip, delete, weaken or convert a required test to expected-fail. A fix that fails is investigated, not repeated. Never claim validation that was not run. Raw `npm run lint` carries a known baseline; the enforced gate is `npm run lint:ratchet` (changed files must be lint-clean, total errors must not exceed `.claude/lint-baseline.json`). Do not silently substitute one for the other — record which was run.
+**Failure handling:** classify every failure (implementation, regression-test, environment, dependency, infrastructure, configuration, baseline, governance blocker, external blocker, unresolved). Reproduce before changing code. Never skip, delete, weaken or convert a required test to expected-fail. A fix that fails is investigated, not repeated. Never claim validation that was not run. Owner decision 2026-12-10: `npm run lint:ratchet` is the authorised lint acceptance gate for historical baseline debt (zero changed-file errors; no repository-wide increase; no baseline inflation; no weakened config, suppression or exclusion). Raw `npm run lint` results stay truthful and are reported, not hidden. Record which was run; never claim raw lint clean when it is not.
 
 **Main-branch discipline:** reproduce and classify; minimum authorised correction; isolated repair PR; complete local verification; exact-SHA CI; owner exact-SHA merge approval; post-merge main acceptance; then resume the release sequence. Do not bury a main repair in a larger release. `expected_main_sha` for migration dispatch is the actual main HEAD at dispatch time.
 
@@ -220,3 +220,5 @@ Complete autonomous build/repair/verification/completion rules. These supplement
 **Stop control:** `.claude/settings.json` registers a repository `Stop` hook (`scripts/hooks/stop-continuation-check.mjs`) that blocks a premature stop only while authorised actionable work is recorded in `.claude/active-state.json` (`stop_control`), permits stop on a recorded owner-only/external block, resource intervention or completion, and is loop-bounded. Its limits are recorded in that script's header.
 
 **Scope preserved in full:** Finance, budgets, cash protection, profitability, sales, marketing, customers, operations, processes, SOPs, staff, training, procurement, inventory, equipment, compliance, risk, opportunities, startup guidance, strategy, recovery, growth, remote ownership and multi-location management; all thirteen lifecycle stages; all sixteen Stage 7 invariants and five closure conditions; Stage 8 functionality. Finance correlated and governed-learning tests are integration evidence, not hosted or real-business acceptance. Secure staff invitation, delegated onboarding, real operational workflows, measurable owner-workload reduction and business outcomes remain required. Every temporary restriction is reviewed when its dependency changes and never silently made permanent. Permanent objective blob: `e5dfd4cbf51520718a2e10711952729c8d92fad9`.
+
+**Database safety (owner directive 2026-12-10):** the shell may inherit a `DATABASE_URL` that points at a remote database. Before any local test, migration, fixture creation, teardown or reset, verify the effective database host is loopback; run engineering acceptance only with an explicitly isolated disposable `DATABASE_URL`/`TEST_DATABASE_URL` (`env -u` the inherited value first). Unknown or unexpected targets fail closed. Never print credentials; never run destructive tests against remote or production databases. The repository guard `src/infra/test-database-guard.ts` refuses non-loopback test databases and must never be bypassed (`OPSIQ_ALLOW_REMOTE_TEST_DB` is not for engineering use).

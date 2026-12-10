@@ -30,15 +30,16 @@
       "pr": "#744",
       "head": "c57c3d6d3efae33e36a3c456819bbff48ecaedec",
       "base": "main 08482e1c",
-      "scope": "two CI fixes + branch deployment suppression only"
+      "scope": "two CI fixes + branch deployment suppression only",
+      "ci_run": "48497786803 (CI - Build & Test, pull_request) in progress at c57c3d6d; DB Verification and build-and-test pending; actionlint and Classify change risk passed"
     }
   },
   "active_requirement": "Repair failed Main Integration at M1 via isolated PR #744, then verify Main Integration on the resulting main SHA",
-  "pending_ci": "PR #744 required checks at c57c3d6d (to be read); LANE_B db-verification for #744 not yet dispatched",
+  "pending_ci": "PR #744 run 48497786803 at c57c3d6d (in progress). Standalone LANE_B not dispatched: PR run includes DB Verification (throwaway Postgres).",
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
     "lane_b_r6_848d2b94": "success run 48464602894",
-    "main_integration_at_M1": "FAILED run 48410351364 (pre-existing; repaired in #744, unproven until run on main)"
+    "main_integration_at_M1": "FAILED run 48410351364 (repair in #744; unproven until run on the resulting main HEAD)"
   },
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
@@ -61,39 +62,20 @@
     "Gate 2 execution approvals",
     "stage7-evidence-signing environment hardening; AI_BOUNDARY_ATTESTED_SHA; I4/I5/I10 acceptance-account decision"
   ],
-  "next_action": "Read PR #744 checks; repair any confirmed failure; request exact-SHA merge approval when green. Independent work meanwhile: governance reconciliation, Gate 2 read-only preparation, PR-B preparation, commercial programme.",
+  "next_action": "See stop_control.next_action (single source for the next action)",
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
-  "checkpoints": {
-    "2026_12_09": {
-      "note": "Authoritative over stale fields above. Recover with: CLAUDE.md, this file, STAGE7_OWNER_APPROVAL_PACKAGE.md, REMAINING_STAGE_ACCEPTANCE.yaml. Owner directive 2026-12-09 (permanent autonomous completion) authorises engineering; owner-only gates unchanged.",
-      "main_M1": "08482e1c100b3d3d3436d7ae340eddd50b488754 (PR #743 PR-A merged at head e6f1df056d1630106ad38b866d41f9d71d0aff10; no deployment, no migration)",
-      "release_hold": "ACTIVE",
-      "pr_b_head_branch": "claude/r6-integration-candidate (merged with M1; deployment suppressed via vercel.json git.deploymentEnabled)",
-      "pending_owner_gates": "Gate 2 MAIN_BATCH migration at expected_main_sha=M1 (needs fresh Neon snapshot + restore rehearsal approval, production-operator approval); PR-B exact-SHA merge; MAIN guards migration; AI_BOUNDARY_ATTESTED_SHA; M2 deployment; acceptance DISCOVER run 48135953264 (environment approval waiting); evidence-signing env hardening; Preview DATABASE_URL isolation confirmation",
-      "active_runs": "Main Integration dispatched on main at M1 (post-merge evidence)",
-      "next_authorised_action": "Verify Main Integration at M1; finish PR-B verification (LANE_B, PR CI, dedicated erasure + runtime-role proofs); prepare Gate 2 execution package; continue requirement accounting per directive"
-    },
-    "2026_12_10": {
-      "utc": "2026-12-10T05:30:49Z",
-      "main_M1": "08482e1c100b3d3d3436d7ae340eddd50b488754",
-      "main_integration_at_M1": "FAILED run 48410351364 (pre-existing; two root causes fixed on R6 branch, unproven on main)",
-      "r6_branch": "claude/r6-integration-candidate",
-      "repair_candidate_local_only": "local/main-integration-repair-candidate 376c1934a7db45dec6fdb8b6c993fb1bcbb09c4e (not pushed; no PR; cherry-pick 0a67baa93 848d2b942 onto M1)",
-      "lane_b": {
-        "848d2b94": "success run 48464602894",
-        "6a1b66e5": "success run 48480138902 (code tip a8a7b16d)"
-      },
-      "release_hold": "active",
-      "gate_2": "not executed",
-      "next_authorised_action": "Gate 2 read-only recovery preparation and PR-B preparation; await owner permission to push the isolated repair branch (376c1934, local only) and for all owner-only gates"
-    }
-  },
   "stop_control": {
-    "state": "EXTERNAL_BLOCKED",
-    "actionable_work": [],
-    "next_action": "Scheduled re-check of PR #744 required checks (DB Verification, build-and-test) at c57c3d6d; repair any confirmed failure; then request exact-SHA merge approval. Day 7 commercial checkpoint reminder set for 2026-12-12T06:30Z.",
-    "stopping_record": "Requirement: repair failed Main Integration at M1 (PR #744, head c57c3d6d). Deferred: (1) #744 CI - checks in_progress on GitHub runners, nothing to repair until they report; wake scheduled. (2) Merge of #744 and Gate 2 - owner-only (exact-SHA merge; production migration); authority source: CLAUDE.md exact-SHA policy + owner directive 2026-12-10 keeping them protected. (3) Team-invitation lifecycle - new feature phase; CLAUDE.md rule 10 forbids a new phase before main CI is green, and email delivery is an outward communication needing authority; restriction already registered in PERMANENT_PRODUCT_OBJECTIVE.md section 7. (4) Commercial Day 7 - no scheduled posts 12-10..12-14, measurement due 2026-12-12; reminder set. (5) Raw lint vs ratchet policy - needs owner confirmation of authority; ratchet recorded as the enforced gate. Alternatives done: governance reconciliation, Stop hook, Gate 2 read-only prep, PR-B lint/test closure, stage-7 doc reconciliation. Resources: disk 21%/55GB free, memory ~97% available, context/tokens UNKNOWN. No further authorised independent work can proceed before #744 CI reports.",
-    "rule": "Set state to OWNER_BLOCKED/EXTERNAL_BLOCKED only with actionable_work empty AND a stopping_record naming exact requirement, blocking dependency per deferred task, authority source, alternatives tried, resource status and next action; RESOURCE_INTERVENTION or COMPLETE per CLAUDE.md"
-  }
+    "state": "CONTINUE",
+    "actionable_work": [
+      "Governance corrections 2026-12-10 (lint authority, Stop-hook hardening, state cleanup) - commit and push",
+      "PR #744 run 48497786803 - read result when complete",
+      "Verify Stop hook invocation by Claude Code via <tmp>/opsiq-stop-hook/invocations.jsonl"
+    ],
+    "next_action": "Commit and push governance corrections; then read PR #744 checks; prepare exact-SHA merge request when green",
+    "blockers": [],
+    "acceptance_evidence": []
+  },
+  "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
+  "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation."
 }
