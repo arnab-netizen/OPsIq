@@ -85,7 +85,7 @@ export async function createLearningCandidate(
 
   const now = new Date().toISOString();
 
-  const candidate = await (prisma as any).controlledLearningCandidate.create({
+  const candidate = await prisma.controlledLearningCandidate.create({
     data: {
       workspaceId: input.workspaceId,
       businessId: input.businessId,
@@ -110,7 +110,7 @@ export async function createLearningCandidate(
     ? `Candidate submitted with status ${classification.status}`
     : `Candidate rejected: ${classification.rejectionReasons.join(", ")}`;
 
-  await (prisma as any).controlledLearningCandidateAuditEntry.create({
+  await prisma.controlledLearningCandidateAuditEntry.create({
     data: {
       workspaceId: input.workspaceId,
       candidateId: candidate.id,
@@ -146,7 +146,7 @@ export async function getLearningCandidate(
 ): Promise<unknown | null> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  return (prisma as any).controlledLearningCandidate.findFirst({
+  return prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 }
@@ -159,7 +159,7 @@ export async function listLearningCandidatesForWorkspace(
 ): Promise<unknown[]> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  return (prisma as any).controlledLearningCandidate.findMany({
+  return prisma.controlledLearningCandidate.findMany({
     where: { workspaceId },
     orderBy: { createdAt: "desc" },
   });
@@ -175,7 +175,7 @@ export async function promoteLearningCandidate(
 ): Promise<{ promoted: boolean; violations: string[] }> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 
@@ -229,7 +229,7 @@ export async function promoteLearningCandidate(
   // createReview takes the same lock, so a concurrent withdrawal (REJECTED/DEFERRED) is ordered strictly before or after promotion:
   // promotion can never commit on a review that was already withdrawn, and the lock and its audit entry are atomic.
   const governed = typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata);
-  const write = async (c: any): Promise<{ promoted: boolean; violations: string[] }> => {
+  const write = async (c: PrismaClient): Promise<{ promoted: boolean; violations: string[] }> => {
     if (typeof c.$queryRaw === "function") await lockCandidateRow(c, workspaceId, candidateId);
     if (governed) {
       const latest = await c.controlledLearningReview.findFirst({
@@ -256,8 +256,8 @@ export async function promoteLearningCandidate(
     });
     return { promoted: true, violations: [] };
   };
-  const p = prisma as any;
-  return typeof p.$transaction === "function" ? p.$transaction((tx: unknown) => write(tx)) : write(p);
+  // Unit-test doubles may omit $transaction; the real client always has it. A transaction client is a PrismaClient minus connection management.
+  return typeof prisma.$transaction === "function" ? prisma.$transaction((tx) => write(tx as unknown as PrismaClient)) : write(prisma);
 }
 
 // ─── rejectLearningCandidate ──────────────────────────────────────────────────
@@ -271,7 +271,7 @@ export async function rejectLearningCandidate(
 ): Promise<{ rejected: boolean; violations: string[] }> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 
@@ -283,7 +283,7 @@ export async function rejectLearningCandidate(
     return { rejected: false, violations: ["Cannot reject a promoted (locked) candidate"] };
   }
 
-  await (prisma as any).controlledLearningCandidateAuditEntry.create({
+  await prisma.controlledLearningCandidateAuditEntry.create({
     data: {
       workspaceId,
       candidateId,
@@ -307,7 +307,7 @@ export async function assertCandidateImmutableInDB(
 ): Promise<void> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 

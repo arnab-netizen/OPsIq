@@ -4,6 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   createLearningCandidate,
   classifyAndCreateLearningCandidate,
@@ -36,7 +37,7 @@ const mockPrisma = {
   controlledLearningCandidateAuditEntry: {
     create: mockAuditCreate,
   },
-} as any;
+} as unknown as PrismaClient;
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 

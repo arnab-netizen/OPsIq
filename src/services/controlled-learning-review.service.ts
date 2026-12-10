@@ -52,7 +52,7 @@ export async function createReview(
     };
   }
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 
@@ -92,7 +92,7 @@ export async function listReviewsForCandidate(
   candidateId: string
 ): Promise<ReviewRecord[]> {
   assertWorkspaceScopedQuery({ workspaceId });
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 
@@ -100,7 +100,7 @@ export async function listReviewsForCandidate(
     return [];
   }
 
-  return (prisma as any).controlledLearningReview.findMany({
+  return prisma.controlledLearningReview.findMany({
     where: { workspaceId, candidateId },
     orderBy: { reviewedAt: "desc" },
   });
@@ -111,7 +111,7 @@ export async function listReviewsForWorkspace(
   workspaceId: string
 ): Promise<ReviewRecord[]> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningReview.findMany({
+  return prisma.controlledLearningReview.findMany({
     where: { workspaceId },
     orderBy: { reviewedAt: "desc" },
   });
@@ -123,7 +123,7 @@ export async function getReview(
   reviewId: string
 ): Promise<ReviewRecord | null> {
   assertWorkspaceScopedQuery({ workspaceId });
-  const review = await (prisma as any).controlledLearningReview.findFirst({
+  const review = await prisma.controlledLearningReview.findFirst({
     where: { id: reviewId, workspaceId },
   });
 
