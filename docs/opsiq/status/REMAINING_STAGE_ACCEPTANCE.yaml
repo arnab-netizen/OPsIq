@@ -592,9 +592,14 @@ stages:
     # proof (status PROVEN plus a non-empty proof_artifacts entry) or an explicit owner
     # waiver, for every S7-I1..S7-I16. See closure_conditions in the contract.
     #
-    # ENFORCEMENT: declarative only. PR-1A changed no validator. The closure gate does not
-    # yet read the invariant block, so the four fields below remain the only machine-checked
-    # closure condition until PR-1B lands. Do NOT mark this bundle CLOSED before PR-1B.
+    # ENFORCEMENT (reconciled 2026-12-10): ENFORCED IN CODE. PR-1A (the contract freeze below) changed no
+    # validator, but the validator logic it deferred has since landed: scripts/lib/invariant-closure.mjs
+    # (evaluateInvariantClosure) is called by scripts/validate-stage-acceptance.mjs and refuses a CLOSED
+    # stage-closure bundle whose invariant block is not fully PROVEN or explicitly owner-waived
+    # (closure condition 5), and fails a PENDING bundle whose canonical invariant set is altered.
+    # Executed tests: src/__tests__/completion-factory/stage7-invariant-closure.test.ts. The bundle below is
+    # still PENDING with all four evidence fields null: a validator passing against a PENDING ledger is
+    # integrity only, NOT stage completion. Do NOT mark this bundle CLOSED without the four evidence fields.
     contract_freeze:
       applied_in: PR-1A
       date: "2026-08-02"
@@ -602,7 +607,7 @@ stages:
       owner_decisions_applied: ["D-5 (option b)", "D-6 (option a)"]
       amendments_applied: ["A3", "A5", "A6", "A7", "A8", "A4 (D-4, 2026-09-01)"]
       amendments_deferred: ["A1 (D-1)", "A2 (D-2, D-3)"]
-      enforcement_status: "DECLARATIVE_ONLY — validator logic deferred to PR-1B"
+      enforcement_status: "AT_FREEZE: DECLARATIVE_ONLY (PR-1A). CURRENT: ENFORCED by scripts/lib/invariant-closure.mjs via scripts/validate-stage-acceptance.mjs (reconciled 2026-12-10)"
     bundles:
       - id: factory-stage-7-closure
         artifact_type: factory_stage_closure
