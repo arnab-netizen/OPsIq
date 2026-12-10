@@ -110,9 +110,10 @@
         ]
       }
     ],
-    "next_action": "Scheduled re-check of PR #744 checks (trigger trig_01LvwkdMURpcs1VbupipRwFv, 2026-12-10T08:08Z, verified listed active); verify Stop-hook invocation log at <tmp>/opsiq-stop-hook/invocations.jsonl; Day 7 commercial checkpoint 2026-12-12T06:30Z (trigger trig_01REjyGjpRTtiNeME55JcJBt).",
+    "next_action": "Re-check PR #744 run 48497786803 (still in progress at 08:08Z: build-and-test non-DB suite, DB Verification DB suite) via scheduled reminder; then exact-SHA merge request when green. Day 7 commercial checkpoint 2026-12-12T06:30Z.",
     "acceptance_evidence": [],
-    "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a"
+    "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
+    "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*."
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation."
