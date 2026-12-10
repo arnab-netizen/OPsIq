@@ -85,6 +85,9 @@ jobs:
 
     env:
       OPSIQ_DB_TARGET: ci
+      # The datasource guard refuses OPSIQ_DB_TARGET=ci without DATABASE_URL, and `npm ci` runs `prisma generate` (postinstall) before any step sets it.
+      # This is the job's own throwaway service container, never a remote database.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/opsiq_test?schema=public
       TEST_WITH_DB: "true"
       NODE_OPTIONS: "--max-old-space-size=4096"
 
