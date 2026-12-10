@@ -337,5 +337,19 @@
     "pending_owner_gates": "Gate 2 MAIN_BATCH migration at expected_main_sha=M1 (needs fresh Neon snapshot + restore rehearsal approval, production-operator approval); PR-B exact-SHA merge; MAIN guards migration; AI_BOUNDARY_ATTESTED_SHA; M2 deployment; acceptance DISCOVER run 48135953264 (environment approval waiting); evidence-signing env hardening; Preview DATABASE_URL isolation confirmation",
     "active_runs": "Main Integration dispatched on main at M1 (post-merge evidence)",
     "next_authorised_action": "Verify Main Integration at M1; finish PR-B verification (LANE_B, PR CI, dedicated erasure + runtime-role proofs); prepare Gate 2 execution package; continue requirement accounting per directive"
+  },
+  "current_checkpoint_2026_12_10": {
+    "utc": "2026-12-10T05:30:49Z",
+    "main_M1": "08482e1c100b3d3d3436d7ae340eddd50b488754",
+    "main_integration_at_M1": "FAILED run 48410351364 (pre-existing; two root causes fixed on R6 branch, unproven on main)",
+    "r6_branch": "claude/r6-integration-candidate",
+    "repair_candidate_local_only": "local/main-integration-repair-candidate 376c1934a7db45dec6fdb8b6c993fb1bcbb09c4e (not pushed; no PR; cherry-pick 0a67baa93 848d2b942 onto M1)",
+    "lane_b": {
+      "848d2b94": "success run 48464602894",
+      "successor_run": "dispatched at R6 head after a8a7b16d; result pending"
+    },
+    "release_hold": "active",
+    "gate_2": "not executed",
+    "next_authorised_action": "read LANE_B result; continue PR-B preparation, Gate 2 read-only recovery preparation; await owner permission for repair branch push"
   }
 }
