@@ -13,7 +13,7 @@
   "ledger": "docs/opsiq/status/REMAINING_STAGE_ACCEPTANCE.yaml",
   "ledger_status": "PENDING - four evidence fields null for factory-stage-7-closure; an integrity validator passing against a PENDING ledger is not completion",
   "main_sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
-  "main_sha_note": "PR #745 merged (exact-SHA conditional authorisation, head e6775db7, base 2be0d3c2); main tree 7c94d503ad66fd35d0b1b68048ec173c076e3b00. Prior Main Integration 48528920337 FAILED at 2be0d3c2 (PG18 client vs PG16 server; admin pagination test isolation) - repaired by #745.",
+  "main_sha_note": "PR #745 merged (exact-SHA conditional authorisation, head e6775db7, base 2be0d3c2); main tree 7c94d503ad66fd35d0b1b68048ec173c076e3b00. Prior Main Integration 48528920337 FAILED at 2be0d3c2 (PG18 client vs PG16 server; admin pagination test isolation) - repaired by #745. Main Integration 48773448354 PASSED at e3b8d5da. Gate 2 request prepared in approval package 20g.",
   "production": {
     "deployment": "dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 built from c807a485 (release/* commit, not on main)",
     "migration_ledger": "193 rows, newest 20261119140000_subscription_stripe_subscription_created_at, 0 unfinished (re-read 2026-12-09 after M1)"
@@ -35,17 +35,15 @@
     }
   },
   "active_requirement": "Repair failed Main Integration at M1 via isolated PR #744, then verify Main Integration on the resulting main SHA",
-  "pending_ci": [
-    {
-      "run": 48773448354,
-      "workflow": "Main Integration",
-      "sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff"
-    }
-  ],
+  "pending_ci": [],
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
     "lane_b_r6_848d2b94": "success run 48464602894",
-    "main_integration_at_M1": "FAILED run 48410351364 (repair in #744; unproven until run on the resulting main HEAD)"
+    "main_integration_at_M1": "FAILED run 48410351364 (repair in #744; unproven until run on the resulting main HEAD)",
+    "main_integration_at_2be0d3c2": "FAILED run 48528920337 (PG18 client vs PG16 server; admin pagination test) - repaired by PR #745",
+    "pr_745_ci_e6775db7": "success run 48628703675",
+    "main_integration_at_e3b8d5da": "success run 48773448354 (pg 16.16 client/server match; 42621 tests passed)",
+    "lane_b_r6_7a8dd274": "success run 48774842638"
   },
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
@@ -88,19 +86,6 @@
         ]
       },
       {
-        "kind": "EXTERNAL",
-        "dependency": "Main Integration run 48773448354 on main e3b8d5da in progress",
-        "authority_source": "GitHub-hosted CI",
-        "evidence": {
-          "type": "ci_run",
-          "ref": "https://github.com/arnab-netizen/OPsIq/actions/runs/48773448354"
-        },
-        "blocks": [
-          "Gate 2 expected_main_sha confirmation",
-          "ledger main_integration_run field"
-        ]
-      },
-      {
         "kind": "OWNER",
         "dependency": "Gate 2 and PR-B merge approvals (snapshot, rehearsal, production-operator, exact-SHA)",
         "authority_source": "CLAUDE.md; owner 2026-12-10 authority limits",
@@ -111,6 +96,20 @@
         "blocks": [
           "Gate 2 MAIN_BATCH",
           "PR-B merge"
+        ]
+      },
+      {
+        "kind": "OWNER",
+        "dependency": "Gate 2 (snapshot, restore rehearsal, production-operator MAIN_BATCH, host confirmation) and PR-B merge require owner approval",
+        "authority_source": "CLAUDE.md owner-only boundaries",
+        "evidence": {
+          "type": "doc",
+          "ref": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md#20g"
+        },
+        "blocks": [
+          "Gate 2 execution",
+          "PR-B merge",
+          "guards migration"
         ]
       }
     ],
