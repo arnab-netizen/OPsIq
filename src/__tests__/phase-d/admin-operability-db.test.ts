@@ -123,10 +123,21 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("Phase D1-A: admin operability service (DB
   });
 
   it("lists created workspaces with correct active member counts", async () => {
-    const result = await listWorkspacesForAdmin({ limit: 200 });
+    // The service pages by (createdAt asc, id asc) with a 200-row maximum, and a shared database can hold more than
+    // one page of pre-existing workspaces, so the two workspaces created above are located by following the real
+    // cursor interface rather than assuming they are on the first page.
+    const seen = new Map<string, Awaited<ReturnType<typeof listWorkspacesForAdmin>>["workspaces"][number]>();
+    let cursor: string | null = null;
+    for (let pageNo = 0; pageNo < 1000; pageNo++) {
+      const page: Awaited<ReturnType<typeof listWorkspacesForAdmin>> = await listWorkspacesForAdmin({ limit: 200, cursor });
+      for (const w of page.workspaces) seen.set(w.id, w);
+      if (!page.pagination.hasMore) break;
+      expect(page.pagination.nextCursor).not.toBeNull();
+      cursor = page.pagination.nextCursor;
+    }
 
-    const a = result.workspaces.find((w) => w.id === wsA);
-    const b = result.workspaces.find((w) => w.id === wsB);
+    const a = seen.get(wsA);
+    const b = seen.get(wsB);
 
     expect(a).toBeDefined();
     expect(b).toBeDefined();

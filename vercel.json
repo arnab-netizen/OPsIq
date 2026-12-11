@@ -4,6 +4,7 @@
     "deploymentEnabled": {
       "main": false,
       "claude/main-integration-repair": false,
+      "claude/main-integration-repair-2": false,
       "claude/r6-pr-a-schema-release": false,
       "claude/r6-integration-candidate": false
     }

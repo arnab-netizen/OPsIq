@@ -25,9 +25,10 @@ describe("vercel.json release-hold freeze", () => {
     const rules = config.git?.deploymentEnabled ?? {};
     expect(rules["claude/r6-pr-a-schema-release"]).toBe(false);
     expect(rules["claude/main-integration-repair"]).toBe(false);
+    expect(rules["claude/main-integration-repair-2"]).toBe(false);
     expect(rules.main).toBe(false);
     expect(rules["claude/r6-integration-candidate"]).toBe(false);
-    expect(Object.keys(rules).sort()).toEqual(["claude/main-integration-repair", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "main"]);
+    expect(Object.keys(rules).sort()).toEqual(["claude/main-integration-repair", "claude/main-integration-repair-2", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "main"]);
   });
 
   it("has no rule that could re-enable main through a wildcard or pattern", () => {
