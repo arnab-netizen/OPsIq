@@ -232,6 +232,40 @@ jobs:
         run: node scripts/validate-bundle-manifests.mjs
         continue-on-error: false
 
+      # Root cause F-RESTORE-PROOF-PG-MAJOR-MISMATCH (Main Integration run 48528920337 at 2be0d3c2: pg_dump 18 against
+      # the postgres:16 service; restore-database-portability.db.test.ts failed 4 tests). The runner's default
+      # pg_dump is newer than the service container, and a newer pg_dump emits SQL a PG16 server rejects. This is the
+      # same install-and-fail-closed step db-verification.yml (LANE_B) already runs; it is not a second restore engine.
+      - name: Install PostgreSQL 16 client and require matching client/server major
+        id: pgclient
+        run: |
+          . /etc/os-release
+          if ! sudo apt-get install -y --no-install-recommends postgresql-client-16 > "$RUNNER_TEMP/apt1.log" 2>&1; then
+            echo "::warning title=apt-archive-install-failed::$(tail -5 "$RUNNER_TEMP/apt1.log" | tr '\n' ' ' | cut -c1-700)"
+            sudo apt-get install -y --no-install-recommends curl ca-certificates
+            sudo install -d /usr/share/postgresql-common/pgdg
+            sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+            sudo apt-get update
+            if ! sudo apt-get install -y --no-install-recommends postgresql-client-16 > "$RUNNER_TEMP/apt2.log" 2>&1; then
+              echo "::error title=apt-pgdg-install-failed::$(tail -5 "$RUNNER_TEMP/apt2.log" | tr '\n' ' ' | cut -c1-700)"
+              exit 1
+            fi
+          fi
+          PGBIN=/usr/lib/postgresql/16/bin
+          test -x "$PGBIN/pg_dump" && test -x "$PGBIN/psql"
+          export PATH="$PGBIN:$PATH"
+          echo "$PGBIN" >> "$GITHUB_PATH"
+          SRV_NUM="$(PGPASSWORD=postgres psql -h localhost -U postgres -d opsiq_test -tAc 'show server_version_num')"
+          SRV_MAJOR=$((SRV_NUM / 10000))
+          DUMP_MAJOR="$(pg_dump --version | sed -E 's/^pg_dump \(PostgreSQL\) ([0-9]+).*/\1/')"
+          PSQL_MAJOR="$(psql --version | sed -E 's/^psql \(PostgreSQL\) ([0-9]+).*/\1/')"
+          if [ "$DUMP_MAJOR" != "$SRV_MAJOR" ] || [ "$PSQL_MAJOR" != "$SRV_MAJOR" ]; then
+            echo "::error::client majors (pg_dump $DUMP_MAJOR, psql $PSQL_MAJOR) != PostgreSQL server major $SRV_MAJOR; dumps would not restore"
+            exit 1
+          fi
+          echo "::notice title=pg-versions::$(pg_dump --version) | $(psql --version) | server_major=$SRV_MAJOR"
+
       - name: Run full test suite (blocking; quarantine excluded)
         # Full suite including DB tests. Quarantined files excluded from this blocking lane.
         # DB tests require TEST_WITH_DB=true and the postgres service above.
@@ -245,6 +279,9 @@ jobs:
           DATABASE_URL_TEST: postgresql://postgres:postgres@localhost:5432/opsiq_test
           TEST_WITH_DB: "true"
           NODE_ENV: test
+          # Mandatory proof conditions, identical to LANE_B: the restore portability proof cannot skip and must run on PG16.
+          OPSIQ_REQUIRE_RESTORE_PORTABILITY: "1"
+          RESTORE_PORTABILITY_EXPECT_MAJOR: "16"
         continue-on-error: false
 
       - name: Run quarantined pre-existing failing tests (non-blocking)
