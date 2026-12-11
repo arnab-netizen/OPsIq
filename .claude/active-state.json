@@ -1,7 +1,7 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-10",
+  "last_updated": "2026-12-11",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "e5dfd4cbf51520718a2e10711952729c8d92fad9"
@@ -12,8 +12,8 @@
   "stage_8": "Functionality preserved; original contract text unrecoverable; no authority invented",
   "ledger": "docs/opsiq/status/REMAINING_STAGE_ACCEPTANCE.yaml",
   "ledger_status": "PENDING - four evidence fields null for factory-stage-7-closure; an integrity validator passing against a PENDING ledger is not completion",
-  "main_sha": "2be0d3c28e94c8deec2694eda6db7b625d3a8aa3",
-  "main_sha_note": "M1 = merge of PR #743. Re-read origin/main before any use; expected_main_sha for migration dispatch must be the actual main HEAD at dispatch time, not M1.",
+  "main_sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
+  "main_sha_note": "PR #745 merged (exact-SHA conditional authorisation, head e6775db7, base 2be0d3c2); main tree 7c94d503ad66fd35d0b1b68048ec173c076e3b00. Prior Main Integration 48528920337 FAILED at 2be0d3c2 (PG18 client vs PG16 server; admin pagination test isolation) - repaired by #745.",
   "production": {
     "deployment": "dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 built from c807a485 (release/* commit, not on main)",
     "migration_ledger": "193 rows, newest 20261119140000_subscription_stripe_subscription_created_at, 0 unfinished (re-read 2026-12-09 after M1)"
@@ -37,9 +37,9 @@
   "active_requirement": "Repair failed Main Integration at M1 via isolated PR #744, then verify Main Integration on the resulting main SHA",
   "pending_ci": [
     {
-      "run": 48528920337,
+      "run": 48773448354,
       "workflow": "Main Integration",
-      "sha": "2be0d3c28e94c8deec2694eda6db7b625d3a8aa3"
+      "sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff"
     }
   ],
   "completed_ci": {
@@ -89,11 +89,11 @@
       },
       {
         "kind": "EXTERNAL",
-        "dependency": "Main Integration run 48528920337 on main 2be0d3c2 in progress",
+        "dependency": "Main Integration run 48773448354 on main e3b8d5da in progress",
         "authority_source": "GitHub-hosted CI",
         "evidence": {
-          "type": "workflow_run",
-          "ref": "arnab-netizen/OPsIq actions/runs/48528920337"
+          "type": "ci_run",
+          "ref": "https://github.com/arnab-netizen/OPsIq/actions/runs/48773448354"
         },
         "blocks": [
           "Gate 2 expected_main_sha confirmation",
