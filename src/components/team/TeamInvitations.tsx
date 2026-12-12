@@ -40,6 +40,7 @@ export function TeamInvitations() {
     try { setList((await api<{ invitations: Invitation[] }>("/api/onboarding/invitations")).invitations); setLoadError(false); }
     catch { setLoadError(true); }
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount when the caller may manage invitations
   useEffect(() => { if (canManage) void load(); }, [canManage, load]);
 
   async function act(fn: () => Promise<{ emailOutcome?: Outcome } | unknown>) {
