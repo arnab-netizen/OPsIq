@@ -135,6 +135,9 @@
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
       "actionable_work_preserved": true
+    },
+    "diagnosis_notes": {
+      "scheduler_producers_test": "scheduler-producers.test.ts vi.mock('@/lib/db') omits ACQUISITION_QUEUE_WAIT_MS, now read via infra/scheduler -> webhook.service import chain added by earlier release-candidate commits (not this session). Class: regression-test (stale mock). Fix = importOriginal-based mock; separate commit after final LANE_B."
     }
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
