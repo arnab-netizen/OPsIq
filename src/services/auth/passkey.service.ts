@@ -33,16 +33,29 @@ export function passkeyRp(): { rpID: string; origin: string } {
   return { rpID: u.hostname, origin: u.origin };
 }
 
-async function storeChallenge(userId: string, purpose: "REGISTER" | "LOGIN", challenge: string): Promise<void> {
-  await db.passkeyChallenge.create({ data: { id: randomUUID(), userId, purpose, challenge, expiresAt: new Date(Date.now() + PASSKEY_CHALLENGE_TTL_MS) } });
+async function storeChallenge(userId: string, purpose: "REGISTER" | "LOGIN", challenge: string, bindingHash?: string): Promise<void> {
+  await db.passkeyChallenge.create({ data: { id: randomUUID(), userId, purpose, challenge, bindingHash: bindingHash ?? null, expiresAt: new Date(Date.now() + PASSKEY_CHALLENGE_TTL_MS) } });
 }
 
-/** Atomically consumes the newest live challenge of a purpose; a second use (or an expired one) yields null. */
-async function consumeChallenge(tx: Prisma.TransactionClient | typeof db, userId: string, purpose: "REGISTER" | "LOGIN"): Promise<string | null> {
-  const row = await tx.passkeyChallenge.findFirst({ where: { userId, purpose, usedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" }, select: { id: true, challenge: true } });
-  if (!row) return null;
-  const res = await tx.passkeyChallenge.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
-  return res.count === 1 ? row.challenge : null;
+/** The challenge the authenticator actually signed (from clientDataJSON), or null when unreadable. */
+function signedChallenge(response: { response: { clientDataJSON?: unknown } }): string | null {
+  try {
+    const raw = response.response.clientDataJSON;
+    if (typeof raw !== "string") return null;
+    const c = (JSON.parse(Buffer.from(raw, "base64url").toString("utf8")) as { challenge?: unknown }).challenge;
+    return typeof c === "string" && c.length > 0 ? c : null;
+  } catch { return null; }
+}
+
+/**
+ * Atomically consumes the EXACT live challenge the authenticator signed (single use, unexpired, same user and purpose,
+ * and for LOGIN the same MFA login challenge). Concurrent ceremonies (two tabs / two devices) therefore never consume
+ * or invalidate each other's challenge; a replayed or foreign challenge consumes nothing.
+ */
+async function consumeChallenge(tx: Prisma.TransactionClient | typeof db, userId: string, purpose: "REGISTER" | "LOGIN", challenge: string | null, bindingHash?: string): Promise<boolean> {
+  if (!challenge) return false;
+  const res = await tx.passkeyChallenge.updateMany({ where: { userId, purpose, challenge, usedAt: null, expiresAt: { gt: new Date() }, ...(bindingHash ? { bindingHash } : {}) }, data: { usedAt: new Date() } });
+  return res.count === 1;
 }
 
 export async function beginRegistration(userId: string, accountLabel: string) {
@@ -61,11 +74,11 @@ export async function beginRegistration(userId: string, accountLabel: string) {
 export async function finishRegistration(userId: string, response: unknown, name: string, workspaceId: string | undefined): Promise<{ id: string; name: string }> {
   const parsed = webauthnResponseSchema.parse(response) as unknown as RegistrationResponseJSON;
   const label = passkeyNameSchema.parse(name);
-  const challenge = await consumeChallenge(db, userId, "REGISTER");
-  if (!challenge) throw new BadRequestError(PASSKEY_INVALID_TEXT);
+  const challenge = signedChallenge(parsed as never);
+  if (!(await consumeChallenge(db, userId, "REGISTER", challenge))) throw new BadRequestError(PASSKEY_INVALID_TEXT);
   const { rpID, origin } = passkeyRp();
   let info;
-  try { info = await verifyRegistrationResponse({ response: parsed, expectedChallenge: challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true }); }
+  try { info = await verifyRegistrationResponse({ response: parsed, expectedChallenge: challenge as string, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: true }); }
   catch { throw new BadRequestError(PASSKEY_INVALID_TEXT); }
   if (!info.verified || !info.registrationInfo) throw new BadRequestError(PASSKEY_INVALID_TEXT);
   const { credential, credentialDeviceType, credentialBackedUp } = info.registrationInfo;
@@ -102,7 +115,7 @@ export async function beginLoginAssertion(loginChallenge: string) {
   if (creds.length === 0) throw new UnauthorizedError("Sign in again.");
   const { rpID } = passkeyRp();
   const options = await generateAuthenticationOptions({ rpID, userVerification: "required", allowCredentials: creds.map((c: { credentialId: string; transports: string[] }) => ({ id: c.credentialId, transports: c.transports as AuthenticatorTransport[] })) });
-  await storeChallenge(ch.userId, "LOGIN", options.challenge);
+  await storeChallenge(ch.userId, "LOGIN", options.challenge, tokenHash);
   return options;
 }
 
@@ -119,8 +132,8 @@ export async function completeLoginWithPasskey(loginChallenge: string, response:
     await emitAuditEvent({ eventName: AUDIT_EVENTS.USER_PASSKEY_VERIFICATION_FAILED, workspaceId: ws, actorId: userId, entityType: "user", entityId: userId, visibility: "internal" }).catch(() => undefined);
     throw new BadRequestError(PASSKEY_INVALID_TEXT);
   };
-  const expected = await consumeChallenge(db, userId, "LOGIN");
-  if (!expected) return fail();
+  const expected = signedChallenge(parsed as never);
+  if (!(await consumeChallenge(db, userId, "LOGIN", expected, tokenHash)) || !expected) return fail();
   const cred = await db.userPasskey.findFirst({ where: { credentialId: parsed.id, userId, revokedAt: null } });
   if (!cred) return fail();
   const { rpID, origin } = passkeyRp();

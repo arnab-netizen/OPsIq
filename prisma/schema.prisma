@@ -7656,6 +7656,8 @@ model PasskeyChallenge {
   userId    String    @map("user_id") @db.Uuid
   purpose   String
   challenge String
+  /// LOGIN ceremonies are bound to the specific MFA login challenge (sha256 of its token) so concurrent sign-ins never share a ceremony.
+  bindingHash String?  @map("binding_hash")
   expiresAt DateTime  @map("expires_at")
   usedAt    DateTime? @map("used_at")
   createdAt DateTime  @default(now()) @map("created_at")
