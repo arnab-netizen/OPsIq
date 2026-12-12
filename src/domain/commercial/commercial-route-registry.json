@@ -3656,6 +3656,13 @@
   "enforcement": "none"
  },
  {
+  "method": "POST",
+  "route": "/api/owner/process-execution/delegate",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
   "method": "GET",
   "route": "/api/owner/tasks",
   "classification": "FREE_READ",
