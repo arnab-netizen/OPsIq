@@ -4256,5 +4256,53 @@
   "route": "/api/auth/passkeys/[passkeyId]",
   "classification": "ACCOUNT_LIFECYCLE",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/scim/v2/Users",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/scim/v2/Users",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/scim/v2/Users/[userId]",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "PATCH",
+  "route": "/api/scim/v2/Users/[userId]",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/scim/v2/Users/[userId]",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/scim-tokens",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/scim-tokens",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/owner/scim-tokens/[tokenId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
  }
 ]

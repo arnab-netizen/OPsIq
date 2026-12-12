@@ -1477,6 +1477,23 @@ model WorkspaceMembership {
 /// resend rotates it (the old link dies); redemption is one-time (status PENDING -> ACCEPTED under a row lock).
 /// Deliberately separate from PasswordResetToken / EmailVerificationToken: an invitation authorises workspace
 /// membership and must never be redeemable as, or from, a credential token. See services/auth/workspace-invitation.service.ts.
+/// Bearer credential for an identity provider's SCIM client (deprovisioning). sha256 at rest; the raw token is shown once.
+/// Scoped to ONE workspace; revokedAt retires it. createdById is the accountable owner/admin recorded on every action it drives.
+model ScimToken {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  tokenHash   String    @unique @map("token_hash")
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastUsedAt  DateTime? @map("last_used_at")
+  revokedAt   DateTime? @map("revoked_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("scim_tokens")
+}
+
 model WorkspaceInvitation {
   id             String    @id @db.Uuid
   workspaceId    String    @map("workspace_id") @db.Uuid
@@ -1524,6 +1541,7 @@ model Workspace {
   workspaceMemberships  WorkspaceMembership[]
   workspaceInvitations  WorkspaceInvitation[]
   locations             WorkspaceLocation[]
+  scimTokens            ScimToken[]
   externalConnections   ExternalConnection[]
   connectionConsents    ExternalConnectionConsent[]
   browserImportSessions BrowserImportSession[]
