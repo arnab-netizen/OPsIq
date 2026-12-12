@@ -37,38 +37,16 @@
     }
   },
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
-  "pending_ci": [
+  "pending_ci": [],
+  "completed_ci": [
     {
       "run_id": 49014005859,
       "sha": "c1177c663",
       "lane": "LANE_B",
-      "note": "single final candidate run"
+      "result": "success",
+      "covers": "passkeys+binding, SCIM, delegation money/audit/re-check, password 15+screening, location->business, journey test, lazy-read fix"
     }
   ],
-  "completed_ci": {
-    "lane_b_r6_6a1b66e5": "success run 48480138902",
-    "lane_b_r6_848d2b94": "success run 48464602894",
-    "main_integration_at_M1": "FAILED run 48410351364 (repair in #744; unproven until run on the resulting main HEAD)",
-    "main_integration_at_2be0d3c2": "FAILED run 48528920337 (PG18 client vs PG16 server; admin pagination test) - repaired by PR #745",
-    "pr_745_ci_e6775db7": "success run 48628703675",
-    "main_integration_at_e3b8d5da": "success run 48773448354 (pg 16.16 client/server match; 42621 tests passed)",
-    "lane_b_r6_7a8dd274": "success run 48774842638",
-    "lane_b_r6_69f6cb19_evidence_pack": {
-      "run_id": 48972732814,
-      "sha": "69f6cb196",
-      "result": "success",
-      "note": "branch DB verification (throwaway PG16); not hosted or real-owner evidence"
-    },
-    "lane_b_r6_bffe305dc": {
-      "run_id": 48976294536,
-      "sha": "bffe305dc18500143517446c9fc8e7a34f3b1049",
-      "result": "success",
-      "note": "branch DB verification; not hosted or real-owner evidence"
-    },
-    "lane_b_351921bc5": "success run 48983373535 (covers 351921bc5 only, NOT later commits)",
-    "lane_b_final_f0a5fdced": "run 48999677839 success on f0a5fdced (code = 0b5fa8d56: sessions, hashed tokens, invitation hardening, TOTP MFA, locations, authority enforcement + setter + list/UI). Branch CI only; not hosted/real-owner evidence; no bundle closure.",
-    "lane_b_62b719342": "run 49004946273 success on 62b719342 (guard-conformance fixes, fragment links, logout-contract test). Branch CI only."
-  },
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
     "owner_only": [
@@ -96,10 +74,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Freeze candidate: full non-DB suite result, build, lint:ratchet at head; then ONE final LANE_B (supersedes 49010180340)",
       "OIDC SSO per enterprise roadmap (local fake IdP; live IdP owner-supplied)",
-      "SCIM token management page + ServiceProviderConfig (unlinked)",
-      "8 Jan finance/operations milestone journey proof"
+      "8 Jan finance/operations milestone journey proof",
+      "Post-candidate commits 706ec20c5 (ServiceProviderConfig) and SCIM token page are not in run 49014005859; include in the next frozen candidate"
     ],
     "blockers": [
       {
@@ -130,14 +107,14 @@
         ]
       }
     ],
-    "next_action": "Read final LANE_B 49014005859 (c1177c663) once; frozen candidate local gates green (non-DB 38514/38514, tsc, build, ratchet). Then OIDC / SCIM page / 8 Jan finance journey.",
+    "next_action": "Start OIDC (authorization code + PKCE, existing-member linking only, no JIT creation) against a local fake IdP; then 8 Jan finance journey; next single LANE_B only at the next frozen candidate",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T19:03:05.723Z",
-      "reason": "loop bound: identical blocked state repeated 2x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
+      "at": "2026-12-12T19:09:54.712Z",
+      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
       "actionable_work_preserved": true
