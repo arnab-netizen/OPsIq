@@ -1756,6 +1756,12 @@
   "capability": "approval_resolution"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/businesses/[businessId]/outcome-chain/export",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+},
+ {
   "method": "POST",
   "route": "/api/owner/businesses/[businessId]/outcome-chain/process-task-link",
   "classification": "PAID_CONTINUATION",

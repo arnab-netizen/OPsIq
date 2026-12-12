@@ -687,6 +687,7 @@ export const AUDIT_EVENTS = {
   OWNER_OUTCOME_CONTRACT_RECORDED: "owner.outcome_contract_recorded",
   OWNER_OUTCOME_SOURCE_LINKED: "owner.outcome_source_linked",
   OWNER_OUTCOME_ASSESSMENT_RECORDED: "owner.outcome_assessment_recorded",
+  OWNER_OUTCOME_EVIDENCE_PACK_EXPORTED: "owner.outcome_evidence_pack_exported",
 
   // QuickBooks Online — business-scoped connection persistence (identifiers/metadata only; never tokens, codes or state)
   QBO_AUTHORIZATION_STARTED: "qbo.authorization_started",

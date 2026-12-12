@@ -118,3 +118,14 @@ export function getPublicKeyIdFromKey(): string {
   const kp = getCachedKeyPair();
   return getPublicKeyId(kp.publicKey);
 }
+
+/**
+ * Signs arbitrary message bytes with the same service key as `signDecisionAsymmetric` (additive: existing signatures and
+ * `publicKeyId` are untouched). Used by purpose-separated evidence packs, whose message is domain-prefixed and bound to
+ * purpose, scope, content digest and key id (see `services/evidence-pack/evidence-pack.ts`). Throws when production has no key
+ * configured; callers must treat that as "cannot sign" and say so, never as a silent success.
+ */
+export function signMessageWithServiceKey(message: Buffer): { signatureHex: string; publicKeyPem: string } {
+  const kp = getCachedKeyPair();
+  return { signatureHex: sign("sha256", message, kp.privateKey).toString("hex"), publicKeyPem: kp.publicKey };
+}
