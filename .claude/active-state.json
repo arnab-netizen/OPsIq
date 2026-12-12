@@ -38,7 +38,6 @@
   },
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
   "pending_ci": {
-    "lane_b_final_62b719342": "run 49004946273 in progress on 62b719342 (code = d44642cd6: guard-conformance fixes, fragment links)",
     "lane_b_passkeys_74416a781": "run 49006818226 in progress on 74416a781 (includes passkeys, migration 20261212050000); local build=0, lint:ratchet pass at 74416a781"
   },
   "completed_ci": {
@@ -62,7 +61,8 @@
       "note": "branch DB verification; not hosted or real-owner evidence"
     },
     "lane_b_351921bc5": "success run 48983373535 (covers 351921bc5 only, NOT later commits)",
-    "lane_b_final_f0a5fdced": "run 48999677839 success on f0a5fdced (code = 0b5fa8d56: sessions, hashed tokens, invitation hardening, TOTP MFA, locations, authority enforcement + setter + list/UI). Branch CI only; not hosted/real-owner evidence; no bundle closure."
+    "lane_b_final_f0a5fdced": "run 48999677839 success on f0a5fdced (code = 0b5fa8d56: sessions, hashed tokens, invitation hardening, TOTP MFA, locations, authority enforcement + setter + list/UI). Branch CI only; not hosted/real-owner evidence; no bundle closure.",
+    "lane_b_62b719342": "run 49004946273 success on 62b719342 (guard-conformance fixes, fragment links, logout-contract test). Branch CI only."
   },
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
@@ -91,9 +91,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Read LANE_B 49004946273 (62b719342) and final LANE_B 49006818226 (74416a781) once each on completion; root-cause any failure",
-      "SSO/SCIM per enterprise roadmap (after the 2026-12-25 slice): inventory, additive schema, no live IdP without owner-provided config",
-      "Root-cause pass (one PR per class) for failures untouched by this work: owner-automation-page, finance-period-update, finance-snapshot-draft-and-error, scheduler-producers mock, no-lazy-event-read-in-state-updater"
+      "Read final LANE_B 49006818226 (74416a781, includes passkeys) once on completion; root-cause any failure",
+      "SCIM deprovisioning then OIDC per enterprise roadmap (additive schema; no live IdP without owner-provided config)",
+      "Separate root-cause commits: scheduler-producers stale mock; then owner-automation-page, finance-period-update, finance-snapshot-draft-and-error, no-lazy-event-read-in-state-updater (one class each)"
     ],
     "blockers": [
       {
@@ -124,7 +124,7 @@
         ]
       }
     ],
-    "next_action": "Wait for LANE_B 49006818226; meanwhile begin SSO/SCIM inventory (no code commits needing re-verification before it reports).",
+    "next_action": "Wait for LANE_B 49006818226 (watch armed); then commit the scheduler-producers mock fix and start SCIM.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
