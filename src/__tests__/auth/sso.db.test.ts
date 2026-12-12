@@ -15,6 +15,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] OIDC SSO", () => {
   let priv: CryptoKey; let jwks: ReturnType<typeof createLocalJWKSet>;
   let ws = ""; let slug = ""; let owner = ""; let member = ""; let suspended = ""; let outsider = "";
   const email = (u: string) => `sso-${u}@test.local`;
+  // Scoped to the accounts this file could ever create (a global count flakes when other files add users in parallel).
+  const ssoUsers = () => db.user.count({ where: { OR: [{ email: { startsWith: "sso-" } }, { email: { in: ["changed-at-idp@test.local", "someone-else@test.local"] } }] } });
   let nextEmail = ""; let nextSub = "sub-1"; let nextAud: string | string[] = CLIENT; let nextVerified = true; let tokenStatus = 200; let nextNonceOverride: string | null = null; let omitIat = false;
   const lastAuth: { nonce?: string } = {};
 
@@ -87,7 +89,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] OIDC SSO", () => {
 
   it("refuses wrong browser, issuer mix-up, forged nonce/audience, missing iat, unverified-link email, suspended members and failed exchanges — one generic failure, no accounts created", async () => {
     await link(owner, "sub-owner");
-    const before = [await db.user.count(), await db.workspaceMembership.count({ where: { workspaceId: ws } })];
+    const before = [await ssoUsers(), await db.workspaceMembership.count({ where: { workspaceId: ws } })];
     const msgs = new Set<string>();
     const attempt = async (setup: () => void, mutate?: (t: { state: string; bind: string }) => { t: { state: string; bind: string }; iss?: string | null }) => {
       reset(); nextSub = "sub-member"; nextEmail = email(member); setup();
@@ -105,7 +107,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] OIDC SSO", () => {
     await attempt(() => undefined);                                                                 // bound identity, suspended member
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: member }, data: { isActive: true, suspendedAt: null } });
     expect([...msgs]).toEqual(["Single sign-on could not be completed. Try again or sign in another way."]);
-    expect([await db.user.count(), await db.workspaceMembership.count({ where: { workspaceId: ws } })]).toEqual(before);
+    expect([await ssoUsers(), await db.workspaceMembership.count({ where: { workspaceId: ws } })]).toEqual(before);
   });
 
   it("a workspace IdP cannot reach a user's other workspaces: identities are per workspace and a member of two workspaces is not reachable without their own binding", async () => {
