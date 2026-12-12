@@ -6,7 +6,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { UnauthorizedError, ValidationError } from "@/infra/errors";
 import { requirePgRateLimit, RateLimitError, LOGIN_RATE_LIMIT } from "@/infra/rate-limit";
-import { hasActiveMfa, createLoginChallenge } from "@/services/auth/mfa.service";
+import { mfaMethods, createLoginChallenge } from "@/services/auth/mfa.service";
 import { issueSession, writeSessionCookie } from "@/services/auth/session-lifecycle.service";
 import { z } from "zod/v4";
 import { cookies } from "next/headers";
@@ -143,9 +143,10 @@ export const POST = async (request: NextRequest) => {
     // Second factor: a verified password alone never yields a session for an account with an active factor. The session is
     // issued by POST /api/auth/mfa/verify through the same canonical lifecycle once the challenge is redeemed.
     stage = "mfa_check";
-    if (await hasActiveMfa(user.id)) {
+    const methods = await mfaMethods(user.id);
+    if (methods.totp || methods.passkey) {
       const challenge = await createLoginChallenge(user.id, { ipAddress: ip !== "unknown" ? ip : null, userAgent: request.headers.get("user-agent") ?? null });
-      return Response.json({ mfaRequired: true, challenge }, { status: 200, headers: { "cache-control": "no-store" } });
+      return Response.json({ mfaRequired: true, challenge, methods }, { status: 200, headers: { "cache-control": "no-store" } });
     }
 
     // Session creation

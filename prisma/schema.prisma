@@ -1389,6 +1389,8 @@ model User {
   mfaFactor                       UserMfaFactor?
   recoveryCodes                   UserRecoveryCode[]
   mfaChallenges                   MfaLoginChallenge[]
+  passkeys                        UserPasskey[]
+  passkeyChallenges               PasskeyChallenge[]
   passwordResetTokens             PasswordResetToken[]
   userRoleAssignments             UserRoleAssignment[]
   workspaceMemberships            WorkspaceMembership[]
@@ -7607,6 +7609,43 @@ model UserRecoveryCode {
 
   @@unique([userId, codeHash])
   @@map("user_recovery_codes")
+}
+
+/// A WebAuthn passkey (phishing-resistant second factor). Only the public key is stored. counter is advanced
+/// atomically on every accepted assertion (clone/replay detection); revokedAt retires a credential without deleting it.
+model UserPasskey {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  counter      Int       @default(0)
+  transports   String[]
+  deviceType   String?   @map("device_type")
+  backedUp     Boolean   @default(false) @map("backed_up")
+  name         String
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastUsedAt   DateTime? @map("last_used_at")
+  revokedAt    DateTime? @map("revoked_at")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_passkeys")
+}
+
+/// Single-use, short-lived WebAuthn ceremony challenge (purpose REGISTER | LOGIN). Consumed atomically on verification.
+model PasskeyChallenge {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  purpose   String
+  challenge String
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("passkey_challenges")
 }
 
 /// Password-verified-but-not-yet-second-factor login state. Single-use, short-lived, attempt-limited; the raw challenge

@@ -65,6 +65,8 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
     "/api/auth/signup", // User signup - public registration endpoint, no auth required
     "/api/auth/forgot-password", // Password-reset request - public and enumeration-resistant by design (the caller isn't logged in)
     "/api/auth/reset-password", // Password-reset redemption - authorized by the single-use, hashed, expiring reset token, not session auth
+    "/api/auth/mfa/passkey/options", // Passkey assertion options - authorized by the single-use, attempt-capped login challenge
+    "/api/auth/mfa/passkey/verify", // Passkey second sign-in step - authorized by the login challenge plus a cryptographic WebAuthn assertion
     "/api/auth/mfa/verify", // Second sign-in step - authorized by the single-use, 5-minute, attempt-capped login challenge, not session auth
     "/api/auth/accept-invite", // Team-invitation redemption - authorized by the single-use, hashed, expiring invitation token, not session auth
     "/api/auth/beta-status", // Display-only: whether public registration is open. Carries no authority — signup independently re-checks the flag server-side
@@ -120,6 +122,8 @@ export const EXEMPTION_REASONS = {
   "/api/auth/logout": "Session termination - accepts both authenticated and unauthenticated requests",
   "/api/auth/signup": "User signup endpoint - public registration, no auth required; refuses when PUBLIC_BETA_ENABLED is not \"true\"",
   "/api/auth/forgot-password": "Password-reset request endpoint - public and enumeration-resistant by design (a locked-out user isn't logged in); rate-limited per IP and email",
+  "/api/auth/mfa/passkey/options": "Passkey assertion options for the second sign-in step - requires a live single-use login challenge issued after a verified password; rate-limited per IP; reveals nothing for an unknown or expired challenge",
+  "/api/auth/mfa/passkey/verify": "Passkey second sign-in step - authorized by the single-use sha256-hashed login challenge plus a WebAuthn assertion verified against the stored public key (origin-bound, user-verified, counter-checked); attempts capped per challenge and rate-limited per IP",
   "/api/auth/mfa/verify": "Second step of sign-in - authorized by the single-use, sha256-hashed, 5-minute login challenge issued after a verified password; attempts capped per challenge and rate-limited per IP; issues the session only after a valid TOTP or recovery code",
   "/api/auth/accept-invite": "Team-invitation redemption endpoint - authorized by the single-use, sha256-hashed, 7-day-expiring invitation token from the emailed link, not session auth; rate-limited per IP; grants only a least-privilege workspace role",
   "/api/auth/reset-password": "Password-reset redemption endpoint - authorized by the single-use, sha256-hashed, 1-hour-expiring reset token from the emailed link, not session auth; rate-limited per IP",

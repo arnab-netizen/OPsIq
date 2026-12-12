@@ -4220,5 +4220,41 @@
   "route": "/api/owner/members/[userId]/authority",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/passkey/options",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/passkey/verify",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/auth/passkeys",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/passkeys/register/options",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/passkeys/register/verify",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/auth/passkeys/[passkeyId]",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
  }
 ]

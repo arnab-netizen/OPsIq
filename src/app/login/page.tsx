@@ -35,11 +35,13 @@ export default function LoginPage() {
 
   // Set when the password was right but the account has a second factor: no session exists until it is verified.
   const [challenge, setChallenge] = useState<string | null>(null);
+  const [methods, setMethods] = useState<{ totp: boolean; passkey: boolean }>({ totp: true, passkey: false });
 
   interface LoginResponse {
     success: boolean;
     mfaRequired?: boolean;
     challenge?: string;
+    methods?: { totp: boolean; passkey: boolean };
   }
 
   const loginMutation = useOperatorMutation<LoginResponse, { email: string; password: string }>({
@@ -47,7 +49,7 @@ export default function LoginPage() {
     method: "POST",
     operationName: "login",
     onSuccess: (data) => {
-      if (data?.mfaRequired && data.challenge) { setChallenge(data.challenge); return; }
+      if (data?.mfaRequired && data.challenge) { setMethods(data.methods ?? { totp: true, passkey: false }); setChallenge(data.challenge); return; }
       // Land on "/" rather than hardcoding a destination here: the root page
       // (src/app/page.tsx) already resolves the correct canonical Home for
       // the now-authenticated session via the same centralized
@@ -92,7 +94,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {challenge ? <MfaChallengeForm challenge={challenge} onDone={() => { window.location.href = "/"; }} /> : null}
+        {challenge ? <MfaChallengeForm challenge={challenge} methods={methods} onDone={() => { window.location.href = "/"; }} /> : null}
         <form onSubmit={handleSubmit} className="space-y-4" hidden={challenge !== null}>
           <Input
             label="Email"

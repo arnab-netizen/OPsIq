@@ -66,8 +66,15 @@ async function claimRecovery(tx: Prisma.TransactionClient, userId: string, code:
   return res.count === 1;
 }
 
-export async function hasActiveMfa(userId: string, client: Pick<Prisma.TransactionClient, "userMfaFactor"> = db): Promise<boolean> {
-  return (await client.userMfaFactor.count({ where: { userId, status: "ACTIVE" } })) > 0;
+/** Which second factors this account has: an authenticator app (TOTP) and/or at least one non-revoked passkey. */
+export async function mfaMethods(userId: string, client: Pick<Prisma.TransactionClient, "userMfaFactor" | "userPasskey"> = db): Promise<{ totp: boolean; passkey: boolean }> {
+  const [totp, passkey] = await Promise.all([client.userMfaFactor.count({ where: { userId, status: "ACTIVE" } }), client.userPasskey.count({ where: { userId, revokedAt: null } })]);
+  return { totp: totp > 0, passkey: passkey > 0 };
+}
+
+export async function hasActiveMfa(userId: string, client: Pick<Prisma.TransactionClient, "userMfaFactor" | "userPasskey"> = db): Promise<boolean> {
+  const m = await mfaMethods(userId, client);
+  return m.totp || m.passkey;
 }
 
 export async function beginEnrollment(userId: string, accountLabel: string): Promise<{ secret: string; otpauthUri: string }> {
@@ -120,7 +127,8 @@ export async function createLoginChallenge(userId: string, ctx: { ipAddress: str
  * (so parallel guesses share the cap); success consumes the challenge in the same transaction. Returns the user id; the
  * caller issues the session through the canonical lifecycle with `mfaVerified: true`.
  */
-export async function completeLoginChallenge(challenge: string, input: { code?: string; recoveryCode?: string }, workspaceId: (userId: string) => Promise<string | undefined>): Promise<{ userId: string; usedRecoveryCode: boolean }> {
+/** Counts one attempt against a live login challenge (shared cap for every second-factor method) and returns its user. */
+export async function claimLoginAttempt(challenge: string): Promise<{ userId: string; tokenHash: string }> {
   const tokenHash = sha(challenge);
   const now = new Date();
   const claimed = await db.$queryRaw<Array<{ user_id: string }>>`
@@ -128,7 +136,11 @@ export async function completeLoginChallenge(challenge: string, input: { code?: 
     WHERE token_hash = ${tokenHash} AND used_at IS NULL AND expires_at > ${now} AND attempts < ${MFA_CHALLENGE_MAX_ATTEMPTS}
     RETURNING user_id`;
   if (claimed.length !== 1) throw new UnauthorizedError("Sign in again.");
-  const userId = claimed[0].user_id;
+  return { userId: claimed[0].user_id, tokenHash };
+}
+
+export async function completeLoginChallenge(challenge: string, input: { code?: string; recoveryCode?: string }, workspaceId: (userId: string) => Promise<string | undefined>): Promise<{ userId: string; usedRecoveryCode: boolean }> {
+  const { userId, tokenHash } = await claimLoginAttempt(challenge);
   const ws = await workspaceId(userId);
   try {
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
