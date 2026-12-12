@@ -74,8 +74,7 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Read LANE_B 49022935886 (head 1c9a2c761) via monitor bep8cu51r; record result; then push local route commit 14f8698e1",
-      "SSO link/config UI (owner/sso page + settings/security link button), unlinked"
+      "Read LANE_B 49022935886 (head 1c9a2c761) via monitor bep8cu51r; record result; then push local commits 14f8698e1 (route) and 391f4966f (SSO UI)"
     ],
     "blockers": [
       {
@@ -106,7 +105,7 @@
         ]
       }
     ],
-    "next_action": "On LANE_B result: record, push 14f8698e1; then SSO config/link UI",
+    "next_action": "On LANE_B result: record in completed_ci, push local commits, then reuse the finance link for another domain family",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -138,6 +137,6 @@
     "local_gates": "full suite 2088 files/42384 tests pass after fixing 1 test-fixture flake; tsc 0; build 0; ratchet 0 changed-file errors (1756 vs baseline 2344)",
     "lane_b_run": "49022935886",
     "lane_b_status": "in_progress",
-    "local_unpushed": "14f8698e1 route /api/owner/process-execution/delegate"
+    "local_unpushed": "14f8698e1 route; 391f4966f SSO UI"
   }
 }
