@@ -52,7 +52,7 @@ export function ServiceEconomicsPanel({ businessId, currency }: { businessId?: s
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <Input aria-label="Service line" placeholder="Service line (e.g. Installation)" value={serviceLine} onChange={(e) => setServiceLine(e.target.value)} />
         {FIELDS.map(([k, label]) => (
-          <Input key={k} aria-label={label} placeholder={label} inputMode="decimal" value={values[k] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
+          <Input key={k} aria-label={label} placeholder={label} inputMode="decimal" value={values[k] ?? ""} onChange={(e) => { const val = e.target.value; setValues((v) => ({ ...v, [k]: val })); }} />
         ))}
       </div>
       <div className="mt-2 flex items-center gap-3">

@@ -60,12 +60,12 @@ export function StandingInstructionsPanel({ businessId }: { businessId?: string 
         {rows.length === 0 ? <li className="text-sm text-muted-foreground">No standing instructions yet: every approval comes to you.</li> : null}
       </ul>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <Input aria-label="Scope" placeholder="Scope (e.g. finance.routine)" value={f.scope ?? ""} onChange={(e) => setF((v) => ({ ...v, scope: e.target.value }))} />
-        <Input aria-label="Allowed actions" placeholder="Allowed actions (comma-separated)" value={f.allowed ?? ""} onChange={(e) => setF((v) => ({ ...v, allowed: e.target.value }))} />
-        <Input aria-label="Forbidden actions" placeholder="Never allowed (comma-separated)" value={f.forbidden ?? ""} onChange={(e) => setF((v) => ({ ...v, forbidden: e.target.value }))} />
-        <Input aria-label="Maximum amount" placeholder="Maximum amount (optional)" inputMode="decimal" value={f.maxAmount ?? ""} onChange={(e) => setF((v) => ({ ...v, maxAmount: e.target.value }))} />
-        <Input aria-label="Valid until" type="date" value={f.validUntil ?? ""} onChange={(e) => setF((v) => ({ ...v, validUntil: e.target.value }))} />
-        <select aria-label="Risk class" className="border rounded px-2" value={f.riskClass} onChange={(e) => setF((v) => ({ ...v, riskClass: e.target.value }))}>
+        <Input aria-label="Scope" placeholder="Scope (e.g. finance.routine)" value={f.scope ?? ""} onChange={(e) => { const val = e.target.value; setF((v) => ({ ...v, scope: val })); }} />
+        <Input aria-label="Allowed actions" placeholder="Allowed actions (comma-separated)" value={f.allowed ?? ""} onChange={(e) => { const val = e.target.value; setF((v) => ({ ...v, allowed: val })); }} />
+        <Input aria-label="Forbidden actions" placeholder="Never allowed (comma-separated)" value={f.forbidden ?? ""} onChange={(e) => { const val = e.target.value; setF((v) => ({ ...v, forbidden: val })); }} />
+        <Input aria-label="Maximum amount" placeholder="Maximum amount (optional)" inputMode="decimal" value={f.maxAmount ?? ""} onChange={(e) => { const val = e.target.value; setF((v) => ({ ...v, maxAmount: val })); }} />
+        <Input aria-label="Valid until" type="date" value={f.validUntil ?? ""} onChange={(e) => { const val = e.target.value; setF((v) => ({ ...v, validUntil: val })); }} />
+        <select aria-label="Risk class" className="border rounded px-2" value={f.riskClass} onChange={(e) => { const val = e.target.value; setF((v) => ({ ...v, riskClass: val })); }}>
           {APPROVAL_RISK_CLASSES.map((x) => <option key={x} value={x}>risk: {x}</option>)}
         </select>
       </div>
