@@ -98,8 +98,7 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Reuse finance<->delegated link for further source families with focused tests (procurement, inventory, compliance)",
-      "Freeze candidate-6 (HEAD): one local gate run; one LANE_B"
+      "Read candidate-6 local gates at ae1629257 (monitor); dispatch ONE LANE_B; record"
     ],
     "blockers": [
       {
@@ -130,7 +129,7 @@
         ]
       }
     ],
-    "next_action": "Further source families test; then freeze candidate-6",
+    "next_action": "Read candidate-6 gates; dispatch single LANE_B; record",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -187,5 +186,14 @@
     "lane_b_run": "49037717412",
     "lane_b_status": "completed success",
     "latent_same_class": []
+  },
+  "candidate_6": {
+    "head": "ae1629257",
+    "contains": [
+      "reassign UI",
+      "reporting-line selector",
+      "flake scoping (activation, resend)"
+    ],
+    "note": "link is source-family agnostic by construction (keyed on ProcessExecutionTask.taskKey); proven on CASH_PROFIT and OPERATIONS + a two-evidence SOP route; further per-family tests would add no new behaviour"
   }
 }
