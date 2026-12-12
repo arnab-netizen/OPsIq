@@ -98,7 +98,7 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "UI for reporting lines and task reassignment (unlinked, presentation only)",
+      "Task reassignment UI (unlinked, presentation only; route exists)",
       "Reuse finance<->delegated link for further source families with focused tests (procurement, inventory, compliance)"
     ],
     "blockers": [

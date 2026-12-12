@@ -36,11 +36,11 @@ export async function listMemberAuthority(workspaceId: string, actorId: string) 
   const rows = await db.workspaceMembership.findMany({
     where: { workspaceId, isActive: true, suspendedAt: null, offboardedAt: null },
     orderBy: { addedAt: "asc" }, take: 200,
-    select: { userId: true, role: true, allowedTaskTypes: true, authorityLimits: true, user: { select: { name: true, email: true } } },
+    select: { userId: true, role: true, managerId: true, allowedTaskTypes: true, authorityLimits: true, user: { select: { name: true, email: true } } },
   });
   type Row = (typeof rows)[number];
   return rows.map((r: Row) => ({
-    userId: r.userId, role: r.role, name: r.user?.name ?? null, email: r.user?.email ?? null,
+    userId: r.userId, role: r.role, managerId: r.managerId ?? null, name: r.user?.name ?? null, email: r.user?.email ?? null,
     allowedTaskTypes: r.allowedTaskTypes,
     maxAmountCents: typeof (r.authorityLimits as { maxAmountCents?: unknown } | null)?.maxAmountCents === "number" ? (r.authorityLimits as { maxAmountCents: number }).maxAmountCents : null,
   }));
