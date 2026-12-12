@@ -2,9 +2,11 @@
 /**
  * Offline verifier for an OpsIQ outcome-chain evidence pack. Node built-ins only: no OpsIQ code, no network, no database.
  *
- *   node scripts/verify-evidence-pack.mjs <pack.json> [--trust <key-fingerprint>]... [--require-signed]
+ *   node scripts/verify-evidence-pack.mjs <pack.json> [--trust <key-fingerprint>]... [--allow-unsigned]
  *
- * Exit 0 only when every check passes. Output is one JSON line: { ok, authenticity, fingerprint, failures }.
+ * Exit 0 only when every check passes; an UNSIGNED pack fails unless --allow-unsigned (consistency-only) is given.
+ * Output is one JSON line: { ok, internalConsistency, signatureValid, issuerTrusted, authenticity, fingerprint, failures } -
+ * three separate layers: self-consistency, signature validity, and issuer identity (only via --trust).
  * authenticity: VERIFIED (signature valid AND fingerprint is in the --trust set you obtained independently),
  *               UNVERIFIED_KEY_PROVENANCE (signature valid, but you gave no trusted fingerprint: the embedded key proves nothing about who signed),
  *               NOT_SIGNED, or FAILED.
@@ -28,24 +30,32 @@ function norm(v, seen) {
   seen.add(v);
   try {
     if (Array.isArray(v)) return v.map((x) => norm(x, seen));
-    const o = {};
+    const o = Object.create(null); // "__proto__" must stay an ordinary own property
     for (const k of Object.keys(v).sort()) { if (v[k] !== undefined) o[k] = norm(v[k], seen); }
     return o;
   } finally { seen.delete(v); }
 }
 const canon = (v) => JSON.stringify(norm(v, new Set()));
 const scopeDigestOf = (s) => sha256(canon({ kind: "opsiq.evidence-pack-scope/1", purpose: PURPOSE, formatVersion: FORMAT, workspaceId: s.workspaceId, businessId: s.businessId, chainKey: s.chainKey }));
-const message = (i) => Buffer.from(PREFIX + canon({ purpose: PURPOSE, formatVersion: FORMAT, scopeDigest: i.scopeDigest, contentDigest: i.contentDigest, keyId: i.keyId }), "utf8");
+const message = (i) => Buffer.from(PREFIX + canon({ purpose: PURPOSE, formatVersion: FORMAT, scopeDigest: i.scopeDigest, contentDigest: i.contentDigest, keyId: i.keyId, generatedAt: i.generatedAt }), "utf8");
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/;
+const isIso = (s) => typeof s === "string" && ISO_UTC.test(s) && !Number.isNaN(Date.parse(s));
+const digestOf = (content, manifest, generatedAt) => sha256(canon({ content, manifest, generatedAt }));
 const trustedMatch = (fp, trusted) => trusted.some((t) => { const n = String(t).replace(/\s+/g, "").toLowerCase(); return HEX.test(n) && n.length >= 32 && fp.startsWith(n); });
 
+const BAD = (failures) => ({ ok: false, internalConsistency: false, signatureValid: false, issuerTrusted: false, failures, authenticity: "FAILED", fingerprint: null });
 export function verifyEvidencePack(p, o = {}) {
+  try { return inner(p, o); } catch { return BAD(["PACK_MALFORMED"]); }
+}
+function inner(p, o) {
   const failures = []; let authenticity = "FAILED"; let fingerprint = null;
-  if (!p || typeof p !== "object" || p.schema !== SCHEMA || p.formatVersion !== FORMAT || p.purpose !== PURPOSE) return { ok: false, failures: ["PACK_SCHEMA_INVALID"], authenticity, fingerprint };
+  if (!p || typeof p !== "object" || p.schema !== SCHEMA || p.formatVersion !== FORMAT || p.purpose !== PURPOSE) return BAD(["PACK_SCHEMA_INVALID"]);
   const { scope, content, manifest, signature: sig } = p;
-  if (!scope || !content || !manifest || !sig || typeof p.contentDigest !== "string") return { ok: false, failures: ["PACK_FIELDS_MISSING"], authenticity, fingerprint };
+  if (!scope || !content || !manifest || !sig || typeof p.contentDigest !== "string") return BAD(["PACK_FIELDS_MISSING"]);
   try {
     if (scopeDigestOf(scope) !== scope.scopeDigest) failures.push("SCOPE_DIGEST_MISMATCH");
-    if (sha256(canon({ content, manifest })) !== p.contentDigest) failures.push("CONTENT_DIGEST_MISMATCH");
+    if (!isIso(p.generatedAt)) failures.push("GENERATED_AT_INVALID");
+    else if (digestOf(content, manifest, p.generatedAt) !== p.contentDigest) failures.push("CONTENT_DIGEST_MISMATCH");
   } catch { failures.push("CANONICALISATION_FAILED"); }
   const chain = content.chain;
   if (!chain || !Array.isArray(chain.decisions) || !Array.isArray(chain.assessments)) failures.push("CHAIN_SHAPE_INVALID");
@@ -70,30 +80,31 @@ export function verifyEvidencePack(p, o = {}) {
       if (a.ownerDecisionId != null && !ids.has(a.ownerDecisionId)) failures.push(`LINEAGE_DANGLING_DECISION_LINK:${i}`);
     });
   }
-  if (sig.status === "UNSIGNED") { authenticity = "NOT_SIGNED"; if (o.requireSigned) failures.push("SIGNED_REQUIRED_BUT_UNSIGNED"); }
+  const consistencyFailures = failures.length; let signatureValid = false, issuerTrusted = false;
+  if (sig.status === "UNSIGNED") { authenticity = "NOT_SIGNED"; if (!o.allowUnsigned) failures.push("UNSIGNED_PACK"); }
   else if (sig.status === "SIGNED" && sig.alg === ALG && typeof sig.publicKey === "string" && typeof sig.value === "string" && HEX64.test(String(sig.fingerprint))) {
     let ok = false;
     if (sha256(sig.publicKey) !== sig.fingerprint) failures.push("KEY_FINGERPRINT_MISMATCH");
     else if (sha256(sig.publicKey).slice(0, 16) !== sig.keyId) failures.push("KEY_ID_MISMATCH");
     else {
-      try { ok = cryptoVerify("sha256", message({ scopeDigest: scope.scopeDigest, contentDigest: p.contentDigest, keyId: sig.keyId }), createPublicKey(sig.publicKey), Buffer.from(sig.value, "hex")); } catch { ok = false; }
+      try { ok = cryptoVerify("sha256", message({ scopeDigest: scope.scopeDigest, contentDigest: p.contentDigest, keyId: sig.keyId, generatedAt: String(p.generatedAt) }), createPublicKey(sig.publicKey), Buffer.from(sig.value, "hex")); } catch { ok = false; }
       if (!ok) failures.push("SIGNATURE_INVALID");
     }
     if (ok) {
-      fingerprint = sig.fingerprint;
+      signatureValid = true; fingerprint = sig.fingerprint;
       const t = o.trustedFingerprints;
-      if (t && t.length > 0) { if (trustedMatch(sig.fingerprint, t)) authenticity = "VERIFIED"; else { authenticity = "FAILED"; failures.push("KEY_NOT_TRUSTED"); } }
+      if (t && t.length > 0) { if (trustedMatch(sig.fingerprint, t)) { authenticity = "VERIFIED"; issuerTrusted = true; } else { authenticity = "FAILED"; failures.push("KEY_NOT_TRUSTED"); } }
       else authenticity = "UNVERIFIED_KEY_PROVENANCE";
     }
   } else failures.push("SIGNATURE_BLOCK_INVALID");
-  return { ok: failures.length === 0, failures, authenticity: failures.length === 0 ? authenticity : authenticity === "NOT_SIGNED" ? "NOT_SIGNED" : "FAILED", fingerprint };
+  return { ok: failures.length === 0, internalConsistency: consistencyFailures === 0, signatureValid, issuerTrusted, failures, authenticity: failures.length === 0 ? authenticity : authenticity === "NOT_SIGNED" ? "NOT_SIGNED" : "FAILED", fingerprint };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = process.argv.slice(2); const file = args.find((a) => !a.startsWith("--") && args[args.indexOf(a) - 1] !== "--trust");
   const trusted = args.flatMap((a, i) => (a === "--trust" && args[i + 1] ? [args[i + 1]] : []));
-  if (!file) { console.error("usage: verify-evidence-pack.mjs <pack.json> [--trust <fingerprint>]... [--require-signed]"); process.exit(2); }
+  if (!file) { console.error("usage: verify-evidence-pack.mjs <pack.json> [--trust <fingerprint>]... [--allow-unsigned]"); process.exit(2); }
   let pack; try { pack = JSON.parse(readFileSync(file, "utf8")); } catch { console.log(JSON.stringify({ ok: false, authenticity: "FAILED", fingerprint: null, failures: ["PACK_UNREADABLE"] })); process.exit(1); }
-  const r = verifyEvidencePack(pack, { trustedFingerprints: trusted, requireSigned: args.includes("--require-signed") });
+  const r = verifyEvidencePack(pack, { trustedFingerprints: trusted, allowUnsigned: args.includes("--allow-unsigned") });
   console.log(JSON.stringify(r)); process.exit(r.ok ? 0 : 1);
 }

@@ -77,7 +77,8 @@ function norm(v: unknown, seen: Set<object>): unknown {
   seen.add(v);
   try {
     if (Array.isArray(v)) return v.map((x) => norm(x, seen));
-    const out: Record<string, unknown> = {};
+    // Null-prototype: a key named "__proto__" must be an ordinary own property, never a prototype assignment that drops the field.
+    const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const k of Object.keys(v as object).sort()) {
       const x = (v as Record<string, unknown>)[k];
       if (x !== undefined) out[k] = norm(x, seen);
@@ -96,9 +97,14 @@ export const fingerprintOfPublicKeyPem = (pem: string): string => sha256Hex(pem)
 export const scopeDigestOf = (s: { workspaceId: string; businessId: string; chainKey: string }): string =>
   sha256Hex(canonicalJson({ kind: "opsiq.evidence-pack-scope/1", purpose: EVIDENCE_PACK_PURPOSE, formatVersion: EVIDENCE_PACK_FORMAT_VERSION, ...s }));
 
-export function signedMessage(i: { scopeDigest: string; contentDigest: string; keyId: string }): Buffer {
+/** generatedAt is bound twice: inside the content digest (so an unsigned pack's consistency check detects a change) and in the signed message. */
+export const contentDigestOf = (content: unknown, manifest: unknown, generatedAt: string): string => sha256Hex(canonicalJson({ content, manifest, generatedAt }));
+const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/;
+const isIsoUtc = (s: unknown): s is string => typeof s === "string" && ISO_UTC.test(s) && !Number.isNaN(Date.parse(s));
+
+export function signedMessage(i: { scopeDigest: string; contentDigest: string; keyId: string; generatedAt: string }): Buffer {
   return Buffer.from(
-    SIGN_DOMAIN_PREFIX + canonicalJson({ purpose: EVIDENCE_PACK_PURPOSE, formatVersion: EVIDENCE_PACK_FORMAT_VERSION, scopeDigest: i.scopeDigest, contentDigest: i.contentDigest, keyId: i.keyId }),
+    SIGN_DOMAIN_PREFIX + canonicalJson({ purpose: EVIDENCE_PACK_PURPOSE, formatVersion: EVIDENCE_PACK_FORMAT_VERSION, scopeDigest: i.scopeDigest, contentDigest: i.contentDigest, keyId: i.keyId, generatedAt: i.generatedAt }),
     "utf8"
   );
 }
@@ -123,7 +129,7 @@ export function prepareChainForExport(chain: unknown): { chain: Obj; actorCount:
   const walk = (v: Json): Json => {
     if (Array.isArray(v)) return v.map(walk);
     if (v && typeof v === "object") {
-      const o: Obj = {};
+      const o: Obj = Object.create(null) as Obj;
       for (const k of Object.keys(v)) {
         if ((OMITTED_INTERNAL_FIELDS as readonly string[]).includes(k)) continue;
         const x = (v as Obj)[k];
@@ -199,7 +205,8 @@ export function buildEvidencePack(a: {
   assertNoUnsupportedClaims(completeness, redaction.freeText, redaction.actorIdentifiers, ...PACK_CLAIMS.proves, ...PACK_NOT_INCLUDED);
 
   const content = { chain };
-  const contentDigest = sha256Hex(canonicalJson({ content, manifest }));
+  if (!isIsoUtc(a.generatedAt)) throw new Error("EVIDENCE_PACK_GENERATED_AT_INVALID");
+  const contentDigest = contentDigestOf(content, manifest, a.generatedAt);
   const scopeDigest = scopeDigestOf({ workspaceId: a.workspaceId, businessId: a.businessId, chainKey: a.chainKey });
   let signature: EvidencePack["signature"];
   if (a.signer) {
@@ -207,7 +214,7 @@ export function buildEvidencePack(a: {
     const keyId = keyIdOfPublicKeyPem(a.signer.publicKeyPem);
     signature = {
       status: "SIGNED", alg: SIGNATURE_ALG, keyId, fingerprint, publicKey: a.signer.publicKeyPem,
-      value: a.signer.sign(signedMessage({ scopeDigest, contentDigest, keyId })),
+      value: a.signer.sign(signedMessage({ scopeDigest, contentDigest, keyId, generatedAt: a.generatedAt })),
     };
   } else {
     signature = { status: "UNSIGNED", reason: a.unsignedReason };
@@ -220,9 +227,17 @@ export function buildEvidencePack(a: {
 }
 
 // ---- verification (mirrored, dependency-free, in scripts/verify-evidence-pack.mjs) ------------------------------------------------
-export interface VerifyOptions { trustedFingerprints?: readonly string[]; requireSigned?: boolean }
+/** Unsigned packs fail by default so stripping a signature can never look like success; `allowUnsigned` is an explicit opt-in for consistency-only checks. */
+export interface VerifyOptions { trustedFingerprints?: readonly string[]; allowUnsigned?: boolean }
 export interface VerifyResult {
+  /** True only when internal consistency holds AND the signature is valid (or unsigned was explicitly allowed). Never implies issuer identity. */
   ok: boolean;
+  /** Layer 1: digests, manifest, lineage and timestamp are self-consistent. Says nothing about who produced the pack. */
+  internalConsistency: boolean;
+  /** Layer 2: a signature is present and valid for this exact scope, content and generatedAt under the embedded key. */
+  signatureValid: boolean;
+  /** Layer 3: the signing key fingerprint is in the trusted set the verifier supplied independently. */
+  issuerTrusted: boolean;
   failures: string[];
   authenticity: "VERIFIED" | "UNVERIFIED_KEY_PROVENANCE" | "NOT_SIGNED" | "FAILED";
   fingerprint: string | null;
@@ -235,19 +250,28 @@ const fingerprintTrusted = (fp: string, trusted: readonly string[]): boolean =>
   });
 
 export function verifyEvidencePack(input: unknown, o: VerifyOptions = {}): VerifyResult {
+  try {
+    return verifyInner(input, o);
+  } catch {
+    return { ok: false, internalConsistency: false, signatureValid: false, issuerTrusted: false, failures: ["PACK_MALFORMED"], authenticity: "FAILED", fingerprint: null };
+  }
+}
+
+function verifyInner(input: unknown, o: VerifyOptions): VerifyResult {
   const failures: string[] = [];
   let authenticity: VerifyResult["authenticity"] = "FAILED";
   let fingerprint: string | null = null;
   const p = input as Partial<EvidencePack> | null;
   if (!p || typeof p !== "object" || p.schema !== EVIDENCE_PACK_SCHEMA || p.formatVersion !== EVIDENCE_PACK_FORMAT_VERSION || p.purpose !== EVIDENCE_PACK_PURPOSE) {
-    return { ok: false, failures: ["PACK_SCHEMA_INVALID"], authenticity, fingerprint };
+    return { ok: false, internalConsistency: false, signatureValid: false, issuerTrusted: false, failures: ["PACK_SCHEMA_INVALID"], authenticity, fingerprint };
   }
   const scope = p.scope; const content = p.content; const manifest = p.manifest as Obj | undefined; const sig = p.signature;
-  if (!scope || !content || !manifest || !sig || typeof p.contentDigest !== "string") return { ok: false, failures: ["PACK_FIELDS_MISSING"], authenticity, fingerprint };
+  if (!scope || !content || !manifest || !sig || typeof p.contentDigest !== "string") return { ok: false, internalConsistency: false, signatureValid: false, issuerTrusted: false, failures: ["PACK_FIELDS_MISSING"], authenticity, fingerprint };
 
   try {
     if (scopeDigestOf({ workspaceId: scope.workspaceId, businessId: scope.businessId, chainKey: scope.chainKey }) !== scope.scopeDigest) failures.push("SCOPE_DIGEST_MISMATCH");
-    if (sha256Hex(canonicalJson({ content, manifest })) !== p.contentDigest) failures.push("CONTENT_DIGEST_MISMATCH");
+    if (!isIsoUtc(p.generatedAt)) failures.push("GENERATED_AT_INVALID");
+    else if (contentDigestOf(content, manifest, p.generatedAt) !== p.contentDigest) failures.push("CONTENT_DIGEST_MISMATCH");
   } catch { failures.push("CANONICALISATION_FAILED"); }
 
   const chain = content.chain as Obj | undefined;
@@ -277,28 +301,32 @@ export function verifyEvidencePack(input: unknown, o: VerifyOptions = {}): Verif
     });
   }
 
+  const consistencyFailures = failures.length;
+  let signatureValid = false;
+  let issuerTrusted = false;
   if (sig.status === "UNSIGNED") {
     authenticity = "NOT_SIGNED";
-    if (o.requireSigned) failures.push("SIGNED_REQUIRED_BUT_UNSIGNED");
+    if (!o.allowUnsigned) failures.push("UNSIGNED_PACK");
   } else if (sig.status === "SIGNED" && sig.alg === SIGNATURE_ALG && typeof sig.publicKey === "string" && typeof sig.value === "string" && HEX64.test(String(sig.fingerprint))) {
     let sigOk = false;
     if (fingerprintOfPublicKeyPem(sig.publicKey) !== sig.fingerprint) failures.push("KEY_FINGERPRINT_MISMATCH");
     else if (keyIdOfPublicKeyPem(sig.publicKey) !== sig.keyId) failures.push("KEY_ID_MISMATCH");
     else {
       try {
-        sigOk = cryptoVerify("sha256", signedMessage({ scopeDigest: scope.scopeDigest, contentDigest: p.contentDigest, keyId: sig.keyId }), createPublicKey(sig.publicKey), Buffer.from(sig.value, "hex"));
+        sigOk = cryptoVerify("sha256", signedMessage({ scopeDigest: scope.scopeDigest, contentDigest: p.contentDigest, keyId: sig.keyId, generatedAt: String(p.generatedAt) }), createPublicKey(sig.publicKey), Buffer.from(sig.value, "hex"));
       } catch { sigOk = false; }
       if (!sigOk) failures.push("SIGNATURE_INVALID");
     }
     if (sigOk) {
+      signatureValid = true;
       fingerprint = sig.fingerprint;
       const trusted = o.trustedFingerprints;
       if (trusted && trusted.length > 0) {
-        if (fingerprintTrusted(sig.fingerprint, trusted)) authenticity = "VERIFIED";
+        if (fingerprintTrusted(sig.fingerprint, trusted)) { authenticity = "VERIFIED"; issuerTrusted = true; }
         else { authenticity = "FAILED"; failures.push("KEY_NOT_TRUSTED"); }
       } else authenticity = "UNVERIFIED_KEY_PROVENANCE";
     }
   } else failures.push("SIGNATURE_BLOCK_INVALID");
 
-  return { ok: failures.length === 0, failures, authenticity: failures.length === 0 ? authenticity : authenticity === "NOT_SIGNED" ? "NOT_SIGNED" : "FAILED", fingerprint };
+  return { ok: failures.length === 0, internalConsistency: consistencyFailures === 0, signatureValid, issuerTrusted, failures, authenticity: failures.length === 0 ? authenticity : authenticity === "NOT_SIGNED" ? "NOT_SIGNED" : "FAILED", fingerprint };
 }

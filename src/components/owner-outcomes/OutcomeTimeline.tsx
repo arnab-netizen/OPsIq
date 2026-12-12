@@ -18,7 +18,7 @@ import {
   type OwnerOutcomeChainDto, type StageState, type StatusTone,
 } from "@/domain/owner-spine/owner-outcome-presentation";
 import { OutcomeCommitmentForm } from "./OutcomeCommitmentForm";
-import { postAssessOutcome } from "./outcome-api";
+import { outcomeEvidenceExportUrl, postAssessOutcome } from "./outcome-api";
 
 const TONE_BADGE: Record<StatusTone, "default-accessible" | "success-accessible" | "warning-accessible" | "destructive-accessible" | "muted-accessible"> = {
   neutral: "default-accessible", pending: "muted-accessible", good: "success-accessible", caution: "warning-accessible", bad: "destructive-accessible",
@@ -147,6 +147,23 @@ export function OutcomeTimeline({ chain, canManage, onChanged }: { chain: OwnerO
           <OutcomeCommitmentForm idPrefix={`${uid}-decide`} businessId={chain.businessId} candidateId={chain.chainKey} mode={{ kind: "decide" }} onRecorded={onChanged} />
         </Disclosure>
       )}
+
+      <Disclosure summary="Download evidence file" data-testid="outcome-evidence-export">
+        <div className="flex flex-col gap-2 text-sm text-foreground">
+          <p className="m-0">
+            A file of your decisions and checked results for this item that another person can verify without OpsIQ. Person names are replaced by labels such as actor-1.
+          </p>
+          <p className="m-0">
+            It does <strong>not</strong> include task details, proof attachments or the audit history. It shows the records are unchanged since export; it does not show that what was recorded is true. If it says it is not signed, nobody can confirm who produced it.
+          </p>
+          <p className="m-0">
+            <a data-testid="outcome-evidence-download" href={outcomeEvidenceExportUrl(chain.businessId, chain.chainKey)} download className="font-medium underline underline-offset-2">Download evidence file (JSON)</a>
+          </p>
+          <p className="m-0 text-muted-foreground">
+            To check it offline, run <code>node scripts/verify-evidence-pack.mjs your-file.json --trust KEY_FINGERPRINT</code> with Node.js, using the script from the OpsIQ source repository. Get KEY_FINGERPRINT from OpsIQ through a separate channel, not from the file itself. Without it the result can only say the file is intact, not who signed it.
+          </p>
+        </div>
+      </Disclosure>
 
       <Disclosure summary="History" data-testid="outcome-history">
         <div className="flex flex-col gap-3">

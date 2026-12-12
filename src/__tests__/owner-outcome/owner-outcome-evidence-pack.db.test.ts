@@ -5,8 +5,10 @@
  *
  * Requires TEST_WITH_DB=true and a migrated PostgreSQL. Self-skips otherwise.
  */
-import { describe, it, expect, beforeAll } from "vitest";
-import { generateKeyPairSync } from "node:crypto";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { ROLES } from "@/domain/constants/roles";
+import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +22,23 @@ import { exportOwnerOutcomeChainEvidencePack } from "@/services/evidence-pack/ou
 import { verifyEvidencePack, fingerprintOfPublicKeyPem } from "@/services/evidence-pack/evidence-pack";
 import { NOW, daysAgo, seedFinanceAction, seedFinanceCycle, seedFinanceVerification, seedTenant, type Tenant } from "./outcome-db-fixtures";
 
+// Acceptance path: the REAL route, REAL canonical enforcement, REAL service and DB. Only the session/policy fact is supplied
+// (same pattern as solo-owner-verify-outcome.db.test.ts); everything downstream of authentication runs for real.
+const caller = { actor: "", ws: "", role: ROLES.ADMIN_OR_PORTFOLIO_MANAGER as string, workspaceRole: "owner" as string, valid: true };
+const policyFor = () => ({ userId: caller.actor, roles: [{ role: caller.role, scope: "workspace", scopeId: caller.ws }], engagementMemberships: [], workspaceRole: caller.workspaceRole });
+const sessionFor = () => ({ user: { id: caller.actor, email: "t@example.com", name: "T", isActive: true }, sessionId: "s", expiresAt: new Date(Date.now() + 86_400_000) });
+vi.mock("@/services/auth", () => ({
+  getSessionFact: vi.fn(async () => (caller.valid ? { valid: true, session: sessionFor(), invalidReason: undefined } : { valid: false, session: null, invalidReason: "NO_SESSION" })),
+  getSession: vi.fn(async () => (caller.valid ? sessionFor() : null)),
+  getPolicyContextFact: vi.fn(async () => ({ valid: true, policy: policyFor(), invalidReason: undefined })),
+  getPolicyContext: vi.fn(async () => policyFor()),
+}));
+
+// One service key for the whole file: the production signer caches its key pair per process, so every test here signs with this same key.
+const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1", privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
+process.env.ASYMMETRIC_PRIVATE_KEY = privateKey;
+process.env.ASYMMETRIC_PUBLIC_KEY = publicKey;
+afterAll(() => { delete process.env.ASYMMETRIC_PRIVATE_KEY; delete process.env.ASYMMETRIC_PUBLIC_KEY; });
 const deps = { now: () => NOW };
 let A: Tenant;
 let B: Tenant;
@@ -28,14 +47,17 @@ beforeAll(async () => {
   if (!SHOULD_RUN_DB_TESTS) return;
   A = await seedTenant();
   B = await seedTenant();
+  // Real workspace + membership rows so canonical enforcement's membership lookup runs for real in the acceptance test.
+  for (const t of [A, B]) {
+    await db.workspace.create({ data: { id: t.ws, name: `EP ${t.ws}`, slug: `ep-${t.ws.slice(0, 8)}` } });
+    await db.workspaceMembership.create({ data: { userId: t.actor, workspaceId: t.ws, role: "owner", isActive: true } });
+    await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: t.actor, role: ROLES.ADMIN_OR_PORTFOLIO_MANAGER, scope: "workspace", scopeId: t.ws, isActive: true } });
+  }
 });
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] outcome-chain evidence pack", () => {
   it("exports a real decision->verification->assessment chain that verifies offline, redacts actors, is tenant-isolated and audited", async () => {
-    const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1", privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
-    process.env.ASYMMETRIC_PRIVATE_KEY = privateKey;
-    process.env.ASYMMETRIC_PUBLIC_KEY = publicKey;
-    try {
+    {
       const cyc = await seedFinanceCycle(A, { periodEnd: daysAgo(70), generatedAt: daysAgo(70) });
       const act = await seedFinanceAction(A, { cycleId: cyc.cycleId, status: "proposed" });
 
@@ -93,9 +115,55 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] outcome-chain evidence pack", () => 
       expect(await db.auditEvent.count({ where: { workspaceId: B.ws, eventName: "owner.outcome_evidence_pack_exported" } })).toBe(0);
       // Another business in the SAME workspace is equally isolated.
       await expect(exportOwnerOutcomeChainEvidencePack(A.ws, A.actor, A.bizB, { candidateId: act.candidateId })).rejects.toBeInstanceOf(NotFoundError);
-    } finally {
-      delete process.env.ASYMMETRIC_PRIVATE_KEY;
-      delete process.env.ASYMMETRIC_PUBLIC_KEY;
+    }
+  });
+
+  it("acceptance: an authenticated owner downloads the pack through the real HTTP route; it verifies offline; unauthenticated, wrong-tenant and invalid requests are refused", async () => {
+    {
+      const cyc = await seedFinanceCycle(A, { periodEnd: daysAgo(70), generatedAt: daysAgo(70) });
+      const act = await seedFinanceAction(A, { cycleId: cyc.cycleId, status: "proposed" });
+      await recordOwnerDecision(A.ws, A.actor, A.biz, { candidateId: act.candidateId, state: "ACCEPTED", ownerReason: "Acceptance run", contract: {} }, deps);
+      await assessPersistedOwnerOutcome(A.ws, A.actor, A.biz, { candidateId: act.candidateId }, deps);
+      const { GET } = await import("@/app/api/owner/businesses/[businessId]/outcome-chain/export/route");
+      const get = async (biz: string, qs: string) => GET(new NextRequest(`https://example.com/api/owner/businesses/${biz}/outcome-chain/export${qs}`), { params: Promise.resolve({ businessId: biz }) });
+      const asOwner = (ws: string, actor: string) => Object.assign(caller, { actor, ws, role: ROLES.ADMIN_OR_PORTFOLIO_MANAGER, workspaceRole: "owner", valid: true });
+      const q = `?candidateId=${encodeURIComponent(act.candidateId)}`;
+      const exportedBefore = await db.auditEvent.count({ where: { workspaceId: A.ws, eventName: "owner.outcome_evidence_pack_exported" } });
+
+      asOwner(A.ws, A.actor);
+      const ok = await get(A.biz, q);
+      expect(ok.status).toBe(200);
+      expect(ok.headers.get("cache-control")).toBe("no-store");
+      expect(ok.headers.get("content-type")).toContain("application/json");
+      const text = await ok.text();
+      expect(text).not.toContain(A.actor);
+      const fp = fingerprintOfPublicKeyPem(publicKey);
+      const dir = mkdtempSync(join(tmpdir(), "evp-http-"));
+      writeFileSync(join(dir, "download.json"), text);
+      const cli = spawnSync("node", [resolve(process.cwd(), "scripts/verify-evidence-pack.mjs"), join(dir, "download.json"), "--trust", fp], { encoding: "utf8" });
+      expect(cli.status).toBe(0);
+      expect(JSON.parse(cli.stdout)).toMatchObject({ ok: true, internalConsistency: true, signatureValid: true, issuerTrusted: true, authenticity: "VERIFIED" });
+      const pack = JSON.parse(text);
+      expect(pack.scope).toMatchObject({ workspaceId: A.ws, businessId: A.biz, chainKey: act.candidateId });
+      expect(pack.manifest.notIncluded.join(" ")).toMatch(/proof attachments/);
+      expect(await db.auditEvent.count({ where: { workspaceId: A.ws, eventName: "owner.outcome_evidence_pack_exported" } })).toBe(exportedBefore + 1);
+
+      // Refusals write no export audit event and leak nothing about existence.
+      Object.assign(caller, { valid: false });
+      expect([401, 403]).toContain((await get(A.biz, q)).status);
+      asOwner(B.ws, B.actor);
+      const cross = await get(A.biz, q); // another workspace asking for this business/chain
+      expect(cross.status).toBe(404);
+      expect(await cross.text()).not.toContain(act.candidateId.split(":")[2]);
+      asOwner(A.ws, A.actor);
+      expect((await get(A.bizB, q)).status).toBe(404); // same workspace, other business
+      expect((await get(A.biz, "")).status).toBe(400); // neither reference
+      expect((await get(A.biz, `${q}&processTaskKey=x`)).status).toBe(400); // both references
+      expect((await get("not-a-uuid", q)).status).toBe(400);
+      Object.assign(caller, { role: ROLES.VIEWER, workspaceRole: "none" });
+      expect([401, 403, 404]).toContain((await get(A.biz, q)).status);
+      expect(await db.auditEvent.count({ where: { workspaceId: A.ws, eventName: "owner.outcome_evidence_pack_exported" } })).toBe(exportedBefore + 1);
+      expect(await db.auditEvent.count({ where: { workspaceId: B.ws, eventName: "owner.outcome_evidence_pack_exported" } })).toBe(0);
     }
   });
 });

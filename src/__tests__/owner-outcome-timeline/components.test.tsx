@@ -99,6 +99,18 @@ describe("trackable vs untrackable recommendations", () => {
 });
 
 describe("timeline rendering", () => {
+  it("offers a read-only evidence download that is a same-origin link, with honest coverage text and offline verification instructions (also for a viewer)", () => {
+    const c = chain({});
+    render(asProvider(VIEW, <OutcomeTimeline chain={c} canManage={false} onChanged={() => undefined} />));
+    const link = screen.getByTestId("outcome-evidence-download") as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe(`/api/owner/businesses/${encodeURIComponent(c.businessId)}/outcome-chain/export?candidateId=${encodeURIComponent(c.chainKey)}`);
+    expect(link.hasAttribute("download")).toBe(true);
+    const text = screen.getByTestId("outcome-evidence-export").textContent ?? "";
+    expect(text).toMatch(/does not include task details, proof attachments or the audit history/i);
+    expect(text).toMatch(/verify-evidence-pack\.mjs/);
+    expect(text).toMatch(/separate channel/i);
+    expect(text).not.toMatch(/certified|compliant|guarantee|tamper-proof|legally binding/i);
+  });
   it("MODIFIED is announced as different from the recommendation", () => {
     const c = chain({ decisions: [decision({ decisionState: "MODIFIED", commitmentDescription: "Renegotiate with the supplier" })] });
     render(asProvider(VIEW, <OutcomeTimeline chain={c} canManage={false} onChanged={() => {}} />));

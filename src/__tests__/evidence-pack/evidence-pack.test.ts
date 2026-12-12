@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
-  buildEvidencePack, verifyEvidencePack, assertNoUnsupportedClaims, canonicalJson, sha256Hex, fingerprintOfPublicKeyPem, type PackSigner, type EvidencePack,
+  buildEvidencePack, verifyEvidencePack, assertNoUnsupportedClaims, canonicalJson, contentDigestOf, sha256Hex, keyIdOfPublicKeyPem, fingerprintOfPublicKeyPem, type PackSigner, type EvidencePack,
 } from "@/services/evidence-pack/evidence-pack";
 
 const ACTOR_A = "11111111-1111-4111-8111-111111111111";
@@ -31,6 +31,8 @@ const chainView = () => {
   return { chainKey: KEY, businessId: BIZ, decisions, currentDecision: decisions[1], commitment: null, assessments, currentAssessment: assessments[1] };
 };
 
+const script = resolve(process.cwd(), "scripts/verify-evidence-pack.mjs");
+const write = (p: unknown) => { const f = join(mkdtempSync(join(tmpdir(), "evp-")), "pack.json"); writeFileSync(f, JSON.stringify(p)); return f; };
 let signer: PackSigner;
 let otherSigner: PackSigner;
 const mkSigner = (): PackSigner => {
@@ -40,7 +42,7 @@ const mkSigner = (): PackSigner => {
 const build = (s: PackSigner | null = signer): EvidencePack =>
   buildEvidencePack({ workspaceId: WS, businessId: BIZ, chainKey: KEY, chain: chainView(), generatedAt: "2026-12-12T12:00:00.000Z", signer: s, unsignedReason: "SIGNING_KEY_NOT_CONFIGURED" });
 const clone = (p: EvidencePack): Loose => JSON.parse(JSON.stringify(p));
-const redigest = (p: Loose) => { p.contentDigest = sha256Hex(canonicalJson({ content: p.content, manifest: p.manifest })); return p; };
+const redigest = (p: Loose) => { p.contentDigest = contentDigestOf(p.content, p.manifest, p.generatedAt); return p; };
 
 beforeAll(() => { signer = mkSigner(); otherSigner = mkSigner(); });
 
@@ -107,11 +109,145 @@ describe("evidence pack — build and verify", () => {
     expect(verifyEvidencePack(q).failures).toContain("CONTENT_DIGEST_MISMATCH");
   });
 
-  it("an unsigned pack is disclosed as NOT_SIGNED and fails when a signature is required", () => {
+  it("an unsigned pack is disclosed as NOT_SIGNED and FAILS by default; consistency-only needs an explicit opt-in", () => {
     const p = build(null);
     expect(p.signature).toEqual({ status: "UNSIGNED", reason: "SIGNING_KEY_NOT_CONFIGURED" });
-    expect(verifyEvidencePack(p)).toMatchObject({ ok: true, authenticity: "NOT_SIGNED" });
-    expect(verifyEvidencePack(p, { requireSigned: true }).failures).toContain("SIGNED_REQUIRED_BUT_UNSIGNED");
+    expect(verifyEvidencePack(p)).toMatchObject({ ok: false, authenticity: "NOT_SIGNED", internalConsistency: true, signatureValid: false, issuerTrusted: false });
+    expect(verifyEvidencePack(p).failures).toContain("UNSIGNED_PACK");
+    expect(verifyEvidencePack(p, { allowUnsigned: true })).toMatchObject({ ok: true, authenticity: "NOT_SIGNED", signatureValid: false, issuerTrusted: false });
+  });
+});
+
+describe("evidence pack — generatedAt is cryptographically bound", () => {
+  it("changing the export timestamp invalidates a signed pack, even after the content digest is recomputed", () => {
+    const p = clone(build());
+    p.generatedAt = "2026-12-13T12:00:00.000Z";
+    expect(verifyEvidencePack(p).failures).toContain("CONTENT_DIGEST_MISMATCH");
+    redigest(p); // attacker recomputes the digest: the signature (which names generatedAt) must still fail
+    const r = verifyEvidencePack(p);
+    expect(r.failures).toEqual(["SIGNATURE_INVALID"]);
+    expect(r).toMatchObject({ ok: false, internalConsistency: true, signatureValid: false, issuerTrusted: false });
+  });
+  it("changing the timestamp of an unsigned pack is still detected by the content digest", () => {
+    const p = clone(build(null));
+    p.generatedAt = "2026-12-13T12:00:00.000Z";
+    expect(verifyEvidencePack(p, { allowUnsigned: true })).toMatchObject({ ok: false, internalConsistency: false });
+    expect(verifyEvidencePack(p, { allowUnsigned: true }).failures).toContain("CONTENT_DIGEST_MISMATCH");
+  });
+  it("a missing, non-ISO or non-UTC timestamp is rejected at build and at verify", () => {
+    for (const bad of ["", "yesterday", "2026-12-12 12:00:00", "2026-12-12T12:00:00+02:00", "2026-13-45T99:00:00Z"]) {
+      expect(() => buildEvidencePack({ workspaceId: WS, businessId: BIZ, chainKey: KEY, chain: chainView(), generatedAt: bad, signer, unsignedReason: "x" })).toThrow("EVIDENCE_PACK_GENERATED_AT_INVALID");
+    }
+    const p = clone(build());
+    delete p.generatedAt;
+    expect(verifyEvidencePack(p).failures).toContain("GENERATED_AT_INVALID");
+    p.generatedAt = 1765540800000;
+    expect(verifyEvidencePack(p).ok).toBe(false);
+  });
+  it("the offline verifier agrees on a timestamp change", () => {
+    const p = clone(build());
+    p.generatedAt = "2026-12-13T12:00:00.000Z";
+    redigest(p);
+    const r = spawnSync("node", [script, write(p)], { encoding: "utf8" });
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout).failures).toEqual(["SIGNATURE_INVALID"]);
+  });
+});
+
+describe("evidence pack — canonicalisation of special property names", () => {
+  const evil = () => JSON.parse('{"__proto__":{"admin":true},"constructor":{"prototype":1},"toString":"x","hasOwnProperty":2,"a":1}');
+  it("keeps __proto__, constructor and other special names as ordinary integrity-covered fields", () => {
+    const c = canonicalJson(evil());
+    expect(c).toContain('"__proto__":{"admin":true}');
+    expect(c).toContain('"constructor":{"prototype":1}');
+    expect(canonicalJson(JSON.parse('{"__proto__":{"admin":false},"a":1}'))).not.toBe(canonicalJson(JSON.parse('{"__proto__":{"admin":true},"a":1}')));
+    expect(canonicalJson(JSON.parse('{"__proto__":1}'))).not.toBe(canonicalJson({}));
+    expect(({} as Loose).admin).toBeUndefined(); // no prototype pollution from canonicalisation
+  });
+  it("a pack whose exported record carries a __proto__ field verifies, and altering that field is detected", () => {
+    const chain = chainView();
+    chain.decisions[0].recommendationSnapshot = evil();
+    const p = buildEvidencePack({ workspaceId: WS, businessId: BIZ, chainKey: KEY, chain, generatedAt: "2026-12-12T12:00:00.000Z", signer, unsignedReason: "x" });
+    const json = JSON.stringify(p);
+    expect(json).toContain('"__proto__":{"admin":true}'); // present in the exported content, not silently dropped
+    expect(verifyEvidencePack(JSON.parse(json))).toMatchObject({ ok: true });
+    const t = JSON.parse(json.replace('"admin":true', '"admin":false'));
+    expect(verifyEvidencePack(t).failures).toContain("CONTENT_DIGEST_MISMATCH");
+    const gone = JSON.parse(json);
+    delete Object.getOwnPropertyDescriptor(gone.content.chain.decisions[0].recommendationSnapshot, "__proto__")?.value;
+    Object.defineProperty(gone.content.chain.decisions[0].recommendationSnapshot, "__proto__", { value: { admin: false }, enumerable: true, configurable: true, writable: true });
+    expect(verifyEvidencePack(gone).failures).toContain("CONTENT_DIGEST_MISMATCH");
+    const r = spawnSync("node", [script, write(JSON.parse(json))], { encoding: "utf8" });
+    expect(r.status).toBe(0);
+  });
+});
+
+describe("evidence pack — verification truth (consistency, signature, issuer are separate)", () => {
+  const fp = () => fingerprintOfPublicKeyPem(signer.publicKeyPem);
+  it("reports the three layers independently", () => {
+    const p = build();
+    expect(verifyEvidencePack(p)).toMatchObject({ ok: true, internalConsistency: true, signatureValid: true, issuerTrusted: false, authenticity: "UNVERIFIED_KEY_PROVENANCE" });
+    expect(verifyEvidencePack(p, { trustedFingerprints: [fp()] })).toMatchObject({ ok: true, internalConsistency: true, signatureValid: true, issuerTrusted: true, authenticity: "VERIFIED" });
+    expect(verifyEvidencePack(build(otherSigner), { trustedFingerprints: [fp()] })).toMatchObject({ ok: false, internalConsistency: true, signatureValid: true, issuerTrusted: false, authenticity: "FAILED" });
+  });
+  it("signature stripping and unsigned downgrade never look authenticated", () => {
+    const stripped = clone(build());
+    stripped.signature = { status: "UNSIGNED", reason: "SIGNING_KEY_NOT_CONFIGURED" };
+    const r = verifyEvidencePack(stripped, { trustedFingerprints: [fp()] });
+    expect(r).toMatchObject({ ok: false, authenticity: "NOT_SIGNED", signatureValid: false, issuerTrusted: false });
+    expect(r.failures).toContain("UNSIGNED_PACK");
+    const removed = clone(build());
+    delete removed.signature;
+    expect(verifyEvidencePack(removed).ok).toBe(false);
+    const empty = clone(build());
+    empty.signature = {};
+    expect(verifyEvidencePack(empty)).toMatchObject({ ok: false, authenticity: "FAILED" });
+    expect(verifyEvidencePack(build(null), { trustedFingerprints: [fp()], allowUnsigned: true })).toMatchObject({ authenticity: "NOT_SIGNED", issuerTrusted: false, signatureValid: false });
+  });
+  it("mismatched key material is rejected: swapped key with matching fingerprint, swapped key with stale fingerprint, relabelled ids", () => {
+    const swappedConsistent = clone(build());
+    swappedConsistent.signature.publicKey = otherSigner.publicKeyPem;
+    swappedConsistent.signature.fingerprint = fingerprintOfPublicKeyPem(otherSigner.publicKeyPem);
+    swappedConsistent.signature.keyId = keyIdOfPublicKeyPem(otherSigner.publicKeyPem);
+    expect(verifyEvidencePack(swappedConsistent, { trustedFingerprints: [fingerprintOfPublicKeyPem(otherSigner.publicKeyPem)] })).toMatchObject({ ok: false, signatureValid: false, issuerTrusted: false });
+    expect(verifyEvidencePack(swappedConsistent).failures).toContain("SIGNATURE_INVALID");
+    const swappedStale = clone(build());
+    swappedStale.signature.publicKey = otherSigner.publicKeyPem;
+    expect(verifyEvidencePack(swappedStale).failures).toContain("KEY_FINGERPRINT_MISMATCH");
+    const badId = clone(build());
+    badId.signature.keyId = "0".repeat(16);
+    expect(verifyEvidencePack(badId).failures).toContain("KEY_ID_MISMATCH");
+  });
+  it("malformed packs fail closed and never throw", () => {
+    const base = () => clone(build());
+    const cases: unknown[] = [
+      null, undefined, 42, "pack", [], {}, { schema: "opsiq.evidence-pack/1" },
+      { ...base(), scope: null }, { ...base(), content: [] }, { ...base(), manifest: "x" }, { ...base(), contentDigest: 7 },
+      (() => { const p = base(); p.content.chain.decisions = [null]; return p; })(),
+      (() => { const p = base(); p.content.chain.decisions = "no"; return p; })(),
+      (() => { const p = base(); p.content.chain = null; return p; })(),
+      (() => { const p = base(); p.signature = { status: "SIGNED" }; return p; })(),
+      (() => { const p = base(); p.signature.value = "zz-not-hex"; return p; })(),
+      (() => { const p = base(); p.signature.alg = "RSA"; return p; })(),
+      (() => { const p = base(); p.signature.status = "MAYBE"; return p; })(),
+      (() => { const p = base(); p.signature.publicKey = "-----BEGIN PUBLIC KEY-----\nnope\n-----END PUBLIC KEY-----"; return p; })(),
+    ];
+    for (const c of cases) {
+      let r: ReturnType<typeof verifyEvidencePack> | undefined;
+      expect(() => { r = verifyEvidencePack(c, { trustedFingerprints: [fp()] }); }).not.toThrow();
+      // Layers are independent (a stale digest can still carry a valid signature), but the overall verdict and authenticity never succeed.
+      expect(r).toMatchObject({ ok: false, authenticity: "FAILED" });
+    }
+  });
+  it("the offline verifier fails closed on unreadable and malformed files", () => {
+    const f = join(mkdtempSync(join(tmpdir(), "evp-")), "bad.json"); writeFileSync(f, "{not json");
+    const r = spawnSync("node", [script, f], { encoding: "utf8" });
+    expect(r.status).toBe(1);
+    expect(JSON.parse(r.stdout).failures).toEqual(["PACK_UNREADABLE"]);
+    const m = clone(build()); m.content.chain.decisions = [null];
+    const r2 = spawnSync("node", [script, write(m)], { encoding: "utf8" });
+    expect(r2.status).toBe(1);
+    expect(JSON.parse(r2.stdout)).toMatchObject({ ok: false, internalConsistency: false, signatureValid: false, issuerTrusted: false });
   });
 });
 
@@ -153,8 +289,6 @@ describe("evidence pack — redaction, scope and claims", () => {
 });
 
 describe("offline verifier script (Node built-ins only) agrees with the service verifier", () => {
-  const script = resolve(process.cwd(), "scripts/verify-evidence-pack.mjs");
-  const write = (p: unknown) => { const f = join(mkdtempSync(join(tmpdir(), "evp-")), "pack.json"); writeFileSync(f, JSON.stringify(p)); return f; };
   it("verifies a valid pack and reports provenance like the service", () => {
     const p = build();
     const fp = fingerprintOfPublicKeyPem(signer.publicKeyPem);
@@ -172,9 +306,12 @@ describe("offline verifier script (Node built-ins only) agrees with the service 
     const r2 = spawnSync("node", [script, write(build()), "--trust", "a".repeat(64)], { encoding: "utf8" });
     expect(r2.status).toBe(1);
     expect(JSON.parse(r2.stdout).failures).toContain("KEY_NOT_TRUSTED");
-    const r3 = spawnSync("node", [script, write(build(null)), "--require-signed"], { encoding: "utf8" });
+    const r3 = spawnSync("node", [script, write(build(null))], { encoding: "utf8" });
     expect(r3.status).toBe(1);
-    expect(JSON.parse(r3.stdout).failures).toContain("SIGNED_REQUIRED_BUT_UNSIGNED");
+    expect(JSON.parse(r3.stdout).failures).toContain("UNSIGNED_PACK");
+    const r4 = spawnSync("node", [script, write(build(null)), "--allow-unsigned"], { encoding: "utf8" });
+    expect(r4.status).toBe(0);
+    expect(JSON.parse(r4.stdout)).toMatchObject({ authenticity: "NOT_SIGNED", signatureValid: false, issuerTrusted: false });
   });
 });
 
