@@ -62,6 +62,13 @@
       "result": "success",
       "covers": "candidate-3 scope + route /api/owner/process-execution/delegate + SSO config UI + second-family delegation test",
       "level": "CI_PROVEN (branch only; not hosted/real-owner evidence)"
+    },
+    {
+      "run": "49037717412",
+      "head": "1a2fdff45",
+      "result": "success",
+      "covers": "candidate-4 scope + reassignment (service+route) + reporting-line scope/setMemberManager (+route) + route-level delegation tests + capped-member no-amount semantics + sso test scoping",
+      "level": "CI_PROVEN (branch only; not hosted/real-owner evidence)"
     }
   ],
   "authority": {
@@ -91,7 +98,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Read LANE_B 49037717412 (head 1a2fdff45) once via monitor; record in completed_ci"
+      "UI for reporting lines and task reassignment (unlinked, presentation only)",
+      "Fix latent global-count flakes in account-activation and beta-invite-resend tests (separate root-cause commit)",
+      "Reuse finance<->delegated link for further source families with focused tests (procurement, inventory, compliance)"
     ],
     "blockers": [
       {
@@ -122,14 +131,14 @@
         ]
       }
     ],
-    "next_action": "Monitor LANE_B 49037717412; no new commits to the candidate meanwhile",
+    "next_action": "Batch UI + flake fix + further families into candidate-6; one local gate run; one LANE_B",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T22:33:49.849Z",
-      "reason": "loop bound: identical blocked state repeated 2x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
+      "at": "2026-12-12T23:02:19.653Z",
+      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
       "actionable_work_preserved": true
@@ -177,7 +186,7 @@
     ],
     "local_gates": "tsc 0; build 0; ratchet 0 changed-file errors (1756 vs 2344); full suite 42393 pass with 2 environment/test-isolation failures classified (local beta_requests residue cleared -> 17/17; sso global user count under parallel workers -> scoped, 6/6); both passed in isolation",
     "lane_b_run": "49037717412",
-    "lane_b_status": "in_progress",
+    "lane_b_status": "completed success",
     "latent_same_class": [
       "account-activation.db.test.ts global counts",
       "beta-invite-resend.db.test.ts betaRequest.count"
