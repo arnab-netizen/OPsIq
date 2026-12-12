@@ -39,7 +39,7 @@
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
   "pending_ci": {
     "lane_b_945fdc6f6": "run 48994954191 in progress on superseded SHA (cannot be cancelled with this token); diagnostic only",
-    "lane_b_final": "run 48996647258 in progress on 418be8815 (covers everything up to 5fe9c8f70); slice 3 (e3fbf87b0, migration 20261212040000) lands after it, so final-head LANE_B dispatched on the state-only commit after b83be7d49; local build=0 and lint:ratchet pass at b83be7d49"
+    "lane_b_final": "run 48996647258 in progress on 418be8815 (covers everything up to 5fe9c8f70); slice 3 (e3fbf87b0, migration 20261212040000) lands after it, so FINAL-HEAD LANE_B run 48997771063 in progress on 5879ab1cc; local build=0 and lint:ratchet pass at b83be7d49"
   },
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
