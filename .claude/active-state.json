@@ -74,9 +74,8 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Read candidate-3 local gates (monitor b487bwk1i) at 91e2740c0",
-      "Dispatch ONE LANE_B for candidate-3 and record run id",
-      "Expose delegateProcessTask via canonical route; reuse link for other domains; SSO link/config UI"
+      "Read LANE_B 49022935886 (candidate-3 head 1c9a2c761) once via monitor; record result",
+      "Expose delegateProcessTask via canonical route in an isolated worktree (do not touch frozen head); SSO link/config UI"
     ],
     "blockers": [
       {
@@ -107,14 +106,14 @@
         ]
       }
     ],
-    "next_action": "Freeze candidate-3 (HEAD): run non-DB suite, tsc, build, lint:ratchet once, then dispatch ONE LANE_B and record run id; then expose delegateProcessTask via canonical route + reuse for other domains; link-flow/SSO config UI",
+    "next_action": "Monitor LANE_B 49022935886; meanwhile develop route exposure in isolated worktree",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T19:09:54.712Z",
-      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
+      "at": "2026-12-12T20:06:35.779Z",
+      "reason": "loop bound: identical blocked state repeated 2x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
       "actionable_work_preserved": true
@@ -129,12 +128,15 @@
   "local_unpushed_note": "2026-12-12: commits 3548ea6d7 (23 lazy-read sites), 1f7ea0dd6 (money-safe delegation + audit-in-tx + execution re-check), 29d1a8da3 (passkey ceremony binding), 5fd8cbcc1 (password 15 + screening), 29d7831e3 (location->business link), journey test. Unapplied additive migrations awaiting owner: 20261212010000..20261212090000 (nine).",
   "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied",
   "candidate_3": {
+    "head": "1c9a2c761",
     "contains": [
-      "OIDC hardening 6ee6e2e3f",
+      "OIDC hardening",
       "delegated authority gating",
-      "finance<->delegated link (process-task-delegation.service) + migration 20261212120000"
+      "finance<->delegated link + migration 20261212120000",
+      "passkey test determinism fix"
     ],
-    "lane_b": "not yet dispatched",
-    "candidate_2_note": "superseded; local gates passed (1606 files/38519 tests, tsc 0, build 0, ratchet 0), no LANE_B dispatched"
+    "local_gates": "full suite 2088 files/42384 tests pass after fixing 1 test-fixture flake; tsc 0; build 0; ratchet 0 changed-file errors (1756 vs baseline 2344)",
+    "lane_b_run": "49022935886",
+    "lane_b_status": "in_progress"
   }
 }
