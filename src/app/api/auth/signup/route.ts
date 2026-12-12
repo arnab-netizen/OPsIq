@@ -443,7 +443,7 @@ const handleSignup = async (request: NextRequest) => {
     try {
       const provider = getEmailProvider();
       if (provider) {
-        const verifyUrl = `${getConfig().NEXT_PUBLIC_APP_URL}/verify-email?token=${rawVerificationToken}`;
+        const verifyUrl = `${getConfig().NEXT_PUBLIC_APP_URL}/verify-email#token=${rawVerificationToken}`;
         if (verificationBaseUrlProblem(getConfig().NEXT_PUBLIC_APP_URL)) {
           await recordVerificationEmailNotSent({ reason: "BASE_URL_NOT_PUBLIC", userId: user.id, workspaceId: workspace.id });
         }

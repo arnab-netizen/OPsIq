@@ -2,7 +2,8 @@
 
 import { Button } from "@/ui/primitives/button";
 import { PasswordInput } from "@/ui/primitives/password-input";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLinkToken } from "@/lib/use-link-token";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
@@ -17,18 +18,8 @@ export default function AcceptInvitePage() {
 /** Presentation only: every decision (token validity, account state, consents, role) is made by POST /api/auth/accept-invite. */
 function AcceptInviteForm() {
   const router = useRouter();
-  // The credential travels in the URL FRAGMENT (never sent to servers, access logs, Referer headers or error reports).
-  // Links issued before this change used ?token=; both are read once and then removed from the address bar/history entry.
-  const [token, setToken] = useState<string | null>(null);
-  const [tokenChecked, setTokenChecked] = useState(false);
-  useEffect(() => {
-    const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
-    const fromQuery = new URLSearchParams(window.location.search).get("token");
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fragment exists only in the browser, after mount
-    setToken(fromHash ?? fromQuery);
-    setTokenChecked(true);
-    if (fromHash || fromQuery) window.history.replaceState(null, "", window.location.pathname);
-  }, []);
+  // The credential travels in the URL FRAGMENT (see useLinkToken); legacy ?token= links are still read once and stripped.
+  const { token, checked: tokenChecked } = useLinkToken();
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [accept, setAccept] = useState(false);

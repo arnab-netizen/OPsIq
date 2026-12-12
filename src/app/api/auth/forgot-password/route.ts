@@ -99,7 +99,7 @@ export const POST = async (request: NextRequest) => {
           if (verificationBaseUrlProblem(getConfig().NEXT_PUBLIC_APP_URL)) {
             await recordPasswordEmailNotSent({ reason: `${kind}_BASE_URL_NOT_PUBLIC`, userId: user.id, workspaceId: membership?.workspaceId });
           }
-          const resetUrl = `${getConfig().NEXT_PUBLIC_APP_URL}/reset-password?token=${rawToken}${needsFirstSetup ? "&setup=1" : ""}`;
+          const resetUrl = `${getConfig().NEXT_PUBLIC_APP_URL}/reset-password#token=${rawToken}${needsFirstSetup ? "&setup=1" : ""}`;
           await provider.send({
             to: user.email,
             subject: needsFirstSetup ? "Choose your OpsIQ password" : "Reset your OpsIQ password",

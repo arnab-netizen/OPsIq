@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useLinkToken } from "@/lib/use-link-token";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -27,12 +28,11 @@ type Status = "ready" | "verifying" | "redirecting" | "error";
 // button below, which sends the one state-changing POST.
 function VerifyEmailForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token");
-  const [status, setStatus] = useState<Status>(token ? "ready" : "error");
-  const [message, setMessage] = useState<string>(
-    token ? "" : "This verification link is missing its token."
-  );
+  const { token, checked } = useLinkToken();
+  const [statusOverride, setStatus] = useState<Status | null>(null);
+  const [messageOverride, setMessage] = useState<string | null>(null);
+  const status: Status = statusOverride ?? (token ? "ready" : "error");
+  const message = messageOverride ?? (token ? "" : "This verification link is missing its token.");
 
   // A verification token is single-use. The ref closes the window between a click and React re-rendering the
   // button as disabled, so a fast double-click (or double tap) can never send a second POST that would find the
@@ -63,7 +63,7 @@ function VerifyEmailForm() {
       setStatus("redirecting");
       if (data.next === "set-password" && typeof data.setupToken === "string") {
         // Mailbox ownership is now proven: the person chooses their password (and accepts the policies) next.
-        router.replace(`/reset-password?token=${encodeURIComponent(data.setupToken)}&setup=1`);
+        router.replace(`/reset-password#token=${encodeURIComponent(data.setupToken)}&setup=1`);
       } else {
         router.replace("/login");
       }
@@ -74,6 +74,7 @@ function VerifyEmailForm() {
     }
   }
 
+  if (!checked) return null;
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
       <div className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-background p-8 text-center shadow-sm">

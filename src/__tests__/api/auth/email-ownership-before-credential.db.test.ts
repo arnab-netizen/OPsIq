@@ -67,7 +67,7 @@ function emailsTo(email: string) {
 /** The raw token inside the most recent email to `email` whose link path matches `path`. */
 function lastTokenEmailed(email: string, path: "verify-email" | "reset-password"): string {
   const matches = emailsTo(email)
-    .map((m) => new RegExp(`/${path}\\?token=([a-f0-9]+)`).exec(m.text ?? ""))
+    .map((m) => new RegExp(`/${path}[?#]token=([a-f0-9]+)`).exec(m.text ?? ""))
     .filter((m): m is RegExpExecArray => m !== null);
   expect(matches.length).toBeGreaterThan(0);
   return matches[matches.length - 1][1];

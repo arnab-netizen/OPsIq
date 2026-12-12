@@ -111,7 +111,7 @@ export async function resendVerificationEmailIfEligible(
   try {
     const provider = getEmailProvider();
     if (provider) {
-      const verifyUrl = `${getConfig().NEXT_PUBLIC_APP_URL}/verify-email?token=${rawToken}`;
+      const verifyUrl = `${getConfig().NEXT_PUBLIC_APP_URL}/verify-email#token=${rawToken}`;
       if (verificationBaseUrlProblem(getConfig().NEXT_PUBLIC_APP_URL)) {
         await recordVerificationEmailNotSent({ reason: "BASE_URL_NOT_PUBLIC", userId: user.id, workspaceId: membership?.workspaceId });
       }
