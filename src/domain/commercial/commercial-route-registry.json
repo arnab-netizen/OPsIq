@@ -1760,7 +1760,7 @@
   "route": "/api/owner/businesses/[businessId]/outcome-chain/export",
   "classification": "FREE_READ",
   "enforcement": "none"
-},
+ },
  {
   "method": "POST",
   "route": "/api/owner/businesses/[businessId]/outcome-chain/process-task-link",
@@ -4122,6 +4122,30 @@
  {
   "method": "POST",
   "route": "/api/owner/standing-instructions/[id]/revoke",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/onboarding/invitations",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/onboarding/invitations/[invitationId]/resend",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/onboarding/invitations/[invitationId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/accept-invite",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
  }

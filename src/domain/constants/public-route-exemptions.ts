@@ -65,6 +65,7 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
     "/api/auth/signup", // User signup - public registration endpoint, no auth required
     "/api/auth/forgot-password", // Password-reset request - public and enumeration-resistant by design (the caller isn't logged in)
     "/api/auth/reset-password", // Password-reset redemption - authorized by the single-use, hashed, expiring reset token, not session auth
+    "/api/auth/accept-invite", // Team-invitation redemption - authorized by the single-use, hashed, expiring invitation token, not session auth
     "/api/auth/beta-status", // Display-only: whether public registration is open. Carries no authority — signup independently re-checks the flag server-side
     "/api/auth/verify-email", // Email-verification redemption - authorized by the single-use, hashed, expiring verification token, not session auth
     "/api/auth/resend-verification", // Verification-resend request - public and enumeration-resistant by design, rate-limited per IP and email
@@ -118,6 +119,7 @@ export const EXEMPTION_REASONS = {
   "/api/auth/logout": "Session termination - accepts both authenticated and unauthenticated requests",
   "/api/auth/signup": "User signup endpoint - public registration, no auth required; refuses when PUBLIC_BETA_ENABLED is not \"true\"",
   "/api/auth/forgot-password": "Password-reset request endpoint - public and enumeration-resistant by design (a locked-out user isn't logged in); rate-limited per IP and email",
+  "/api/auth/accept-invite": "Team-invitation redemption endpoint - authorized by the single-use, sha256-hashed, 7-day-expiring invitation token from the emailed link, not session auth; rate-limited per IP; grants only a least-privilege workspace role",
   "/api/auth/reset-password": "Password-reset redemption endpoint - authorized by the single-use, sha256-hashed, 1-hour-expiring reset token from the emailed link, not session auth; rate-limited per IP",
   "/api/auth/beta-status": "Display-only open-beta flag read - carries no authority, signup independently re-checks the flag server-side",
   "/api/auth/verify-email": "Email-verification redemption endpoint - authorized by the single-use, sha256-hashed, 7-day-expiring verification token from the emailed link, not session auth; rate-limited per IP",

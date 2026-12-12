@@ -830,6 +830,10 @@ export const AUDIT_EVENTS = {
   PLATFORM_CAPACITY_CHANGED: "platform_settings.capacity_changed",
   PLATFORM_CAPACITY_ALERT_SENT: "platform_settings.capacity_alert_sent",
   CUSTOMER_VERIFICATION_RESENT: "customer.verification_resent",
+  WORKSPACE_INVITATION_ISSUED: "workspace.invitation_issued",
+  WORKSPACE_INVITATION_RESENT: "workspace.invitation_resent",
+  WORKSPACE_INVITATION_REVOKED: "workspace.invitation_revoked",
+  WORKSPACE_INVITATION_ACCEPTED: "workspace.invitation_accepted",
 } as const;
 
 export type AuditEventName =

@@ -1465,6 +1465,36 @@ model WorkspaceMembership {
   @@map("workspace_memberships")
 }
 
+/// Team invitation. A pending invitation is NOT a membership: no user row and no membership exist until the invitee
+/// redeems the emailed single-use token (mailbox ownership proven by delivery). Only a sha256 of the token is stored;
+/// resend rotates it (the old link dies); redemption is one-time (status PENDING -> ACCEPTED under a row lock).
+/// Deliberately separate from PasswordResetToken / EmailVerificationToken: an invitation authorises workspace
+/// membership and must never be redeemable as, or from, a credential token. See services/auth/workspace-invitation.service.ts.
+model WorkspaceInvitation {
+  id             String    @id @db.Uuid
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  email          String
+  role           String
+  invitedById    String    @map("invited_by_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  status         String    @default("PENDING")
+  expiresAt      DateTime  @map("expires_at")
+  sendCount      Int       @default(0) @map("send_count")
+  lastSentAt     DateTime? @map("last_sent_at")
+  acceptedAt     DateTime? @map("accepted_at")
+  acceptedUserId String?   @map("accepted_user_id") @db.Uuid
+  revokedAt      DateTime? @map("revoked_at")
+  revokedById    String?   @map("revoked_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, email])
+  @@index([expiresAt])
+  @@map("workspace_invitations")
+}
+
 model Workspace {
   id                    String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name                  String
@@ -1485,6 +1515,7 @@ model Workspace {
   recommendationsLegacy RecommendationLegacy[]         @ignore
   snapshotDatas         SnapshotData[]
   workspaceMemberships  WorkspaceMembership[]
+  workspaceInvitations  WorkspaceInvitation[]
   externalConnections   ExternalConnection[]
   connectionConsents    ExternalConnectionConsent[]
   browserImportSessions BrowserImportSession[]
