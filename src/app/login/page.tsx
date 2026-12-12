@@ -3,7 +3,7 @@
 import { Button } from "@/ui/primitives/button";
 import { Input } from "@/ui/primitives/input";
 import { PasswordInput } from "@/ui/primitives/password-input";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useOperatorMutation } from "@/hooks/useOperatorMutation";
 import { MfaChallengeForm } from "@/components/auth/MfaChallengeForm";
@@ -36,6 +36,9 @@ export default function LoginPage() {
   // Set when the password was right but the account has a second factor: no session exists until it is verified.
   const [challenge, setChallenge] = useState<string | null>(null);
   const [methods, setMethods] = useState<{ totp: boolean; passkey: boolean }>({ totp: true, passkey: false });
+  // SSO hands a member with an active second factor to this form through the URL fragment (never sent to servers); read once and strip.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the hand-off fragment
+  useEffect(() => { const p = new URLSearchParams(window.location.hash.slice(1)); const c = p.get("mfa"); if (c) { setChallenge(c); setMethods({ totp: p.get("totp") === "1", passkey: p.get("passkey") === "1" }); window.history.replaceState(null, "", window.location.pathname); } }, []);
 
   interface LoginResponse {
     success: boolean;

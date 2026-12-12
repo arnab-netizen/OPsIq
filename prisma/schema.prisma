@@ -1522,6 +1522,7 @@ model WorkspaceInvitation {
 model Workspace {
   ssoConfig WorkspaceSsoConfig?
   ssoLoginStates SsoLoginState[]
+  ssoIdentities UserSsoIdentity[]
   id                    String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name                  String
   slug                  String                         @unique
@@ -7748,6 +7749,12 @@ model SsoLoginState {
   stateHash        String    @unique @map("state_hash")
   nonce            String
   codeVerifierEnc  String    @map("code_verifier_enc")
+  /// sha256 of the random cookie value set in the SAME browser at /start: the callback must present it (login CSRF / session-fixation guard).
+  browserBindingHash String  @map("browser_binding_hash")
+  /// sha256(issuer|clientId) at /start: a configuration change mid-flight invalidates the transaction.
+  configBinding    String    @map("config_binding")
+  /// Set only when an already-signed-in member is linking their IdP identity (no session is issued in that mode).
+  linkUserId       String?   @map("link_user_id") @db.Uuid
   expiresAt        DateTime  @map("expires_at")
   usedAt           DateTime? @map("used_at")
   createdAt        DateTime  @default(now()) @map("created_at")
@@ -7755,4 +7762,20 @@ model SsoLoginState {
 
   @@index([expiresAt])
   @@map("sso_login_states")
+}
+
+/// A person's identity at a workspace's IdP, bound by the person themselves (issuer + subject), never by email alone.
+model UserSsoIdentity {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  issuer      String
+  subject     String
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastLoginAt DateTime? @map("last_login_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, issuer, subject])
+  @@unique([workspaceId, userId, issuer])
+  @@map("user_sso_identities")
 }

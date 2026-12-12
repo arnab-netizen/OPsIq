@@ -4258,6 +4258,12 @@
   "enforcement": "none"
  },
  {
+  "method": "POST",
+  "route": "/api/auth/sso/link",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
   "method": "GET",
   "route": "/api/auth/sso/start",
   "classification": "ACCOUNT_LIFECYCLE",

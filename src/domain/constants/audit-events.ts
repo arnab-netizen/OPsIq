@@ -14,6 +14,7 @@ export const AUDIT_EVENTS = {
   USER_MFA_RECOVERY_CODE_USED: "user.mfa_recovery_code_used",
   SSO_CONFIG_CHANGED: "workspace.sso_config_changed",
   SSO_LOGIN_SUCCEEDED: "user.sso_login_succeeded",
+  SSO_IDENTITY_LINKED: "user.sso_identity_linked",
   SSO_LOGIN_FAILED: "user.sso_login_failed",
   SCIM_TOKEN_CREATED: "workspace.scim_token_created",
   SCIM_TOKEN_REVOKED: "workspace.scim_token_revoked",
