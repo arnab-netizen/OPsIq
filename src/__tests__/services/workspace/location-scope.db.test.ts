@@ -46,4 +46,17 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] workspace locations and location-bou
     await expect(assign(scoped, loc)).rejects.toThrow(/not available/); // archived location grants nothing
     expect(await db.delegatedTask.count({ where: { workspaceId: ws, locationId: loc } })).toBe(2);
   });
+
+  it("a location can be tied to a business of the SAME workspace only; a foreign or unknown business is refused", async () => {
+    const [o, o2] = [randomUUID(), randomUUID()];
+    const ws = await mkWs([[o, "owner"]]); const ws2 = await mkWs([[o2, "owner"]]);
+    const mkBiz = (workspaceId: string) => db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId, name: "B", businessType: "retail", updatedAt: new Date() } });
+    const [b, foreignB] = [await mkBiz(ws), await mkBiz(ws2)];
+    const loc = await createLocation(ws, o, { name: "Shop", businessId: b.id });
+    expect(loc.businessId).toBe(b.id);
+    expect((await listLocations(ws, o)).find((l) => l.id === loc.id)?.businessId).toBe(b.id);
+    await expect(createLocation(ws, o, { name: "Bad", businessId: foreignB.id })).rejects.toThrow(/not available in this workspace/);
+    await expect(createLocation(ws, o, { name: "Bad2", businessId: randomUUID() })).rejects.toThrow(/not available in this workspace/);
+    expect((await createLocation(ws, o, { name: "Unlinked" })).businessId).toBeNull();
+  });
 });

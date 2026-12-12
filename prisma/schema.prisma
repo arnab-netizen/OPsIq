@@ -2763,6 +2763,7 @@ model WasteLeakageEvent {
 
 model OwnerBusiness {
   id                      String                        @id @db.Uuid
+  locations               WorkspaceLocation[]
   workspaceId             String                        @map("workspace_id") @db.Uuid
   name                    String
   businessType            String                        @map("business_type")
@@ -7652,16 +7653,16 @@ model UserPasskey {
 
 /// Single-use, short-lived WebAuthn ceremony challenge (purpose REGISTER | LOGIN). Consumed atomically on verification.
 model PasskeyChallenge {
-  id        String    @id @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  purpose   String
-  challenge String
+  id          String    @id @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  purpose     String
+  challenge   String
   /// LOGIN ceremonies are bound to the specific MFA login challenge (sha256 of its token) so concurrent sign-ins never share a ceremony.
-  bindingHash String?  @map("binding_hash")
-  expiresAt DateTime  @map("expires_at")
-  usedAt    DateTime? @map("used_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bindingHash String?   @map("binding_hash")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose])
   @@index([expiresAt])
@@ -7695,9 +7696,12 @@ model WorkspaceLocation {
   name        String
   status      String                    @default("ACTIVE")
   createdById String?                   @map("created_by_id") @db.Uuid
+  /// Optional: the OwnerBusiness (of the SAME workspace) this site belongs to. Workspace = tenant boundary; OwnerBusiness = operating business; location = site of a business. Departments and legal entities are not modelled yet.
+  businessId  String?                   @map("business_id") @db.Uuid
   createdAt   DateTime                  @default(now()) @map("created_at")
   archivedAt  DateTime?                 @map("archived_at")
   workspace   Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  business    OwnerBusiness?            @relation(fields: [businessId], references: [id], onDelete: Restrict)
   members     MembershipLocationScope[]
 
   @@unique([workspaceId, name])

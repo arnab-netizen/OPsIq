@@ -13,7 +13,7 @@ import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { BadRequestError, ConflictError, NotFoundError } from "@/infra/errors";
 import { assertCanInviteMembers } from "@/services/auth/workspace-invite-policy";
 
-export const createLocationSchema = z.object({ name: z.string().trim().min(1).max(100) });
+export const createLocationSchema = z.object({ name: z.string().trim().min(1).max(100), businessId: z.string().uuid().optional() });
 export const scopeMemberSchema = z.object({ userId: z.string().uuid() });
 export const MAX_LOCATIONS_PER_WORKSPACE = 200;
 
@@ -23,23 +23,24 @@ async function requireManager(tx: Prisma.TransactionClient, workspaceId: string,
 const lockWs = (tx: Prisma.TransactionClient, workspaceId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`workspace-location:${workspaceId}`}, 0))`;
 
 export async function createLocation(workspaceId: string, actorId: string, input: unknown) {
-  const { name } = createLocationSchema.parse(input);
+  const { name, businessId } = createLocationSchema.parse(input);
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
     await lockWs(tx, workspaceId);
     await requireManager(tx, workspaceId, actorId);
     if ((await tx.workspaceLocation.count({ where: { workspaceId, status: "ACTIVE" } })) >= MAX_LOCATIONS_PER_WORKSPACE) throw new ConflictError("Too many locations in this workspace.");
     if (await tx.workspaceLocation.findUnique({ where: { workspaceId_name: { workspaceId, name } }, select: { id: true } })) throw new ConflictError("A location with that name already exists.");
-    const row = await tx.workspaceLocation.create({ data: { id: randomUUID(), workspaceId, name, createdById: actorId } });
+    if (businessId && !(await tx.ownerBusiness.findFirst({ where: { id: businessId, workspaceId, isActive: true }, select: { id: true } }))) throw new BadRequestError("That business is not available in this workspace.");
+    const row = await tx.workspaceLocation.create({ data: { id: randomUUID(), workspaceId, name, businessId: businessId ?? null, createdById: actorId } });
     await emitAuditEvent({ eventName: AUDIT_EVENTS.WORKSPACE_LOCATION_CREATED, workspaceId, actorId, entityType: "workspace_location", entityId: row.id, visibility: "internal" }, tx as never);
-    return { id: row.id, name: row.name, status: row.status };
+    return { id: row.id, name: row.name, status: row.status, businessId: row.businessId };
   });
 }
 
 export async function listLocations(workspaceId: string, actorId: string) {
   const m = await db.workspaceMembership.findUnique({ where: { workspaceId_userId: { workspaceId, userId: actorId } }, select: { isActive: true } });
   if (!m?.isActive) throw new NotFoundError("Workspace", workspaceId);
-  const rows = await db.workspaceLocation.findMany({ where: { workspaceId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, status: true } });
-  return rows as Array<{ id: string; name: string; status: string }>;
+  const rows = await db.workspaceLocation.findMany({ where: { workspaceId, status: "ACTIVE" }, orderBy: { name: "asc" }, select: { id: true, name: true, status: true, businessId: true } });
+  return rows as Array<{ id: string; name: string; status: string; businessId: string | null }>;
 }
 
 /** Archive (never delete): historical tasks keep their reference; all member scopes to it stop granting anything. Idempotent. */
