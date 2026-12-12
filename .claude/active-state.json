@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-11",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -38,7 +38,8 @@
   },
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
   "pending_ci": {
-    "lane_b_945fdc6f6": "run 48994954191 in progress (DB Verification, workflow_dispatch on claude/r6-integration-candidate; covers session lifecycle, invitation hardening, MFA, assignee enforcement)"
+    "lane_b_945fdc6f6": "run 48994954191 in progress on superseded SHA (cannot be cancelled with this token); diagnostic only",
+    "lane_b_final": "to dispatch once at 7f8bf9796 (or later) after 48994954191 completes"
   },
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
@@ -89,8 +90,8 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Poll LANE_B 48994954191 on its own cadence (no tight polling); on failure diagnose root cause and repair; on success record in completed_ci",
-      "Org-scope slice 2 design: additive scope entity (location/unit) + membership scoping + tenant-isolation tests (needs owner-approved migration before release)",
+      "Wait for superseded LANE_B 48994954191, then dispatch ONE LANE_B at the final SHA and record result",
+      "Org-scope slice 3: owner UI for locations/scoping (unlinked), then enforce authorityLimits/allowedTaskTypes (needs task-type field)",
       "Passkeys (WebAuthn), SSO/SCIM per enterprise roadmap after the 2026-12-25 slice"
     ],
     "blockers": [
@@ -122,7 +123,7 @@
         ]
       }
     ],
-    "next_action": "While LANE_B 48994954191 runs (~22 min), design org-scope slice 2 from existing membership/delegation models; then read the run result once.",
+    "next_action": "Single long wait on 48994954191; then dispatch LANE_B at final SHA.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -137,5 +138,5 @@
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
-  "r6_branch_head": "945fdc6f6 (assignee enforcement; includes MFA, session lifecycle, invitation hardening)"
+  "r6_branch_head": "7f8bf9796 (org-scope slice 2 locations; header-rule regression fixed; includes MFA, session lifecycle, invitation hardening, assignee enforcement)"
 }
