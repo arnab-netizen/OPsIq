@@ -5258,6 +5258,11 @@ model DelegatedTask {
   createdAt                   DateTime  @default(now()) @map("created_at")
   updatedAt                   DateTime  @default(now()) @map("updated_at")
 
+  /// Governed link to the finance/process correction task this work executes (ProcessExecutionTask.taskKey, same
+  /// workspace). One delegated task per source task: the unique key makes delegation idempotent and race-safe.
+  processExecutionTaskKey     String?   @map("process_execution_task_key")
+
+  @@unique([workspaceId, processExecutionTaskKey])
   @@index([workspaceId, status])
   @@index([workspaceId, assignedUserId])
   @@map("delegated_tasks")

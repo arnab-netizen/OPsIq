@@ -478,6 +478,26 @@ export async function completeProcessTask(
   return { ok: true, taskId: task.id, reassessmentId };
 }
 
+/**
+ * Delegated-execution claim (used by process-task-delegation.service inside the DelegatedTask creation transaction):
+ * flips a delegable source task to IN_PROGRESS under a status guard, mirroring the DELEGATE action. Owner-controlled,
+ * non-actionable or already-moved tasks are refused with a plain reason (never silently overwritten).
+ */
+export async function claimProcessTaskForDelegation(
+  tx: { processExecutionTask: { findFirst(a: unknown): Promise<unknown>; updateMany(a: unknown): Promise<{ count: number }> } },
+  workspaceId: string,
+  taskKey: string,
+  now: Date,
+): Promise<{ id: string; businessId: string | null } | { error: string }> {
+  const t = (await tx.processExecutionTask.findFirst({ where: { workspaceId, taskKey } })) as { id: string; businessId: string | null; status: string; executionRoute: string; approvalLevel: string } | null;
+  if (!t) return { error: "Task not found in this workspace." };
+  if (NON_ACTIONABLE_ROUTES.has(t.executionRoute as ExecutionRoute) || t.approvalLevel === "OWNER_APPROVAL_REQUIRED" || t.approvalLevel === "NEVER_AUTO") return { error: "An owner-controlled task cannot be delegated." };
+  if (!["PROPOSED", "IN_PROGRESS"].includes(t.status)) return { error: `Cannot delegate a task that is ${t.status.toLowerCase()}.` };
+  const flipped = await tx.processExecutionTask.updateMany({ where: { workspaceId, taskKey, status: t.status }, data: { status: "IN_PROGRESS", actionOwner: "STAFF", workStartedAt: now, updatedAt: now } });
+  if (flipped.count !== 1) return { error: "The task changed while it was being delegated; reload and retry." };
+  return { id: t.id, businessId: t.businessId };
+}
+
 // ── Interactive execution affordances (PASS 22) ────────────────────────────────────────────────────────
 
 export type ProcessExecutionAction =

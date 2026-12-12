@@ -41,6 +41,10 @@ export interface AssignTaskInput {
   dueAt?: Date | null;
   /** When present, the task is created PROOF_REQUIRED with a wired ProofRequirement + PENDING_SUBMISSION Proof. */
   requireProof?: AssignTaskProofRequirement | null;
+  /** Governed link to the ProcessExecutionTask (taskKey) this work executes; unique per workspace. */
+  processExecutionTaskKey?: string | null;
+  /** Runs INSIDE the creation transaction before the task is written (source-task validation / state flip). */
+  inTx?: (tx: unknown) => Promise<void>;
 }
 
 interface MemberAuthority { role: string; allowedTaskTypes: string[] | null; authorityLimits: unknown }
@@ -137,8 +141,10 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
       if (!input.assignedUserId) throw new BadRequestError("Location-bound work needs a named assignee.");
       await assertAssigneeAtLocation(tx, input.workspaceId, input.assignedUserId, input.locationId);
     }
+    if (input.inTx) await input.inTx(tx);
     await tx.delegatedTask.create({
       data: {
+        processExecutionTaskKey: input.processExecutionTaskKey ?? null,
         id: taskId,
         workspaceId: input.workspaceId,
         title: input.title,
@@ -163,7 +169,7 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
         workspaceId: input.workspaceId,
         entityType: "delegated_task",
         entityId: taskId,
-        payload: { title: input.title, proofRequired: rp != null, assignedUserId: input.assignedUserId ?? null, proofRequirementId: r.proofRequirementId },
+        payload: { processExecutionTaskKey: input.processExecutionTaskKey ?? null, title: input.title, proofRequired: rp != null, assignedUserId: input.assignedUserId ?? null, proofRequirementId: r.proofRequirementId },
       }, tx as never);
       return r;
     };

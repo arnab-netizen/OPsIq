@@ -73,11 +73,7 @@
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
     "state": "ACTIONABLE",
-    "actionable_work": [
-      "Candidate-2 gates (non-DB suite, tsc, build, ratchet) at d1115481f+state; then ONE LANE_B",
-      "8 Jan finance/operations journey: map ProcessExecutionTask vs DelegatedTask gap, connect minimally or record why not",
-      "Live-IdP OIDC proof is owner-supplied (not actionable)"
-    ],
+    "actionable_work": true,
     "blockers": [
       {
         "kind": "OWNER",
@@ -107,7 +103,7 @@
         ]
       }
     ],
-    "next_action": "Read candidate-2 local gates (monitor bvhp389wu); dispatch single LANE_B at that head; then finance/execution bridge mapping",
+    "next_action": "Freeze candidate-3 (HEAD): run non-DB suite, tsc, build, lint:ratchet once, then dispatch ONE LANE_B and record run id; then expose delegateProcessTask via canonical route + reuse for other domains; link-flow/SSO config UI",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -127,5 +123,14 @@
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
   "r6_branch_head": "5fe9c8f70 + state commit (org-scope slice 2 locations + owner locations UI; header-rule regression fixed; includes MFA, session lifecycle, invitation hardening, assignee enforcement)",
   "local_unpushed_note": "2026-12-12: commits 3548ea6d7 (23 lazy-read sites), 1f7ea0dd6 (money-safe delegation + audit-in-tx + execution re-check), 29d1a8da3 (passkey ceremony binding), 5fd8cbcc1 (password 15 + screening), 29d7831e3 (location->business link), journey test. Unapplied additive migrations awaiting owner: 20261212010000..20261212090000 (nine).",
-  "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied"
+  "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied",
+  "candidate_3": {
+    "contains": [
+      "OIDC hardening 6ee6e2e3f",
+      "delegated authority gating",
+      "finance<->delegated link (process-task-delegation.service) + migration 20261212120000"
+    ],
+    "lane_b": "not yet dispatched",
+    "candidate_2_note": "superseded; local gates passed (1606 files/38519 tests, tsc 0, build 0, ratchet 0), no LANE_B dispatched"
+  }
 }
