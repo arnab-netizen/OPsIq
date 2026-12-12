@@ -39,7 +39,7 @@
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
   "pending_ci": {
     "lane_b_945fdc6f6": "run 48994954191 completed success on superseded SHA 945fdc6f6 (diagnostic only; predates locations, slice 3, member-authority)",
-    "lane_b_final": "run 48996647258 in progress on 418be8815 (covers everything up to 5fe9c8f70); slice 3 (e3fbf87b0, migration 20261212040000) lands after it, so FINAL-HEAD LANE_B run 48997771063 in progress on 5879ab1cc; local build=0 and lint:ratchet pass at b83be7d49"
+    "lane_b_final": "run 48996647258 completed success on 418be8815 (covers everything up to 5fe9c8f70); slice 3 (e3fbf87b0, migration 20261212040000) lands after it, so FINAL-HEAD LANE_B run 48997771063 in progress on 5879ab1cc; local build=0 and lint:ratchet pass at b83be7d49"
   },
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
@@ -129,7 +129,7 @@
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T16:34:43.333Z",
+      "at": "2026-12-12T16:37:46.614Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
