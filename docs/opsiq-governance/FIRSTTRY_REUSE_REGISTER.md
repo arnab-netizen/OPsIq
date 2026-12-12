@@ -32,6 +32,11 @@ OpsIQ baseline: R6 branch after merging `main` e3b8d5da. A hash-chain validator,
 - Verification truth: the result reports `internalConsistency`, `signatureValid` and `issuerTrusted` separately; an UNSIGNED pack fails by default (signature stripping cannot look like success); malformed packs fail closed instead of throwing. No change to any historical hash or signature.
 - Public-repository disclosure: the trust facts register was reduced to a public-safe edition (production configuration state removed). Detailed evidence remains in earlier branch history (`76e03df85`) and in an out-of-repo copy; history rewrite and an authorised private location are **owner decisions**. Pre-existing infrastructure identifiers in the owner approval package and earlier docs on `main` predate this exercise and are reported to the owner, not altered.
 
+## Acceptance evidence (LOCAL_PROVEN + branch CI; no hosted or real-owner evidence)
+- Code SHAs: feature `93c5c2ff2`, DB proof `69f6cb196`, final corrections `cd78d66b3`, lint-gate fix `bffe305dc`.
+- DB Verification (LANE_B, throwaway PG16): run 48972732814 success at `69f6cb196`; run 48976294536 success at `bffe305dc` (covers all implementation changes; later commits are docs/state only).
+- Local at the final code tree: `tsc` 0, `npm run build` 0, 207 test files / 5924 tests passed (evidence-pack, owner-outcome, owner-outcome-timeline, api/owner, billing, deployment; DB tests on loopback), `lint:ratchet` changed-file errors 0 (repo 1756 vs baseline 2344; raw lint is not clean, historical debt).
+
 ## Open register actions (handed to the authoritative roadmap; none blocks reuse engineering)
 1. Owner: provision the production signing key pair and publish its fingerprint out-of-band (needed for SIGNED and VERIFIED packs).
 2. Owner: name an authorised private location for detailed production-configuration evidence and decide whether branch history `76e03df85` should be replaced (history rewrite needs approval); review pre-existing identifiers on `main` (approval package).

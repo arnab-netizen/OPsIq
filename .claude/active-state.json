@@ -37,7 +37,7 @@
     }
   },
   "active_requirement": "Repair failed Main Integration at M1 via isolated PR #744, then verify Main Integration on the resulting main SHA",
-  "pending_ci": [],
+  "pending_ci": {},
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
     "lane_b_r6_848d2b94": "success run 48464602894",
@@ -45,7 +45,19 @@
     "main_integration_at_2be0d3c2": "FAILED run 48528920337 (PG18 client vs PG16 server; admin pagination test) - repaired by PR #745",
     "pr_745_ci_e6775db7": "success run 48628703675",
     "main_integration_at_e3b8d5da": "success run 48773448354 (pg 16.16 client/server match; 42621 tests passed)",
-    "lane_b_r6_7a8dd274": "success run 48774842638"
+    "lane_b_r6_7a8dd274": "success run 48774842638",
+    "lane_b_r6_69f6cb19_evidence_pack": {
+      "run_id": 48972732814,
+      "sha": "69f6cb196",
+      "result": "success",
+      "note": "branch DB verification (throwaway PG16); not hosted or real-owner evidence"
+    },
+    "lane_b_r6_bffe305dc": {
+      "run_id": 48976294536,
+      "sha": "bffe305dc18500143517446c9fc8e7a34f3b1049",
+      "result": "success",
+      "note": "branch DB verification; not hosted or real-owner evidence"
+    }
   },
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
@@ -121,5 +133,6 @@
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*."
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
-  "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation."
+  "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
+  "r6_branch_head": "bffe305dc (evidence-pack closure; reuse exercise final corrections)"
 }
