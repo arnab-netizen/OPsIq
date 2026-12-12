@@ -65,6 +65,7 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
     "/api/auth/signup", // User signup - public registration endpoint, no auth required
     "/api/auth/forgot-password", // Password-reset request - public and enumeration-resistant by design (the caller isn't logged in)
     "/api/auth/reset-password", // Password-reset redemption - authorized by the single-use, hashed, expiring reset token, not session auth
+    "/api/scim/v2/ServiceProviderConfig", // SCIM capability document - same bearer-token authorization as the other SCIM routes
     "/api/scim/v2/Users", // SCIM 2.0 deprovisioning for an identity provider - authorized by a per-workspace sha256-hashed bearer token
     "/api/scim/v2/Users/[userId]", // SCIM 2.0 member read/deactivate/offboard - authorized by a per-workspace sha256-hashed bearer token
     "/api/auth/mfa/passkey/options", // Passkey assertion options - authorized by the single-use, attempt-capped login challenge
@@ -124,6 +125,7 @@ export const EXEMPTION_REASONS = {
   "/api/auth/logout": "Session termination - accepts both authenticated and unauthenticated requests",
   "/api/auth/signup": "User signup endpoint - public registration, no auth required; refuses when PUBLIC_BETA_ENABLED is not \"true\"",
   "/api/auth/forgot-password": "Password-reset request endpoint - public and enumeration-resistant by design (a locked-out user isn't logged in); rate-limited per IP and email",
+  "/api/scim/v2/ServiceProviderConfig": "Static SCIM capability document (deprovisioning only; no create, bulk, sort or password change) - bearer-token authenticated, rate-limited",
   "/api/scim/v2/Users": "SCIM 2.0 member list for an identity provider - bearer-token authenticated (sha256 at rest, workspace-scoped, revocable, attributable to an active owner/admin); rate-limited per address; POST is refused (provisioning is by invitation)",
   "/api/scim/v2/Users/[userId]": "SCIM 2.0 member read, deactivate (PATCH active) and offboard (DELETE) - bearer-token authenticated and workspace-scoped; runs through the employee-lifecycle service (atomic, session-revoking, audited, sole-owner guarded)",
   "/api/auth/mfa/passkey/options": "Passkey assertion options for the second sign-in step - requires a live single-use login challenge issued after a verified password; rate-limited per IP; reveals nothing for an unknown or expired challenge",

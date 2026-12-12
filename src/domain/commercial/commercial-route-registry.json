@@ -4259,6 +4259,12 @@
  },
  {
   "method": "GET",
+  "route": "/api/scim/v2/ServiceProviderConfig",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/scim/v2/Users",
   "classification": "ACCOUNT_LIFECYCLE",
   "enforcement": "none"
