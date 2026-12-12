@@ -4210,6 +4210,12 @@
   "enforcement": "none"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/members",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
   "method": "PUT",
   "route": "/api/owner/members/[userId]/authority",
   "classification": "FREE_FOUNDATION",

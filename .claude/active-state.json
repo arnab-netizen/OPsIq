@@ -90,8 +90,8 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Wait for superseded LANE_B 48994954191, then dispatch ONE LANE_B at the final SHA and record result",
-      "Org-scope slice 3 follow-up: owner UI for setting member allowedTaskTypes/authorityLimits (unlinked); enforcement landed in e3fbf87b0",
+      "Read final-head LANE_B 48997771063 (on 5879ab1cc) once on completion; root-cause and repair any failure, re-dispatch once",
+      "Org-scope slice 3 follow-up: owner UI for member allowedTaskTypes/authorityLimits (unlinked); setter and enforcement landed (e3fbf87b0, b83be7d49)",
       "Passkeys (WebAuthn), SSO/SCIM per enterprise roadmap after the 2026-12-25 slice"
     ],
     "blockers": [
@@ -123,7 +123,7 @@
         ]
       }
     ],
-    "next_action": "Read LANE_B 48996647258 once; dispatch ONE LANE_B at the final head (includes slice 3 e3fbf87b0). Then SSO/SCIM/passkeys after 2026-12-25 slice.",
+    "next_action": "Read LANE_B 48997771063 once; meanwhile build the unlinked owner UI for member authority limits.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",

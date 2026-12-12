@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
-import { setMemberAuthority } from "@/services/workspace/member-authority.service";
+import { listMemberAuthority, setMemberAuthority } from "@/services/workspace/member-authority.service";
 import { assignDelegatedTask } from "@/services/execution/task-assignment.service";
 
 const mkUser = (id: string) => db.user.create({ data: { id, email: `ma-${id}@test.local`, name: "A", isActive: true, hashedPassword: "x", updatedAt: new Date() } });
@@ -28,6 +28,10 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] member delegated authority", () => {
     const row = await db.workspaceMembership.findFirst({ where: { workspaceId: ws, userId: member }, select: { allowedTaskTypes: true, authorityLimits: true } });
     expect(row).toEqual({ allowedTaskTypes: ["inventory"], authorityLimits: { maxAmountCents: 1000 } });
     expect(await db.auditEvent.count({ where: { workspaceId: ws, eventName: "workspace.member_authority_changed" } })).toBe(1);
+    const listed = await listMemberAuthority(ws, owner);
+    expect(listed.map((x) => x.userId).sort()).toEqual([owner, member, peer].sort());
+    expect(listed.find((x) => x.userId === member)).toMatchObject({ allowedTaskTypes: ["inventory"], maxAmountCents: 1000 });
+    await expect(listMemberAuthority(ws, peer)).rejects.toThrow();
     await setMemberAuthority(ws, owner, member, { allowedTaskTypes: [], maxAmountCents: null });
     expect((await db.workspaceMembership.findFirst({ where: { workspaceId: ws, userId: member }, select: { authorityLimits: true } }))?.authorityLimits).toBeNull();
   });
