@@ -3696,6 +3696,13 @@
   "capability": "governed_execution"
  },
  {
+  "method": "POST",
+  "route": "/api/owner/tasks/[taskId]/reassign",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
   "method": "PATCH",
   "route": "/api/owner/tasks/[taskId]/status",
   "classification": "PAID_CONTINUATION",

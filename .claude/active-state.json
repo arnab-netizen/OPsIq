@@ -92,8 +92,8 @@
     "state": "ACTIONABLE",
     "actionable_work": [
       "Organisational-hierarchy approval chain using WorkspaceMembership.managerId (outstanding; target 2026-12-25)",
-      "Route + UI for reassignDelegatedTask; route-level DB test for process-execution delegate route",
-      "Freeze candidate-5 and run gates + one LANE_B once those land"
+      "Route-level DB test for process-execution delegate + reassign routes",
+      "Freeze candidate-5 (a31f4c09c + reassign route) and run gates + one LANE_B"
     ],
     "blockers": [
       {
@@ -124,7 +124,7 @@
         ]
       }
     ],
-    "next_action": "Hierarchy approval chain (managerId) reuse-first design, then route for reassign; batch into candidate-5",
+    "next_action": "Hierarchy approval chain reuse-first design (managerId); then route-level DB tests; then candidate-5",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
