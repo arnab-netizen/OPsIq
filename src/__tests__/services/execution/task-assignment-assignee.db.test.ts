@@ -46,9 +46,33 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] task assignee must be an active memb
     await expect(assign(capped, undefined, 5000)).resolves.toBeTruthy();
     await expect(assign(capped, undefined, 5001)).rejects.toThrow("amount is outside");
     await expect(assign(capped)).rejects.toThrow("amount is outside");
-    await expect(assign(open, "anything", 999999)).resolves.toBeTruthy();
+    // No cap configured: ordinary work is fine, but money is never implied authority for a non-admin member.
+    await expect(assign(open, "anything")).resolves.toBeTruthy();
+    await expect(assign(open, "anything", 1)).rejects.toThrow("amount is outside");
+    await expect(assign(open, "anything", 0)).resolves.toBeTruthy();
     await expect(assign(admin, "purchasing", 999999)).resolves.toBeTruthy();
-    expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(4);
+    expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(5);
     expect(await db.delegatedTask.count({ where: { workspaceId: ws, taskType: "inventory", assignedUserId: typed } })).toBe(1);
+  });
+
+  it("stores the API maximum amount (1e11 cents) exactly and an admin's configured cap still binds", async () => {
+    const ws = await mkWs();
+    const [actor, admin] = [randomUUID(), randomUUID()];
+    for (const u of [actor, admin]) await mkUser(u);
+    await db.workspaceMembership.createMany({ data: [{ userId: actor, workspaceId: ws, role: "owner" }, { userId: admin, workspaceId: ws, role: "admin", authorityLimits: { maxAmountCents: 100_000_000_000 } }] });
+    const MAX = 100_000_000_000;
+    const t = await assignDelegatedTask({ workspaceId: ws, actorId: actor, title: "big", assignedUserId: admin, amountCents: MAX });
+    expect((await db.delegatedTask.findUnique({ where: { id: t.taskId } }))!.amountCents).toBe(BigInt(MAX));
+    await expect(assignDelegatedTask({ workspaceId: ws, actorId: actor, title: "over", assignedUserId: admin, amountCents: MAX + 1 })).rejects.toThrow("amount is outside");
+  });
+  it("a failing TASK_ASSIGNED audit rolls the whole task (and proof wiring) back", async () => {
+    const ws = await mkWs();
+    const actor = randomUUID();
+    await mkUser(actor);
+    await db.workspaceMembership.create({ data: { userId: actor, workspaceId: ws, role: "owner" } });
+    const deps = { db: db as never, uuid: () => randomUUID(), now: () => new Date(), emit: async () => { throw new Error("audit down"); } };
+    await expect(assignDelegatedTask({ workspaceId: ws, actorId: actor, title: "t", requireProof: { proofType: "PHOTO" as never } }, deps)).rejects.toThrow("audit down");
+    expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(0);
+    expect(await db.proofRequirement.count({ where: { workspaceId: ws } })).toBe(0);
   });
 });

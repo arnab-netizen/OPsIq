@@ -42,6 +42,8 @@ async function cleanup(ws: WS) {
   await db.proofRequirement.deleteMany({ where: { workspaceId: ws.workspaceId } }).catch(() => undefined);
   await db.delegatedTask.deleteMany({ where: { workspaceId: ws.workspaceId } }).catch(() => undefined);
   await db.auditEvent.deleteMany({ where: { workspaceId: ws.workspaceId } }).catch(() => undefined);
+  await db.membershipLocationScope.deleteMany({ where: { workspaceId: ws.workspaceId } }).catch(() => undefined);
+  await db.workspaceLocation.deleteMany({ where: { workspaceId: ws.workspaceId } }).catch(() => undefined);
   await db.workspaceMembership.deleteMany({ where: { workspaceId: ws.workspaceId } }).catch(() => undefined);
   for (const uid of [ws.ownerId, ws.empId, ws.otherEmpId]) await db.user.delete({ where: { id: uid } }).catch(() => undefined);
   await db.workspace.delete({ where: { id: ws.workspaceId } }).catch(() => undefined);
@@ -156,5 +158,27 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] Wave 2 S2 — proof-submit contract 
         submission: { proofType: ProofType.PHOTO, fields: { note: "x" }, fileHash: "h" },
       })
     ).rejects.toThrow();
+  });
+
+  it("[db] authority changes, location revocation and suspension after assignment stop proof submission", async () => {
+    const loc = await db.workspaceLocation.create({ data: { id: randomUUID(), workspaceId: A.workspaceId, name: "Site 1", status: "ACTIVE" } });
+    await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: A.workspaceId, userId: A.empId, locationId: loc.id } });
+    await db.workspaceMembership.updateMany({ where: { workspaceId: A.workspaceId, userId: A.empId }, data: { authorityLimits: { maxAmountCents: 5000 } } });
+    const submit = (taskId: string) => intakeProofSubmission({ workspaceId: A.workspaceId, actorId: A.empId, taskId, submission: { proofType: ProofType.PHOTO, fields: { note: "done" }, fileHash: randomUUID().replace(/-/g, "").repeat(2) } });
+    const mk = (title: string) => assignDelegatedTask({ workspaceId: A.workspaceId, actorId: A.ownerId, title, assignedUserId: A.empId, locationId: loc.id, amountCents: 4000, requireProof: { proofType: ProofType.PHOTO, requiredFields: ["note"], riskLevel: ProofRiskLevel.LOW } });
+    // (1) authority lowered below the task amount
+    const t1 = await mk("t1");
+    await db.workspaceMembership.updateMany({ where: { workspaceId: A.workspaceId, userId: A.empId }, data: { authorityLimits: { maxAmountCents: 1000 } } });
+    expect(await submit(t1.taskId)).toMatchObject({ ok: false, reason: "That amount is outside this person's delegated authority." });
+    await db.workspaceMembership.updateMany({ where: { workspaceId: A.workspaceId, userId: A.empId }, data: { authorityLimits: { maxAmountCents: 5000 } } });
+    // (2) location scope revoked
+    await db.membershipLocationScope.deleteMany({ where: { userId: A.empId, locationId: loc.id } });
+    expect(await submit(t1.taskId)).toMatchObject({ ok: false, reason: "That person is not assigned to this location." });
+    await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: A.workspaceId, userId: A.empId, locationId: loc.id } });
+    expect((await submit(t1.taskId)).ok).toBe(true);
+    // (3) suspended
+    const t2 = await mk("t2");
+    await db.workspaceMembership.updateMany({ where: { workspaceId: A.workspaceId, userId: A.empId }, data: { isActive: false, suspendedAt: new Date() } });
+    await expect(submit(t2.taskId)).rejects.toThrow(/SUSPENDED/); // existing membership guard
   });
 });

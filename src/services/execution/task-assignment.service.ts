@@ -46,16 +46,42 @@ export interface AssignTaskInput {
 interface MemberAuthority { role: string; allowedTaskTypes: string[] | null; authorityLimits: unknown }
 
 /**
- * Delegated-authority policy. Owners/admins are unrestricted. For other members an empty allowedTaskTypes means "no
- * type restriction"; a non-empty list must contain the task's type (a typed list never admits an untyped task), and
- * authorityLimits.maxAmountCents, when set, caps the task amount (an unstated amount is refused under a cap).
+ * Delegated-authority policy (fail-closed on money). The owner is unrestricted. Owners/admins skip the task-type list.
+ * For everyone except the owner, authorityLimits.maxAmountCents caps the task amount; a non-admin member with NO cap
+ * may only be given work with no money attached (task eligibility is never financial authority). For other members an
+ * empty allowedTaskTypes means "no type restriction" on ordinary work; a non-empty list must contain the task's type
+ * (a typed list never admits an untyped task). Amounts are workspace-currency minor units (the workspace has one
+ * reporting currency; there is no per-task currency).
  */
-export function assertWithinDelegatedAuthority(m: MemberAuthority, taskType: string | null, amountCents: number | null): void {
-  if (m.role === "owner" || m.role === "admin") return;
+export function assertWithinDelegatedAuthority(m: MemberAuthority, taskType: string | null, amountCents: number | bigint | null): void {
+  if (m.role === "owner") return;
+  const privileged = m.role === "admin";
   const allowed = m.allowedTaskTypes ?? [];
-  if (allowed.length > 0 && (!taskType || !allowed.includes(taskType))) throw new BadRequestError("That task type is outside this person's delegated authority.");
-  const cap = (m.authorityLimits as { maxAmountCents?: unknown } | null)?.maxAmountCents;
-  if (typeof cap === "number" && (amountCents === null || amountCents > cap)) throw new BadRequestError("That amount is outside this person's delegated authority.");
+  if (!privileged && allowed.length > 0 && (!taskType || !allowed.includes(taskType))) throw new BadRequestError("That task type is outside this person's delegated authority.");
+  const rawCap = (m.authorityLimits as { maxAmountCents?: unknown } | null)?.maxAmountCents;
+  const cap = typeof rawCap === "number" && Number.isSafeInteger(rawCap) && rawCap >= 0 ? BigInt(rawCap) : null;
+  const amount = amountCents === null ? null : BigInt(amountCents);
+  if (cap !== null) {
+    if (amount === null || amount > cap) throw new BadRequestError("That amount is outside this person's delegated authority.");
+  } else if (!privileged && amount !== null && amount > BigInt(0)) {
+    throw new BadRequestError("That amount is outside this person's delegated authority.");
+  }
+}
+
+/**
+ * Execution-boundary re-check: the person doing the work must STILL be an active, non-suspended member, still within
+ * the task's type/amount authority and still scoped to its location. Reuses the assignment-time policies unchanged so a
+ * later authority change, suspension, offboarding or revoked location scope stops execution of already-assigned work.
+ */
+export async function assertAssigneeStillAuthorised(
+  client: { workspaceMembership: { findFirst(a: unknown): Promise<unknown> }; workspaceLocation: { findFirst(a: unknown): Promise<unknown> }; membershipLocationScope: { findUnique(a: unknown): Promise<unknown> } },
+  task: { workspaceId: string; assignedUserId: string | null; taskType: string | null; amountCents: bigint | number | null; locationId: string | null },
+): Promise<void> {
+  if (!task.assignedUserId) return;
+  const member = (await client.workspaceMembership.findFirst({ where: { workspaceId: task.workspaceId, userId: task.assignedUserId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true, role: true, allowedTaskTypes: true, authorityLimits: true } })) as MemberAuthority | null;
+  if (!member) throw new BadRequestError("This person's access to this workspace has ended.");
+  assertWithinDelegatedAuthority(member, task.taskType, task.amountCents);
+  if (task.locationId) await assertAssigneeAtLocation(client as never, task.workspaceId, task.assignedUserId, task.locationId);
 }
 
 export interface AssignedTask {
@@ -78,6 +104,8 @@ export interface AssignTaskDeps {
   db: { $transaction<T>(fn: (tx: AssignTx) => Promise<T>, opts?: { maxWait?: number; timeout?: number }): Promise<T> };
   uuid: () => string;
   now: () => Date;
+  /** Audit emitter; runs INSIDE the creation transaction so a failed audit rolls the task back. */
+  emit?: typeof emitAuditEvent;
 }
 
 async function resolveDeps(): Promise<AssignTaskDeps> {
@@ -114,14 +142,27 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
         assignedRole: input.assignedRole ?? null,
         locationId: input.locationId ?? null,
         taskType: input.taskType ?? null,
-        amountCents: input.amountCents ?? null,
+        amountCents: input.amountCents == null ? null : BigInt(input.amountCents),
         dueAt: input.dueAt ?? null,
         createdByUserId: input.actorId,
         updatedAt: now,
       },
     });
 
-    if (!rp) return { proofRequirementId: null as string | null, proofId: null as string | null };
+    const emit = deps.emit ?? emitAuditEvent;
+    const finish = async (r: { proofRequirementId: string | null; proofId: string | null }) => {
+      await emit({
+        eventName: AUDIT_EVENTS.TASK_ASSIGNED,
+        actorId: input.actorId,
+        workspaceId: input.workspaceId,
+        entityType: "delegated_task",
+        entityId: taskId,
+        payload: { title: input.title, proofRequired: rp != null, assignedUserId: input.assignedUserId ?? null, proofRequirementId: r.proofRequirementId },
+      }, tx as never);
+      return r;
+    };
+
+    if (!rp) return finish({ proofRequirementId: null, proofId: null });
 
     const proofRequirementId = deps.uuid();
     const proofId = deps.uuid();
@@ -150,22 +191,8 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
     });
     // Wire the requirement onto the task so completeTask's gate (proofRequirementId != null) fires.
     await tx.delegatedTask.update({ where: { id: taskId }, data: { proofRequirementId, updatedAt: now } });
-    return { proofRequirementId, proofId };
+    return finish({ proofRequirementId, proofId });
   }, { maxWait: 30000, timeout: 60000 });
-
-  await emitAuditEvent({
-    eventName: AUDIT_EVENTS.TASK_ASSIGNED,
-    actorId: input.actorId,
-    workspaceId: input.workspaceId,
-    entityType: "delegated_task",
-    entityId: taskId,
-    payload: {
-      title: input.title,
-      proofRequired: rp != null,
-      assignedUserId: input.assignedUserId ?? null,
-      proofRequirementId: wired.proofRequirementId,
-    },
-  });
 
   return {
     taskId,
