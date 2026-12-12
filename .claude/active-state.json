@@ -37,7 +37,9 @@
     }
   },
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
-  "pending_ci": {"lane_b_351921bc5": "run 48983373535 in progress (DB Verification, workflow_dispatch on claude/r6-integration-candidate)"},
+  "pending_ci": {
+    "lane_b_351921bc5": "run 48983373535 in progress (DB Verification, workflow_dispatch on claude/r6-integration-candidate)"
+  },
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
     "lane_b_r6_848d2b94": "success run 48464602894",
@@ -86,7 +88,7 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Owner-facing invitation UI (send/list/revoke/resend) on existing onboarding surface; revoke sessions on member removal; then next roadmap item (2026-12-25 secure identity: org scope, delegated execution)"
+      "Confirm LANE_B run 48983373535 (351921bc5) then re-dispatch at final SHA; 2026-12-25 secure identity/org scope/delegated execution work (next: MFA/session-management gap inventory against existing auth services)"
     ],
     "blockers": [
       {
@@ -117,7 +119,7 @@
         ]
       }
     ],
-    "next_action": "Read Main Integration run 48528920337; if green record and prepare execution-ready Gate 2 approval at main 2be0d3c2; if red reproduce/repair on isolated branch. Day 7 checkpoint 2026-12-12T06:30Z.",
+    "next_action": "Poll LANE_B 48983373535; record result; re-dispatch LANE_B at HEAD; then inventory secure-identity gaps (MFA, session list/revoke, org scope) reusing existing auth services. Main Integration run 48773448354 already green at e3b8d5da.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*."
