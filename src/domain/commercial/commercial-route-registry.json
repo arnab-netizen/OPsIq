@@ -4184,5 +4184,29 @@
   "route": "/api/auth/mfa/verify",
   "classification": "ACCOUNT_LIFECYCLE",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/locations",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/locations",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/owner/locations/[locationId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/locations/[locationId]/members",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
  }
 ]

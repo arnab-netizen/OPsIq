@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { BadRequestError } from "@/infra/errors";
+import { assertAssigneeAtLocation } from "@/services/workspace/location.service";
 import { DelegatedTaskStatus } from "@/domain/execution/delegated-task";
 import { ProofStatus, ProofRiskLevel, type ProofType } from "@/domain/execution/proof";
 
@@ -32,6 +33,8 @@ export interface AssignTaskInput {
   description?: string | null;
   assignedUserId?: string | null;
   assignedRole?: string | null;
+  /** Optional location (WorkspaceLocation of THIS workspace); the assignee must be an owner/admin or scoped to it. */
+  locationId?: string | null;
   dueAt?: Date | null;
   /** When present, the task is created PROOF_REQUIRED with a wired ProofRequirement + PENDING_SUBMISSION Proof. */
   requireProof?: AssignTaskProofRequirement | null;
@@ -46,6 +49,8 @@ export interface AssignedTask {
 }
 
 interface AssignTx {
+  workspaceLocation: { findFirst(a: unknown): Promise<unknown> };
+  membershipLocationScope: { findUnique(a: unknown): Promise<unknown> };
   workspaceMembership: { findFirst(a: unknown): Promise<unknown> };
   delegatedTask: { create(a: unknown): Promise<unknown>; update(a: unknown): Promise<unknown> };
   proofRequirement: { create(a: unknown): Promise<unknown> };
@@ -75,6 +80,10 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
       const member = await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.assignedUserId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
       if (!member) throw new BadRequestError("That person cannot be assigned work in this workspace.");
     }
+    if (input.locationId) {
+      if (!input.assignedUserId) throw new BadRequestError("Location-bound work needs a named assignee.");
+      await assertAssigneeAtLocation(tx, input.workspaceId, input.assignedUserId, input.locationId);
+    }
     await tx.delegatedTask.create({
       data: {
         id: taskId,
@@ -84,6 +93,7 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
         status: rp ? DelegatedTaskStatus.PROOF_REQUIRED : DelegatedTaskStatus.ASSIGNED,
         assignedUserId: input.assignedUserId ?? null,
         assignedRole: input.assignedRole ?? null,
+        locationId: input.locationId ?? null,
         dueAt: input.dueAt ?? null,
         createdByUserId: input.actorId,
         updatedAt: now,

@@ -1521,6 +1521,7 @@ model Workspace {
   snapshotDatas         SnapshotData[]
   workspaceMemberships  WorkspaceMembership[]
   workspaceInvitations  WorkspaceInvitation[]
+  locations             WorkspaceLocation[]
   externalConnections   ExternalConnection[]
   connectionConsents    ExternalConnectionConsent[]
   browserImportSessions BrowserImportSession[]
@@ -5217,6 +5218,7 @@ model DelegatedTask {
   requiresTravel              Boolean   @default(false) @map("requires_travel")
   requiresCustomerInteraction Boolean   @default(false) @map("requires_customer_interaction")
   requiresManagerReview       Boolean   @default(false) @map("requires_manager_review")
+  locationId                  String?   @map("location_id") @db.Uuid
   approvedBoundaryId          String?   @map("approved_boundary_id") @db.Uuid
   approvedBoundaryVersion     Int?      @map("approved_boundary_version")
   boundaryContentHash         String?   @map("boundary_content_hash")
@@ -7621,4 +7623,36 @@ model MfaLoginChallenge {
   @@index([userId])
   @@index([expiresAt])
   @@map("mfa_login_challenges")
+}
+
+/// A business location / operating unit inside ONE workspace (multi-location and remote-ownership scope). Never shared across
+/// workspaces; archived rather than deleted so historical tasks keep their reference.
+model WorkspaceLocation {
+  id          String                    @id @db.Uuid
+  workspaceId String                    @map("workspace_id") @db.Uuid
+  name        String
+  status      String                    @default("ACTIVE")
+  createdById String?                   @map("created_by_id") @db.Uuid
+  createdAt   DateTime                  @default(now()) @map("created_at")
+  archivedAt  DateTime?                 @map("archived_at")
+  workspace   Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  members     MembershipLocationScope[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, status])
+  @@map("workspace_locations")
+}
+
+/// Which locations a (non-owner/admin) member may be delegated work at. No row = no location-bound work for that member.
+model MembershipLocationScope {
+  id          String            @id @db.Uuid
+  workspaceId String            @map("workspace_id") @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  locationId  String            @map("location_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at")
+  location    WorkspaceLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, locationId])
+  @@index([workspaceId, locationId])
+  @@map("membership_location_scopes")
 }
