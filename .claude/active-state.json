@@ -37,7 +37,9 @@
     }
   },
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
-  "pending_ci": {},
+  "pending_ci": {
+    "lane_b_final_62b719342": "run 49004946273 in progress on 62b719342 (code = d44642cd6: guard-conformance fixes, fragment links)"
+  },
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
     "lane_b_r6_848d2b94": "success run 48464602894",
@@ -121,7 +123,7 @@
         ]
       }
     ],
-    "next_action": "Await build+ratchet at d44642cd6; dispatch one LANE_B; then start passkeys (WebAuthn) design.",
+    "next_action": "LANE_B 49004946273 running (read once on completion); meanwhile start passkeys (WebAuthn) design. No new code commits that need re-verification except passkeys on a separate step.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
