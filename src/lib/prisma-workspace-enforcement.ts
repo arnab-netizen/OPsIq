@@ -33,7 +33,7 @@ export const WORKSPACE_OWNED_MODELS: ReadonlySet<string> = new Set<string>([
   "BudgetLine", "BudgetPeriod", "BudgetPlanSnapshot", "BudgetReassessment", "BusinessConditionProfile", "CanonicalEvent",
   "ControlledLearningAdmission", "ControlledLearningAttributionReview", "ControlledLearningCandidate", "ControlledLearningCandidateAuditEntry", "ControlledLearningConsentRecord", "ControlledLearningHarmEvent",
   "ControlledLearningPrivacyControl", "ControlledLearningRegressionResult", "ControlledLearningRejection", "ControlledLearningRetentionPolicy", "ControlledLearningReview", "ControlledLearningRollbackEvent",
-  "ControlledLearningRolloutFlag", "DelegatedTask", "Engagement", "EngagementExperiment", "Escalation", "ExternalConnection", "ExternalConnectionConsent",
+  "ControlledLearningRolloutFlag", "DelegatedTask", "MembershipLocationScope", "WorkspaceInvitation", "WorkspaceLocation", "Engagement", "EngagementExperiment", "Escalation", "ExternalConnection", "ExternalConnectionConsent",
   "ExternalDataLineage", "ExternalImportTemplate", "ExternalRawRecord", "FactReviewAction", "FundedInitiativeOutcome", "OperatorItem",
   "OverrideRecord", "OwnerActionOutcome", "OwnerApprovalMemory", "OwnerArchetypeMetric", "OwnerAttentionEvent", "OwnerBudgetAction", "OwnerBudgetOverride",
   "OwnerBusiness", "QboOAuthState", "PrivacyErasureRequest", "QboConnection", "QboConnectionToken", "QboSyncState", "QboResourceLock", "QboReportSnapshot", "QboCanonicalProvenance", "OwnerCapacitySnapshot", "OwnerCashflowAction", "OwnerCashflowCycle", "OwnerCashflowFinding", "OwnerCashflowSnapshot",

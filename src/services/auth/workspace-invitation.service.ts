@@ -223,7 +223,7 @@ export async function redeemWorkspaceInvitation(
       await tx.workspaceMembership.update({ where: { id: m.id }, data });
       await tx.userRoleAssignment.updateMany({ where: { userId, scope: "workspace", scopeId: inv.workspaceId, isActive: true }, data: { isActive: false } });
     }
-    else await tx.workspaceMembership.create({ data: { workspaceId: inv.workspaceId, userId, ...data } });
+    else await tx.workspaceMembership.create({ data: { ...data, workspaceId: inv.workspaceId, userId } });
 
     await tx.workspaceInvitation.update({ where: { id: inv.id }, data: { status: "ACCEPTED", acceptedAt: now, acceptedUserId: userId } });
     await emitAuditEvent({ eventName: AUDIT_EVENTS.WORKSPACE_INVITATION_ACCEPTED, workspaceId: inv.workspaceId, actorId: userId, entityType: "workspace_invitation", entityId: inv.id, payload: { role: inv.role, createdAccount, reactivatedMembership: Boolean(m) }, visibility: "internal" }, tx as never);
