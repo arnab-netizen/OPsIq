@@ -27,7 +27,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] management -> supervisor -> worker -
       await db.user.create({ data: { id: u, email: `j-${n}-${u}@test.local`, name: n, isActive: true, hashedPassword: "x", updatedAt: new Date() } });
     await db.workspace.create({ data: { id: ws, name: "Journey", slug: `jr-${ws.slice(0, 8)}` } });
     await db.workspaceMembership.createMany({ data: [
-      { userId: owner, workspaceId: ws, role: "owner" }, { userId: supervisor, workspaceId: ws, role: "admin" },
+      { userId: owner, workspaceId: ws, role: "owner" }, { userId: supervisor, workspaceId: ws, role: "admin", authorityLimits: { maxAmountCents: 50_000 } },
       { userId: worker, workspaceId: ws, role: "member" }, { userId: otherWorker, workspaceId: ws, role: "member" },
     ] });
 

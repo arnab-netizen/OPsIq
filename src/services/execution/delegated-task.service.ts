@@ -40,11 +40,22 @@ export interface TaskDb extends TaskTx {
 export interface TaskDeps {
   db: TaskDb;
   now: () => Date;
+  /**
+   * Execution-boundary authority re-check, run INSIDE the transaction when the assignee starts or resumes work.
+   * Recording evidence is NOT gated by it (a worker whose authority changed can still report what happened);
+   * performing further work is. Absent in DI-fake unit tests; always supplied by the default deps.
+   */
+  reassess?: (tx: TaskTx, task: DelegatedTask) => Promise<void>;
 }
 
 async function resolveDefaultDeps(): Promise<TaskDeps> {
   const { db } = await import("@/lib/db");
-  return { db: db as unknown as TaskDb, now: () => new Date() };
+  const { assertAssigneeStillAuthorised } = await import("@/services/execution/task-assignment.service");
+  const reassess = async (tx: TaskTx, task: DelegatedTask) => {
+    const row = (await (tx as unknown as { delegatedTask: { findFirst(a: unknown): Promise<unknown> } }).delegatedTask.findFirst({ where: { id: task.taskId, workspaceId: task.workspaceId }, select: { workspaceId: true, assignedUserId: true, taskType: true, amountCents: true, locationId: true } })) as { workspaceId: string; assignedUserId: string | null; taskType: string | null; amountCents: bigint | null; locationId: string | null } | null;
+    if (row) await assertAssigneeStillAuthorised(tx as never, row);
+  };
+  return { db: db as unknown as TaskDb, now: () => new Date(), reassess };
 }
 
 export class TaskTransitionNotAllowedError extends Error {
@@ -114,7 +125,10 @@ export async function applyTaskTransition(
   const startsWork =
     to === DelegatedTaskStatus.IN_PROGRESS &&
     (task.status === DelegatedTaskStatus.ASSIGNED || task.status === DelegatedTaskStatus.ACKNOWLEDGED);
+  // Start/resume by the assignee is "further work": re-verify their CURRENT authority (status, type, amount, location).
+  const resumesWork = to === DelegatedTaskStatus.IN_PROGRESS && actorId === task.assignedUserId;
   await deps.db.$transaction(async (tx) => {
+    if (resumesWork && deps.reassess) await deps.reassess(tx, task);
     const updated = await tx.delegatedTask.updateMany({
       // guard on id + workspace (isolation) + expected status (concurrency)
       where: {

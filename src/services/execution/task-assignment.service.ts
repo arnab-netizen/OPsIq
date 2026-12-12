@@ -46,9 +46,9 @@ export interface AssignTaskInput {
 interface MemberAuthority { role: string; allowedTaskTypes: string[] | null; authorityLimits: unknown }
 
 /**
- * Delegated-authority policy (fail-closed on money). The owner is unrestricted. Owners/admins skip the task-type list.
- * For everyone except the owner, authorityLimits.maxAmountCents caps the task amount; a non-admin member with NO cap
- * may only be given work with no money attached (task eligibility is never financial authority). For other members an
+ * Delegated-authority policy (fail-closed on money). The owner is unrestricted. Admins skip the task-type list only.
+ * For everyone except the owner, authorityLimits.maxAmountCents caps the task amount; a member (admin included) with NO cap
+ * may only be given or take work with no money attached (task eligibility is never financial authority). For other members an
  * empty allowedTaskTypes means "no type restriction" on ordinary work; a non-empty list must contain the task's type
  * (a typed list never admits an untyped task). Amounts are workspace-currency minor units (the workspace has one
  * reporting currency; there is no per-task currency).
@@ -63,7 +63,7 @@ export function assertWithinDelegatedAuthority(m: MemberAuthority, taskType: str
   const amount = amountCents === null ? null : BigInt(amountCents);
   if (cap !== null) {
     if (amount === null || amount > cap) throw new BadRequestError("That amount is outside this person's delegated authority.");
-  } else if (!privileged && amount !== null && amount > BigInt(0)) {
+  } else if (amount !== null && amount > BigInt(0)) {
     throw new BadRequestError("That amount is outside this person's delegated authority.");
   }
 }
@@ -122,6 +122,12 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
   const wired = await deps.db.$transaction(async (tx) => {
     // Delegated authority only ever reaches an ACTIVE, non-suspended member of THIS workspace: an id from another
     // workspace, an offboarded or suspended member, or a non-member is refused (same message for each — no probing).
+    // The ASSIGNER is bound by the same authority: a non-owner cannot delegate money or work beyond their own limits.
+    if (input.actorId && (input.amountCents ?? 0) > 0) {
+      const actorMember = (await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true, role: true, allowedTaskTypes: true, authorityLimits: true } })) as MemberAuthority | null;
+      if (!actorMember) throw new BadRequestError("You are not authorised to delegate this amount.");
+      assertWithinDelegatedAuthority(actorMember, input.taskType ?? null, input.amountCents ?? null);
+    }
     if (input.assignedUserId) {
       const member = (await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.assignedUserId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true, role: true, allowedTaskTypes: true, authorityLimits: true } })) as MemberAuthority | null;
       if (!member) throw new BadRequestError("That person cannot be assigned work in this workspace.");

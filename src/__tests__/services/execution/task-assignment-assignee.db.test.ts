@@ -50,7 +50,9 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] task assignee must be an active memb
     await expect(assign(open, "anything")).resolves.toBeTruthy();
     await expect(assign(open, "anything", 1)).rejects.toThrow("amount is outside");
     await expect(assign(open, "anything", 0)).resolves.toBeTruthy();
-    await expect(assign(admin, "purchasing", 999999)).resolves.toBeTruthy();
+    // An uncapped admin skips the type list but is never implied financial authority.
+    await expect(assign(admin, "purchasing")).resolves.toBeTruthy();
+    await expect(assign(admin, "purchasing", 999999)).rejects.toThrow("amount is outside");
     expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(5);
     expect(await db.delegatedTask.count({ where: { workspaceId: ws, taskType: "inventory", assignedUserId: typed } })).toBe(1);
   });
@@ -64,6 +66,22 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] task assignee must be an active memb
     const t = await assignDelegatedTask({ workspaceId: ws, actorId: actor, title: "big", assignedUserId: admin, amountCents: MAX });
     expect((await db.delegatedTask.findUnique({ where: { id: t.taskId } }))!.amountCents).toBe(BigInt(MAX));
     await expect(assignDelegatedTask({ workspaceId: ws, actorId: actor, title: "over", assignedUserId: admin, amountCents: MAX + 1 })).rejects.toThrow("amount is outside");
+  });
+  it("the ASSIGNER is bound by their own authority: a capped or uncapped non-owner cannot delegate more than they hold", async () => {
+    const ws = await mkWs();
+    const [owner, mgr, uncapped, worker] = Array.from({ length: 4 }, () => randomUUID());
+    for (const u of [owner, mgr, uncapped, worker]) await mkUser(u);
+    await db.workspaceMembership.createMany({ data: [
+      { userId: owner, workspaceId: ws, role: "owner" },
+      { userId: mgr, workspaceId: ws, role: "admin", authorityLimits: { maxAmountCents: 2000 } },
+      { userId: uncapped, workspaceId: ws, role: "admin" },
+      { userId: worker, workspaceId: ws, role: "submitter", authorityLimits: { maxAmountCents: 100000 } },
+    ] });
+    const as = (actorId: string, amountCents?: number) => assignDelegatedTask({ workspaceId: ws, actorId, title: "t", assignedUserId: worker, amountCents });
+    await expect(as(mgr, 2000)).resolves.toBeTruthy();
+    await expect(as(mgr, 2001)).rejects.toThrow("amount is outside");
+    await expect(as(uncapped, 1)).rejects.toThrow("amount is outside");
+    await expect(as(owner, 90000)).resolves.toBeTruthy();
   });
   it("a failing TASK_ASSIGNED audit rolls the whole task (and proof wiring) back", async () => {
     const ws = await mkWs();

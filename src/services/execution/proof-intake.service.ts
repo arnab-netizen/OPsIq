@@ -38,9 +38,7 @@ import {
   runProofPrecheck,
   PrecheckConflictError,
 } from "@/services/execution/proof-precheck.service";
-import { assertAssigneeStillAuthorised } from "@/services/execution/task-assignment.service";
 import { TaskActorRole } from "@/domain/execution/delegated-task";
-import { BadRequestError } from "@/infra/errors";
 import { logger } from "@/infra/logger";
 
 /** States from which a proof may still be submitted (initial + after a resubmission request). */
@@ -60,7 +58,7 @@ interface FindFirstArgs {
 }
 export interface ProofIntakeReadDb {
   delegatedTask: {
-    findFirst(a: FindFirstArgs): Promise<{ workspaceId: string; assignedUserId: string | null; workStartedAt: Date | null; taskType?: string | null; amountCents?: bigint | number | null; locationId?: string | null } | null>;
+    findFirst(a: FindFirstArgs): Promise<{ workspaceId: string; assignedUserId: string | null; workStartedAt: Date | null } | null>;
   };
   proof: {
     findFirst(a: FindFirstArgs): Promise<{ id: string; status: string; proofRequirementId: string | null } | null>;
@@ -72,8 +70,6 @@ export interface ProofIntakeReadDb {
 }
 
 export interface ProofIntakeDeps {
-  /** Execution-boundary authority re-check; `false` disables it (only for unit tests that inject a fake db). */
-  reassess?: typeof assertAssigneeStillAuthorised | false;
   db?: ProofIntakeReadDb;
   lifecycle?: LifecycleDeps;
   dashboard?: DashboardDeps;
@@ -117,7 +113,7 @@ export async function intakeProofSubmission(
   // 1. Task must exist in this workspace (never trust a client-claimed task).
   const task = await db.delegatedTask.findFirst({
     where: { id: taskId, workspaceId },
-    select: { workspaceId: true, assignedUserId: true, workStartedAt: true, taskType: true, amountCents: true, locationId: true },
+    select: { workspaceId: true, assignedUserId: true, workStartedAt: true },
   });
   if (!task) return { ok: false, reason: "Task not found." };
 
@@ -129,17 +125,6 @@ export async function intakeProofSubmission(
     { workspaceId: task.workspaceId, assignedUserId: task.assignedUserId },
     deps.dashboard
   );
-
-  // 2b. Execution-boundary re-check: authority, suspension/offboarding and location scope are re-assessed NOW,
-  // not only at assignment (reuses the assignment-time policies).
-  if (task.assignedUserId && task.assignedUserId === actorId && deps.reassess !== false) {
-    try {
-      await (deps.reassess ?? assertAssigneeStillAuthorised)(liveDb as never, { workspaceId, assignedUserId: task.assignedUserId, taskType: task.taskType ?? null, amountCents: task.amountCents ?? null, locationId: task.locationId ?? null });
-    } catch (e) {
-      if (e instanceof BadRequestError) return { ok: false, reason: e.message };
-      throw e;
-    }
-  }
 
   // 3. Authoritative proof + fromStatus (latest submittable proof for the task).
   const proof = await db.proof.findFirst({
