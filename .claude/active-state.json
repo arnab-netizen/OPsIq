@@ -98,8 +98,8 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Task reassignment UI (unlinked, presentation only; route exists)",
-      "Reuse finance<->delegated link for further source families with focused tests (procurement, inventory, compliance)"
+      "Reuse finance<->delegated link for further source families with focused tests (procurement, inventory, compliance)",
+      "Freeze candidate-6 (HEAD): one local gate run; one LANE_B"
     ],
     "blockers": [
       {
@@ -130,7 +130,7 @@
         ]
       }
     ],
-    "next_action": "Batch UI + flake fix + further families into candidate-6; one local gate run; one LANE_B",
+    "next_action": "Further source families test; then freeze candidate-6",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",

@@ -18,6 +18,7 @@ import { ProofStatus, ProofType, ProofRiskLevel } from "@/domain/execution/proof
 import { PROOF_TYPE_LABEL } from "@/lib/owner-proof-type-labels";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { httpResponseErrorFromBody } from "@/lib/operator-safe-errors";
+import { ReassignTask } from "@/components/team/ReassignTask";
 
 interface ProofDetail {
   id: string;
@@ -362,6 +363,7 @@ export default function TaskDetailPage() {
               or "—" when neither is set (matching this page's own convention for other missing
               fields, e.g. Priority/Due/Work started below). */}
           <div><span className="text-muted-foreground">Assigned to:</span> <span>{task.assignedRole ? (ASSIGNED_ROLE_LABEL[task.assignedRole] ?? "Assigned") : (task.assignedUserId ? "Assigned" : "—")}</span></div>
+          {!task.workStartedAt && ([DelegatedTaskStatus.ASSIGNED, DelegatedTaskStatus.ACKNOWLEDGED, DelegatedTaskStatus.PROOF_REQUIRED] as string[]).includes(task.status) && task.assignedUserId && <ReassignTask taskId={task.id} currentUserId={task.assignedUserId} onDone={load} />}
           <div><span className="text-muted-foreground">Priority:</span> <span>{task.priority ?? "—"}</span></div>
           <div><span className="text-muted-foreground">Due:</span> <span>{task.dueAt ? new Date(task.dueAt).toLocaleDateString() : "—"}</span></div>
           <div><span className="text-muted-foreground">Work started:</span> <span>{task.workStartedAt ? new Date(task.workStartedAt).toLocaleString() : "—"}</span></div>
