@@ -36,7 +36,7 @@
       "ci_run": "48497786803 (CI - Build & Test, pull_request) in progress at c57c3d6d; DB Verification and build-and-test pending; actionlint and Classify change risk passed"
     }
   },
-  "active_requirement": "Repair failed Main Integration at M1 via isolated PR #744, then verify Main Integration on the resulting main SHA",
+  "active_requirement": "REQ secure team invitation lifecycle (roadmap 2026-12-25: secure identity, org scope, delegated execution); reuse exercise CLOSED 2026-12-12",
   "pending_ci": {},
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
@@ -84,21 +84,11 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "EXTERNAL_BLOCKED",
-    "actionable_work": [],
+    "state": "ACTIONABLE",
+    "actionable_work": [
+      "Secure team invitation lifecycle: main CI green (Main Integration 48773448354 at e3b8d5da) so rule 10 no longer blocks; implement on feature branch, verify on PostgreSQL lane; no deployment, no real email sent"
+    ],
     "blockers": [
-      {
-        "kind": "EXTERNAL",
-        "dependency": "Team-invitation lifecycle is a new feature phase; main CI must be green first (CLAUDE.md rule 10) and email delivery is an outward communication",
-        "authority_source": "CLAUDE.md PR Cost Control rule 10; PERMANENT_PRODUCT_OBJECTIVE.md section 7 restriction register",
-        "evidence": {
-          "type": "policy",
-          "ref": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md#7"
-        },
-        "blocks": [
-          "secure team invitation implementation (original requirement, not complete)"
-        ]
-      },
       {
         "kind": "OWNER",
         "dependency": "Gate 2 and PR-B merge approvals (snapshot, rehearsal, production-operator, exact-SHA)",

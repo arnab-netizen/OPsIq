@@ -42,3 +42,6 @@ OpsIQ baseline: R6 branch after merging `main` e3b8d5da. A hash-chain validator,
 2. Owner: name an authorised private location for detailed production-configuration evidence and decide whether branch history `76e03df85` should be replaced (history rewrite needs approval); review pre-existing identifiers on `main` (approval package).
 3. Trust documentation drafts exist (`docs/opsiq/trust/TRUST_DOCUMENT_DRAFTS.md`, internal, unpublished). Publication, legal review (disclosure terms, DPA), contact address, retention policy and compliance statements are owner/legal items.
 4. Future, gated on the owner's retention policy: customer-visible deletion receipt (row 10).
+
+## Closure
+Dedicated reuse engineering exercise formally closed 2026-12-12 (owner: CROSS_PRODUCT_REUSE_ENGINEERING_COMPLETE = YES). Residual dependencies moved to the section 7 restrictions register of `PERMANENT_PRODUCT_OBJECTIVE.md`. Selective-reuse rules (section 4a) remain permanent. Not to be reopened without new evidence.
