@@ -127,7 +127,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] passkeys (WebAuthn)", () => {
     jar.set.length = 0;
     expect((await verify({ challenge: s.login.challenge, response: assertion })).status).toBe(401); // login challenge consumed
     expect(jar.set).toHaveLength(0);
-    expect((await db.userPasskey.findFirstOrThrow({ where: { userId: U } })).counter).toBe(1);
+    expect((await db.userPasskey.findFirstOrThrow({ where: { userId: U, credentialId: b64(key.id) } })).counter).toBe(1);
   });
 
   it("refuses a wrong-origin assertion, a regressed counter, and another user's credential; failed attempts share the challenge cap", async () => {
@@ -147,7 +147,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] passkeys (WebAuthn)", () => {
   });
 
   it("simultaneous ceremonies are bound to their own challenge: two sign-ins and two registration tabs never clobber each other, and a ceremony cannot be completed under another sign-in", async () => {
-    const stored = async () => (await db.userPasskey.findFirstOrThrow({ where: { userId: U, revokedAt: null } })).counter;
+    const stored = async () => (await db.userPasskey.findFirstOrThrow({ where: { userId: U, credentialId: b64(key.id), revokedAt: null } })).counter;
     const a = await startSignIn(); const b = await startSignIn();                // two browsers, same account
     const base = await stored();
     // B's signed assertion presented under A's login challenge must not complete A (binding), and must not burn B's ceremony.
@@ -171,7 +171,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] passkeys (WebAuthn)", () => {
   });
 
   it("a revoked passkey no longer gates or completes sign-in; revoke is idempotent, audited and cannot touch another user's key", async () => {
-    const row = await db.userPasskey.findFirstOrThrow({ where: { userId: U } });
+    const row = await db.userPasskey.findFirstOrThrow({ where: { userId: U, credentialId: b64(key.id) } });
     const del = (await import("@/app/api/auth/passkeys/[passkeyId]/route")).DELETE;
     const call = () => del(new NextRequest(`https://example.com/api/auth/passkeys/${row.id}`, { method: "DELETE" }), { params: Promise.resolve({ passkeyId: row.id }) });
     const s = await startSignIn();
