@@ -42,6 +42,10 @@ Before new functionality: name the existing alternatives by exact repository pat
 
 Every proposed capability states: intended customer outcome; reusable components; canonical source of truth; authorized runtime consumer; required persistence; authorization and isolation; integration with the shared backbone; acceptance criteria; minimum implementation; maintenance implications. No production domain engine without an identified runtime integration.
 
+## 4a. FirstTry read-only reuse (owner directive 2026-12-12; permanent amendment)
+
+FirstTry (`Firsttry-Solutions/Firsttry`) may be investigated **read-only** for proven components, patterns and tests that close existing OpsIQ requirement gaps or add customer value. Every candidate is first reconciled against the latest OpsIQ source, active branches, outstanding requirements and schedule, and recorded once in `FIRSTTRY_REUSE_REGISTER.md` (the only place candidates and dispositions live). Prefer closing existing gaps over adding scope; no duplicate functionality. Never modify FirstTry, create a bridge repository, merge the products or add a cross-product runtime dependency. Licence (FSAL 1.0) and ownership are unverified: patterns and independently written code only, no verbatim copying, until the owner records clearance. Full OpsIQ scope is unchanged.
+
 ## 5. Evidence discipline
 
 - A runtime caller's absence does not prove an engine must be rebuilt; an engine, API, test or schema does not prove a working customer capability.
@@ -72,6 +76,7 @@ A restriction is legitimate only with a justification, a dependency and a closur
 | Nav "Preview", hidden or unlinked pages | `src/ui/shell/sidebar-nav.tsx` | UX clarity during controlled beta; recorded per-item defects (e.g. missing `businessId`, unwired signals) | Each recorded defect fixed or re-justified | Each item re-evaluated and linked, or its reason re-recorded |
 | Paywall off, price unset, payment disabled | `OWNER_DECISIONS.md` | Owner commercial decisions | Price, live Paddle approval, sandbox E2E | Owner decision |
 | RELEASE_HOLD | `vercel.json`, PR #730 | Owner-authorized freeze of Git-triggered main deploys | Exact-SHA owner release authorization | Owner lifts it in a reviewed change |
+| FirstTry code/text reuse limited to patterns | `FIRSTTRY_REUSE_REGISTER.md` | FSAL 1.0 licence and copyright holder unverified | Owner written clearance or confirmation patterns-only suffices | Owner records clearance in the register |
 | Cold first-touch outreach paused | `docs/opsiq/acquisition/ACQUISITION_POLICY.md` | Owner directive 2026-11-20 | Owner decision | Owner decision |
 | Remote-operations engine not wired | `src/domain/remote-operations` | Not yet needed by the first commercial domain | First domain with location-scoped work | Persistence and runtime integration added when a domain requires it |
 | Scheduler narrow (daily; budget reassessment only) | `vercel.json`, `src/infra/scheduler-handlers.ts` | Owner-controlled cron cadence | Domain verify-route reassessment wiring | Reassessment, learning and monitoring cover every domain in the loop |

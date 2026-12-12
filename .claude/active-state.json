@@ -4,7 +4,9 @@
   "last_updated": "2026-12-11",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
-    "blob": "e5dfd4cbf51520718a2e10711952729c8d92fad9"
+    "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
+    "previous_blob": "e5dfd4cbf51520718a2e10711952729c8d92fad9",
+    "amendment_2026_12_12": "Section 4a FirstTry read-only reuse + restrictions-register row; candidates live only in docs/opsiq-governance/FIRSTTRY_REUSE_REGISTER.md"
   },
   "continuation_directives": "CLAUDE.md sections \"Permanent resource protection and continuation\" and \"Permanent anti-stall and continuation enforcement\"",
   "factory_stage": "FACTORY_STAGE_7",
