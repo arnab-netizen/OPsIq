@@ -83,10 +83,10 @@ export const identityEmailSchema = z
 /**
  * The ONE password policy for every credential-setting path (reset/first setup, invitation redemption, future MFA/SSO
  * fallbacks). Length-based per NIST SP 800-63B and OWASP ASVS V6.2: no composition rules, long values allowed.
- * Minimum 10 while accounts are single-factor (raise to 15 for single-factor-only accounts when MFA enrolment ships);
- * a compromised-password blocklist check is an open item (needs an approved data source).
+ * Minimum 15 (NIST SP 800-63B-4 single-factor floor; MFA is optional, so every account is treated as single-factor).
+ * Compromised/contextual screening lives in src/infra/password-screening.ts.
  */
-export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MIN_LENGTH = 15;
 export const PASSWORD_MAX_LENGTH = 128;
 export const PASSWORD_POLICY_TEXT = `Password must be ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} characters.`;
 export const passwordSchema = z.string().min(PASSWORD_MIN_LENGTH, PASSWORD_POLICY_TEXT).max(PASSWORD_MAX_LENGTH, PASSWORD_POLICY_TEXT);

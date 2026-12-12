@@ -149,7 +149,7 @@ function ResetPasswordForm() {
               label={isSetup ? "Password" : "New password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 10 characters"
+              placeholder="At least 15 characters"
               required
               minLength={10}
               autoComplete="new-password"

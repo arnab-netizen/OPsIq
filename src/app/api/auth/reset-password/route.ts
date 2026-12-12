@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { db, withStatementTimeout } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
+import { screenPassword, PASSWORD_SCREENING_TEXT } from "@/infra/password-screening";
 import { parseRequestBody, passwordSchema, PASSWORD_POLICY_TEXT } from "@/lib/validation";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
@@ -91,11 +92,14 @@ export const POST = async (request: NextRequest) => {
     // token. The authoritative re-check runs again under the user row lock.
     const preUser = await db.user.findUnique({
       where: { id: resetToken.userId },
-      select: { hashedPassword: true },
+      select: { hashedPassword: true, email: true },
     });
     if (preUser && preUser.hashedPassword === null && !consentsGiven) {
       throw new ConsentRequiredError();
     }
+    // Compromised/contextual password screening (before the token is consumed, so a rejected password is retryable).
+    const screening = await screenPassword(password, { email: preUser?.email ?? null });
+    if (!screening.ok) return Response.json({ error: PASSWORD_SCREENING_TEXT, code: "password_rejected" }, { status: 400 });
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const clientAddress = trustedClientAddress(request.headers) ?? (ip !== "unknown" ? ip : null);

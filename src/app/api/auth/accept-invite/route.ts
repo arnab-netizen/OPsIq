@@ -1,3 +1,4 @@
+import { PASSWORD_SCREENING_TEXT } from "@/infra/password-screening";
 import type { NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import * as bcrypt from "bcryptjs";
@@ -10,6 +11,7 @@ import { BadRequestError, ConflictError, ValidationError } from "@/infra/errors"
 import {
   INVALID_INVITATION_TEXT,
   InvitationConsentRequiredError,
+  InvitationPasswordRejectedError,
   redeemInvitationSchema,
   redeemWorkspaceInvitation,
 } from "@/services/auth/workspace-invitation.service";
@@ -41,6 +43,7 @@ export const POST = async (request: NextRequest) => {
     if (error instanceof InvitationConsentRequiredError) {
       return Response.json({ error: CONSENT_TEXT, code: "CONSENT_REQUIRED" }, { status: 400, headers: { "cache-control": "no-store" } });
     }
+    if (error instanceof InvitationPasswordRejectedError) return Response.json({ error: PASSWORD_SCREENING_TEXT, code: "password_rejected" }, { status: 400, headers: { "cache-control": "no-store" } });
     if (error instanceof RateLimitError) return Response.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
     if (error instanceof ValidationError) return Response.json({ error: "Check the details you entered and try again." }, { status: 400 });
     if (error instanceof BadRequestError) return Response.json({ error: INVALID_INVITATION_TEXT }, { status: 400 }); // one fixed message for every refused link

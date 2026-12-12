@@ -11,6 +11,7 @@
  *  - Every state change writes a chained audit event in the same transaction; the email is sent after commit and its outcome is returned.
  */
 import { randomUUID } from "crypto";
+import { screenPassword } from "@/infra/password-screening";
 import { passwordSchema } from "@/lib/validation";
 import { z } from "zod/v4";
 import { Prisma } from "@/generated/prisma/client";
@@ -164,6 +165,7 @@ export const redeemInvitationSchema = z.object({
 
 export interface RedeemOutcome { workspaceId: string; userId: string; createdAccount: boolean }
 export class InvitationConsentRequiredError extends Error {}
+export class InvitationPasswordRejectedError extends Error {}
 
 /**
  * Redeems the emailed token. A new person must choose a password and give the three consents; a person who already has an
@@ -179,6 +181,7 @@ export async function redeemWorkspaceInvitation(
   const existing = await db.user.findUnique({ where: { email: pre.email }, select: { id: true } });
   const consents = input.acceptTerms === true && input.acceptPrivacy === true && input.acceptBetaNotice === true;
   if (!existing && (!input.password || !consents)) throw new InvitationConsentRequiredError();
+  if (!existing && !(await screenPassword(input.password as string, { email: pre.email })).ok) throw new InvitationPasswordRejectedError();
   const hashedPassword = existing ? null : await deps.hashPassword(input.password as string);
 
   return db.$transaction(async (tx: Prisma.TransactionClient) => {

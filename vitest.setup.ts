@@ -32,6 +32,8 @@ if (!process.env.DATABASE_URL) {
 // encrypt/decrypt round-trips (storeOAuthToken/retrieveOAuthToken, sync-manager)
 // work. Tests that assert the fail-closed behaviour override or unset this
 // locally within their own try/finally, so this default does not mask them.
+// Tests never call the external breached-password corpus; the screening unit test injects its own fetcher.
+process.env.PASSWORD_BREACH_CHECK = process.env.PASSWORD_BREACH_CHECK ?? "off";
 if (!process.env.OAUTH_TOKEN_ENCRYPTION_KEY) {
   process.env.OAUTH_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 }
