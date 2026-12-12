@@ -95,10 +95,10 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Read LANE_B 49010180340 (4765fd408: passkeys+SCIM+lifecycle fix) on completion; root-cause any failure",
-      "lint:ratchet result for SCIM head",
+      "Freeze candidate: full non-DB suite result, build, lint:ratchet at head; then ONE final LANE_B (supersedes 49010180340)",
       "OIDC SSO per enterprise roadmap (local fake IdP; live IdP owner-supplied)",
-      "no-lazy-event-read-in-state-updater root-cause pass (23 sites)"
+      "SCIM token management page + ServiceProviderConfig (unlinked)",
+      "8 Jan finance/operations milestone journey proof"
     ],
     "blockers": [
       {
@@ -129,14 +129,14 @@
         ]
       }
     ],
-    "next_action": "Wait for LANE_B 49010180340; record result; then OIDC",
+    "next_action": "Read full non-DB suite + LANE_B 49010180340 (monitor bczsl3oq3); fix root causes; dispatch single final LANE_B at the frozen head",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T18:26:41.814Z",
-      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
+      "at": "2026-12-12T18:33:35.012Z",
+      "reason": "loop bound: identical blocked state repeated 2x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
       "actionable_work_preserved": true
@@ -147,5 +147,6 @@
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
-  "r6_branch_head": "5fe9c8f70 + state commit (org-scope slice 2 locations + owner locations UI; header-rule regression fixed; includes MFA, session lifecycle, invitation hardening, assignee enforcement)"
+  "r6_branch_head": "5fe9c8f70 + state commit (org-scope slice 2 locations + owner locations UI; header-rule regression fixed; includes MFA, session lifecycle, invitation hardening, assignee enforcement)",
+  "local_unpushed_note": "2026-12-12: commits 3548ea6d7 (23 lazy-read sites), 1f7ea0dd6 (money-safe delegation + audit-in-tx + execution re-check), 29d1a8da3 (passkey ceremony binding), 5fd8cbcc1 (password 15 + screening), 29d7831e3 (location->business link), journey test. Unapplied additive migrations awaiting owner: 20261212010000..20261212090000 (nine)."
 }
