@@ -17,6 +17,7 @@
  * The verification email is captured through the email-provider seam, so the token the victim "receives" is the
  * very token signup/rotation persisted (not a hand-built substitute).
  */
+import { hashSessionToken } from "@/services/auth/session-token";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 import * as bcrypt from "bcryptjs";
@@ -290,7 +291,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] email ownership before credential tr
     expect(acceptances.map((a: { policyType: string }) => a.policyType).sort()).toEqual(["BETA_NOTICE", "PRIVACY", "TERMS"]);
     const sessions = await db.session.findMany({ where: { userId: user.id, revokedAt: null } });
     expect(sessions).toHaveLength(1);
-    expect(sessions[0].token).toBe(hoisted.cookieSet.mock.calls[0][1]);
+    expect(sessions[0].token).toBe(hashSessionToken(hoisted.cookieSet.mock.calls[0][1])); // stored hashed; the cookie holds the raw token
 
     // 7. B authenticates, the attacker's guess does not.
     expect((await login(email, "VictimPassword-B-1")).status).toBe(200);

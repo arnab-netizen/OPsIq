@@ -16,11 +16,11 @@ type Client = Pick<Prisma.TransactionClient, "session">;
 
 export interface IssuedSession { sessionId: string; token: string; expiresAt: Date }
 
-export async function issueSession(client: Client, input: { userId: string; ipAddress: string | null; userAgent: string | null }): Promise<IssuedSession> {
+export async function issueSession(client: Client, input: { userId: string; ipAddress: string | null; userAgent: string | null; mfaVerified?: boolean }): Promise<IssuedSession> {
   const token = newSessionToken();
   const sessionId = randomUUID();
   const expiresAt = new Date(Date.now() + getSessionDurationMs());
-  await client.session.create({ data: { id: sessionId, userId: input.userId, token: hashSessionToken(token), expiresAt, ipAddress: input.ipAddress, userAgent: input.userAgent } });
+  await client.session.create({ data: { id: sessionId, userId: input.userId, token: hashSessionToken(token), expiresAt, ipAddress: input.ipAddress, userAgent: input.userAgent, mfaVerifiedAt: input.mfaVerified ? new Date() : null } });
   const active = await client.session.findMany({ where: { userId: input.userId, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" }, select: { id: true }, skip: MAX_ACTIVE_SESSIONS_PER_USER });
   if (active.length > 0) {
     await client.session.updateMany({ where: { id: { in: active.map((s: { id: string }) => s.id) }, revokedAt: null }, data: { revokedAt: new Date() } });

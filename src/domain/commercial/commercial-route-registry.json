@@ -4160,5 +4160,29 @@
   "route": "/api/auth/sessions/[sessionId]",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/enroll",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/confirm",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/disable",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/verify",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
  }
 ]
