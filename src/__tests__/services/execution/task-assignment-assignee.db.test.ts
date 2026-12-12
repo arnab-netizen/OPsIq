@@ -118,3 +118,47 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] reassignment keeps the authority con
     await expect(reassignDelegatedTask({ workspaceId: ws, actorId: owner, taskId: t.taskId, newAssigneeId: w1, reason: "x" })).rejects.toThrow("not started");
   });
 });
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] reporting-line scope", () => {
+  it("once a hierarchy exists a non-owner can only give work inside their subtree; owner is unrestricted; flat workspaces unchanged", async () => {
+    const ws = await mkWs(), flat = await mkWs();
+    const [owner, boss, lead, w1, w2, fo, fw] = Array.from({ length: 7 }, () => randomUUID());
+    for (const u of [owner, boss, lead, w1, w2, fo, fw]) await mkUser(u);
+    await db.workspaceMembership.createMany({ data: [
+      { userId: owner, workspaceId: ws, role: "owner" }, { userId: boss, workspaceId: ws, role: "admin" },
+      { userId: lead, workspaceId: ws, role: "admin", managerId: boss }, { userId: w1, workspaceId: ws, role: "submitter", managerId: lead },
+      { userId: w2, workspaceId: ws, role: "submitter" },
+      { userId: fo, workspaceId: flat, role: "admin" }, { userId: fw, workspaceId: flat, role: "submitter" },
+    ] });
+    const as = (workspaceId: string, actorId: string, assignedUserId: string) => assignDelegatedTask({ workspaceId, actorId, title: "t", assignedUserId });
+    await expect(as(ws, lead, w1)).resolves.toBeTruthy(); // direct report
+    await expect(as(ws, boss, w1)).resolves.toBeTruthy(); // indirect report
+    await expect(as(ws, lead, w2)).rejects.toThrow("reporting line"); // outside the subtree
+    await expect(as(ws, w1, lead)).rejects.toThrow("reporting line"); // cannot assign upward
+    await expect(as(ws, owner, w2)).resolves.toBeTruthy();
+    await expect(as(flat, fo, fw)).resolves.toBeTruthy(); // no hierarchy recorded: flat behaviour
+    const t = await as(ws, boss, w1);
+    await expect(reassignDelegatedTask({ workspaceId: ws, actorId: lead, taskId: t.taskId, newAssigneeId: w2, reason: "x" })).rejects.toThrow("reporting line");
+  });
+});
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] reporting-line management", () => {
+  it("records a reporting line under the same guards; refuses self, outsiders, loops and non-admin actors; audits", async () => {
+    const { setMemberManager } = await import("@/services/workspace/member-authority.service");
+    const ws = await mkWs(), other = await mkWs();
+    const [owner, a, b, c, out] = Array.from({ length: 5 }, () => randomUUID());
+    for (const u of [owner, a, b, c, out]) await mkUser(u);
+    await db.workspaceMembership.createMany({ data: [
+      { userId: owner, workspaceId: ws, role: "owner" }, { userId: a, workspaceId: ws, role: "admin" }, { userId: b, workspaceId: ws, role: "submitter" }, { userId: c, workspaceId: ws, role: "submitter" },
+      { userId: out, workspaceId: other, role: "submitter" },
+    ] });
+    await expect(setMemberManager(ws, owner, b, a)).resolves.toEqual({ userId: b, managerId: a });
+    await expect(setMemberManager(ws, owner, c, b)).resolves.toBeTruthy();
+    await expect(setMemberManager(ws, owner, a, c)).rejects.toThrow("loop"); // a -> c -> b -> a
+    await expect(setMemberManager(ws, owner, b, b)).rejects.toThrow("themselves");
+    await expect(setMemberManager(ws, owner, b, out)).rejects.toThrow("not an active member"); // other workspace
+    await expect(setMemberManager(ws, b, c, a)).rejects.toThrow(); // submitter cannot manage lines
+    await expect(setMemberManager(ws, owner, b, null)).resolves.toEqual({ userId: b, managerId: null });
+    expect(await db.auditEvent.count({ where: { workspaceId: ws, eventName: "workspace.member_authority_changed" } })).toBe(3);
+  });
+});

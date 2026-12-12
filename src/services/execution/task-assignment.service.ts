@@ -74,6 +74,28 @@ export function assertWithinDelegatedAuthority(m: MemberAuthority, taskType: str
 }
 
 /**
+ * Reporting-line scope (WorkspaceMembership.managerId). Once a workspace has recorded ANY reporting line, a non-owner
+ * may only give work to someone in their own reporting subtree (direct or indirect reports) — the owner is unrestricted.
+ * A workspace with no recorded hierarchy keeps the flat behaviour (truthfully: nothing to scope by).
+ */
+export async function assertAssigneeInReportingScope(
+  client: { workspaceMembership: { findFirst(a: unknown): Promise<unknown>; findMany(a: unknown): Promise<unknown> } },
+  workspaceId: string, actor: { id: string; role: string }, assigneeId: string,
+): Promise<void> {
+  if (actor.role === "owner" || actor.id === assigneeId) return;
+  const anyLine = await client.workspaceMembership.findFirst({ where: { workspaceId, managerId: { not: null }, isActive: true }, select: { id: true } });
+  if (!anyLine) return;
+  const rows = (await client.workspaceMembership.findMany({ where: { workspaceId, isActive: true, managerId: { not: null } }, select: { userId: true, managerId: true } })) as Array<{ userId: string; managerId: string }>;
+  const mgr = new Map(rows.map((r) => [r.userId, r.managerId]));
+  let cur: string | undefined = mgr.get(assigneeId);
+  for (let depth = 0; cur && depth < 20; depth++) { // depth cap also bounds a corrupt cycle
+    if (cur === actor.id) return;
+    cur = mgr.get(cur);
+  }
+  throw new BadRequestError("That person is outside your reporting line.");
+}
+
+/**
  * Execution-boundary re-check: the person doing the work must STILL be an active, non-suspended member, still within
  * the task's type/amount authority and still scoped to its location. Reuses the assignment-time policies unchanged so a
  * later authority change, suspension, offboarding or revoked location scope stops execution of already-assigned work.
@@ -132,6 +154,10 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
       const actorMember = (await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true, role: true, allowedTaskTypes: true, authorityLimits: true } })) as MemberAuthority | null;
       if (!actorMember) throw new BadRequestError("You are not authorised to delegate this amount.");
       assertWithinDelegatedAuthority(actorMember, input.taskType ?? null, input.amountCents ?? null);
+    }
+    if (input.assignedUserId && input.actorId) {
+      const a = (await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.actorId, isActive: true }, select: { role: true } })) as { role: string } | null;
+      if (a) await assertAssigneeInReportingScope(tx as never, input.workspaceId, { id: input.actorId, role: a.role }, input.assignedUserId);
     }
     if (input.assignedUserId) {
       const member = (await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.assignedUserId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true, role: true, allowedTaskTypes: true, authorityLimits: true } })) as MemberAuthority | null;
@@ -238,6 +264,8 @@ export async function reassignDelegatedTask(input: { workspaceId: string; actorI
       if (!actor) throw new BadRequestError("You are not authorised to reassign this amount.");
       assertWithinDelegatedAuthority(actor, t.taskType, t.amountCents);
     }
+    const me = (await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.actorId, isActive: true }, select: { role: true } })) as { role: string } | null;
+    if (me) await assertAssigneeInReportingScope(tx as never, input.workspaceId, { id: input.actorId, role: me.role }, input.newAssigneeId);
     const next = (await tx.workspaceMembership.findFirst({ where: { ...active, userId: input.newAssigneeId }, select: sel })) as MemberAuthority | null;
     if (!next) throw new BadRequestError("That person cannot be assigned work in this workspace.");
     assertWithinDelegatedAuthority(next, t.taskType, t.amountCents);

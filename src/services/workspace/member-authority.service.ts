@@ -45,3 +45,30 @@ export async function listMemberAuthority(workspaceId: string, actorId: string) 
     maxAmountCents: typeof (r.authorityLimits as { maxAmountCents?: unknown } | null)?.maxAmountCents === "number" ? (r.authorityLimits as { maxAmountCents: number }).maxAmountCents : null,
   }));
 }
+
+/**
+ * Record a member's reporting line (WorkspaceMembership.managerId), which scopes who a non-owner may delegate to.
+ * Same guards as authority changes (owner/admin actor, active members of ONE workspace, no self-edit), plus: a manager
+ * cannot be the member themselves or anyone who already reports (directly or indirectly) to them (no cycles).
+ */
+export async function setMemberManager(workspaceId: string, actorId: string, userId: string, managerId: string | null) {
+  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    assertCanInviteMembers(await tx.workspaceMembership.findUnique({ where: { workspaceId_userId: { workspaceId, userId: actorId } }, select: { role: true, isActive: true } }));
+    if (userId === actorId) throw new BadRequestError("You cannot change your own reporting line.");
+    const active = { workspaceId, isActive: true, suspendedAt: null, offboardedAt: null };
+    const m = await tx.workspaceMembership.findFirst({ where: { ...active, userId }, select: { id: true, managerId: true } });
+    if (!m) throw new BadRequestError("That person is not an active member of this workspace.");
+    if (managerId) {
+      if (managerId === userId) throw new BadRequestError("A person cannot report to themselves.");
+      const mgr = await tx.workspaceMembership.findFirst({ where: { ...active, userId: managerId }, select: { id: true } });
+      if (!mgr) throw new BadRequestError("That manager is not an active member of this workspace.");
+      const lines = (await tx.workspaceMembership.findMany({ where: { workspaceId, managerId: { not: null } }, select: { userId: true, managerId: true } })) as Array<{ userId: string; managerId: string }>;
+      const up = new Map(lines.map((r) => [r.userId, r.managerId]));
+      let cur: string | undefined = managerId;
+      for (let i = 0; cur && i < 50; i++) { if (cur === userId) throw new BadRequestError("That would create a reporting loop."); cur = up.get(cur); }
+    }
+    await tx.workspaceMembership.update({ where: { id: m.id }, data: { managerId } });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.WORKSPACE_MEMBER_AUTHORITY_CHANGED, workspaceId, actorId, entityType: "workspace_membership", entityId: m.id, payload: { userId, change: "reporting_line", before: { managerId: m.managerId }, after: { managerId } }, visibility: "internal" }, tx as never);
+    return { userId, managerId };
+  });
+}
