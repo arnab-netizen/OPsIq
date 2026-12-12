@@ -5219,6 +5219,9 @@ model DelegatedTask {
   requiresCustomerInteraction Boolean   @default(false) @map("requires_customer_interaction")
   requiresManagerReview       Boolean   @default(false) @map("requires_manager_review")
   locationId                  String?   @map("location_id") @db.Uuid
+  // Delegated-authority inputs (additive, nullable): checked against the assignee's membership allowedTaskTypes / authorityLimits.
+  taskType                    String?   @map("task_type")
+  amountCents                 Int?      @map("amount_cents")
   approvedBoundaryId          String?   @map("approved_boundary_id") @db.Uuid
   approvedBoundaryVersion     Int?      @map("approved_boundary_version")
   boundaryContentHash         String?   @map("boundary_content_hash")

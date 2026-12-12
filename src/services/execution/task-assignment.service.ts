@@ -35,9 +35,27 @@ export interface AssignTaskInput {
   assignedRole?: string | null;
   /** Optional location (WorkspaceLocation of THIS workspace); the assignee must be an owner/admin or scoped to it. */
   locationId?: string | null;
+  /** Optional task type / amount, checked against the assignee's membership allowedTaskTypes / authorityLimits.maxAmountCents. */
+  taskType?: string | null;
+  amountCents?: number | null;
   dueAt?: Date | null;
   /** When present, the task is created PROOF_REQUIRED with a wired ProofRequirement + PENDING_SUBMISSION Proof. */
   requireProof?: AssignTaskProofRequirement | null;
+}
+
+interface MemberAuthority { role: string; allowedTaskTypes: string[] | null; authorityLimits: unknown }
+
+/**
+ * Delegated-authority policy. Owners/admins are unrestricted. For other members an empty allowedTaskTypes means "no
+ * type restriction"; a non-empty list must contain the task's type (a typed list never admits an untyped task), and
+ * authorityLimits.maxAmountCents, when set, caps the task amount (an unstated amount is refused under a cap).
+ */
+export function assertWithinDelegatedAuthority(m: MemberAuthority, taskType: string | null, amountCents: number | null): void {
+  if (m.role === "owner" || m.role === "admin") return;
+  const allowed = m.allowedTaskTypes ?? [];
+  if (allowed.length > 0 && (!taskType || !allowed.includes(taskType))) throw new BadRequestError("That task type is outside this person's delegated authority.");
+  const cap = (m.authorityLimits as { maxAmountCents?: unknown } | null)?.maxAmountCents;
+  if (typeof cap === "number" && (amountCents === null || amountCents > cap)) throw new BadRequestError("That amount is outside this person's delegated authority.");
 }
 
 export interface AssignedTask {
@@ -77,8 +95,9 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
     // Delegated authority only ever reaches an ACTIVE, non-suspended member of THIS workspace: an id from another
     // workspace, an offboarded or suspended member, or a non-member is refused (same message for each — no probing).
     if (input.assignedUserId) {
-      const member = await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.assignedUserId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
+      const member = (await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.assignedUserId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true, role: true, allowedTaskTypes: true, authorityLimits: true } })) as MemberAuthority | null;
       if (!member) throw new BadRequestError("That person cannot be assigned work in this workspace.");
+      assertWithinDelegatedAuthority(member, input.taskType ?? null, input.amountCents ?? null);
     }
     if (input.locationId) {
       if (!input.assignedUserId) throw new BadRequestError("Location-bound work needs a named assignee.");
@@ -94,6 +113,8 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
         assignedUserId: input.assignedUserId ?? null,
         assignedRole: input.assignedRole ?? null,
         locationId: input.locationId ?? null,
+        taskType: input.taskType ?? null,
+        amountCents: input.amountCents ?? null,
         dueAt: input.dueAt ?? null,
         createdByUserId: input.actorId,
         updatedAt: now,

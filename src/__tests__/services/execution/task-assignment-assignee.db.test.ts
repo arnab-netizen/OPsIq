@@ -28,4 +28,27 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] task assignee must be an active memb
     expect([...msgs]).toEqual(["That person cannot be assigned work in this workspace."]);
     expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(1);
   });
+  it("enforces allowedTaskTypes and authorityLimits for non-admin assignees; owners/admins and unrestricted members pass", async () => {
+    const ws = await mkWs();
+    const [actor, typed, capped, open, admin] = Array.from({ length: 5 }, () => randomUUID());
+    for (const u of [actor, typed, capped, open, admin]) await mkUser(u);
+    await db.workspaceMembership.createMany({ data: [
+      { userId: actor, workspaceId: ws, role: "owner" },
+      { userId: typed, workspaceId: ws, role: "submitter", allowedTaskTypes: ["inventory"] },
+      { userId: capped, workspaceId: ws, role: "submitter", authorityLimits: { maxAmountCents: 5000 } },
+      { userId: open, workspaceId: ws, role: "submitter" },
+      { userId: admin, workspaceId: ws, role: "admin", allowedTaskTypes: ["inventory"] },
+    ] });
+    const assign = (assignedUserId: string, taskType?: string, amountCents?: number) => assignDelegatedTask({ workspaceId: ws, actorId: actor, title: "t", assignedUserId, taskType, amountCents });
+    await expect(assign(typed, "inventory")).resolves.toBeTruthy();
+    await expect(assign(typed, "purchasing")).rejects.toThrow("task type is outside");
+    await expect(assign(typed)).rejects.toThrow("task type is outside");
+    await expect(assign(capped, undefined, 5000)).resolves.toBeTruthy();
+    await expect(assign(capped, undefined, 5001)).rejects.toThrow("amount is outside");
+    await expect(assign(capped)).rejects.toThrow("amount is outside");
+    await expect(assign(open, "anything", 999999)).resolves.toBeTruthy();
+    await expect(assign(admin, "purchasing", 999999)).resolves.toBeTruthy();
+    expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(4);
+    expect(await db.delegatedTask.count({ where: { workspaceId: ws, taskType: "inventory", assignedUserId: typed } })).toBe(1);
+  });
 });
