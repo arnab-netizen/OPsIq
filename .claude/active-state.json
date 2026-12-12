@@ -74,9 +74,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "OIDC SSO per enterprise roadmap (local fake IdP; live IdP owner-supplied)",
-      "8 Jan finance/operations milestone journey proof",
-      "Post-candidate commits 706ec20c5 (ServiceProviderConfig) and SCIM token page are not in run 49014005859; include in the next frozen candidate"
+      "Candidate-2 gates (non-DB suite, tsc, build, ratchet) at d1115481f+state; then ONE LANE_B",
+      "8 Jan finance/operations journey: map ProcessExecutionTask vs DelegatedTask gap, connect minimally or record why not",
+      "Live-IdP OIDC proof is owner-supplied (not actionable)"
     ],
     "blockers": [
       {
@@ -107,7 +107,7 @@
         ]
       }
     ],
-    "next_action": "Start OIDC (authorization code + PKCE, existing-member linking only, no JIT creation) against a local fake IdP; then 8 Jan finance journey; next single LANE_B only at the next frozen candidate",
+    "next_action": "Read candidate-2 local gates (monitor bvhp389wu); dispatch single LANE_B at that head; then finance/execution bridge mapping",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -126,5 +126,6 @@
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
   "r6_branch_head": "5fe9c8f70 + state commit (org-scope slice 2 locations + owner locations UI; header-rule regression fixed; includes MFA, session lifecycle, invitation hardening, assignee enforcement)",
-  "local_unpushed_note": "2026-12-12: commits 3548ea6d7 (23 lazy-read sites), 1f7ea0dd6 (money-safe delegation + audit-in-tx + execution re-check), 29d1a8da3 (passkey ceremony binding), 5fd8cbcc1 (password 15 + screening), 29d7831e3 (location->business link), journey test. Unapplied additive migrations awaiting owner: 20261212010000..20261212090000 (nine)."
+  "local_unpushed_note": "2026-12-12: commits 3548ea6d7 (23 lazy-read sites), 1f7ea0dd6 (money-safe delegation + audit-in-tx + execution re-check), 29d1a8da3 (passkey ceremony binding), 5fd8cbcc1 (password 15 + screening), 29d7831e3 (location->business link), journey test. Unapplied additive migrations awaiting owner: 20261212010000..20261212090000 (nine).",
+  "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied"
 }
