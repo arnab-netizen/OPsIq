@@ -38,7 +38,8 @@
   },
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
   "pending_ci": {
-    "lane_b_final_62b719342": "run 49004946273 in progress on 62b719342 (code = d44642cd6: guard-conformance fixes, fragment links)"
+    "lane_b_final_62b719342": "run 49004946273 in progress on 62b719342 (code = d44642cd6: guard-conformance fixes, fragment links)",
+    "lane_b_passkeys_74416a781": "run 49006818226 in progress on 74416a781 (includes passkeys, migration 20261212050000); local build=0, lint:ratchet pass at 74416a781"
   },
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
@@ -90,8 +91,8 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Dispatch ONE LANE_B at the final head after local build+ratchet at d44642cd6 (adds guard-conformance fixes and fragment links) and record the result",
-      "Passkeys (WebAuthn), then SSO/SCIM per enterprise roadmap after the 2026-12-25 slice",
+      "Read LANE_B 49004946273 (62b719342) and final LANE_B 49006818226 (74416a781) once each on completion; root-cause any failure",
+      "SSO/SCIM per enterprise roadmap (after the 2026-12-25 slice): inventory, additive schema, no live IdP without owner-provided config",
       "Root-cause pass (one PR per class) for failures untouched by this work: owner-automation-page, finance-period-update, finance-snapshot-draft-and-error, scheduler-producers mock, no-lazy-event-read-in-state-updater"
     ],
     "blockers": [
@@ -123,13 +124,13 @@
         ]
       }
     ],
-    "next_action": "LANE_B 49004946273 running (read once on completion); meanwhile start passkeys (WebAuthn) design. No new code commits that need re-verification except passkeys on a separate step.",
+    "next_action": "Wait for LANE_B 49006818226; meanwhile begin SSO/SCIM inventory (no code commits needing re-verification before it reports).",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T17:17:36.407Z",
+      "at": "2026-12-12T17:54:55.176Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
