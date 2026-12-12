@@ -87,9 +87,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Commit and CI-verify session lifecycle (hashed tokens, canonical issuance, UI), invitation hardening (seat cap, inviter re-check, fragment link, password policy) at final SHA",
-      "TOTP MFA + recovery codes + session assurance (mature licence-checked library; additive migration needs owner approval before release)",
-      "2026-12-25 milestone: organisational scope and delegated execution (do not let authentication consume it); SSO/SCIM stay sequenced per enterprise roadmap"
+      "Read lint:ratchet + build + regression results for a6b4ed98b; dispatch LANE_B once at the final SHA; record result",
+      "2026-12-25 milestone slice 1: enforce membership allowedTaskTypes/authorityLimits in the existing delegation/approval policy (no schema change); slice 2: additive scope entity",
+      "Passkeys (WebAuthn), SSO/SCIM per enterprise roadmap after the 2026-12-25 slice"
     ],
     "blockers": [
       {
@@ -120,7 +120,7 @@
         ]
       }
     ],
-    "next_action": "Record broad local validation, commit, push, dispatch LANE_B once at the final SHA; then MFA slice; then org-scope/delegated-execution work.",
+    "next_action": "Finish validation read-out and dispatch LANE_B at final SHA; then locate where delegated task assignment/approval policy is evaluated and add authority/task-type enforcement with tests.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -128,5 +128,5 @@
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
-  "r6_branch_head": "9931a17eb (session list/revoke); working tree adds session lifecycle + invitation hardening (uncommitted until validated)"
+  "r6_branch_head": "a6b4ed98b (MFA; includes session lifecycle + invitation hardening)"
 }
