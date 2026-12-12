@@ -88,8 +88,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Passkeys (WebAuthn) as phishing-resistant factor, then SSO/SCIM per enterprise roadmap (sequenced after the 2026-12-25 organisational-scope slice; locations, assignee and authority enforcement are now CI-proven on branch)",
-      "Reset/verify token links from ?token= to fragment (same leakage class as invitations)"
+      "Dispatch ONE LANE_B at the final head after local build+ratchet at d44642cd6 (adds guard-conformance fixes and fragment links) and record the result",
+      "Passkeys (WebAuthn), then SSO/SCIM per enterprise roadmap after the 2026-12-25 slice",
+      "Root-cause pass (one PR per class) for failures untouched by this work: owner-automation-page, finance-period-update, finance-snapshot-draft-and-error, scheduler-producers mock, no-lazy-event-read-in-state-updater"
     ],
     "blockers": [
       {
@@ -120,13 +121,13 @@
         ]
       }
     ],
-    "next_action": "Start passkeys (WebAuthn): inventory mature licence-compatible library, schema (additive), enrollment/assertion routes reusing issueSession(mfaVerified).",
+    "next_action": "Await build+ratchet at d44642cd6; dispatch one LANE_B; then start passkeys (WebAuthn) design.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T16:59:52.306Z",
+      "at": "2026-12-12T17:17:36.407Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
