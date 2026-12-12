@@ -99,7 +99,6 @@
     "state": "ACTIONABLE",
     "actionable_work": [
       "UI for reporting lines and task reassignment (unlinked, presentation only)",
-      "Fix latent global-count flakes in account-activation and beta-invite-resend tests (separate root-cause commit)",
       "Reuse finance<->delegated link for further source families with focused tests (procurement, inventory, compliance)"
     ],
     "blockers": [
@@ -187,9 +186,6 @@
     "local_gates": "tsc 0; build 0; ratchet 0 changed-file errors (1756 vs 2344); full suite 42393 pass with 2 environment/test-isolation failures classified (local beta_requests residue cleared -> 17/17; sso global user count under parallel workers -> scoped, 6/6); both passed in isolation",
     "lane_b_run": "49037717412",
     "lane_b_status": "completed success",
-    "latent_same_class": [
-      "account-activation.db.test.ts global counts",
-      "beta-invite-resend.db.test.ts betaRequest.count"
-    ]
+    "latent_same_class": []
   }
 }
