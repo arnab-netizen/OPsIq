@@ -13,6 +13,7 @@ import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { BadRequestError } from "@/infra/errors";
 import { DelegatedTaskStatus } from "@/domain/execution/delegated-task";
 import { ProofStatus, ProofRiskLevel, type ProofType } from "@/domain/execution/proof";
 
@@ -45,6 +46,7 @@ export interface AssignedTask {
 }
 
 interface AssignTx {
+  workspaceMembership: { findFirst(a: unknown): Promise<unknown> };
   delegatedTask: { create(a: unknown): Promise<unknown>; update(a: unknown): Promise<unknown> };
   proofRequirement: { create(a: unknown): Promise<unknown> };
   proof: { create(a: unknown): Promise<unknown> };
@@ -67,6 +69,12 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
   const rp = input.requireProof ?? null;
 
   const wired = await deps.db.$transaction(async (tx) => {
+    // Delegated authority only ever reaches an ACTIVE, non-suspended member of THIS workspace: an id from another
+    // workspace, an offboarded or suspended member, or a non-member is refused (same message for each — no probing).
+    if (input.assignedUserId) {
+      const member = await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.assignedUserId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
+      if (!member) throw new BadRequestError("That person cannot be assigned work in this workspace.");
+    }
     await tx.delegatedTask.create({
       data: {
         id: taskId,

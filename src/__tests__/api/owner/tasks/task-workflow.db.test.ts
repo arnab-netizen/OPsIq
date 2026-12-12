@@ -79,6 +79,14 @@ async function setupWorkspaceAndUsers() {
       create: { id: uid, email: `wf-${uid}@example.com`, name: label, isActive: true, updatedAt: new Date() },
     });
   }
+  // Delegated work may only be assigned to an active member of the workspace (assignDelegatedTask enforces it).
+  for (const wid of [ws, wsOther]) {
+    await (prisma as unknown as { workspaceMembership: { upsert: (a: unknown) => Promise<unknown> } }).workspaceMembership.upsert({
+      where: { workspaceId_userId: { workspaceId: wid, userId: emp } },
+      update: { isActive: true, suspendedAt: null, offboardedAt: null },
+      create: { workspaceId: wid, userId: emp, role: "submitter", isActive: true },
+    });
+  }
 }
 
 async function auditCountFor(taskId: string): Promise<number> {
