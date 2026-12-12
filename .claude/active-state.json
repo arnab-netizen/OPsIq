@@ -73,7 +73,11 @@
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
     "state": "ACTIONABLE",
-    "actionable_work": true,
+    "actionable_work": [
+      "Read candidate-3 local gates (monitor b487bwk1i) at 91e2740c0",
+      "Dispatch ONE LANE_B for candidate-3 and record run id",
+      "Expose delegateProcessTask via canonical route; reuse link for other domains; SSO link/config UI"
+    ],
     "blockers": [
       {
         "kind": "OWNER",
