@@ -67,7 +67,7 @@ export function assertWithinDelegatedAuthority(m: MemberAuthority, taskType: str
   const cap = typeof rawCap === "number" && Number.isSafeInteger(rawCap) && rawCap >= 0 ? BigInt(rawCap) : null;
   const amount = amountCents === null ? null : BigInt(amountCents);
   if (cap !== null) {
-    if (amount === null || amount > cap) throw new BadRequestError("That amount is outside this person's delegated authority.");
+    if (amount !== null && amount > cap) throw new BadRequestError("That amount is outside this person's delegated authority.");
   } else if (amount !== null && amount > BigInt(0)) {
     throw new BadRequestError("That amount is outside this person's delegated authority.");
   }

@@ -45,7 +45,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] task assignee must be an active memb
     await expect(assign(typed)).rejects.toThrow("task type is outside");
     await expect(assign(capped, undefined, 5000)).resolves.toBeTruthy();
     await expect(assign(capped, undefined, 5001)).rejects.toThrow("amount is outside");
-    await expect(assign(capped)).rejects.toThrow("amount is outside");
+    await expect(assign(capped)).resolves.toBeTruthy(); // no declared amount = no money; a cap bounds money only
     // No cap configured: ordinary work is fine, but money is never implied authority for a non-admin member.
     await expect(assign(open, "anything")).resolves.toBeTruthy();
     await expect(assign(open, "anything", 1)).rejects.toThrow("amount is outside");
@@ -53,7 +53,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] task assignee must be an active memb
     // An uncapped admin skips the type list but is never implied financial authority.
     await expect(assign(admin, "purchasing")).resolves.toBeTruthy();
     await expect(assign(admin, "purchasing", 999999)).rejects.toThrow("amount is outside");
-    expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(5);
+    expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(6);
     expect(await db.delegatedTask.count({ where: { workspaceId: ws, taskType: "inventory", assignedUserId: typed } })).toBe(1);
   });
 

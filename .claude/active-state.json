@@ -91,9 +91,7 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Route/UI to set reporting lines (setMemberManager) and to reassign",
-      "Route-level DB test for process-execution delegate + reassign routes",
-      "Freeze candidate-5 and run gates + one LANE_B"
+      "Freeze candidate-5 (HEAD): run non-DB+DB suite with loopback env, tsc, build, lint:ratchet once; dispatch ONE LANE_B; record"
     ],
     "blockers": [
       {
@@ -124,7 +122,7 @@
         ]
       }
     ],
-    "next_action": "Route for setMemberManager; route-level DB tests; then freeze candidate-5",
+    "next_action": "Freeze candidate-5, run gates once, dispatch single LANE_B",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",

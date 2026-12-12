@@ -4231,6 +4231,12 @@
  },
  {
   "method": "PUT",
+  "route": "/api/owner/members/[userId]/manager",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
   "route": "/api/owner/members/[userId]/authority",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
