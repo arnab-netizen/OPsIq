@@ -36,8 +36,8 @@
       "ci_run": "48497786803 (CI - Build & Test, pull_request) in progress at c57c3d6d; DB Verification and build-and-test pending; actionlint and Classify change risk passed"
     }
   },
-  "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; next: LANE_B at pushed SHA, then owner-facing send/revoke UI and member-removal session revocation",
-  "pending_ci": {},
+  "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
+  "pending_ci": {"lane_b_351921bc5": "run 48983373535 in progress (DB Verification, workflow_dispatch on claude/r6-integration-candidate)"},
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
     "lane_b_r6_848d2b94": "success run 48464602894",
