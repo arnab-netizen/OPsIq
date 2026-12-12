@@ -99,7 +99,9 @@ async function openEditor() {
   fireEvent.click(btn);
   return screen.findByTestId("finance-period-editor");
 }
-const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(new RegExp(`^${label}( \\(INR\\))?$`)), { target: { value } });
+/** The page also renders the service-economics form (same field labels): scope to the period editor when open, else the snapshot form. */
+const scope = () => within((screen.queryByTestId("finance-period-editor") ?? screen.getByLabelText("These numbers cover: to").closest("form")) as HTMLElement);
+const type = (label: string, value: string) => fireEvent.change(scope().getByLabelText(new RegExp(`^${label}( \\(INR\\))?$`)), { target: { value } });
 
 describe("N1 — a saved period with revenue UNKNOWN can be completed later", () => {
   it("is listed with what is known and what is not, even when no first read is possible yet (the audit dead end)", async () => {
@@ -204,7 +206,7 @@ describe("N1 — a saved period with revenue UNKNOWN can be completed later", ()
     fireEvent.change(await screen.findByLabelText("These numbers cover: from"), { target: { value: "2026-09-01" } });
     fireEvent.change(screen.getByLabelText("These numbers cover: to"), { target: { value: "2026-09-30" } });
     fireEvent.change(screen.getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
-    fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "80000" } });
+    fireEvent.change(scope().getByLabelText("Revenue"), { target: { value: "80000" } });
     fireEvent.click(screen.getByText("Save snapshot"));
 
     const alert = await screen.findByTestId("snapshot-save-error");
@@ -312,7 +314,7 @@ async function openAddForm() {
   fireEvent.change(screen.getByLabelText("These numbers cover: to"), { target: { value: "2026-08-31" } });
   fireEvent.change(screen.getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
 }
-const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+const field = (label: string) => scope().getByLabelText(label) as HTMLInputElement;
 
 describe("N6 — each of the six contradictions tells the owner what is wrong, next to the field", () => {
   const CASES: Array<{ name: string; fill: () => void; label: string; says: RegExp }> = [
