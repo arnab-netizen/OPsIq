@@ -168,9 +168,9 @@ describe("enforcement and issuance are unchanged", () => {
     // getSession() migrated from a Prisma findUnique to a raw SQL JOIN as
     // part of the F-PROD-STARTUP-COLDSTART second-mechanism forensic (see
     // withRawStatementTimeout() in src/lib/db.ts) — the underlying contract
-    // (token-scoped lookup, sessionId populated from the session row's own
+    // (token-scoped lookup — now by the hashed key, or the raw cookie for legacy rows — sessionId populated from the session row's own
     // id, never from the user id) is unchanged; only the query mechanism is.
-    expect(authSrc).toContain("WHERE s.token = $1");
+    expect(authSrc).toContain("WHERE s.token = ANY($1::text[])");
     expect(authSrc).toContain("sessionId: row.session_id");
     // Revocation is scoped to a single unrevoked session row.
     expect(authSrc).toContain("where: { id: session.sessionId, revokedAt: null }");
