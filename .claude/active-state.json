@@ -45,6 +45,16 @@
       "lane": "LANE_B",
       "result": "success",
       "covers": "passkeys+binding, SCIM, delegation money/audit/re-check, password 15+screening, location->business, journey test, lazy-read fix"
+    },
+    {
+      "run": "49022935886",
+      "head": "1c9a2c761",
+      "result": "success",
+      "covers": "OIDC hardening, delegated-authority gating, finance<->delegated link, passkey test fix",
+      "not_covered": [
+        "14f8698e1 route",
+        "391f4966f SSO UI"
+      ]
     }
   ],
   "authority": {
@@ -74,7 +84,8 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Read LANE_B 49022935886 (head 1c9a2c761) via monitor bep8cu51r; record result; then push local commits 14f8698e1 (route) and 391f4966f (SSO UI)"
+      "Route /api/owner/process-execution/delegate and SSO UI (ba7709d7d) are unverified by LANE_B; include in next frozen candidate with further work",
+      "Reuse finance<->delegated link for another source family (e.g. procurement/inventory tasks) with a focused test"
     ],
     "blockers": [
       {
@@ -105,14 +116,14 @@
         ]
       }
     ],
-    "next_action": "On LANE_B result: record in completed_ci, push local commits, then reuse the finance link for another domain family",
+    "next_action": "Reuse the link for a second source family; batch with route/UI into candidate-4 before next LANE_B",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T20:06:35.779Z",
-      "reason": "loop bound: identical blocked state repeated 2x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
+      "at": "2026-12-12T20:38:22.943Z",
+      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
       "actionable_work_preserved": true
@@ -136,7 +147,6 @@
     ],
     "local_gates": "full suite 2088 files/42384 tests pass after fixing 1 test-fixture flake; tsc 0; build 0; ratchet 0 changed-file errors (1756 vs baseline 2344)",
     "lane_b_run": "49022935886",
-    "lane_b_status": "in_progress",
-    "local_unpushed": "14f8698e1 route; 391f4966f SSO UI"
+    "lane_b_status": "completed success"
   }
 }
