@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
-import { assignDelegatedTask } from "@/services/execution/task-assignment.service";
+import { assignDelegatedTask, reassignDelegatedTask } from "@/services/execution/task-assignment.service";
 
 const mkUser = (id: string) => db.user.create({ data: { id, email: `as-${id}@test.local`, name: "A", isActive: true, hashedPassword: "x", updatedAt: new Date() } });
 const mkWs = async () => { const id = randomUUID(); await db.workspace.create({ data: { id, name: "AS", slug: `as-${id.slice(0, 8)}` } }); return id; };
@@ -92,5 +92,29 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] task assignee must be an active memb
     await expect(assignDelegatedTask({ workspaceId: ws, actorId: actor, title: "t", requireProof: { proofType: "PHOTO" as never } }, deps)).rejects.toThrow("audit down");
     expect(await db.delegatedTask.count({ where: { workspaceId: ws } })).toBe(0);
     expect(await db.proofRequirement.count({ where: { workspaceId: ws } })).toBe(0);
+  });
+});
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] reassignment keeps the authority contract", () => {
+  it("moves only unstarted work to an authorised person; audits; refuses started work, wrong authority, same person and stale state", async () => {
+    const ws = await mkWs();
+    const [owner, sup, w1, w2, w3] = Array.from({ length: 5 }, () => randomUUID());
+    for (const u of [owner, sup, w1, w2, w3]) await mkUser(u);
+    await db.workspaceMembership.createMany({ data: [
+      { userId: owner, workspaceId: ws, role: "owner" }, { userId: sup, workspaceId: ws, role: "admin", authorityLimits: { maxAmountCents: 10000 } },
+      { userId: w1, workspaceId: ws, role: "submitter", authorityLimits: { maxAmountCents: 10000 } },
+      { userId: w2, workspaceId: ws, role: "submitter", authorityLimits: { maxAmountCents: 10000 } },
+      { userId: w3, workspaceId: ws, role: "submitter", authorityLimits: { maxAmountCents: 100 } },
+    ] });
+    const t = await assignDelegatedTask({ workspaceId: ws, actorId: sup, title: "t", assignedUserId: w1, amountCents: 5000 });
+    await expect(reassignDelegatedTask({ workspaceId: ws, actorId: sup, taskId: t.taskId, newAssigneeId: w3, reason: "cover" })).rejects.toThrow("amount is outside");
+    await expect(reassignDelegatedTask({ workspaceId: ws, actorId: sup, taskId: t.taskId, newAssigneeId: w1, reason: "cover" })).rejects.toThrow("already has");
+    await expect(reassignDelegatedTask({ workspaceId: ws, actorId: sup, taskId: t.taskId, newAssigneeId: w2, reason: " " })).rejects.toThrow("reason");
+    await expect(reassignDelegatedTask({ workspaceId: randomUUID(), actorId: sup, taskId: t.taskId, newAssigneeId: w2, reason: "x" })).rejects.toThrow();
+    await expect(reassignDelegatedTask({ workspaceId: ws, actorId: sup, taskId: t.taskId, newAssigneeId: w2, reason: "w1 on leave" })).resolves.toMatchObject({ assignedUserId: w2 });
+    expect((await db.delegatedTask.findFirstOrThrow({ where: { id: t.taskId } })).assignedUserId).toBe(w2);
+    expect(await db.auditEvent.count({ where: { workspaceId: ws, eventName: "task.reassigned" } })).toBe(1);
+    await db.delegatedTask.update({ where: { id: t.taskId }, data: { status: "IN_PROGRESS", workStartedAt: new Date() } });
+    await expect(reassignDelegatedTask({ workspaceId: ws, actorId: owner, taskId: t.taskId, newAssigneeId: w1, reason: "x" })).rejects.toThrow("not started");
   });
 });

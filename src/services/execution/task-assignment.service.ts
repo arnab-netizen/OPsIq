@@ -10,6 +10,7 @@
  * audited; the requirement+proof+task wiring is written in one transaction.
  */
 import { randomUUID } from "crypto";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
@@ -213,4 +214,37 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
     proofRequirementId: wired.proofRequirementId,
     proofId: wired.proofId,
   };
+}
+
+const REASSIGNABLE = [DelegatedTaskStatus.ASSIGNED, DelegatedTaskStatus.ACKNOWLEDGED, DelegatedTaskStatus.PROOF_REQUIRED];
+
+/**
+ * Move NOT-YET-STARTED work to another person. Same authority contract as assignment: the actor (unless owner) must hold
+ * the amount authority, the new assignee must be an active member within type/amount/location authority. Started,
+ * blocked, submitted or finished work is refused (those need an explicit owner decision, not a silent hand-over).
+ * Guarded on the expected current assignee + status, audited in the same transaction.
+ */
+export async function reassignDelegatedTask(input: { workspaceId: string; actorId: string; taskId: string; newAssigneeId: string; reason: string }): Promise<{ taskId: string; assignedUserId: string }> {
+  if (!input.reason.trim()) throw new BadRequestError("A reason is required to reassign work.");
+  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const t = await tx.delegatedTask.findFirst({ where: { id: input.taskId, workspaceId: input.workspaceId }, select: { status: true, assignedUserId: true, taskType: true, amountCents: true, locationId: true, workStartedAt: true } });
+    if (!t) throw new BadRequestError("Task not found in this workspace.");
+    if (!REASSIGNABLE.includes(t.status as DelegatedTaskStatus) || t.workStartedAt) throw new BadRequestError("Only work that has not started can be reassigned.");
+    if (t.assignedUserId === input.newAssigneeId) throw new BadRequestError("That person already has this task.");
+    const sel = { id: true, role: true, allowedTaskTypes: true, authorityLimits: true } as const;
+    const active = { workspaceId: input.workspaceId, isActive: true, suspendedAt: null, offboardedAt: null };
+    if ((t.amountCents ?? BigInt(0)) > BigInt(0)) {
+      const actor = (await tx.workspaceMembership.findFirst({ where: { ...active, userId: input.actorId }, select: sel })) as MemberAuthority | null;
+      if (!actor) throw new BadRequestError("You are not authorised to reassign this amount.");
+      assertWithinDelegatedAuthority(actor, t.taskType, t.amountCents);
+    }
+    const next = (await tx.workspaceMembership.findFirst({ where: { ...active, userId: input.newAssigneeId }, select: sel })) as MemberAuthority | null;
+    if (!next) throw new BadRequestError("That person cannot be assigned work in this workspace.");
+    assertWithinDelegatedAuthority(next, t.taskType, t.amountCents);
+    if (t.locationId) await assertAssigneeAtLocation(tx as never, input.workspaceId, input.newAssigneeId, t.locationId);
+    const r = await tx.delegatedTask.updateMany({ where: { id: input.taskId, workspaceId: input.workspaceId, status: t.status, assignedUserId: t.assignedUserId, workStartedAt: null }, data: { assignedUserId: input.newAssigneeId, assignedRole: null, updatedAt: new Date() } });
+    if (r.count !== 1) throw new BadRequestError("The task changed while it was being reassigned; reload and retry.");
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.TASK_REASSIGNED, actorId: input.actorId, workspaceId: input.workspaceId, entityType: "delegated_task", entityId: input.taskId, payload: { fromUserId: t.assignedUserId, toUserId: input.newAssigneeId, reason: input.reason.trim() } }, tx as never);
+    return { taskId: input.taskId, assignedUserId: input.newAssigneeId };
+  }, { maxWait: 30000, timeout: 60000 });
 }

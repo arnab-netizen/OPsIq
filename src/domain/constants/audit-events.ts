@@ -463,6 +463,7 @@ export const AUDIT_EVENTS = {
 
   // Delegated task / work-order state machine (Slice 7)
   TASK_ASSIGNED: "task.assigned",
+  TASK_REASSIGNED: "task.reassigned",
   TASK_STATUS_CHANGED: "task.status_changed",
 
   // Proof requirement / submission / review (Slice 8)
