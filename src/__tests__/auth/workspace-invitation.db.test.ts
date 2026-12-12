@@ -158,7 +158,10 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] team invitation lifecycle through th
     asCaller(owner, ws);
     const email = `dup-${randomUUID()}@test.local`;
     sent.length = 0;
-    await issue(email, "viewer"); await issue(email, "submitter");
+    await issue(email, "viewer");
+    expect((await issue(email, "submitter")).status).toBe(429); // cooldown: an immediate re-invite is refused
+    await db.workspaceInvitation.updateMany({ where: { workspaceId: ws, email }, data: { lastSentAt: new Date(Date.now() - 120_000) } });
+    await issue(email, "submitter");
     expect(await db.workspaceInvitation.count({ where: { workspaceId: ws, email, status: "PENDING" } })).toBe(1);
     expect((await accept({ token: tokenFromMail(sent[0]), password: "a-long-enough-pw", acceptTerms: true, acceptPrivacy: true, acceptBetaNotice: true })).status).toBe(400);
     expect((await accept({ token: tokenFromMail(sent[1]), password: "a-long-enough-pw", acceptTerms: true, acceptPrivacy: true, acceptBetaNotice: true })).status).toBe(200);

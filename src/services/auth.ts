@@ -15,6 +15,8 @@ import type { SessionFact, PolicyFact } from "@/lib/canonical-auth-facts";
 import { buildSessionFact, buildPolicyFact } from "@/lib/canonical-auth-facts";
 import { checkShadowRead } from "@/lib/runtime-shadow-read-enforcer";
 
+import { sessionLookupKeys } from "@/services/auth/session-token";
+
 const SESSION_COOKIE_NAME = "opsiq_session";
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -101,7 +103,7 @@ export const SESSION_LOOKUP_SQL = `SELECT s.id AS session_id, s.expires_at, s.re
                     u.id AS user_id, u.email AS user_email, u.name AS user_name, u.is_active AS user_is_active
              FROM sessions s
              JOIN users u ON u.id = s.user_id
-             WHERE s.token = $1`;
+             WHERE s.token = ANY($1::text[])`;
 
 /** Pure: the single authoritative revoked/expiry/active-user decision, shared by every session-lookup caller. */
 function sessionInfoFromRow(row: RawSessionRow | undefined): SessionInfo | null {
@@ -133,7 +135,7 @@ export async function validateSessionTokenInTransaction(
   tx: { $queryRawUnsafe: <T>(query: string, ...values: unknown[]) => Promise<T> },
   token: string
 ): Promise<SessionInfo | null> {
-  const rows = await tx.$queryRawUnsafe<RawSessionRow[]>(SESSION_LOOKUP_SQL, token);
+  const rows = await tx.$queryRawUnsafe<RawSessionRow[]>(SESSION_LOOKUP_SQL, sessionLookupKeys(token));
   return sessionInfoFromRow(rows[0]);
 }
 
@@ -179,7 +181,7 @@ export async function getSession(): Promise<SessionInfo | null> {
       withRawStatementTimeout(
         pool,
         SESSION_STATEMENT_TIMEOUT_MS,
-        (client) => client.query<RawSessionRow>(SESSION_LOOKUP_SQL, [sessionToken]),
+        (client) => client.query<RawSessionRow>(SESSION_LOOKUP_SQL, [sessionLookupKeys(sessionToken)]),
         "getSession"
       ),
       new Promise<never>((_, reject) =>

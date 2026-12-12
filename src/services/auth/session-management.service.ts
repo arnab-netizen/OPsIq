@@ -3,6 +3,7 @@
  * Strictly own-user scope; the raw session token is never selected or returned.
  */
 import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 
@@ -20,7 +21,6 @@ export async function listOwnActiveSessions(userId: string, currentSessionId: st
     where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
     select: { id: true, createdAt: true, expiresAt: true, ipAddress: true, userAgent: true },
     orderBy: { createdAt: "desc" },
-    take: 100,
   });
   return rows.map((r: (typeof rows)[number]) => ({
     id: r.id,
@@ -38,9 +38,13 @@ export async function listOwnActiveSessions(userId: string, currentSessionId: st
  * is allowed (equivalent to sign-out from this device).
  */
 export async function revokeOwnSession(userId: string, sessionId: string, workspaceId: string): Promise<{ revoked: boolean }> {
-  const res = await db.session.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: new Date() } });
-  if (res.count > 0) {
-    await emitAuditEvent({ eventName: AUDIT_EVENTS.USER_SESSION_REVOKED, workspaceId, actorId: userId, entityType: "session", entityId: sessionId, payload: { scope: "self" }, visibility: "internal" });
-  }
-  return { revoked: res.count > 0 };
+  // Revocation and its audit event commit together or not at all: if the audit write fails the request fails and the
+  // session stays valid (the caller retries; the operation is idempotent). Never "revoked but unaudited".
+  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const res = await tx.session.updateMany({ where: { id: sessionId, userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    if (res.count > 0) {
+      await emitAuditEvent({ eventName: AUDIT_EVENTS.USER_SESSION_REVOKED, workspaceId, actorId: userId, entityType: "session", entityId: sessionId, payload: { scope: "self" }, visibility: "internal" }, tx as never);
+    }
+    return { revoked: res.count > 0 };
+  });
 }

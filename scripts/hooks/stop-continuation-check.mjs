@@ -21,7 +21,8 @@
  * Missing or invalid state is an explicit CONTROL FAILURE: it blocks (bounded) and, once the bound is hit, is recorded as
  * BLOCKED_EXECUTION_LIMIT (never as completion).
  * Loop bounds: the same (state, work, blockers, HEAD) fingerprint blocked MAX_UNCHANGED times, or once when stop_hook_active,
- * permits the stop AND writes BLOCKED_EXECUTION_LIMIT into stop_control (or a tmp marker if the file is unusable).
+ * permits the stop. With actionable work recorded this is UNPRODUCTIVE_REPETITION: the state and work list are preserved and the
+ * next changed fingerprint blocks again; otherwise BLOCKED_EXECUTION_LIMIT is written into stop_control (or a tmp marker if the file is unusable).
  * Memory headroom uses the container cgroup limit when one is set (v2 then v1), else /proc/meminfo MemAvailable, else
  * os.freemem(); the lowest known percentage wins. Every invocation appends a line to <tmp>/opsiq-stop-hook/invocations.jsonl
  * so real runtime invocation by Claude Code can be verified, not assumed.
@@ -158,12 +159,17 @@ function runChecks(root) {
   return checks;
 }
 
-function recordLimit(root, file, reason, priorState) {
+function recordLimit(root, file, reason, priorState, hadActionableWork = false) {
   const stamp = new Date().toISOString();
   try {
     const p = join(root, '.claude', 'active-state.json');
     const doc = JSON.parse(readFileSync(p, 'utf8'));
-    doc.stop_control = { ...(doc.stop_control && typeof doc.stop_control === 'object' ? doc.stop_control : {}), state: 'BLOCKED_EXECUTION_LIMIT', loop_bound_record: { at: stamp, reason, prior_state: priorState ?? null } };
+    const prev = doc.stop_control && typeof doc.stop_control === 'object' ? doc.stop_control : {};
+    // Unproductive repetition is not exhaustion: while authorised actionable work remains the recorded state is NOT
+    // replaced by a sticky limit (which would permit every later stop, even after new progress). The bound only permits
+    // THIS stop; the next changed fingerprint (new HEAD / next_action / work) blocks again.
+    const keepState = hadActionableWork;
+    doc.stop_control = { ...prev, ...(keepState ? {} : { state: 'BLOCKED_EXECUTION_LIMIT' }), loop_bound_record: { at: stamp, reason, prior_state: priorState ?? null, kind: keepState ? 'UNPRODUCTIVE_REPETITION' : 'EXECUTION_LIMIT', actionable_work_preserved: keepState } };
     writeFileSync(p, JSON.stringify(doc, null, 2));
     return 'active-state.json';
   } catch {
@@ -190,7 +196,7 @@ function main() {
   const v = decide({ state, resources: measureResources(root), stopHookActive: Boolean(input.stop_hook_active), seenUnchanged: seen, checks: needsChecks ? runChecks(root) : {} });
   const log = (extra = {}) => { try { appendFileSync(join(dir, 'invocations.jsonl'), JSON.stringify({ at: new Date().toISOString(), session: input.session_id ?? null, head, allow: v.allow, why: v.why, ...extra }) + '\n'); } catch { /* best effort */ } };
   if (v.allow) {
-    const where = v.loopBound ? recordLimit(root, file, v.why, state?.state) : undefined;
+    const where = v.loopBound ? recordLimit(root, file, v.why, state?.state, Array.isArray(state?.actionable_work) && state.actionable_work.some(Boolean) && state?.state !== 'BLOCKED_EXECUTION_LIMIT') : undefined;
     log({ recorded_in: where });
     if (v.loopBound) process.stderr.write(`[stop-hook] ${v.why}; recorded in ${where}\n`);
     process.exit(0);

@@ -1,12 +1,11 @@
 import type { NextRequest } from "next/server";
-import { randomUUID } from "crypto";
 import { cookies } from "next/headers";
 import * as bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { parseRequestBody } from "@/lib/validation";
 import { requirePgRateLimit, RateLimitError, VERIFY_REDEEM_RATE_LIMIT } from "@/infra/rate-limit";
 import { rateLimitClientKey, trustedClientAddress } from "@/lib/client-address";
-import { getSessionCookieName, getSessionDurationMs } from "@/services/auth";
+import { issueSession, writeSessionCookie } from "@/services/auth/session-lifecycle.service";
 import { BadRequestError, ConflictError, ValidationError } from "@/infra/errors";
 import {
   INVALID_INVITATION_TEXT,
@@ -35,16 +34,8 @@ export const POST = async (request: NextRequest) => {
       // Existing account: membership added, no credential touched, no session minted — they sign in normally.
       return Response.json({ status: "joined", needsLogin: true, redirect: "/login" }, { status: 200, headers: { "cache-control": "no-store" } });
     }
-    const sessionToken = randomUUID();
-    await db.session.create({
-      data: {
-        id: randomUUID(), userId: outcome.userId, token: sessionToken, expiresAt: new Date(Date.now() + getSessionDurationMs()),
-        ipAddress: ip !== "unknown" ? ip : null, userAgent: request.headers.get("user-agent") ?? null,
-      },
-    });
-    (await cookies()).set(getSessionCookieName(), sessionToken, {
-      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: getSessionDurationMs() / 1000, path: "/",
-    });
+    const issued = await issueSession(db, { userId: outcome.userId, ipAddress: ip !== "unknown" ? ip : null, userAgent: request.headers.get("user-agent") ?? null });
+    writeSessionCookie(await cookies(), issued.token);
     return Response.json({ status: "joined", needsLogin: false, redirect: "/dashboard" }, { status: 200, headers: { "cache-control": "no-store" } });
   } catch (error) {
     if (error instanceof InvitationConsentRequiredError) {

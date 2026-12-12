@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-11",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -37,9 +37,7 @@
     }
   },
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
-  "pending_ci": {
-    "lane_b_351921bc5": "run 48983373535 in progress (DB Verification, workflow_dispatch on claude/r6-integration-candidate)"
-  },
+  "pending_ci": {},
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
     "lane_b_r6_848d2b94": "success run 48464602894",
@@ -59,7 +57,8 @@
       "sha": "bffe305dc18500143517446c9fc8e7a34f3b1049",
       "result": "success",
       "note": "branch DB verification; not hosted or real-owner evidence"
-    }
+    },
+    "lane_b_351921bc5": "success run 48983373535 (covers 351921bc5 only, NOT later commits)"
   },
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
@@ -86,9 +85,11 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "BLOCKED_EXECUTION_LIMIT",
+    "state": "ACTIONABLE",
     "actionable_work": [
-      "Confirm LANE_B run 48983373535 (351921bc5) then re-dispatch at final SHA; 2026-12-25 secure identity/org scope/delegated execution work (next: MFA/session-management gap inventory against existing auth services)"
+      "Commit and CI-verify session lifecycle (hashed tokens, canonical issuance, UI), invitation hardening (seat cap, inviter re-check, fragment link, password policy) at final SHA",
+      "TOTP MFA + recovery codes + session assurance (mature licence-checked library; additive migration needs owner approval before release)",
+      "2026-12-25 milestone: organisational scope and delegated execution (do not let authentication consume it); SSO/SCIM stay sequenced per enterprise roadmap"
     ],
     "blockers": [
       {
@@ -119,17 +120,13 @@
         ]
       }
     ],
-    "next_action": "Poll LANE_B 48983373535; record result; re-dispatch LANE_B at HEAD; then inventory secure-identity gaps (MFA, session list/revoke, org scope) reusing existing auth services. Main Integration run 48773448354 already green at e3b8d5da.",
+    "next_action": "Record broad local validation, commit, push, dispatch LANE_B once at the final SHA; then MFA slice; then org-scope/delegated-execution work.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
-    "loop_bound_record": {
-      "at": "2026-12-12T14:20:18.050Z",
-      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
-      "prior_state": "ACTIONABLE"
-    }
+    "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs)."
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
-  "r6_branch_head": "bffe305dc (evidence-pack closure; reuse exercise final corrections)"
+  "r6_branch_head": "9931a17eb (session list/revoke); working tree adds session lifecycle + invitation hardening (uncommitted until validated)"
 }

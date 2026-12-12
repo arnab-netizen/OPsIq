@@ -6,8 +6,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { UnauthorizedError, ValidationError } from "@/infra/errors";
 import { requirePgRateLimit, RateLimitError, LOGIN_RATE_LIMIT } from "@/infra/rate-limit";
-import { getSessionCookieName, getSessionDurationMs } from "@/services/auth";
-import { v4 as uuidv4 } from "uuid";
+import { issueSession, writeSessionCookie } from "@/services/auth/session-lifecycle.service";
 import { z } from "zod/v4";
 import { cookies } from "next/headers";
 import * as bcrypt from "bcryptjs";
@@ -142,21 +141,10 @@ export const POST = async (request: NextRequest) => {
 
     // Session creation
     stage = "session_create";
-    const sessionId = uuidv4();
-    const token = uuidv4();
-    const expiresAt = new Date(Date.now() + getSessionDurationMs());
-
     console.log("[LOGIN] SESSION_CREATE_START");
-    const session = await db.session.create({
-      data: {
-        id: sessionId,
-        userId: user.id,
-        token,
-        expiresAt,
-        ipAddress: ip !== "unknown" ? ip : null,
-        userAgent: request.headers.get("user-agent") ?? null,
-      },
-    });
+    const issued = await issueSession(db, { userId: user.id, ipAddress: ip !== "unknown" ? ip : null, userAgent: request.headers.get("user-agent") ?? null });
+    const session = { id: issued.sessionId };
+    const token = issued.token;
     console.log("[LOGIN] SESSION_CREATE_OK");
 
     // Audit event
@@ -181,13 +169,7 @@ export const POST = async (request: NextRequest) => {
     // Set cookie
     stage = "cookie_set";
     const cookieStore = await cookies();
-    cookieStore.set(getSessionCookieName(), token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      expires: expiresAt,
-    });
+    writeSessionCookie(cookieStore, token);
     console.log("[LOGIN] COOKIE_SET_OK");
 
     // Success response

@@ -138,6 +138,14 @@ const nextConfig: NextConfig = {
             headers: [{ key: "Content-Security-Policy", value: publicClarityCspDirectives }],
           }))
         : []),
+      {
+        // One-time-link pages: never send the page URL as a referrer and never cache it.
+        source: "/(accept-invite|reset-password|verify-email)",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
     ];
   },
 };

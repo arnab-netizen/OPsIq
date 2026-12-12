@@ -2,24 +2,33 @@
 
 import { Button } from "@/ui/primitives/button";
 import { PasswordInput } from "@/ui/primitives/password-input";
-import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
 export default function AcceptInvitePage() {
   return (
-    <Suspense fallback={null}>
-      <AcceptInviteForm />
-    </Suspense>
+    <AcceptInviteForm />
   );
 }
 
 /** Presentation only: every decision (token validity, account state, consents, role) is made by POST /api/auth/accept-invite. */
 function AcceptInviteForm() {
   const router = useRouter();
-  const token = useSearchParams().get("token");
+  // The credential travels in the URL FRAGMENT (never sent to servers, access logs, Referer headers or error reports).
+  // Links issued before this change used ?token=; both are read once and then removed from the address bar/history entry.
+  const [token, setToken] = useState<string | null>(null);
+  const [tokenChecked, setTokenChecked] = useState(false);
+  useEffect(() => {
+    const fromHash = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("token");
+    const fromQuery = new URLSearchParams(window.location.search).get("token");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fragment exists only in the browser, after mount
+    setToken(fromHash ?? fromQuery);
+    setTokenChecked(true);
+    if (fromHash || fromQuery) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [accept, setAccept] = useState(false);
@@ -27,6 +36,7 @@ function AcceptInviteForm() {
   const [error, setError] = useState<string | null>(null);
   const [needsPassword, setNeedsPassword] = useState(false);
 
+  if (!tokenChecked) return null;
   if (!token) {
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-6">
@@ -69,7 +79,7 @@ function AcceptInviteForm() {
         </label>
         {needsPassword && (
           <>
-            <label className="flex flex-col gap-1 text-sm">Choose a password (8+ characters)
+            <label className="flex flex-col gap-1 text-sm">Choose a password (10+ characters)
               <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
             </label>
             <label className="flex items-start gap-2 text-sm">

@@ -76,8 +76,23 @@ test('end-to-end script run: block, bounded loop records BLOCKED_EXECUTION_LIMIT
   const r2 = run({ session_id: sid, stop_hook_active: true });
   assert.equal(r2.stdout, '');
   const st = JSON.parse(readFileSync(join(root, '.claude', 'active-state.json'), 'utf8')).stop_control;
-  assert.equal(st.state, 'BLOCKED_EXECUTION_LIMIT');
+  // Actionable work remains: repetition is recorded but the state is NOT turned into a sticky limit.
+  assert.equal(st.state, 'CONTINUE');
+  assert.deepEqual(st.actionable_work, ['a']);
+  assert.equal(st.loop_bound_record.kind, 'UNPRODUCTIVE_REPETITION');
   assert.equal(st.loop_bound_record.prior_state, 'CONTINUE');
+  // New progress (changed next_action) blocks again — loop protection is not a permanent opt-out.
+  const doc = JSON.parse(readFileSync(join(root, '.claude', 'active-state.json'), 'utf8'));
+  doc.stop_control.next_action = 'do b'; writeFileSync(join(root, '.claude', 'active-state.json'), JSON.stringify(doc));
+  assert.equal(JSON.parse(run({ session_id: sid, stop_hook_active: false }).stdout).decision, 'block');
+  // Exhausted work (none recorded) still records the genuine limit.
+  const root2 = mkdtempSync(join(tmpdir(), 'stophook-'));
+  mkdirSync(join(root2, '.claude'));
+  writeFileSync(join(root2, '.claude', 'active-state.json'), JSON.stringify({ stop_control: { state: 'CONTROL_UNKNOWN', actionable_work: [] } }));
+  const run2 = (input) => spawnSync('node', [script], { input: JSON.stringify(input), env: { ...process.env, CLAUDE_PROJECT_DIR: root2 }, encoding: 'utf8' });
+  const sid2 = 'e2e2-' + Date.now();
+  run2({ session_id: sid2 }); run2({ session_id: sid2, stop_hook_active: true });
+  assert.equal(JSON.parse(readFileSync(join(root2, '.claude', 'active-state.json'), 'utf8')).stop_control.state, 'BLOCKED_EXECUTION_LIMIT');
   const missing = mkdtempSync(join(tmpdir(), 'stophook-missing-'));
   const r3 = spawnSync('node', [script], { input: JSON.stringify({ session_id: 'm-' + Date.now() }), env: { ...process.env, CLAUDE_PROJECT_DIR: missing }, encoding: 'utf8' });
   assert.equal(JSON.parse(r3.stdout).decision, 'block');
