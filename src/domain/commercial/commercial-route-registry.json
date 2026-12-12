@@ -4148,5 +4148,17 @@
   "route": "/api/auth/accept-invite",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/auth/sessions",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/auth/sessions/[sessionId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
  }
 ]

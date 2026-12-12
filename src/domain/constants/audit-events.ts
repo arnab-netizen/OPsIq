@@ -2,6 +2,7 @@ export const AUDIT_EVENTS = {
   // Auth
   USER_LOGGED_IN: "user.logged_in",
   USER_LOGGED_OUT: "user.logged_out",
+  USER_SESSION_REVOKED: "user.session_revoked",
   USER_LOGIN_FAILED: "user.login_failed",
   USER_CREATED: "user.created",
   USER_UPDATED: "user.updated",
