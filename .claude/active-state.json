@@ -84,8 +84,7 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Route /api/owner/process-execution/delegate and SSO UI (ba7709d7d) are unverified by LANE_B; include in next frozen candidate with further work",
-      "Reuse finance<->delegated link for another source family (e.g. procurement/inventory tasks) with a focused test"
+      "Read candidate-4 local gates (monitor bkg42tj34) at 886df8660; if clean dispatch ONE LANE_B and record run id; if not, root-cause first"
     ],
     "blockers": [
       {
@@ -116,7 +115,7 @@
         ]
       }
     ],
-    "next_action": "Reuse the link for a second source family; batch with route/UI into candidate-4 before next LANE_B",
+    "next_action": "Read candidate-4 gates once; dispatch single LANE_B; record",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -148,5 +147,15 @@
     "local_gates": "full suite 2088 files/42384 tests pass after fixing 1 test-fixture flake; tsc 0; build 0; ratchet 0 changed-file errors (1756 vs baseline 2344)",
     "lane_b_run": "49022935886",
     "lane_b_status": "completed success"
+  },
+  "candidate_4": {
+    "head": "886df8660",
+    "contains": [
+      "route /api/owner/process-execution/delegate",
+      "SSO config/link UI",
+      "second-family delegation test"
+    ],
+    "local_gates": "running (monitor bkg42tj34): tsc, full suite, build, ratchet",
+    "lane_b_run": "not yet dispatched"
   }
 }
