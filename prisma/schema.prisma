@@ -1520,6 +1520,8 @@ model WorkspaceInvitation {
 }
 
 model Workspace {
+  ssoConfig WorkspaceSsoConfig?
+  ssoLoginStates SsoLoginState[]
   id                    String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name                  String
   slug                  String                         @unique
@@ -7721,4 +7723,36 @@ model MembershipLocationScope {
   @@unique([userId, locationId])
   @@index([workspaceId, locationId])
   @@map("membership_location_scopes")
+}
+
+/// Per-workspace OIDC single sign-on configuration. Disabled until an owner/admin enables it; the client secret is stored encrypted (never returned).
+model WorkspaceSsoConfig {
+  id              String   @id @db.Uuid
+  workspaceId     String   @unique @map("workspace_id") @db.Uuid
+  issuer          String
+  clientId        String   @map("client_id")
+  clientSecretEnc String   @map("client_secret_enc")
+  enabled         Boolean  @default(false)
+  createdById     String?  @map("created_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("workspace_sso_configs")
+}
+
+/// One in-flight SSO sign-in (state + nonce + PKCE verifier). Single use, short lived.
+model SsoLoginState {
+  id               String    @id @db.Uuid
+  workspaceId      String    @map("workspace_id") @db.Uuid
+  stateHash        String    @unique @map("state_hash")
+  nonce            String
+  codeVerifierEnc  String    @map("code_verifier_enc")
+  expiresAt        DateTime  @map("expires_at")
+  usedAt           DateTime? @map("used_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("sso_login_states")
 }

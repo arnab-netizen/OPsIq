@@ -19,7 +19,7 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const CONSENT_TEXT = "Choose a password (8+ characters) and accept the Terms, the Privacy Notice and the Beta Notice to continue.";
+const CONSENT_TEXT = "Choose a password (15+ characters) and accept the Terms, the Privacy Notice and the Beta Notice to continue.";
 
 /** POST /api/auth/accept-invite — public; authorised solely by the single-use emailed invitation token. Rate-limited per IP. */
 export const POST = async (request: NextRequest) => {

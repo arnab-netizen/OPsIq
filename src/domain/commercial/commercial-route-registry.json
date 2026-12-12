@@ -4259,6 +4259,18 @@
  },
  {
   "method": "GET",
+  "route": "/api/auth/sso/start",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/auth/sso/callback",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/scim/v2/ServiceProviderConfig",
   "classification": "ACCOUNT_LIFECYCLE",
   "enforcement": "none"
@@ -4291,6 +4303,18 @@
   "method": "DELETE",
   "route": "/api/scim/v2/Users/[userId]",
   "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/sso",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
+  "route": "/api/owner/sso",
+  "classification": "FREE_FOUNDATION",
   "enforcement": "none"
  },
  {
