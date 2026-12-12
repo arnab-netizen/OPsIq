@@ -39,7 +39,7 @@
   "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
   "pending_ci": {
     "lane_b_945fdc6f6": "run 48994954191 in progress on superseded SHA (cannot be cancelled with this token); diagnostic only",
-    "lane_b_final": "run 48996647258 in progress on 418be8815 (final candidate, state-only commit above 5fe9c8f70)"
+    "lane_b_final": "run 48996647258 in progress on 418be8815 (covers everything up to 5fe9c8f70); slice 3 (e3fbf87b0, migration 20261212040000) lands after it, so ONE more LANE_B is needed at the final head"
   },
   "completed_ci": {
     "lane_b_r6_6a1b66e5": "success run 48480138902",
@@ -91,7 +91,7 @@
     "state": "ACTIONABLE",
     "actionable_work": [
       "Wait for superseded LANE_B 48994954191, then dispatch ONE LANE_B at the final SHA and record result",
-      "Org-scope slice 3: owner UI for locations/scoping (unlinked), then enforce authorityLimits/allowedTaskTypes (needs task-type field)",
+      "Org-scope slice 3 follow-up: owner UI for setting member allowedTaskTypes/authorityLimits (unlinked); enforcement landed in e3fbf87b0",
       "Passkeys (WebAuthn), SSO/SCIM per enterprise roadmap after the 2026-12-25 slice"
     ],
     "blockers": [
@@ -123,7 +123,7 @@
         ]
       }
     ],
-    "next_action": "Read final-SHA LANE_B result once; meanwhile org-scope slice 3 (task-type/amount fields for allowedTaskTypes/authorityLimits enforcement).",
+    "next_action": "Read LANE_B 48996647258 once; dispatch ONE LANE_B at the final head (includes slice 3 e3fbf87b0). Then SSO/SCIM/passkeys after 2026-12-25 slice.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
