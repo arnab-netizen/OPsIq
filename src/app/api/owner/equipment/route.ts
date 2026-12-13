@@ -8,7 +8,7 @@ import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canon
 import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
-import { recordEquipment } from "@/services/owner-mode/equipment.service";
+import { recordEquipment, listEquipment, updateEquipment } from "@/services/owner-mode/equipment.service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -37,6 +37,32 @@ export const POST = withCanonicalEnforcement(
       maintenanceDueAt: input.maintenanceDueAt ? new Date(input.maintenanceDueAt) : null,
     });
     return canonicalJson({ id }, { status: 201 });
+  },
+  { requireCapabilities: [CAPABILITIES.OWNER_MANAGE], requireWorkspace: true }
+);
+
+export const GET = withCanonicalEnforcement(
+  async (ctx: CanonicalAuthContext) => {
+    const businessId = new URL(ctx.request!.url).searchParams.get("businessId") ?? undefined;
+    return canonicalJson({ equipment: await listEquipment(ctx.verifiedWorkspaceId, { businessId }) }, { status: 200 });
+  },
+  { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
+);
+
+const patchSchema = z.object({
+  equipmentId: z.string().uuid(),
+  status: z.string().trim().min(1).max(60).optional(),
+  downtimeState: z.enum(["up", "down"]).optional(),
+  utilization: z.number().min(0).max(1).nullable().optional(),
+  maintenanceDueAt: z.string().datetime().nullable().optional(),
+  practicalCapacity: z.number().min(0).nullable().optional(),
+});
+
+export const PATCH = withCanonicalEnforcement(
+  async (ctx: CanonicalAuthContext) => {
+    const { maintenanceDueAt, ...rest } = await parseRequestBody(ctx.request!, patchSchema);
+    const view = await updateEquipment({ workspaceId: ctx.verifiedWorkspaceId, actorId: ctx.verifiedActorId, ...rest, ...(maintenanceDueAt !== undefined ? { maintenanceDueAt: maintenanceDueAt ? new Date(maintenanceDueAt) : null } : {}) });
+    return canonicalJson({ equipment: view }, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_MANAGE], requireWorkspace: true }
 );

@@ -305,6 +305,7 @@ export const AUDIT_EVENTS = {
   OWNER_TRAINING_RECOMMENDED: "owner.training_recommended",
   OWNER_TRAINING_COMPLETED: "owner.training_completed",
   OWNER_EQUIPMENT_RECORDED: "owner.equipment_recorded",
+  OWNER_EQUIPMENT_UPDATED: "owner.equipment_updated",
   OWNER_PROCESS_REVIEW_TRIGGERED: "owner.process_review_triggered",
   // Jarvis 360 Slice 12–14 — memory / self-eval / compliance
   OWNER_DO_NOT_REPEAT_BLOCKED: "owner.do_not_repeat_blocked",
