@@ -8,8 +8,8 @@
  *     character, short repeating patterns, keyboard/number runs, a small common-phrase list). No network, nothing sent.
  *  2. Breached-password corpus via the Have I Been Pwned "Pwned Passwords" range API (k-anonymity): only the first 5
  *     hex characters of the SHA-1 are sent (with response padding); the password and the full hash never leave this
- *     process. Fails OPEN with a logged "unchecked" outcome on outage/timeout (a login-critical path must not depend on a
- *     third party); disable with PASSWORD_BREACH_CHECK=off. Data licence: CC BY 4.0 (attribution), API free/unauthenticated.
+ *     process. Fails OPEN with a truthful "unchecked" result (nothing about the password or its hash is ever logged) on outage/timeout (a login-critical path must not depend on a
+ *     third party); disable with PASSWORD_BREACH_CHECK=off. Free, unauthenticated range API (exempt from mandatory attribution; the service is acknowledged here: Pwned Passwords by Troy Hunt, haveibeenpwned.com). Production use needs normal release approval.
  */
 import { createHash } from "node:crypto";
 
