@@ -488,14 +488,15 @@ export async function claimProcessTaskForDelegation(
   workspaceId: string,
   taskKey: string,
   now: Date,
-): Promise<{ id: string; businessId: string | null } | { error: string }> {
-  const t = (await tx.processExecutionTask.findFirst({ where: { workspaceId, taskKey } })) as { id: string; businessId: string | null; status: string; executionRoute: string; approvalLevel: string } | null;
+): Promise<{ id: string; businessId: string | null; costEstimate: { toString(): string } | null } | { error: string }> {
+  const t = (await tx.processExecutionTask.findFirst({ where: { workspaceId, taskKey } })) as { id: string; businessId: string | null; status: string; executionRoute: string; approvalLevel: string; costEstimate: { toString(): string } | null } | null;
   if (!t) return { error: "Task not found in this workspace." };
   if (NON_ACTIONABLE_ROUTES.has(t.executionRoute as ExecutionRoute) || t.approvalLevel === "OWNER_APPROVAL_REQUIRED" || t.approvalLevel === "NEVER_AUTO") return { error: "An owner-controlled task cannot be delegated." };
   if (!["PROPOSED", "IN_PROGRESS"].includes(t.status)) return { error: `Cannot delegate a task that is ${t.status.toLowerCase()}.` };
-  const flipped = await tx.processExecutionTask.updateMany({ where: { workspaceId, taskKey, status: t.status }, data: { status: "IN_PROGRESS", actionOwner: "STAFF", workStartedAt: now, updatedAt: now } });
+  // Further work packages of an already-started task keep the original start time.
+  const flipped = await tx.processExecutionTask.updateMany({ where: { workspaceId, taskKey, status: t.status }, data: t.status === "PROPOSED" ? { status: "IN_PROGRESS", actionOwner: "STAFF", workStartedAt: now, updatedAt: now } : { updatedAt: now } });
   if (flipped.count !== 1) return { error: "The task changed while it was being delegated; reload and retry." };
-  return { id: t.id, businessId: t.businessId };
+  return { id: t.id, businessId: t.businessId, costEstimate: t.costEstimate };
 }
 
 // ── Interactive execution affordances (PASS 22) ────────────────────────────────────────────────────────

@@ -5261,8 +5261,12 @@ model DelegatedTask {
   /// Governed link to the finance/process correction task this work executes (ProcessExecutionTask.taskKey, same
   /// workspace). One delegated task per source task: the unique key makes delegation idempotent and race-safe.
   processExecutionTaskKey     String?   @map("process_execution_task_key")
+  /// Work package within that source task ('' = the single, undivided task). Packages of one breakdown share a WorkOrder.
+  workPackageKey              String    @default("") @map("work_package_key")
+  /// Package keys (same source task) that must be APPROVED_COMPLETE before this package can be started.
+  dependsOnPackageKeys        String[]  @default([]) @map("depends_on_package_keys")
 
-  @@unique([workspaceId, processExecutionTaskKey])
+  @@unique([workspaceId, processExecutionTaskKey, workPackageKey])
   @@index([workspaceId, status])
   @@index([workspaceId, assignedUserId])
   @@map("delegated_tasks")

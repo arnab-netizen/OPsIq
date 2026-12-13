@@ -52,8 +52,14 @@ async function resolveDefaultDeps(): Promise<TaskDeps> {
   const { db } = await import("@/lib/db");
   const { assertAssigneeStillAuthorised } = await import("@/services/execution/task-assignment.service");
   const reassess = async (tx: TaskTx, task: DelegatedTask) => {
-    const row = (await (tx as unknown as { delegatedTask: { findFirst(a: unknown): Promise<unknown> } }).delegatedTask.findFirst({ where: { id: task.taskId, workspaceId: task.workspaceId }, select: { workspaceId: true, assignedUserId: true, taskType: true, amountCents: true, locationId: true } })) as { workspaceId: string; assignedUserId: string | null; taskType: string | null; amountCents: bigint | null; locationId: string | null } | null;
-    if (row) await assertAssigneeStillAuthorised(tx as never, row);
+    const row = (await (tx as unknown as { delegatedTask: { findFirst(a: unknown): Promise<unknown> } }).delegatedTask.findFirst({ where: { id: task.taskId, workspaceId: task.workspaceId }, select: { workspaceId: true, assignedUserId: true, taskType: true, amountCents: true, locationId: true, processExecutionTaskKey: true, dependsOnPackageKeys: true } })) as { workspaceId: string; assignedUserId: string | null; taskType: string | null; amountCents: bigint | null; locationId: string | null; processExecutionTaskKey: string | null; dependsOnPackageKeys: string[] } | null;
+    if (!row) return;
+    await assertAssigneeStillAuthorised(tx as never, row);
+    // Work packages: a package cannot start until the packages it depends on are approved complete.
+    if (row.processExecutionTaskKey && row.dependsOnPackageKeys.length > 0) {
+      const done = await (tx as unknown as { delegatedTask: { count(a: unknown): Promise<number> } }).delegatedTask.count({ where: { workspaceId: row.workspaceId, processExecutionTaskKey: row.processExecutionTaskKey, workPackageKey: { in: row.dependsOnPackageKeys }, status: "APPROVED_COMPLETE" } });
+      if (done !== row.dependsOnPackageKeys.length) throw new TaskTransitionNotAllowedError("Prerequisite work packages are not complete yet.");
+    }
   };
   return { db: db as unknown as TaskDb, now: () => new Date(), reassess };
 }

@@ -44,6 +44,10 @@ export interface AssignTaskInput {
   requireProof?: AssignTaskProofRequirement | null;
   /** Governed link to the ProcessExecutionTask (taskKey) this work executes; unique per workspace. */
   processExecutionTaskKey?: string | null;
+  /** Work package within that source task ('' = undivided), its WorkOrder, and prerequisite package keys. */
+  workPackageKey?: string;
+  workOrderId?: string | null;
+  dependsOnPackageKeys?: string[];
   /** Runs INSIDE the creation transaction before the task is written (source-task validation / state flip). */
   inTx?: (tx: unknown) => Promise<void>;
 }
@@ -172,6 +176,9 @@ export async function assignDelegatedTask(input: AssignTaskInput, injected?: Ass
     await tx.delegatedTask.create({
       data: {
         processExecutionTaskKey: input.processExecutionTaskKey ?? null,
+        workPackageKey: input.workPackageKey ?? "",
+        workOrderId: input.workOrderId ?? null,
+        dependsOnPackageKeys: input.dependsOnPackageKeys ?? [],
         id: taskId,
         workspaceId: input.workspaceId,
         title: input.title,
