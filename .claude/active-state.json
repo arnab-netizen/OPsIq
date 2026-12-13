@@ -106,7 +106,6 @@
     "state": "ACTIONABLE",
     "actionable_work": [
       "Minimum organisational model: departments/teams/legal-entity optional, reusing OwnerBusiness/WorkspaceLocation/memberships (item 2)",
-      "Password screening deployment readiness: acknowledgement, no sensitive logging, truthful status surfaced (item 3)",
       "Privileged-user MFA policy design + controlled enrollment/recovery/emergency access; secret-provisioning requirements (item 4)",
       "Navigation integration + journeys in dev/acceptance (item 5)",
       "Authenticated browser acceptance across management/supervisor/worker/verifier (item 8)",
@@ -143,7 +142,7 @@
         ]
       }
     ],
-    "next_action": "Item 1 core committed (reporting-line routing gate in makeDecision). Next: item 3 password screening readiness, item 2 org model, then freeze candidate-7 (one local gate, one LANE_B).",
+    "next_action": "Items 1(core),3,6,7 committed (head after 343927fc2 + password docs commit). Next: item 2 minimum org model (optional departments/teams/legal entity; reuse OwnerBusiness/WorkspaceLocation), item 4 privileged-MFA design, item 5 navigation, item 8 browser acceptance, item 9 consolidated migration package (13 migrations), then freeze candidate-7 (one local gate, one LANE_B).",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
