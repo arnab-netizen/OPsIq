@@ -211,3 +211,22 @@ async function audit(
 ): Promise<void> {
   await emitAuditEvent({ workspaceId, eventName, actorId, actorType: "user", entityType: "owner_sop_document", entityId, payload });
 }
+
+type SopListRow = { id: string; businessId: string | null; process: string; role: string | null; steps: string[]; proofRequirements: string[]; version: number; status: string; contentHash: string; effectiveDate: Date | null; reviewDate: Date | null; supersedesId: string | null };
+
+/** Workspace-scoped read of SOP documents with the stale flag (approved and past review date) so owner review is visible. Retired versions are excluded unless asked for. */
+export async function listSopDocuments(workspaceId: string, opts: { process?: string; includeRetired?: boolean; now?: Date } = {}) {
+  const { db } = await import("@/lib/db");
+  const { isSopStale } = await import("@/domain/owner-mode/sop-document");
+  const now = opts.now ?? new Date();
+  const rows: SopListRow[] = await db.ownerSopDocument.findMany({
+    where: { workspaceId, ...(opts.process ? { process: opts.process } : {}), ...(opts.includeRetired ? {} : { status: { not: "retired" } }) },
+    orderBy: [{ process: "asc" }, { version: "desc" }],
+    take: 500,
+  });
+  return rows.map((r) => ({
+    id: r.id, businessId: r.businessId, process: r.process, role: r.role, steps: r.steps, proofRequirements: r.proofRequirements, version: r.version, status: r.status,
+    effectiveDate: r.effectiveDate ? r.effectiveDate.toISOString() : null, reviewDate: r.reviewDate ? r.reviewDate.toISOString() : null, supersedesId: r.supersedesId,
+    stale: isSopStale({ status: r.status as never, version: r.version, reviewDate: r.reviewDate, contentHash: r.contentHash }, now),
+  }));
+}

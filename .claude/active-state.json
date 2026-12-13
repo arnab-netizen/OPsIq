@@ -153,8 +153,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
+      "Candidate-13 frozen (SOP document list GET): local gates /tmp/c13-*.log then ONE LANE_B",
       "Item 7 browser acceptance after owner capability-model decision",
-      "Wider roadmap: further domain audit (sop pages, nav discoverability)"
+      "Wider roadmap: SOP and staff-training pages, nav discoverability, further domain audit"
     ],
     "blockers": [
       {
@@ -185,7 +186,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-12 CI_PROVEN (LANE_B 49155462435). Next: further domain audit; item 7 after owner capability decision; candidate-13 only if code changes.",
+    "next_action": "Wait for candidate-13 gates (/tmp/c13-lint.log '^lint='), then ONE LANE_B; no code commits during gates/run.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",

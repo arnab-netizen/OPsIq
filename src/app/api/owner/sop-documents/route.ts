@@ -15,6 +15,7 @@ import {
   approveSopDocument,
   reviseSopDocument,
   retireSopDocument,
+  listSopDocuments,
 } from "@/services/owner-mode/sop-document.service";
 
 export const dynamic = "force-dynamic";
@@ -77,4 +78,12 @@ export const PATCH = withCanonicalEnforcement(
     return canonicalJson({ revisedDraftId: newId }, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_MANAGE], requireWorkspace: true }
+);
+
+export const GET = withCanonicalEnforcement(
+  async (ctx: CanonicalAuthContext) => {
+    const q = new URL(ctx.request!.url).searchParams;
+    return canonicalJson({ sopDocuments: await listSopDocuments(ctx.verifiedWorkspaceId, { process: q.get("process") ?? undefined, includeRetired: q.get("includeRetired") === "true" }) }, { status: 200 });
+  },
+  { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
 );

@@ -3255,6 +3255,12 @@
   "capability": "continuation_action"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/sop-documents",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
   "method": "PATCH",
   "route": "/api/owner/sop-documents",
   "classification": "FREE_FOUNDATION",
