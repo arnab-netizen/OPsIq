@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-11",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -137,7 +137,8 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Candidate-11 contents committed (staff-training GET list + PATCH complete): freeze -> one local gate run + one LANE_B",
+      "Candidate-11 LANE_B 49148380881 running: verify; if residue-class tests fail in clean DB, root-cause",
+      "Recreate the local disposable DB (drop/recreate opsiq_gate_clean2 loopback only) before the next local full run",
       "Item 7 browser acceptance after owner capability-model decision",
       "Wider roadmap: equipment page and further domain audit"
     ],
@@ -170,13 +171,13 @@
         ]
       }
     ],
-    "next_action": "Freeze candidate-11: run local gates (/tmp/c11-*.log), then ONE LANE_B; no code commits during gates/run.",
+    "next_action": "Monitor LANE_B 49148380881 to completion, record; no code commits during run.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-13T18:05:32.607Z",
+      "at": "2026-12-13T18:34:00.853Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -240,9 +241,17 @@
     "lane_b_run": "49043296642",
     "lane_b_status": "completed success"
   },
-  "active_ci": [],
+  "active_ci": [
+    {
+      "workflow": "db-verification.yml (LANE_B)",
+      "run_id": "49148380881",
+      "head": "5cc767e2338cbde807c29cd5f1a4cd0fae0dbb0d",
+      "candidate": "11 (staff-training list/complete; code frozen)"
+    }
+  ],
   "candidate8_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 4 failed (signup-pending-source-flood x2, capacity-unverified-abuse x2: count-based DB tests; pass 17/17 in isolation on loopback DB; classified local-DB residue/concurrency, to be confirmed by clean throwaway PG16 in LANE_B)",
   "candidate9_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list test (paged asc list; local DB holds 111 residue beta_requests so new row falls off page 1; environment/residue class; to be confirmed by clean throwaway PG16 in LANE_B)",
   "commercial_checkpoint_2026-12-13": "Read-only production SELECT: users 10 (0 in 14d), beta_requests 4 (0 in 14d), billing_accounts 0, workspaces 10. No signup, activation, pilot or revenue evidenced; 18 Dec milestone not data-evidenced. Traffic is not customer acquisition.",
-  "candidate10_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list (known local-DB residue, 111+ beta_requests; passed in clean CI for candidate-9)"
+  "candidate10_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list (known local-DB residue, 111+ beta_requests; passed in clean CI for candidate-9)",
+  "candidate11_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 7 failed in 6 files, all global-count/residue tests (beta-requests-rbac, signup-account-graph, cross-tenant-hostile-two-workspaces, beta-cap-race x3, capacity-alerts, capacity-unverified-abuse). Local loopback DB holds 185 beta_requests, 7362 workspaces, 12713 users from repeated full runs: environment/residue class, unrelated to staff-training routes; confirm via clean throwaway PG16 in LANE_B. Local DB should be recreated before the next local full run."
 }
