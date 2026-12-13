@@ -161,7 +161,7 @@
         ]
       }
     ],
-    "next_action": "Owner decision needed for item 7: worker needs EVIDENCE_SUBMIT and verifier EVIDENCE_VALIDATE (and approval-create) without unrelated owner capabilities; then seed + Playwright journey. Independent next step: domain-gap audit of finance/operations/procurement/inventory against implemented routes (read-only), selecting one gap per candidate.",
+    "next_action": "Candidate-10 content so far: equipment list/PATCH (committed). Continue domain-gap audit (sop pages, procurement/inventory update paths), then freeze candidate-10: one local gate run + one LANE_B. Item 7 still needs owner capability decision.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
