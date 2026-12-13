@@ -105,8 +105,6 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Process-delegation boundary fixes (item 7): business/location eligibility, source financial commitment, claim-time re-validation, changed-payload duplicates, finalize states, evidence preservation",
-      "Supervisor-approved work breakdown into multiple work packages with dependencies and consolidated completion (item 6)",
       "Hierarchical approval routing + bounded delegation of approval authority reusing OwnerApprovalRequest/standing instructions/BudgetAuthority/managerId (item 1)",
       "Minimum organisational model: departments/teams/legal-entity optional, reusing OwnerBusiness/WorkspaceLocation/memberships (item 2)",
       "Password screening deployment readiness: acknowledgement, no sensitive logging, truthful status surfaced (item 3)",
@@ -145,13 +143,13 @@
         ]
       }
     ],
-    "next_action": "Item 7 reproduce+fix, then item 6 work packages (schema migration 20261212130000), then batch candidate-7",
+    "next_action": "Items 6+7 committed b79048e69 (local proven; not yet in a LANE_B). Next: item 1 approval routing (reuse OwnerApprovalRequest/BudgetAuthority/managerId), then item 2, item 3, then freeze candidate-7.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-13T00:02:00.893Z",
+      "at": "2026-12-13T11:06:44.938Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
