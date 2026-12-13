@@ -113,11 +113,10 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Item 4 follow-ups: owner-only factor-reset flow; per-session factor type for true phishing-resistance (needs schema)",
-      "Item 7 browser acceptance: blocked on capability-model decision for worker EVIDENCE_SUBMIT / verifier EVIDENCE_VALIDATE (self-serve owner bundle lacks both; client_team_member lacks submit); breakdown UI absent",
-      "Approval routing follow-ups: amount/risk ceilings need amount on request; delegation conflict report",
-      "Wider roadmap domains (item 10)",
-      "Candidate-7 freeze: local gates then one LANE_B"
+      "Candidate-8 frozen at e9bf0353d: local gates running (/tmp/c8-*.log, monitor b9p5bstvq); then ONE LANE_B dispatch and record",
+      "Approval amount/risk ceilings (needs amount on request); per-session factor type (schema)",
+      "Item 7 browser acceptance after owner capability-model decision",
+      "Wider roadmap domains (item 10)"
     ],
     "blockers": [
       {
@@ -148,7 +147,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-8 contents committed (owner-only MFA factor reset route+service+test; breakdown evidenceFor in route). Next: freeze candidate-8 -> one local gate run + one LANE_B; then approval amount/risk ceilings, per-session factor type (schema), item 7 after owner capability decision, wider roadmap.",
+    "next_action": "Wait for candidate-8 local gates (monitor b9p5bstvq), then dispatch ONE LANE_B on e9bf0353d (or later state-only head), record run id; no code commits during gates/run.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
