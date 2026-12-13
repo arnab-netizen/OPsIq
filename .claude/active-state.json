@@ -106,11 +106,11 @@
     "state": "ACTIONABLE",
     "actionable_work": [
       "Minimum organisational model: departments/teams/legal-entity optional, reusing OwnerBusiness/WorkspaceLocation/memberships (item 2)",
-      "Privileged-user MFA policy design + controlled enrollment/recovery/emergency access; secret-provisioning requirements (item 4)",
       "Navigation integration + journeys in dev/acceptance (item 5)",
       "Authenticated browser acceptance across management/supervisor/worker/verifier (item 8)",
       "Wider roadmap domains (item 10)",
-      "Approval routing follow-ups: owner-policy-configurable delegable domains + amount ceilings (needs amount on request), expiry of delegations, conflict-detection report"
+      "Approval routing follow-ups: owner-policy-configurable delegable domains + amount ceilings (needs amount on request), expiry of delegations, conflict-detection report",
+      "Item 4 follow-up: wire privilegedMfaVerdict into login/session assurance behind PRIVILEGED_MFA_ENFORCE (owner-controlled production setting); owner-only reset-of-privileged-factors flow"
     ],
     "blockers": [
       {
@@ -141,7 +141,7 @@
         ]
       }
     ],
-    "next_action": "Item 9 package written (STAGE7_OWNER_APPROVAL_PACKAGE.md section 21). Next: item 2 org model, item 4 MFA design, item 5 navigation, item 8 browser acceptance, then freeze candidate-7.",
+    "next_action": "Item 4 policy module committed (not yet wired to login). Next: item 2 org model, item 5 navigation, item 8 browser acceptance, then freeze candidate-7.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
