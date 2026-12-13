@@ -148,7 +148,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-7 CI_PROVEN (LANE_B 49118175979). Next: item 4 owner-only factor reset, approval amount/risk ceilings, item 7 after owner capability-model decision, wider roadmap; then candidate-8 if code changes.",
+    "next_action": "Candidate-8 contents committed (owner-only MFA factor reset route+service+test; breakdown evidenceFor in route). Next: freeze candidate-8 -> one local gate run + one LANE_B; then approval amount/risk ceilings, per-session factor type (schema), item 7 after owner capability decision, wider roadmap.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",

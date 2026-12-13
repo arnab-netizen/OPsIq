@@ -11,6 +11,7 @@ export const AUDIT_EVENTS = {
   WORKSPACE_MEMBER_AUTHORITY_CHANGED: "workspace.member_authority_changed",
   USER_MFA_ENROLLED: "user.mfa_enrolled",
   USER_MFA_DISABLED: "user.mfa_disabled",
+  USER_MFA_RESET_BY_OWNER: "user.mfa_reset_by_owner",
   USER_MFA_VERIFIED: "user.mfa_verified",
   USER_MFA_VERIFICATION_FAILED: "user.mfa_verification_failed",
   USER_MFA_RECOVERY_CODE_USED: "user.mfa_recovery_code_used",

@@ -37,6 +37,7 @@ const bodySchema = z.discriminatedUnion("action", [
       amountCents: z.number().int().min(0).max(1_000_000_000_00).optional(),
       dependsOn: z.array(z.string().trim().min(1).max(40)).max(19).optional(),
       requiredFields: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
+      evidenceFor: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
     })).min(2).max(20),
   }),
   z.object({ action: z.literal("finalize"), delegatedTaskId: z.string().uuid() }),

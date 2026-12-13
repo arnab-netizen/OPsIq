@@ -159,3 +159,28 @@ export async function completeLoginChallenge(challenge: string, input: { code?: 
     throw e;
   }
 }
+
+/**
+ * Owner-controlled recovery: a workspace owner removes a non-owner member's second factor (TOTP + passkeys + recovery
+ * codes) when the member has lost every device, and revokes that member's sessions so they must sign in again and
+ * re-enrol. Fails closed: only an active workspace owner, never for self or another owner (an owner recovers with their
+ * own recovery code), target must be an active member. Idempotent (nothing to remove still revokes sessions and audits).
+ */
+export async function resetMemberMfaFactor(workspaceId: string, ownerId: string, targetUserId: string): Promise<{ factorRemoved: boolean; passkeysRevoked: number; sessionsRevoked: number }> {
+  if (ownerId === targetUserId) throw new BadRequestError("Use your own recovery code to reset your own second factor");
+  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const [actor, target] = await Promise.all([
+      tx.workspaceMembership.findUnique({ where: { workspaceId_userId: { workspaceId, userId: ownerId } }, select: { role: true, isActive: true, suspendedAt: true, offboardedAt: true } }),
+      tx.workspaceMembership.findUnique({ where: { workspaceId_userId: { workspaceId, userId: targetUserId } }, select: { role: true, isActive: true, suspendedAt: true, offboardedAt: true } }),
+    ]);
+    if (!actor || !actor.isActive || actor.suspendedAt || actor.offboardedAt || actor.role !== "owner") throw new UnauthorizedError("Only the workspace owner can reset a member's second factor");
+    if (!target || !target.isActive) throw new BadRequestError("Member not found");
+    if (target.role === "owner") throw new BadRequestError("An owner's second factor cannot be reset by another account");
+    const factor = await tx.userMfaFactor.deleteMany({ where: { userId: targetUserId } });
+    await tx.userRecoveryCode.deleteMany({ where: { userId: targetUserId } });
+    const passkeys = await tx.userPasskey.updateMany({ where: { userId: targetUserId, revokedAt: null }, data: { revokedAt: new Date() } });
+    const sessions = await tx.session.updateMany({ where: { userId: targetUserId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.USER_MFA_RESET_BY_OWNER, workspaceId, actorId: ownerId, entityType: "user", entityId: targetUserId, visibility: "internal", payload: { factorRemoved: factor.count > 0, passkeysRevoked: passkeys.count, sessionsRevoked: sessions.count } } as never, tx as never);
+    return { factorRemoved: factor.count > 0, passkeysRevoked: passkeys.count, sessionsRevoked: sessions.count };
+  });
+}
