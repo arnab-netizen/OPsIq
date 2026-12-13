@@ -98,7 +98,7 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Read candidate-6 local gates at ae1629257 (monitor); dispatch ONE LANE_B; record"
+      "Read LANE_B 49043296642 (head 1018d46f0) once via monitor; record in completed_ci"
     ],
     "blockers": [
       {
@@ -129,13 +129,13 @@
         ]
       }
     ],
-    "next_action": "Read candidate-6 gates; dispatch single LANE_B; record",
+    "next_action": "Monitor LANE_B 49043296642; no new code commits meanwhile",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-12T23:02:19.653Z",
+      "at": "2026-12-12T23:33:02.748Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -188,12 +188,15 @@
     "latent_same_class": []
   },
   "candidate_6": {
-    "head": "ae1629257",
+    "head": "1018d46f0 (code identical to ae1629257; state-only commit on top)",
     "contains": [
       "reassign UI",
       "reporting-line selector",
       "flake scoping (activation, resend)"
     ],
-    "note": "link is source-family agnostic by construction (keyed on ProcessExecutionTask.taskKey); proven on CASH_PROFIT and OPERATIONS + a two-evidence SOP route; further per-family tests would add no new behaviour"
+    "note": "link is source-family agnostic by construction (keyed on ProcessExecutionTask.taskKey); proven on CASH_PROFIT and OPERATIONS + a two-evidence SOP route; further per-family tests would add no new behaviour",
+    "local_gates": "tsc 0; full suite 2094 files/42396 tests pass; build 0; ratchet 0 changed-file errors (1756 vs 2344)",
+    "lane_b_run": "49043296642",
+    "lane_b_status": "in_progress"
   }
 }
