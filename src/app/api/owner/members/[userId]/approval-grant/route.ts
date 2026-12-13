@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const schema = z.object({
-  grant: z.object({ domains: z.array(z.string().trim().min(1).max(60)).min(1).max(10), businessId: z.string().uuid().nullable().optional(), expiresAt: z.coerce.date() }).nullable(),
+  grant: z.object({ domains: z.array(z.string().trim().min(1).max(60)).min(1).max(10), businessId: z.string().uuid().nullable().optional(), expiresAt: z.coerce.date(), maxAmountCents: z.number().int().min(0).max(1_000_000_000_00).optional() }).nullable(),
 });
 
 /** PUT — owner issues (or revokes, with null) a bounded approval grant. Idempotent. Guards (owner-only, no self, domain/expiry limits) live in setApprovalGrant. */

@@ -32,6 +32,13 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     expect(await q(top)).toMatchObject({ eligible: true }); // skip-level
     expect(await q(peer)).toMatchObject({ eligible: false }); // sideways, no grant
     expect(await q(worker)).toMatchObject({ eligible: false }); // self
+    const amt = (n: number | null, actor = mid) => resolveApproverEligibility({ workspaceId: ws, actorId: actor, requesterId: worker, actionDomain: "OPERATIONS", businessId: null, amountCents: n });
+    expect(await amt(null)).toMatchObject({ eligible: true }); // no declared exposure
+    expect(await amt(1)).toMatchObject({ eligible: false }); // default ceiling is 0: any money is owner-reserved
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future, maxAmountCents: 5000 });
+    expect(await amt(5000)).toMatchObject({ eligible: true });
+    expect(await amt(5001)).toMatchObject({ eligible: false });
+    await expect(setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future, maxAmountCents: -1 })).rejects.toThrow(/ceiling/);
     expect(await q(mid, "FINANCE")).toMatchObject({ eligible: false }); // owner-reserved
     expect(await q(mid, null)).toMatchObject({ eligible: false });
     expect(await resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: null, now: new Date(Date.now() + 2 * 86_400_000) })).toMatchObject({ eligible: false }); // expired

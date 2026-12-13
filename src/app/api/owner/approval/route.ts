@@ -31,6 +31,7 @@ const createSchema = z.object({
   businessId: z.string().uuid(),
   actionId: z.string().min(1).max(128).optional(),
   actionDomain: z.string().trim().min(1).optional(),
+  amountCents: z.number().int().min(0).max(1_000_000_000_00).optional(),
 });
 
 const patchSchema = z.discriminatedUnion("action", [

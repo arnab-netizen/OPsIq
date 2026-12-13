@@ -129,6 +129,7 @@ const approvalSelect = {
   businessId: true,
   actionId: true,
   actionDomain: true,
+  amountCents: true,
   requestedBy: true,
   status: true,
   rationale: true,
@@ -193,6 +194,8 @@ export interface CreateApprovalInput {
   businessId: string;
   actionId?: string;
   actionDomain?: string;
+  /** Declared money exposure in minor units; bounds who may approve under a delegated grant. Omit when no money is involved. */
+  amountCents?: number;
 }
 
 export async function createApproval(input: CreateApprovalInput): Promise<PublicApprovalDTO> {
@@ -223,6 +226,7 @@ export async function createApproval(input: CreateApprovalInput): Promise<Public
       businessId,
       actionId: actionId ?? null,
       actionDomain: actionDomain ?? null,
+      amountCents: input.amountCents ?? null,
       requestedBy: actorId,
       status: "PENDING",
       createdBy: actorId,
@@ -255,13 +259,13 @@ export interface SubmitEvidenceInput {
 }
 
 /** The requester, the owner, or an authorised supervisor may add evidence or appeal; nobody else (fail closed). */
-async function assertApprovalParticipant(workspaceId: string, actorId: string, approval: { requestedBy: string; actionDomain: string | null; businessId: string }): Promise<void> {
+async function assertApprovalParticipant(workspaceId: string, actorId: string, approval: { requestedBy: string; actionDomain: string | null; businessId: string; amountCents?: bigint | null }): Promise<void> {
   if (approval.requestedBy === actorId) {
     const m = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
     if (m) return;
     throw new ForbiddenError("Not an active member of this workspace.");
   }
-  const v = await resolveApproverEligibility({ workspaceId, actorId, requesterId: approval.requestedBy, actionDomain: approval.actionDomain ?? null, businessId: approval.businessId });
+  const v = await resolveApproverEligibility({ workspaceId, actorId, requesterId: approval.requestedBy, actionDomain: approval.actionDomain ?? null, businessId: approval.businessId, amountCents: approval.amountCents ?? null });
   if (!v.eligible) throw new ForbiddenError(v.reason);
 }
 
@@ -333,7 +337,7 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
         `Cannot decide on approval in status ${current.status}. Only PENDING or DEFERRED approvals can be decided.`
       );
     }
-    const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null }, tx);
+    const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null, amountCents: (current as { amountCents?: bigint | null }).amountCents ?? null }, tx);
     if (!verdict.eligible) throw new ForbiddenError(verdict.reason);
     const upd = await tx.ownerApprovalRequest.updateMany({
       where: { id: approvalId, workspaceId, status: current.status },
@@ -460,6 +464,7 @@ export async function initiateAppeal(input: InitiateAppealInput): Promise<Public
       businessId: prior.businessId,
       actionId: prior.actionId,
       actionDomain: prior.actionDomain,
+      amountCents: (prior as { amountCents?: bigint | null }).amountCents ?? null,
       requestedBy: actorId,
       status: "PENDING",
       appealOfId: priorApprovalId,

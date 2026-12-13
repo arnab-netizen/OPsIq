@@ -6833,6 +6833,7 @@ model OwnerApprovalRequest {
   businessId       String    @map("business_id") @db.Uuid
   actionId         String?   @map("action_id")
   actionDomain     String?   @map("action_domain")
+  amountCents      BigInt?   @map("amount_cents")
   requestedBy      String    @map("requested_by") @db.Uuid
   status           String    @default("PENDING")
   rationale        String?   @db.Text

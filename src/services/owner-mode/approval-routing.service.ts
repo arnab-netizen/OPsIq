@@ -21,18 +21,18 @@ import { Prisma } from "@/generated/prisma/client";
 /** Domains an owner-issued grant may cover. Everything else is owner-reserved. */
 export const DELEGABLE_APPROVAL_DOMAINS: ReadonlySet<string> = new Set(["OPERATIONS", "STAFF_SCHEDULING", "PROCESS", "INVENTORY_ROUTINE", "CUSTOMER_SERVICE"]);
 
-export interface ApprovalGrant { domains: string[]; businessId: string | null; expiresAt: string }
+export interface ApprovalGrant { domains: string[]; businessId: string | null; expiresAt: string; maxAmountCents: number }
 export type ApproverVerdict = { eligible: true; basis: "owner" | "granted_supervisor" } | { eligible: false; reason: string };
 type Client = Pick<Prisma.TransactionClient, "workspaceMembership">;
 
 export function readApprovalGrant(limits: unknown): ApprovalGrant | null {
   const g = (limits as { approvalGrant?: unknown } | null)?.approvalGrant as Partial<ApprovalGrant> | undefined;
   if (!g || !Array.isArray(g.domains) || typeof g.expiresAt !== "string") return null;
-  return { domains: g.domains.map(String), businessId: typeof g.businessId === "string" ? g.businessId : null, expiresAt: g.expiresAt };
+  return { domains: g.domains.map(String), businessId: typeof g.businessId === "string" ? g.businessId : null, expiresAt: g.expiresAt, maxAmountCents: Number.isSafeInteger(g.maxAmountCents) && (g.maxAmountCents as number) > 0 ? (g.maxAmountCents as number) : 0 };
 }
 
 export async function resolveApproverEligibility(
-  input: { workspaceId: string; actorId: string; requesterId: string; actionDomain: string | null; businessId: string | null; now?: Date },
+  input: { workspaceId: string; actorId: string; requesterId: string; actionDomain: string | null; businessId: string | null; amountCents?: bigint | number | null; now?: Date },
   client: Client = db,
 ): Promise<ApproverVerdict> {
   const members = (await client.workspaceMembership.findMany({ where: { workspaceId: input.workspaceId }, select: { userId: true, role: true, isActive: true, suspendedAt: true, offboardedAt: true, managerId: true, authorityLimits: true } })) as Array<{ userId: string; role: string; isActive: boolean; suspendedAt: Date | null; offboardedAt: Date | null; managerId: string | null; authorityLimits: unknown }>;
@@ -48,6 +48,8 @@ export async function resolveApproverEligibility(
   if (!grant || !grant.domains.map((d) => d.toUpperCase()).includes(domain)) return { eligible: false, reason: "No approval authority has been granted for this kind of decision." };
   if (Date.parse(grant.expiresAt) <= now.getTime()) return { eligible: false, reason: "The approval authority has expired." };
   if (grant.businessId && grant.businessId !== input.businessId) return { eligible: false, reason: "The approval authority does not cover this business." };
+  // Money ceiling: a grant covers only the amount it names (default 0 = no money). A request that declares no amount carries no declared exposure.
+  if (input.amountCents != null && Number(input.amountCents) > grant.maxAmountCents) return { eligible: false, reason: "The amount exceeds the approval authority granted; the owner must decide." };
   const byId = new Map(members.map((m) => [m.userId, m]));
   const seen = new Set<string>();
   let cur = byId.get(input.requesterId)?.managerId ?? null;
@@ -60,7 +62,7 @@ export async function resolveApproverEligibility(
 }
 
 /** Owner-only: issue or revoke (null) a bounded approval grant. Preserves the member's other authority limits. */
-export async function setApprovalGrant(workspaceId: string, actorId: string, userId: string, grant: { domains: string[]; businessId?: string | null; expiresAt: Date } | null, sessionId?: string) {
+export async function setApprovalGrant(workspaceId: string, actorId: string, userId: string, grant: { domains: string[]; businessId?: string | null; expiresAt: Date; maxAmountCents?: number } | null, sessionId?: string) {
   if (sessionId) { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId }); }
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
     const owner = await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId, role: "owner", isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
@@ -77,7 +79,9 @@ export async function setApprovalGrant(workspaceId: string, actorId: string, use
         const b = await tx.ownerBusiness.findFirst({ where: { id: grant.businessId, workspaceId }, select: { id: true } });
         if (!b) throw new BadRequestError("That business is not in this workspace.");
       }
-      stored = { domains, businessId: grant.businessId ?? null, expiresAt: grant.expiresAt.toISOString() };
+      const maxAmountCents = grant.maxAmountCents ?? 0;
+      if (!Number.isSafeInteger(maxAmountCents) || maxAmountCents < 0 || maxAmountCents > 100_000_000_00) throw new BadRequestError("The approval amount ceiling is out of range.");
+      stored = { domains, businessId: grant.businessId ?? null, expiresAt: grant.expiresAt.toISOString(), maxAmountCents };
     }
     const prev = (m.authorityLimits as Record<string, unknown> | null) ?? {};
     const { approvalGrant: _old, ...rest } = prev; void _old;
