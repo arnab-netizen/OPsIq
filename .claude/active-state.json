@@ -169,8 +169,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
+      "Candidate-15 frozen (staff-training page): recreate local DB, local gates /tmp/c15-*.log, then ONE LANE_B",
       "Item 7 browser acceptance after owner capability-model decision",
-      "Wider roadmap: staff-training page, nav discoverability, further domain audit"
+      "Wider roadmap: nav discoverability for equipment/SOP/training pages, further domain audit"
     ],
     "blockers": [
       {
@@ -201,13 +202,13 @@
         ]
       }
     ],
-    "next_action": "Candidate-14 CI_PROVEN (LANE_B 49169996786). Next: staff-training page, nav discoverability, domain audit; item 7 after owner capability decision; recreate local DB before any full local run; candidate-15 only if code changes.",
+    "next_action": "Recreate loopback disposable DB, run candidate-15 gates (/tmp/c15-lint.log '^lint='), then ONE LANE_B; no code commits during gates/run.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-13T22:04:45.707Z",
+      "at": "2026-12-13T22:32:14.132Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
