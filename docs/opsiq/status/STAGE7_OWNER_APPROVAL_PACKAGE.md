@@ -297,28 +297,33 @@ Owner exact-SHA authorisation honoured: head `c57c3d6d3efae33e36a3c456819bbff48e
 * **Outcomes:** signups, trials, paid conversions, revenue and customer outcomes were **not measured in this checkpoint** (no read of the application database or Stripe/Paddle was made) and are UNKNOWN. A published post and a page view are activity, not customer outcomes. No cold email sent; FirstTry untouched; nothing spent; no post created or scheduled by this checkpoint.
 * **Repo/CI recheck:** main `e3b8d5da` unchanged; Main Integration 48773448354 green; PR #744/#745 merged; no new failures. Owner-only blockers unchanged (Gate 2 approvals, PR-B merge).
 
-## 21. Consolidated pending-migration and compatibility package (2026-12-13; prepared only — nothing executed)
+## 21. Consolidated pending-migration and compatibility package (updated 2026-12-13; prepared only — nothing executed)
 
-Scope: the thirteen migrations on `claude/r6-integration-candidate` after the Gate 2 set, applied in lexicographic order, all under `prisma/migrations/`. Branch CI evidence (LANE_B on throwaway PG16, not hosted evidence): runs 49006818226, 49010180340, 49014005859, 49022935886, 49028579538, 49037717412, 49043296642. Migrations 070000 (BIGINT) onward through 130000 are covered by 49043296642 except `20261212130000`, which is locally applied only (LANE_B for candidate-7 pending).
+**Scope and order.** Gate 2 `MAIN_BATCH` first (section 20g: `20261206000000`, `20261206010000`, `20261206020000`, `20261207010000`; guards `20261207010001` only after PR-B merges), then these fourteen on `claude/r6-integration-candidate`, strictly in lexicographic order. Branch CI (LANE_B, throwaway PG16, **not** hosted evidence) proved 1–12 across runs 49006818226 … 49043296642; migrations 13 and 14 and the amended 13 are LOCAL_PROVEN only until candidate-7's LANE_B.
 
-| Order | Migration | Change | Production risk |
+**Read-only production facts (2026-12-13, branch `br-purple-boat-ayjn6zl6`, SELECT only):** ledger 193 applied, 0 unfinished, last `20261119140000_subscription_stripe_subscription_created_at`; none of the new tables exist; `delegated_tasks` has 1 row and no `amount_cents` column yet; `work_orders` 0 rows; `sessions` 209 rows; 10 memberships. Not yet verified (needs the owner-approved rehearsal): runtime-role grants on new tables, and `statement_timeout`/lock behaviour under load.
+
+| # | Migration | Change | Data / lock risk on the facts above |
 |---|---|---|---|
-| 1 | 20261212010000_workspace_invitations | new table | additive |
-| 2 | 20261212020000_user_mfa | new tables (MFA, recovery) | additive |
-| 3 | 20261212030000_workspace_locations | new tables | additive |
-| 4 | 20261212040000_delegated_task_authority_inputs | new nullable columns | additive |
-| 5 | 20261212050000_user_passkeys | new tables | additive |
-| 6 | 20261212060000_scim_tokens | new table | additive |
-| 7 | 20261212070000_delegated_task_amount_bigint | `amount_cents` INTEGER→BIGINT | **table rewrite / brief lock** on delegated_tasks; run off-peak |
-| 8 | 20261212080000_passkey_challenge_binding | new columns | additive |
-| 9 | 20261212090000_location_business_link | nullable FK column | additive |
-| 10 | 20261212100000_workspace_sso | new tables | additive |
-| 11 | 20261212110000_sso_identity_binding | new table + columns | additive |
-| 12 | 20261212120000_delegated_task_process_link | nullable link columns + unique | additive (unique over NULLs) |
-| 13 | 20261212130000_delegated_task_work_packages | 2 defaulted columns; **replaces** unique index (ws, key) with (ws, key, package) | index swap is a short lock; the new key is strictly weaker, so existing rows cannot violate it |
+| 1 | 20261212010000_workspace_invitations | new table | none |
+| 2 | 20261212020000_user_mfa | new tables | none |
+| 3 | 20261212030000_workspace_locations | new tables + nullable `delegated_tasks.location_id` | none |
+| 4 | 20261212040000_delegated_task_authority_inputs | nullable columns (incl. `amount_cents INTEGER`) on `delegated_tasks` | 1-row table |
+| 5 | 20261212050000_user_passkeys | new tables | none |
+| 6 | 20261212060000_scim_tokens | new table | none |
+| 7 | 20261212070000_delegated_task_amount_bigint | `amount_cents` INTEGER→BIGINT | table rewrite on **1 row**: negligible lock; no value can exceed INT range yet, so no data conversion risk |
+| 8 | 20261212080000_passkey_challenge_binding | new columns | none |
+| 9 | 20261212090000_location_business_link | nullable FK column | none |
+| 10 | 20261212100000_workspace_sso | new tables | none |
+| 11 | 20261212110000_sso_identity_binding | new table + columns | none |
+| 12 | 20261212120000_delegated_task_process_link | nullable link columns + unique over NULLs | none |
+| 13 | 20261212130000_delegated_task_work_packages | 2 defaulted columns on `delegated_tasks`; **replaces** unique (ws, key) with (ws, key, package); `work_orders.plan`/`plan_hash` (nullable) | index swap on 1 row; new key is strictly weaker so no row can violate it. **This file was amended after its first local apply (plan columns added); the local DB needed a manual ALTER, a fresh database applies it cleanly.** |
+| 14 | 20261212140000_org_units | new tables `org_units`, `org_unit_members` | none; solopreneur workspaces create no rows |
 
-Ordering: strictly sequential; 13 depends on 12; 7 must precede any code that writes amounts above 2,147,483,647. Backfill: `scripts/backfill-session-token-hashes.sql` (separate, owner-run, after the code that hashes session tokens is live).
+**Compatibility with the deployed build (reasoned, then to be proven by rehearsal).** Prisma selects only the columns in its own schema, so extra columns/tables are invisible to the deployed build; added columns are nullable or defaulted; the only non-additive items are the INTEGER→BIGINT widening (read of a BIGINT through an INT-typed client is safe while values stay within INT range — currently guaranteed, see facts) and the unique-index swap (the deployed build never references `process_execution_task_key`). The new build must not be deployed before all fourteen are applied (it reads the new columns and tables); `redeploy_after_migration` stays `NO` until you approve the deploy separately. Proof to produce on approval: restore the snapshot to a disposable Neon branch, run `prisma migrate deploy` with the Gate 2 sequence + these fourteen, run the deployed build's read-only smoke tests against it, then delete the branch.
 
-Compatibility with currently deployed code: every change is additive or widening, so the deployed (older) code keeps working after the migrations (it ignores new columns/tables; BIGINT is read as a number by Prisma only when within safe range — deployed code never wrote above INT range). The new code must NOT be deployed before migrations 1–13 are applied. Rollback: no destructive down-migrations exist; rollback = restore the pre-migration Neon snapshot/branch (create before Gate 2; owner-only) and redeploy the previous build. Roll-forward is preferred for 1–6, 8–13. Restore evidence required before execution: snapshot id, restore rehearsal on a Neon branch (owner-authorised), `prisma migrate status` clean.
+**Rollback and recovery point.** There are no down-migrations. The recovery point is the pre-migration Neon snapshot of the production branch (history retention is 6 h, so snapshot, rehearsal and execution must fit one window). Roll-forward is the default for 1–6 and 8–14; for 7 and 13 a forward fix is also possible because no data is destroyed (INTEGER values were never above INT range; the old unique key can be recreated only if no package rows with distinct keys exist). Application rollback target is the current deployment `dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6`.
 
-Owner-only and NOT done here: snapshot creation/restore, Gate 2 dispatch, production migration, backfill, deployment, secrets (`MFA_SECRET_ENCRYPTION_KEY`, IdP credentials), production enabling of external password screening.
+**Deployment sequencing and privileges.** (1) snapshot; (2) restore rehearsal on a disposable branch; (3) Gate 2 `MAIN_BATCH`; (4) these fourteen with the migration role (DDL); (5) verify the runtime role has the grants the new tables need (same default-privilege mechanism as earlier migrations; to be checked in the rehearsal); (6) separate approval for the deploy; (7) owner-run `scripts/backfill-session-token-hashes.sql` only after the hashing code is live (209 session rows today). Enforcement flags stay off: `PRIVILEGED_MFA_ENFORCE`, `PASSWORD_BREACH_CHECK` for production, `NEXT_PUBLIC_OPSIQ_ACCEPTANCE_NAV`.
+
+**Owner decisions requested (none self-authorised):** approve snapshot creation; approve the restore rehearsal; approve `production-operator` runs at the then-current main SHA; confirm database host; approve the deploy separately. Not done: no snapshot, restore, migration, backfill, deploy, grant, secret or setting change.
