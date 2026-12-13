@@ -500,8 +500,10 @@ export async function listApprovals(input: {
   businessId?: string;
   status?: string;
   actionId?: string;
+  /** When set, results are limited to what this member may see: owners see all; others only requests they raised or may decide (fail closed). */
+  viewerId?: string;
 }): Promise<PublicApprovalDTO[]> {
-  const { workspaceId, businessId, status, actionId } = input;
+  const { workspaceId, businessId, status, actionId, viewerId } = input;
 
   const rows = await db.ownerApprovalRequest.findMany({
     where: {
@@ -514,5 +516,15 @@ export async function listApprovals(input: {
     select: approvalSelect,
   });
 
-  return (rows as ApprovalRow[]).map(toPublicDTO);
+  if (!viewerId) return (rows as ApprovalRow[]).map(toPublicDTO);
+  const viewer = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: viewerId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true } });
+  if (!viewer) return [];
+  if (viewer.role === "owner") return (rows as ApprovalRow[]).map(toPublicDTO);
+  const visible: ApprovalRow[] = [];
+  for (const r of rows as ApprovalRow[]) {
+    if (r.requestedBy === viewerId) { visible.push(r); continue; }
+    const v = await resolveApproverEligibility({ workspaceId, actorId: viewerId, requesterId: r.requestedBy, actionDomain: r.actionDomain ?? null, businessId: r.businessId ?? null, amountCents: (r as { amountCents?: bigint | null }).amountCents ?? null });
+    if (v.eligible) visible.push(r);
+  }
+  return visible.map(toPublicDTO);
 }

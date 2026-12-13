@@ -81,10 +81,12 @@ export const GET = withCanonicalEnforcement(
       businessId,
       status,
       actionId,
+      viewerId: ctx.verifiedActorId,
     });
     return canonicalJson({ approvals }, { status: 200 });
   },
-  { requireCapabilities: [CAPABILITIES.CONSULTING_APPROVE], requireWorkspace: true }
+  // Visibility is decided server-side per member in listApprovals (owner: all; others: own requests + ones they may decide).
+  { requireWorkspace: true }
 );
 
 export const PATCH = withCanonicalEnforcement(
@@ -106,5 +108,7 @@ export const PATCH = withCanonicalEnforcement(
     const dto = await initiateAppeal({ ...input, workspaceId: ws, actorId });
     return canonicalJson(dto, { status: 201 });
   },
-  { requireCommercial: "approval_resolution", requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
+  // No platform-capability gate: an owner-issued approval grant must be usable without handing the supervisor unrelated owner
+  // capabilities. The decision itself is authorised server-side (resolveApproverEligibility: owner, or granted + above the requester).
+  { requireCommercial: "approval_resolution", requireWorkspace: true }
 );

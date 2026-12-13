@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
-import { makeDecision } from "@/services/owner-mode/approval-resolution.service";
+import { makeDecision, listApprovals } from "@/services/owner-mode/approval-resolution.service";
 import { resolveApproverEligibility, setApprovalGrant } from "@/services/owner-mode/approval-routing.service";
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
@@ -67,6 +67,15 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     await setApprovalGrant(ws, owner, sup, { domains: ["OPERATIONS"], businessId: biz.id, expiresAt: new Date(Date.now() + 86_400_000) });
     await expect(makeDecision({ workspaceId: ws, actorId: stranger, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/active member/);
     await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: reserved.id, decision: "APPROVED" })).rejects.toThrow(/reserved/);
+    // visibility: owner sees all; granted supervisor sees only what they may decide; requester sees own; stranger sees nothing
+    const ids = async (viewerId: string) => (await listApprovals({ workspaceId: ws, viewerId })).map((d) => d.id).sort();
+    expect(await ids(owner)).toEqual([routine.id, reserved.id].sort());
+    expect(await ids(sup)).toEqual([routine.id]);
+    expect(await ids(worker)).toEqual([routine.id, reserved.id].sort());
+    expect(await ids(stranger)).toEqual([]);
+    // amount ceiling through the real decision path: money above the grant stays owner-reserved
+    const big = await db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionDomain: "OPERATIONS", amountCents: BigInt(1), requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
+    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: big.id, decision: "APPROVED" })).rejects.toThrow(/amount/);
     const results = await Promise.allSettled([
       makeDecision({ workspaceId: ws, actorId: sup, approvalId: routine.id, decision: "APPROVED" }),
       makeDecision({ workspaceId: ws, actorId: owner, approvalId: routine.id, decision: "REJECTED" }),
