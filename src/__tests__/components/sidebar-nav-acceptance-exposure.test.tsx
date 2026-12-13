@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard" }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 import { SidebarNav } from "@/ui/shell/sidebar-nav";
 
-const PATHS = ["/owner/team", "/owner/locations", "/owner/team-authority", "/owner/sso", "/owner/scim"];
+const PATHS = ["/owner/team", "/owner/locations", "/owner/team-authority", "/owner/sso", "/owner/scim", "/owner/equipment", "/owner/sop", "/owner/staff-training"];
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); });
 
 describe("acceptance-only navigation", () => {

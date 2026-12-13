@@ -177,8 +177,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
+      "Candidate-16 frozen (acceptance-only nav for equipment/SOP/training): recreate local DB, local gates /tmp/c16-*.log, then ONE LANE_B",
       "Item 7 browser acceptance after owner capability-model decision",
-      "Wider roadmap: nav discoverability for equipment/SOP/training pages, further domain audit"
+      "Wider roadmap: further domain audit; owner placement of the three pages in the curated IA"
     ],
     "blockers": [
       {
@@ -209,7 +210,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-15 CI_PROVEN (LANE_B 49176841149). Next: nav discoverability, domain audit; item 7 after owner capability decision; candidate-16 only if code changes.",
+    "next_action": "Recreate loopback disposable DB, run candidate-16 gates (/tmp/c16-lint.log '^lint='), then ONE LANE_B; no code commits during gates/run.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",

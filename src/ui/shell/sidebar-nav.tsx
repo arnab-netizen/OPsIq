@@ -285,6 +285,10 @@ const NAV_SECTIONS: NavSection[] = [
         blurb: "Track purchase orders through their own lifecycle. Not yet connected to Inventory or Vendors.",
       },
       { label: "Vendors", href: "/owner/vendor", requiresOwner: true },
+      // Operator surfaces added after the curated IA was fixed; shown only under the acceptance flag until the owner places them (direct page/API access is enforced by the pages/routes, not by this nav).
+      { label: "Equipment", href: "/owner/equipment", requiresOwner: true, acceptanceOnly: true },
+      { label: "SOP register", href: "/owner/sop", requiresOwner: true, acceptanceOnly: true },
+      { label: "Staff training", href: "/owner/staff-training", requiresOwner: true, acceptanceOnly: true },
       // /api/diagnosis requires ENGAGEMENT_CREATE (a consulting-engagement capability no
       // self-serve beta owner holds — this is the legacy consultant "create an engagement
       // diagnosis" page, not the self-serve owner's own business diagnosis, which lives
