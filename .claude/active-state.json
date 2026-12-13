@@ -161,7 +161,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-9 CI_PROVEN (LANE_B 49133187004). Next: wider-roadmap independent work; item 7 after owner capability decision; candidate-10 only if code changes.",
+    "next_action": "Owner decision needed for item 7: worker needs EVIDENCE_SUBMIT and verifier EVIDENCE_VALIDATE (and approval-create) without unrelated owner capabilities; then seed + Playwright journey. Independent next step: domain-gap audit of finance/operations/procurement/inventory against implemented routes (read-only), selecting one gap per candidate.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -233,5 +233,6 @@
   },
   "active_ci": [],
   "candidate8_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 4 failed (signup-pending-source-flood x2, capacity-unverified-abuse x2: count-based DB tests; pass 17/17 in isolation on loopback DB; classified local-DB residue/concurrency, to be confirmed by clean throwaway PG16 in LANE_B)",
-  "candidate9_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list test (paged asc list; local DB holds 111 residue beta_requests so new row falls off page 1; environment/residue class; to be confirmed by clean throwaway PG16 in LANE_B)"
+  "candidate9_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list test (paged asc list; local DB holds 111 residue beta_requests so new row falls off page 1; environment/residue class; to be confirmed by clean throwaway PG16 in LANE_B)",
+  "commercial_checkpoint_2026-12-13": "Read-only production SELECT: users 10 (0 in 14d), beta_requests 4 (0 in 14d), billing_accounts 0, workspaces 10. No signup, activation, pilot or revenue evidenced; 18 Dec milestone not data-evidenced. Traffic is not customer acquisition."
 }
