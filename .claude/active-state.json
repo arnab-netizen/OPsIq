@@ -103,75 +103,49 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "OWNER_BLOCKED",
-    "actionable_work": [],
+    "state": "ACTIONABLE",
+    "actionable_work": [
+      "Process-delegation boundary fixes (item 7): business/location eligibility, source financial commitment, claim-time re-validation, changed-payload duplicates, finalize states, evidence preservation",
+      "Supervisor-approved work breakdown into multiple work packages with dependencies and consolidated completion (item 6)",
+      "Hierarchical approval routing + bounded delegation of approval authority reusing OwnerApprovalRequest/standing instructions/BudgetAuthority/managerId (item 1)",
+      "Minimum organisational model: departments/teams/legal-entity optional, reusing OwnerBusiness/WorkspaceLocation/memberships (item 2)",
+      "Password screening deployment readiness: acknowledgement, no sensitive logging, truthful status surfaced (item 3)",
+      "Privileged-user MFA policy design + controlled enrollment/recovery/emergency access; secret-provisioning requirements (item 4)",
+      "Navigation integration + journeys in dev/acceptance (item 5)",
+      "Authenticated browser acceptance across management/supervisor/worker/verifier (item 8)",
+      "Consolidated migration + compatibility approval package (item 9)",
+      "Wider roadmap domains (item 10)"
+    ],
     "blockers": [
       {
         "kind": "OWNER",
-        "dependency": "Authorisation to enable the Pwned Passwords range API in production and any password enforcement-policy change",
-        "authority_source": "CLAUDE.md owner-only boundaries (policy changes, external services)",
-        "evidence": {
-          "type": "doc",
-          "ref": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md#password-screening"
-        },
-        "blocks": [
-          "production password screening",
-          "enforcement-policy change"
-        ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "Production migration approval for the twelve unapplied additive migrations 20261212010000..20261212120000",
-        "authority_source": "CLAUDE.md destructive-operation boundaries (production migrations are owner-only; Gate 2)",
+        "dependency": "Production migrations (twelve pending additive migrations), backfills and deployments; Gate 2; exact-SHA merges; release/RELEASE_HOLD changes",
+        "authority_source": "CLAUDE.md destructive-operation boundaries; owner 2026-12-13 direction: no production migration authorisation",
         "evidence": {
           "type": "doc",
           "ref": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md#20g"
         },
         "blocks": [
-          "any hosted proof of invitations, MFA, locations, delegation, passkeys, SCIM, SSO, finance link"
+          "hosted proof",
+          "production exposure",
+          "stage acceptance"
         ]
       },
       {
         "kind": "OWNER",
-        "dependency": "Owner-supplied OIDC issuer/client id/secret for a live-IdP SSO proof and MFA_SECRET_ENCRYPTION_KEY provisioning",
-        "authority_source": "CLAUDE.md owner-only boundaries (secrets and credentials)",
+        "dependency": "Production secrets (MFA_SECRET_ENCRYPTION_KEY, live-IdP credentials) and production enabling of external password screening (normal release approval)",
+        "authority_source": "CLAUDE.md owner-only boundaries; owner 2026-12-13 direction (conditional production use subject to release approval)",
         "evidence": {
           "type": "doc",
           "ref": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md#organisational-scope-and-delegated-execution-baseline"
         },
         "blocks": [
           "live SSO proof",
-          "SSO exposure"
-        ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "Navigation/login exposure of /owner/team, /owner/locations, /owner/team-authority, /owner/scim, /owner/sso, /settings/sessions, /settings/security and any SSO login button; MFA enforcement policy for privileged roles",
-        "authority_source": "Owner navigation-exposure restriction (RELEASE_HOLD)",
-        "evidence": {
-          "type": "doc",
-          "ref": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md#organisational-scope-and-delegated-execution-baseline"
-        },
-        "blocks": [
-          "user-visible exposure of identity and delegation surfaces"
-        ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "Direction on approval routing (may any material approval route up a manager chain, given the owner-decides rule) and on the department/legal-entity model before schema work",
-        "authority_source": "PERMANENT_PRODUCT_OBJECTIVE.md (owner-controlled decisions; only the owner can authorise a material strategic deviation)",
-        "evidence": {
-          "type": "doc",
-          "ref": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md#organisational-scope-and-delegated-execution-baseline"
-        },
-        "blocks": [
-          "multi-step approval chains",
-          "delegation of approval authority",
-          "department and legal-entity scoping"
+          "production password screening"
         ]
       }
     ],
-    "next_action": "Await owner decisions listed in blockers[]; then resume: SSO live-IdP proof, approval-routing design, department/legal-entity model, navigation exposure",
+    "next_action": "Item 7 reproduce+fix, then item 6 work packages (schema migration 20261212130000), then batch candidate-7",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
