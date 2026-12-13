@@ -296,3 +296,29 @@ Owner exact-SHA authorisation honoured: head `c57c3d6d3efae33e36a3c456819bbff48e
 * **Metricool (brand 7085178, total-content metrics, 2026-12-05..12-12):** the response carries no column headers; read in requested order (Instagram, Facebook, LinkedIn): LinkedIn 5 posts (12-05:1, 12-07:2, 12-08:1, 12-09:1), Facebook 2 (12-05, 12-08), Instagram 0 reported (null/0). Column mapping is inferred, not confirmed.
 * **Outcomes:** signups, trials, paid conversions, revenue and customer outcomes were **not measured in this checkpoint** (no read of the application database or Stripe/Paddle was made) and are UNKNOWN. A published post and a page view are activity, not customer outcomes. No cold email sent; FirstTry untouched; nothing spent; no post created or scheduled by this checkpoint.
 * **Repo/CI recheck:** main `e3b8d5da` unchanged; Main Integration 48773448354 green; PR #744/#745 merged; no new failures. Owner-only blockers unchanged (Gate 2 approvals, PR-B merge).
+
+## 21. Consolidated pending-migration and compatibility package (2026-12-13; prepared only — nothing executed)
+
+Scope: the thirteen migrations on `claude/r6-integration-candidate` after the Gate 2 set, applied in lexicographic order, all under `prisma/migrations/`. Branch CI evidence (LANE_B on throwaway PG16, not hosted evidence): runs 49006818226, 49010180340, 49014005859, 49022935886, 49028579538, 49037717412, 49043296642. Migrations 070000 (BIGINT) onward through 130000 are covered by 49043296642 except `20261212130000`, which is locally applied only (LANE_B for candidate-7 pending).
+
+| Order | Migration | Change | Production risk |
+|---|---|---|---|
+| 1 | 20261212010000_workspace_invitations | new table | additive |
+| 2 | 20261212020000_user_mfa | new tables (MFA, recovery) | additive |
+| 3 | 20261212030000_workspace_locations | new tables | additive |
+| 4 | 20261212040000_delegated_task_authority_inputs | new nullable columns | additive |
+| 5 | 20261212050000_user_passkeys | new tables | additive |
+| 6 | 20261212060000_scim_tokens | new table | additive |
+| 7 | 20261212070000_delegated_task_amount_bigint | `amount_cents` INTEGER→BIGINT | **table rewrite / brief lock** on delegated_tasks; run off-peak |
+| 8 | 20261212080000_passkey_challenge_binding | new columns | additive |
+| 9 | 20261212090000_location_business_link | nullable FK column | additive |
+| 10 | 20261212100000_workspace_sso | new tables | additive |
+| 11 | 20261212110000_sso_identity_binding | new table + columns | additive |
+| 12 | 20261212120000_delegated_task_process_link | nullable link columns + unique | additive (unique over NULLs) |
+| 13 | 20261212130000_delegated_task_work_packages | 2 defaulted columns; **replaces** unique index (ws, key) with (ws, key, package) | index swap is a short lock; the new key is strictly weaker, so existing rows cannot violate it |
+
+Ordering: strictly sequential; 13 depends on 12; 7 must precede any code that writes amounts above 2,147,483,647. Backfill: `scripts/backfill-session-token-hashes.sql` (separate, owner-run, after the code that hashes session tokens is live).
+
+Compatibility with currently deployed code: every change is additive or widening, so the deployed (older) code keeps working after the migrations (it ignores new columns/tables; BIGINT is read as a number by Prisma only when within safe range — deployed code never wrote above INT range). The new code must NOT be deployed before migrations 1–13 are applied. Rollback: no destructive down-migrations exist; rollback = restore the pre-migration Neon snapshot/branch (create before Gate 2; owner-only) and redeploy the previous build. Roll-forward is preferred for 1–6, 8–13. Restore evidence required before execution: snapshot id, restore rehearsal on a Neon branch (owner-authorised), `prisma migrate status` clean.
+
+Owner-only and NOT done here: snapshot creation/restore, Gate 2 dispatch, production migration, backfill, deployment, secrets (`MFA_SECRET_ENCRYPTION_KEY`, IdP credentials), production enabling of external password screening.
