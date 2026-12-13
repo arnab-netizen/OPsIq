@@ -979,6 +979,8 @@ model Session {
   userAgent     String?   @map("user_agent")
   /// Session assurance: set only when this session was issued after a verified second factor.
   mfaVerifiedAt DateTime? @map("mfa_verified_at")
+  /// Which factor class satisfied that verification ("totp" | "passkey"); only "passkey" is phishing-resistant.
+  mfaMethod     String?   @map("mfa_method")
   user          User      @relation(fields: [userId], references: [id])
 
   @@index([expiresAt])

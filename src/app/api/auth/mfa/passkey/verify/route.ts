@@ -24,7 +24,7 @@ export const POST = async (request: NextRequest): Promise<Response> => {
       const m = await db.workspaceMembership.findFirst({ where: { userId, isActive: true }, orderBy: { addedAt: "asc" }, select: { workspaceId: true } });
       return m?.workspaceId;
     });
-    const issued = await issueSession(db, { userId: outcome.userId, ipAddress: ip !== "unknown" ? ip : null, userAgent: request.headers.get("user-agent") ?? null, mfaVerified: true });
+    const issued = await issueSession(db, { userId: outcome.userId, ipAddress: ip !== "unknown" ? ip : null, userAgent: request.headers.get("user-agent") ?? null, mfaVerified: true, mfaMethod: "passkey" });
     writeSessionCookie(await cookies(), issued.token);
     return Response.json({ success: true }, { headers: NO_STORE });
   } catch (error) {

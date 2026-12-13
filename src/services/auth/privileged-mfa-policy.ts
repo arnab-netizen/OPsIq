@@ -6,8 +6,8 @@
  *  - Enrollment is not assurance: holding a factor is not enough. ACTUAL session assurance is Session.mfaVerifiedAt (set only
  *    when the session was issued after a verified second factor). An enrolled-but-unassured session (e.g. an SSO or older
  *    session) must step up before privileged actions.
- *  - Enterprise (SSO enabled): a passkey must be enrolled in addition to an assured session. The session does not record WHICH
- *    factor satisfied it, so true per-session phishing-resistance is not provable yet (recorded limitation).
+ *  - Enterprise (SSO enabled): a passkey must be enrolled in addition to an assured session. Session.mfaMethod records WHICH
+ *    factor class assured the session, so the CURRENT session must itself be passkey-assured (a TOTP session is refused).
  *  - Recovery: recovery codes are break-glass only. Factor reset is owner-only (disableMfa/reset audited; an admin can never
  *    reset the owner). Enforcement is OFF unless PRIVILEGED_MFA_ENFORCE=1 (owner-controlled production setting).
  */
@@ -23,6 +23,8 @@ export interface PrivilegedMfaInput {
   elevated: boolean;
   factors: { totp: boolean; passkey: boolean };
   sessionAssured: boolean;
+  /** The CURRENT session was assured by a passkey (phishing-resistant), not merely by a TOTP/recovery code. */
+  sessionPhishingResistant: boolean;
   enterprisePhishingResistant: boolean;
   enforce: boolean;
 }
@@ -34,6 +36,7 @@ export function privilegedMfaVerdict(i: PrivilegedMfaInput): PrivilegedMfaVerdic
   if (!hasAny) return block("enrollment_required");
   if (i.enterprisePhishingResistant && !i.factors.passkey) return block("phishing_resistant_required");
   if (!i.sessionAssured) return block("step_up_required");
+  if (i.enterprisePhishingResistant && !i.sessionPhishingResistant) return block("phishing_resistant_required");
   return "ok";
 }
 
@@ -43,13 +46,13 @@ export async function evaluatePrivilegedAccess(input: { workspaceId: string; use
     db.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.userId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true, authorityLimits: true } }),
     db.workspaceMembership.count({ where: { workspaceId: input.workspaceId, userId: { not: input.userId }, isActive: true, suspendedAt: null, offboardedAt: null } }),
     db.workspaceSsoConfig.findFirst({ where: { workspaceId: input.workspaceId, enabled: true }, select: { id: true } }),
-    db.session.findFirst({ where: { id: input.sessionId, userId: input.userId, revokedAt: null }, select: { mfaVerifiedAt: true } }),
+    db.session.findFirst({ where: { id: input.sessionId, userId: input.userId, revokedAt: null }, select: { mfaVerifiedAt: true, mfaMethod: true } }),
     mfaMethods(input.userId),
   ]);
   if (!m) throw new ForbiddenError("Not an active member of this workspace.");
   const limits = m.authorityLimits as { maxAmountCents?: unknown } | null;
   const elevated = others > 0 || !!sso || !!readApprovalGrant(m.authorityLimits) || (typeof limits?.maxAmountCents === "number" && limits.maxAmountCents > 0);
-  return privilegedMfaVerdict({ role: m.role, elevated, factors, sessionAssured: !!session?.mfaVerifiedAt, enterprisePhishingResistant: !!sso, enforce: process.env.PRIVILEGED_MFA_ENFORCE === "1" });
+  return privilegedMfaVerdict({ role: m.role, elevated, factors, sessionAssured: !!session?.mfaVerifiedAt, sessionPhishingResistant: session?.mfaMethod === "passkey", enterprisePhishingResistant: !!sso, enforce: process.env.PRIVILEGED_MFA_ENFORCE === "1" });
 }
 
 /** Step-up gate for privileged mutations. A missing/revoked session is never assured. No-op while enforcement is off. */
