@@ -10,7 +10,7 @@ import { PUBLIC_TOOL_PATHS } from "@/services/tools/agency/registry";
  * strips every query parameter except utm_* campaign tags, plus any
  * fragment, before anything leaves the browser.
  *
- * The only custom events are the three /agency funnel counters in src/app/agency/agency-events.ts
+ * The only custom events are the five /agency funnel counters in src/app/agency/agency-events.ts
  * (no form content, no properties other than a CTA position). Lead-level attribution remains the
  * beta-request record itself (src/lib/attribution/acquisition-attribution.ts).
  */
