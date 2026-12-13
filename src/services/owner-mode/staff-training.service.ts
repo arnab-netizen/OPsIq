@@ -216,3 +216,21 @@ export async function authorizeEquipmentForSkill(
   if (!canAuthorizeEquipment(skill)) throw new EquipmentAuthorizationDeniedError();
   await deps.db.ownerStaffSkill.update({ where: { id: skill!.id }, data: { equipmentAuthorized: true, updatedAt: (deps.now ?? (() => new Date()))() } });
 }
+
+type TrainingRecRow = { id: string; staffRef: string; reasonCode: string; processAffected: string; metric: string; expectedImprovement: string; status: string; proofOfCompletion: string | null; recheckDate: Date | null };
+type ListedSkillRow = { id: string; staffRef: string; skill: string; proven: boolean; equipmentAuthorized: boolean; lastProvenAt: Date | null };
+
+/** Workspace-scoped read of recommendations (open first) and the skills matrix, so recorded training is visible and its recheck can be acted on. */
+export async function listTraining(workspaceId: string, opts: { staffRef?: string; now?: Date } = {}) {
+  const { db } = await import("@/lib/db");
+  const now = opts.now ?? new Date();
+  const where = { workspaceId, ...(opts.staffRef ? { staffRef: opts.staffRef } : {}) };
+  const [recs, skills] = await Promise.all([
+    db.ownerTrainingRecommendation.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 500 }),
+    db.ownerStaffSkill.findMany({ where, orderBy: [{ staffRef: "asc" }, { skill: "asc" }], take: 1000 }),
+  ]);
+  return {
+    recommendations: recs.map((r: TrainingRecRow) => ({ id: r.id, staffRef: r.staffRef, reasonCode: r.reasonCode, processAffected: r.processAffected, metric: r.metric, expectedImprovement: r.expectedImprovement, status: r.status, proofOfCompletion: r.proofOfCompletion, recheckDate: r.recheckDate ? r.recheckDate.toISOString() : null, recheckDue: r.status === "completed" && !!r.recheckDate && r.recheckDate.getTime() <= now.getTime() })),
+    skills: skills.map((s: ListedSkillRow) => ({ id: s.id, staffRef: s.staffRef, skill: s.skill, proven: s.proven, equipmentAuthorized: s.equipmentAuthorized, lastProvenAt: s.lastProvenAt ? s.lastProvenAt.toISOString() : null })),
+  };
+}

@@ -3361,6 +3361,19 @@
   "capability": "continuation_action"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/staff-training",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PATCH",
+  "route": "/api/owner/staff-training",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "continuation_action"
+ },
+ {
   "method": "POST",
   "route": "/api/owner/standing-instructions",
   "classification": "FREE_FOUNDATION",

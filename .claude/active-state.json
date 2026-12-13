@@ -137,8 +137,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
+      "Candidate-11 contents committed (staff-training GET list + PATCH complete): freeze -> one local gate run + one LANE_B",
       "Item 7 browser acceptance after owner capability-model decision",
-      "Wider roadmap: staff-training list gap, equipment page, further domain audit"
+      "Wider roadmap: equipment page and further domain audit"
     ],
     "blockers": [
       {
@@ -169,7 +170,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-10 CI_PROVEN (LANE_B 49141133683). Next: staff-training list + equipment page + domain audit; item 7 after owner capability decision; candidate-11 only if code changes.",
+    "next_action": "Freeze candidate-11: run local gates (/tmp/c11-*.log), then ONE LANE_B; no code commits during gates/run.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
