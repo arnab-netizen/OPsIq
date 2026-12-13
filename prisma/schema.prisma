@@ -5215,6 +5215,9 @@ model WorkOrder {
   description     String?
   status          String   @default("open")
   createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  /// Work-package breakdown: the approved plan (canonical JSON) and its hash. status PLANNING = not executable; ACTIVE = approved/complete.
+  plan            Json?
+  planHash        String?  @map("plan_hash")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @default(now()) @map("updated_at")
 

@@ -55,6 +55,11 @@ async function resolveDefaultDeps(): Promise<TaskDeps> {
     const row = (await (tx as unknown as { delegatedTask: { findFirst(a: unknown): Promise<unknown> } }).delegatedTask.findFirst({ where: { id: task.taskId, workspaceId: task.workspaceId }, select: { workspaceId: true, assignedUserId: true, taskType: true, amountCents: true, locationId: true, processExecutionTaskKey: true, dependsOnPackageKeys: true } })) as { workspaceId: string; assignedUserId: string | null; taskType: string | null; amountCents: bigint | null; locationId: string | null; processExecutionTaskKey: string | null; dependsOnPackageKeys: string[] } | null;
     if (!row) return;
     await assertAssigneeStillAuthorised(tx as never, row);
+    if (row.processExecutionTaskKey) {
+      const { assertTaskBusinessEligibility, assertWorkPlanActive } = await import("@/services/execution/process-task-delegation.service");
+      await assertWorkPlanActive(tx as never, row.workspaceId, row.processExecutionTaskKey, task.workOrderId ?? null);
+      if (row.assignedUserId) await assertTaskBusinessEligibility(tx as never, row.workspaceId, row.processExecutionTaskKey, row.assignedUserId, row.locationId);
+    }
     // Work packages: a package cannot start until the packages it depends on are approved complete.
     if (row.processExecutionTaskKey && row.dependsOnPackageKeys.length > 0) {
       const done = await (tx as unknown as { delegatedTask: { count(a: unknown): Promise<number> } }).delegatedTask.count({ where: { workspaceId: row.workspaceId, processExecutionTaskKey: row.processExecutionTaskKey, workPackageKey: { in: row.dependsOnPackageKeys }, status: "APPROVED_COMPLETE" } });

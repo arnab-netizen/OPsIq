@@ -98,12 +98,12 @@ export const PATCH = withCanonicalEnforcement(
     }
 
     if (input.action === "decide") {
-      const dto = await makeDecision({ ...input, workspaceId: ws, actorId });
+      const dto = await makeDecision({ ...input, workspaceId: ws, actorId, sessionId: (ctx.session?.sessionId ?? "00000000-0000-0000-0000-000000000000") });
       return canonicalJson(dto, { status: 200 });
     }
 
     const dto = await initiateAppeal({ ...input, workspaceId: ws, actorId });
     return canonicalJson(dto, { status: 201 });
   },
-  { requireCommercial: "approval_resolution", requireCapabilities: [CAPABILITIES.CONSULTING_APPROVE], requireWorkspace: true }
+  { requireCommercial: "approval_resolution", requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
 );

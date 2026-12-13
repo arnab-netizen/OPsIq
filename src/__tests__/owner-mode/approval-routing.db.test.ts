@@ -4,7 +4,8 @@ import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
-import { resolveApproverEligibility } from "@/services/owner-mode/approval-routing.service";
+import { makeDecision } from "@/services/owner-mode/approval-resolution.service";
+import { resolveApproverEligibility, setApprovalGrant } from "@/services/owner-mode/approval-routing.service";
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
   it("routes by reporting line with absence escalation, reserved domains and separation of duties", async () => {
@@ -18,18 +19,58 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
       { userId: mid, workspaceId: ws, role: "admin", managerId: top }, { userId: worker, workspaceId: ws, role: "submitter", managerId: mid },
       { userId: peer, workspaceId: ws, role: "admin" },
     ] });
-    const q = (actorId: string, actionDomain: string | null = "OPERATIONS") => resolveApproverEligibility({ workspaceId: ws, actorId, requesterId: worker, actionDomain });
+    const future = new Date(Date.now() + 86_400_000);
+    const q = (actorId: string, actionDomain: string | null = "OPERATIONS", businessId: string | null = null) => resolveApproverEligibility({ workspaceId: ws, actorId, requesterId: worker, actionDomain, businessId });
     expect(await q(owner, "FINANCE")).toMatchObject({ eligible: true, basis: "owner" });
-    expect(await q(mid)).toMatchObject({ eligible: true, basis: "reporting_line" });
+    expect(await q(randomUUID())).toMatchObject({ eligible: false }); // non-member fails closed
+    expect(await q(mid)).toMatchObject({ eligible: false }); // reporting line alone grants nothing
+    await expect(setApprovalGrant(ws, mid, mid, { domains: ["OPERATIONS"], expiresAt: future })).rejects.toThrow(/owner/); // non-owner cannot grant
+    await expect(setApprovalGrant(ws, owner, mid, { domains: ["FINANCE"], expiresAt: future })).rejects.toThrow(/routine/); // reserved domain
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future });
+    await setApprovalGrant(ws, owner, top, { domains: ["OPERATIONS"], expiresAt: future });
+    expect(await q(mid)).toMatchObject({ eligible: true, basis: "granted_supervisor" });
     expect(await q(top)).toMatchObject({ eligible: true }); // skip-level
-    expect(await q(peer)).toMatchObject({ eligible: false }); // sideways
+    expect(await q(peer)).toMatchObject({ eligible: false }); // sideways, no grant
     expect(await q(worker)).toMatchObject({ eligible: false }); // self
     expect(await q(mid, "FINANCE")).toMatchObject({ eligible: false }); // owner-reserved
     expect(await q(mid, null)).toMatchObject({ eligible: false });
-    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: mid }, data: { isActive: false } }); // absence
+    expect(await resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: null, now: new Date(Date.now() + 2 * 86_400_000) })).toMatchObject({ eligible: false }); // expired
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: mid }, data: { suspendedAt: new Date() } }); // absence
     expect(await q(mid)).toMatchObject({ eligible: false });
     expect(await q(top)).toMatchObject({ eligible: true }); // escalates past the absent manager
-    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: worker }, data: { managerId: null } }); // revocation of the line
+    await setApprovalGrant(ws, owner, top, null); // revocation
     expect(await q(top)).toMatchObject({ eligible: false });
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: top }, data: { isActive: false } });
+    expect(await q(top)).toMatchObject({ eligible: false }); // inactive
+  });
+
+  it("makeDecision: granted supervisor decides a routine request; unauthorised, reserved and concurrent contradictory decisions fail closed", async () => {
+    const [owner, sup, worker, stranger] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const ws = randomUUID();
+    for (const [u, n] of [[owner, "o"], [sup, "s"], [worker, "w"], [stranger, "x"]] as const)
+      await db.user.create({ data: { id: u, email: `ad-${n}-${u}@test.local`, name: n, isActive: true, hashedPassword: "x", updatedAt: new Date() } });
+    await db.workspace.create({ data: { id: ws, name: "AD", slug: `ad-${ws.slice(0, 8)}` } });
+    await db.workspaceMembership.createMany({ data: [
+      { userId: owner, workspaceId: ws, role: "owner" }, { userId: sup, workspaceId: ws, role: "admin" }, { userId: worker, workspaceId: ws, role: "submitter", managerId: sup },
+    ] });
+    const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: owner } });
+    const mk = (domain: string) => db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionDomain: domain, requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
+    const routine = await mk("OPERATIONS"), reserved = await mk("FINANCE");
+    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/granted/); // reporting line alone grants nothing
+    await setApprovalGrant(ws, owner, sup, { domains: ["OPERATIONS"], businessId: biz.id, expiresAt: new Date(Date.now() + 86_400_000) });
+    await expect(makeDecision({ workspaceId: ws, actorId: stranger, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/active member/);
+    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: reserved.id, decision: "APPROVED" })).rejects.toThrow(/reserved/);
+    const results = await Promise.allSettled([
+      makeDecision({ workspaceId: ws, actorId: sup, approvalId: routine.id, decision: "APPROVED" }),
+      makeDecision({ workspaceId: ws, actorId: owner, approvalId: routine.id, decision: "REJECTED" }),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1); // never two contradictory decisions
+    const final = await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: routine.id } });
+    expect(["APPROVED", "REJECTED"]).toContain(final.status);
+    expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: routine.id, eventName: "approval.decided" } })).toBe(1);
+    // revoked authority is evaluated against the LIVE membership: after revocation the supervisor can no longer decide a new request.
+    await setApprovalGrant(ws, owner, sup, null);
+    const later = await mk("OPERATIONS");
+    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: later.id, decision: "APPROVED" })).rejects.toThrow(/granted/);
   });
 });

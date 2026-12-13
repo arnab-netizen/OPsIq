@@ -16,7 +16,8 @@ export const memberAuthoritySchema = z.object({
   maxAmountCents: z.number().int().min(0).max(100_000_000_000).nullable(),
 });
 
-export async function setMemberAuthority(workspaceId: string, actorId: string, userId: string, input: unknown) {
+export async function setMemberAuthority(workspaceId: string, actorId: string, userId: string, input: unknown, sessionId?: string) {
+  if (sessionId) { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId }); }
   const { allowedTaskTypes, maxAmountCents } = memberAuthoritySchema.parse(input);
   const types = [...new Set(allowedTaskTypes)];
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -24,7 +25,7 @@ export async function setMemberAuthority(workspaceId: string, actorId: string, u
     if (userId === actorId) throw new BadRequestError("You cannot change your own delegated authority.");
     const m = await tx.workspaceMembership.findFirst({ where: { workspaceId, userId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true, allowedTaskTypes: true, authorityLimits: true } });
     if (!m) throw new BadRequestError("That person is not an active member of this workspace.");
-        await tx.workspaceMembership.update({ where: { id: m.id }, data: { allowedTaskTypes: types, authorityLimits: maxAmountCents === null ? Prisma.DbNull : { maxAmountCents } } });
+        await tx.workspaceMembership.update({ where: { id: m.id }, data: { allowedTaskTypes: types, authorityLimits: (() => { const { maxAmountCents: _o, ...keep } = (m.authorityLimits as Record<string, unknown> | null) ?? {}; void _o; const next = maxAmountCents === null ? keep : { ...keep, maxAmountCents }; return Object.keys(next).length ? (next as Prisma.InputJsonValue) : Prisma.DbNull; })() } });
     await emitAuditEvent({ eventName: AUDIT_EVENTS.WORKSPACE_MEMBER_AUTHORITY_CHANGED, workspaceId, actorId, entityType: "workspace_membership", entityId: m.id, payload: { userId, before: { allowedTaskTypes: m.allowedTaskTypes, authorityLimits: m.authorityLimits }, after: { allowedTaskTypes: types, maxAmountCents } }, visibility: "internal" }, tx as never);
     return { allowedTaskTypes: types, maxAmountCents };
   });

@@ -30,11 +30,13 @@ const {
 
 vi.mock("@/lib/db", () => ({
   db: {
-    workspaceMembership: { findMany: async () => [] },
+    workspaceMembership: { findMany: async () => [{ userId: "actor000-0000-0000-0000-000000000001", role: "owner", isActive: true, suspendedAt: null, offboardedAt: null, managerId: null, authorityLimits: null }], findFirst: async () => ({ id: "m1" }) },
+    $transaction: async function (this: unknown, fn: (t: unknown) => unknown) { return fn(this); },
     ownerApprovalRequest: {
       findFirst: mockFindFirst,
       create: mockCreate,
       update: mockUpdate,
+      updateMany: async () => ({ count: 1 }),
       findMany: mockFindMany,
     },
     ownerApprovalEvidence: {
@@ -466,7 +468,7 @@ describe("makeDecision", () => {
     });
 
     expect(result.status).toBe("REJECTED");
-    expect(mockUpdate).toHaveBeenCalledTimes(2); // decide + mark rescopeTriggered
+    expect(mockUpdate).toHaveBeenCalledTimes(1); // rescopeTriggered marker only (the decision itself is one guarded updateMany inside the transaction)
   });
 
   it("emits approval.action_rescoped when REJECTED", async () => {
@@ -573,7 +575,8 @@ describe("makeDecision", () => {
       expect.objectContaining({
         eventName: "approval.decided",
         payload: expect.objectContaining({ decision: "APPROVED" }),
-      })
+      }),
+      expect.anything() // written inside the decision transaction
     );
   });
 });

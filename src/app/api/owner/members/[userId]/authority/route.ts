@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export const PUT = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const body = await parseRequestBody(ctx.request!, memberAuthoritySchema);
-    return canonicalJson(await setMemberAuthority(ctx.verifiedWorkspaceId, ctx.verifiedActorId, parseOrThrow(uuidSchema, params.userId), body), { status: 200, headers: { "cache-control": "no-store" } });
+    return canonicalJson(await setMemberAuthority(ctx.verifiedWorkspaceId, ctx.verifiedActorId, parseOrThrow(uuidSchema, params.userId), body, (ctx.session?.sessionId ?? "00000000-0000-0000-0000-000000000000")), { status: 200, headers: { "cache-control": "no-store" } });
   },
   { requireWorkspace: true, requireCapabilities: [CAPABILITIES.OWNER_MANAGE] }
 );

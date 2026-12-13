@@ -149,6 +149,11 @@ interface NavItem {
    * the backend actually allows.
    */
   requiresCapability?: CapabilityName;
+  /**
+   * Development/acceptance-only exposure: rendered only when the build sets NEXT_PUBLIC_OPSIQ_ACCEPTANCE_NAV=1 (never set in
+   * production; owner-controlled). Hiding a link is NOT a security boundary: the pages and APIs enforce their own authorization.
+   */
+  acceptanceOnly?: boolean;
   /** Rendered before the label. Reserved for the small set of primary items an owner needs to
    *  recognize at a glance — see the file-level comment on the icon components above. */
   icon?: ReactNode;
@@ -425,6 +430,11 @@ const NAV_SECTIONS: NavSection[] = [
       // administration, see src/app/(authenticated)/users/page.tsx) -- not an HR/employee
       // directory, which "People" would suggest. Href and USER_VIEW gate unchanged.
       { label: "User accounts", href: "/users", requiresCapability: CAPABILITIES.USER_VIEW },
+      { label: "Team & invitations", href: "/owner/team", requiresOwner: true, acceptanceOnly: true },
+      { label: "Locations", href: "/owner/locations", requiresOwner: true, acceptanceOnly: true },
+      { label: "Delegated authority", href: "/owner/team-authority", requiresOwner: true, acceptanceOnly: true },
+      { label: "Single sign-on", href: "/owner/sso", requiresOwner: true, acceptanceOnly: true },
+      { label: "Directory sync (SCIM)", href: "/owner/scim", requiresOwner: true, acceptanceOnly: true },
       { label: "Help", href: "/owner/help", requiresOwner: true },
       { label: "Send beta feedback", href: "/owner/feedback", requiresOwner: true },
     ],
@@ -602,6 +612,7 @@ export function SidebarNav({
       {NAV_SECTIONS.map((section) => {
         const visibleItems = section.items.filter(
           (item) =>
+            (!item.acceptanceOnly || process.env.NEXT_PUBLIC_OPSIQ_ACCEPTANCE_NAV === "1") &&
             (!item.requiresOwner || canViewOwnerRecovery) &&
             (!item.requiresCapability || capabilitySet.has(item.requiresCapability)),
         );

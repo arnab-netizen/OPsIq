@@ -260,7 +260,7 @@ const REASSIGNABLE = [DelegatedTaskStatus.ASSIGNED, DelegatedTaskStatus.ACKNOWLE
 export async function reassignDelegatedTask(input: { workspaceId: string; actorId: string; taskId: string; newAssigneeId: string; reason: string }): Promise<{ taskId: string; assignedUserId: string }> {
   if (!input.reason.trim()) throw new BadRequestError("A reason is required to reassign work.");
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
-    const t = await tx.delegatedTask.findFirst({ where: { id: input.taskId, workspaceId: input.workspaceId }, select: { status: true, assignedUserId: true, taskType: true, amountCents: true, locationId: true, workStartedAt: true } });
+    const t = await tx.delegatedTask.findFirst({ where: { id: input.taskId, workspaceId: input.workspaceId }, select: { status: true, assignedUserId: true, taskType: true, amountCents: true, locationId: true, workStartedAt: true, processExecutionTaskKey: true } });
     if (!t) throw new BadRequestError("Task not found in this workspace.");
     if (!REASSIGNABLE.includes(t.status as DelegatedTaskStatus) || t.workStartedAt) throw new BadRequestError("Only work that has not started can be reassigned.");
     if (t.assignedUserId === input.newAssigneeId) throw new BadRequestError("That person already has this task.");
@@ -277,6 +277,7 @@ export async function reassignDelegatedTask(input: { workspaceId: string; actorI
     if (!next) throw new BadRequestError("That person cannot be assigned work in this workspace.");
     assertWithinDelegatedAuthority(next, t.taskType, t.amountCents);
     if (t.locationId) await assertAssigneeAtLocation(tx as never, input.workspaceId, input.newAssigneeId, t.locationId);
+    if (t.processExecutionTaskKey) { const { assertTaskBusinessEligibility } = await import("@/services/execution/process-task-delegation.service"); await assertTaskBusinessEligibility(tx as never, input.workspaceId, t.processExecutionTaskKey, input.newAssigneeId, t.locationId); }
     const r = await tx.delegatedTask.updateMany({ where: { id: input.taskId, workspaceId: input.workspaceId, status: t.status, assignedUserId: t.assignedUserId, workStartedAt: null }, data: { assignedUserId: input.newAssigneeId, assignedRole: null, updatedAt: new Date() } });
     if (r.count !== 1) throw new BadRequestError("The task changed while it was being reassigned; reload and retry.");
     await emitAuditEvent({ eventName: AUDIT_EVENTS.TASK_REASSIGNED, actorId: input.actorId, workspaceId: input.workspaceId, entityType: "delegated_task", entityId: input.taskId, payload: { fromUserId: t.assignedUserId, toUserId: input.newAssigneeId, reason: input.reason.trim() } }, tx as never);

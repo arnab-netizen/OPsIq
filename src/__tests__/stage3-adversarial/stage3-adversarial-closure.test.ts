@@ -74,11 +74,13 @@ vi.mock("@/lib/db", () => ({
       count: vi.fn().mockResolvedValue(0),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
-    workspaceMembership: { findMany: async () => [] },
+    workspaceMembership: { findMany: async () => ["actora00-0000-0000-0000-000000000001", "actorb00-0000-0000-0000-000000000002"].map((userId) => ({ userId, role: "owner", isActive: true, suspendedAt: null, offboardedAt: null, managerId: null, authorityLimits: null })), findFirst: async () => ({ id: "m1" }) },
+    $transaction: async function (this: unknown, fn: (t: unknown) => unknown) { return fn(this); },
     ownerApprovalRequest: {
       findFirst: mockApprovalFindFirst,
       create: mockApprovalCreate,
       update: mockApprovalUpdate,
+      updateMany: async () => ({ count: 1 }),
       findMany: vi.fn().mockResolvedValue([]),
     },
     ownerApprovalEvidence: {
@@ -540,7 +542,7 @@ describe("audit completeness — every material mutation emits audit event", () 
       .mockResolvedValueOnce({ ...pending, status: "APPROVED" }); // reload after update
     mockApprovalUpdate.mockResolvedValue({ ...pending, status: "APPROVED" });
     await makeDecision({ workspaceId: WS_A, actorId: ACTOR_A, approvalId: "ap1", decision: "APPROVED" });
-    expect(mockEmitAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ eventName: "approval.decided" }));
+    expect(mockEmitAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ eventName: "approval.decided" }), expect.anything());
   });
 
   it("startOnboarding emits audit event", async () => {

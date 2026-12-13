@@ -1,30 +1,60 @@
 /**
- * Privileged-access MFA policy (pure; no I/O). Design intent:
- *  - Solopreneur usability: a workspace whose only active member is its owner is "advisory" — MFA is recommended, never forced.
- *  - Teams: owners/admins are privileged and must have a second factor ("enrollment_required"); enforcement is gated by
- *    PRIVILEGED_MFA_ENFORCE=1 so rollout is an owner-controlled production setting, otherwise the verdict is "advise".
- *  - Enterprise policy (workspace opted in, e.g. SSO workspaces): privileged users must hold a phishing-resistant factor (passkey);
- *    TOTP alone yields "phishing_resistant_required".
- *  - Recovery/emergency access: recovery codes remain the break-glass path and never satisfy the phishing-resistant requirement;
- *    only the owner can reset another privileged member's factors (audited), never an admin for the owner.
- * Secrets are never read here; MFA_SECRET_ENCRYPTION_KEY provisioning is an owner-only production step.
+ * Privileged-access MFA policy. Design intent:
+ *  - Risk, not headcount: a member is "elevated" when they are an owner/admin AND hold real authority over others or money
+ *    (other active members, an approval grant, a money cap, or an enabled enterprise SSO config). A solo owner with none of
+ *    that is only advised; it never blocks solopreneur use.
+ *  - Enrollment is not assurance: holding a factor is not enough. ACTUAL session assurance is Session.mfaVerifiedAt (set only
+ *    when the session was issued after a verified second factor). An enrolled-but-unassured session (e.g. an SSO or older
+ *    session) must step up before privileged actions.
+ *  - Enterprise (SSO enabled): a passkey must be enrolled in addition to an assured session. The session does not record WHICH
+ *    factor satisfied it, so true per-session phishing-resistance is not provable yet (recorded limitation).
+ *  - Recovery: recovery codes are break-glass only. Factor reset is owner-only (disableMfa/reset audited; an admin can never
+ *    reset the owner). Enforcement is OFF unless PRIVILEGED_MFA_ENFORCE=1 (owner-controlled production setting).
  */
-export type PrivilegedMfaVerdict = "ok" | "advise" | "enrollment_required" | "phishing_resistant_required";
+import { db } from "@/lib/db";
+import { ForbiddenError } from "@/infra/errors";
+import { readApprovalGrant } from "@/services/owner-mode/approval-routing.service";
+import { mfaMethods } from "@/services/auth/mfa.service";
+
+export type PrivilegedMfaVerdict = "ok" | "advise" | "enrollment_required" | "step_up_required" | "phishing_resistant_required";
 
 export interface PrivilegedMfaInput {
   role: string;
-  activeMemberCount: number;
+  elevated: boolean;
   factors: { totp: boolean; passkey: boolean };
+  sessionAssured: boolean;
   enterprisePhishingResistant: boolean;
   enforce: boolean;
 }
 
 export function privilegedMfaVerdict(i: PrivilegedMfaInput): PrivilegedMfaVerdict {
-  const privileged = i.role === "owner" || i.role === "admin";
-  if (!privileged) return "ok";
+  if (!(i.role === "owner" || i.role === "admin") || !i.elevated) return "ok";
   const hasAny = i.factors.totp || i.factors.passkey;
-  if (i.enterprisePhishingResistant) return i.factors.passkey ? "ok" : i.enforce ? "phishing_resistant_required" : "advise";
-  if (hasAny) return "ok";
-  if (i.activeMemberCount <= 1) return "advise";
-  return i.enforce ? "enrollment_required" : "advise";
+  const block = (v: PrivilegedMfaVerdict): PrivilegedMfaVerdict => (i.enforce ? v : "advise");
+  if (!hasAny) return block("enrollment_required");
+  if (i.enterprisePhishingResistant && !i.factors.passkey) return block("phishing_resistant_required");
+  if (!i.sessionAssured) return block("step_up_required");
+  return "ok";
+}
+
+/** Gather the real inputs (membership, authority, SSO, enrolled factors, the CURRENT session's assurance). */
+export async function evaluatePrivilegedAccess(input: { workspaceId: string; userId: string; sessionId: string }): Promise<PrivilegedMfaVerdict> {
+  const [m, others, sso, session, factors] = await Promise.all([
+    db.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.userId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true, authorityLimits: true } }),
+    db.workspaceMembership.count({ where: { workspaceId: input.workspaceId, userId: { not: input.userId }, isActive: true, suspendedAt: null, offboardedAt: null } }),
+    db.workspaceSsoConfig.findFirst({ where: { workspaceId: input.workspaceId, enabled: true }, select: { id: true } }),
+    db.session.findFirst({ where: { id: input.sessionId, userId: input.userId, revokedAt: null }, select: { mfaVerifiedAt: true } }),
+    mfaMethods(input.userId),
+  ]);
+  if (!m) throw new ForbiddenError("Not an active member of this workspace.");
+  const limits = m.authorityLimits as { maxAmountCents?: unknown } | null;
+  const elevated = others > 0 || !!sso || !!readApprovalGrant(m.authorityLimits) || (typeof limits?.maxAmountCents === "number" && limits.maxAmountCents > 0);
+  return privilegedMfaVerdict({ role: m.role, elevated, factors, sessionAssured: !!session?.mfaVerifiedAt, enterprisePhishingResistant: !!sso, enforce: process.env.PRIVILEGED_MFA_ENFORCE === "1" });
+}
+
+/** Step-up gate for privileged mutations. A missing/revoked session is never assured. No-op while enforcement is off. */
+export async function assertPrivilegedAssurance(input: { workspaceId: string; userId: string; sessionId: string }): Promise<void> {
+  if (process.env.PRIVILEGED_MFA_ENFORCE !== "1") return;
+  const v = await evaluatePrivilegedAccess(input);
+  if (v !== "ok" && v !== "advise") throw new ForbiddenError(`Additional verification is required for this action (${v}). Sign in again with your second factor${v === "phishing_resistant_required" ? " using a passkey" : ""}.`);
 }

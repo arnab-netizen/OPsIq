@@ -11,15 +11,24 @@
  *  - a business-bound source task needs a location linked to that business (an unlinked location is refused) and the
  *    worker must be eligible for it (owner/admin, or scoped to a location of the business; a business with no linked
  *    locations keeps the simple solo case);
- *  - re-delegation is idempotent only for an IDENTICAL request; a changed payload is refused, never silently ignored;
- *  - the source closes only when EVERY package is approved-complete with an accepted proof, one distinct evidence item per
- *    package, so the source task's own evidence requirement still applies; the business outcome is never auto-recorded.
+ *  - re-delegation is idempotent only for an IDENTICAL request (title, assignee, location, type, amount, dependencies, proof
+ *    configuration, evidence mapping); a changed payload is refused, never silently ignored;
+ *  - a multi-package breakdown is a governed plan: the WorkOrder is created PLANNING (nothing in it can start), the packages
+ *    are created one by one (a crash leaves a resumable, non-executable draft), and ONE final transaction verifies the whole
+ *    set against the stored plan hash and only then flips the WorkOrder to ACTIVE and claims the source task;
+ *  - completion is bound to that plan VERSION (not to money totals, so zero-cost work is covered): every package of the plan
+ *    must exist unchanged, nothing extra may exist, every package is approved-complete with an accepted proof, and each
+ *    named source evidence requirement is satisfied by a package that declared it (evidenceFor);
+ *  - the business outcome is never auto-recorded.
  */
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
 import { assignDelegatedTask, type AssignedTask } from "@/services/execution/task-assignment.service";
 import { claimProcessTaskForDelegation, completeProcessTask, type CompleteTaskResult } from "@/services/owner-mode/process-execution-bridge.service";
+import { emitAuditEvent } from "@/infra/audit";
+import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import type { Prisma } from "@/generated/prisma/client";
 import { DelegatedTaskStatus } from "@/domain/execution/delegated-task";
 import { ProofStatus, ProofType, ProofRiskLevel } from "@/domain/execution/proof";
 
@@ -42,9 +51,14 @@ export interface WorkPackageInput {
   dependsOn?: string[];
   proofType?: ProofType;
   requiredFields?: string[];
+  /** Which of the source task's required-evidence items this package's accepted proof satisfies (multi-package plans). */
+  evidenceFor?: string[];
 }
 export interface DelegateProcessTaskInput extends WorkPackageInput { workspaceId: string; actorId: string; taskKey: string }
 export interface WorkBreakdownInput { workspaceId: string; actorId: string; taskKey: string; packages: WorkPackageInput[] }
+
+interface PlanPackage { key: string; title: string; assignedUserId: string; locationId: string | null; taskType: string; amountCents: number | null; dependsOn: string[]; proofType: string; requiredFields: string[]; evidenceFor: string[] }
+interface Plan { taskKey: string; commitment: number; packages: PlanPackage[] }
 
 function minorUnits(c: { toString(): string } | null): number {
   if (c == null) return 0;
@@ -53,6 +67,10 @@ function minorUnits(c: { toString(): string } | null): number {
   return n;
 }
 const PACKAGE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+const sorted = (a: string[] | undefined) => [...new Set(a ?? [])].sort();
+/** Key-order-independent JSON (Postgres jsonb does not preserve key order), so a stored plan re-hashes identically. */
+const canon = (v: unknown): string => Array.isArray(v) ? `[${v.map(canon).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v as object).sort().map((k) => `${JSON.stringify(k)}:${canon((v as Record<string, unknown>)[k])}`).join(",")}}` : JSON.stringify(v ?? null);
+const planHashOf = (p: Plan) => createHash("sha256").update(canon({ ...p, packages: [...p.packages].sort((x, y) => x.key.localeCompare(y.key)) })).digest("hex");
 
 /** Deterministic WorkOrder id for a source task: the same breakdown always resolves to the same grouping (idempotent). */
 function workOrderIdFor(workspaceId: string, taskKey: string): string {
@@ -60,88 +78,143 @@ function workOrderIdFor(workspaceId: string, taskKey: string): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-function validatePlan(pkgs: WorkPackageInput[], commitment: number): void {
+function validatePlan(pkgs: PlanPackage[], commitment: number, requiredEvidence: string[]): void {
   if (pkgs.length === 0 || pkgs.length > 20) throw new BadRequestError("A breakdown needs between 1 and 20 work packages.");
-  const single = pkgs.length === 1 && (pkgs[0].key ?? "") === "";
-  const keys = pkgs.map((p) => p.key ?? "");
+  const single = pkgs.length === 1 && pkgs[0].key === "";
+  const keys = pkgs.map((p) => p.key);
   if (!single) for (const k of keys) if (!PACKAGE_KEY.test(k)) throw new BadRequestError("Each work package needs a short key (letters, digits, - or _).");
   if (new Set(keys).size !== keys.length) throw new BadRequestError("Work package keys must be unique.");
-  const deps = new Map(pkgs.map((p) => [p.key ?? "", p.dependsOn ?? []]));
+  const deps = new Map(pkgs.map((p) => [p.key, p.dependsOn]));
   for (const [k, ds] of deps) for (const d of ds) if (d === k || !deps.has(d)) throw new BadRequestError("A package can only depend on other packages of the same breakdown.");
-  // cycle check (depth-first)
   const state = new Map<string, number>();
   const visit = (k: string) => { if (state.get(k) === 2) return; if (state.get(k) === 1) throw new BadRequestError("Work package dependencies contain a loop."); state.set(k, 1); for (const d of deps.get(k) ?? []) visit(d); state.set(k, 2); };
   for (const k of deps.keys()) visit(k);
   const total = pkgs.reduce((a, p) => a + (p.amountCents ?? 0), 0);
   if (total !== commitment) throw new BadRequestError(commitment === 0 ? "This task carries no money; packages cannot declare an amount." : "The packages' amounts must add up to exactly the task's approved cost estimate.");
+  if (!single) {
+    const covered = new Set(pkgs.flatMap((p) => p.evidenceFor));
+    for (const e of covered) if (!requiredEvidence.includes(e)) throw new BadRequestError("A package names evidence the task does not require.");
+    for (const r of requiredEvidence) if (!covered.has(r)) throw new BadRequestError("Every evidence requirement of the task must be assigned to a package.");
+  }
 }
 
-/** Business scope: location linkage and worker eligibility, evaluated inside the claiming transaction. */
-async function assertBusinessEligibility(tx: Tx, workspaceId: string, businessId: string | null, workerId: string, locationId: string | null | undefined): Promise<void> {
-  if (!businessId) { return; }
+/** Business scope: an ACTIVE location linked to the business, and a worker eligible for it. */
+export async function assertBusinessEligibility(tx: Tx, workspaceId: string, businessId: string | null, workerId: string, locationId: string | null | undefined): Promise<void> {
+  if (!businessId) return;
+  const activeSite = { status: "ACTIVE", archivedAt: null };
   if (locationId) {
-    const loc = (await tx.workspaceLocation.findFirst({ where: { id: locationId, workspaceId }, select: { businessId: true } })) as { businessId: string | null } | null;
+    const loc = (await tx.workspaceLocation.findFirst({ where: { id: locationId, workspaceId }, select: { businessId: true, status: true, archivedAt: true } })) as { businessId: string | null; status: string; archivedAt: Date | null } | null;
     if (!loc) throw new BadRequestError("That location is not in this workspace.");
     if (loc.businessId !== businessId) throw new BadRequestError(loc.businessId ? "That location belongs to a different business." : "That location is not linked to this business.");
+    if (loc.status !== "ACTIVE" || loc.archivedAt) throw new BadRequestError("That location is no longer active.");
     return;
   }
-  const linked = await tx.workspaceLocation.count({ where: { workspaceId, businessId } });
-  if (linked === 0) return; // simple case: the business has no sites
-  const w = (await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: workerId, isActive: true }, select: { role: true } })) as { role: string } | null;
-  if (w && (w.role === "owner" || w.role === "admin")) return;
-  const scoped = await tx.membershipLocationScope.count({ where: { workspaceId, userId: workerId, location: { businessId } } });
+  const linked = await tx.workspaceLocation.count({ where: { workspaceId, businessId, ...activeSite } });
+  if (linked === 0) return; // simple case: the business has no active sites
+  const w = (await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: workerId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true } })) as { role: string } | null;
+  if (!w) throw new BadRequestError("That person is not eligible for this business.");
+  if (w.role === "owner" || w.role === "admin") return;
+  const scoped = await tx.membershipLocationScope.count({ where: { workspaceId, userId: workerId, location: { businessId, ...activeSite } } });
   if (scoped === 0) throw new BadRequestError("That person is not eligible for this business.");
 }
 
-async function packageRow(workspaceId: string, taskKey: string, key: string) {
-  return db.delegatedTask.findFirst({ where: { workspaceId, processExecutionTaskKey: taskKey, workPackageKey: key }, select: { id: true, status: true, assignedUserId: true, locationId: true, taskType: true, amountCents: true, dependsOnPackageKeys: true, proofRequirementId: true } }) as Promise<{ id: string; status: string; assignedUserId: string | null; locationId: string | null; taskType: string | null; amountCents: bigint | null; dependsOnPackageKeys: string[]; proofRequirementId: string | null } | null>;
+/** Re-check the worker/location against the source task's business (start, reassignment). */
+export async function assertTaskBusinessEligibility(tx: Tx, workspaceId: string, taskKey: string, workerId: string, locationId: string | null | undefined): Promise<void> {
+  const src = (await tx.processExecutionTask.findFirst({ where: { workspaceId, taskKey }, select: { businessId: true } })) as { businessId: string | null } | null;
+  if (src) await assertBusinessEligibility(tx, workspaceId, src.businessId, workerId, locationId);
+}
+
+/** A package of a multi-package plan cannot start until its WorkOrder is ACTIVE (the whole plan verified and approved). */
+export async function assertWorkPlanActive(tx: { workOrder: { findFirst(a: unknown): Promise<unknown> } }, workspaceId: string, _taskKey: string, workOrderId: string | null): Promise<void> {
+  if (!workOrderId) return;
+  const wo = (await tx.workOrder.findFirst({ where: { id: workOrderId, workspaceId }, select: { status: true } })) as { status: string } | null;
+  if (!wo || wo.status !== "ACTIVE") throw new BadRequestError("This work plan is not complete and approved yet.");
+}
+
+type RowMatch = { title: string; assignedUserId: string | null; locationId: string | null; taskType: string | null; amountCents: bigint | null; dependsOnPackageKeys: string[]; workPackageKey: string };
+const rowMatchesPlan = (r: RowMatch, p: PlanPackage, checkAssignee: boolean) =>
+  r.title === p.title && (!checkAssignee || r.assignedUserId === p.assignedUserId) && (r.locationId ?? null) === p.locationId && r.taskType === p.taskType
+  && (r.amountCents ?? null) === (p.amountCents === null ? null : BigInt(p.amountCents)) && sorted(r.dependsOnPackageKeys).join("|") === p.dependsOn.join("|");
+const rowSelect = { id: true, status: true, title: true, assignedUserId: true, locationId: true, taskType: true, amountCents: true, dependsOnPackageKeys: true, workPackageKey: true, workOrderId: true, proofRequirementId: true } as const;
+type PkgRow = RowMatch & { id: string; status: string; workOrderId: string | null; proofRequirementId: string | null };
+
+async function proofConfigMatches(workspaceId: string, row: PkgRow, p: PlanPackage): Promise<boolean> {
+  if (!row.proofRequirementId) return false;
+  const pr = (await db.proofRequirement.findFirst({ where: { id: row.proofRequirementId, workspaceId }, select: { proofType: true, requiredFields: true } })) as { proofType: string; requiredFields: unknown } | null;
+  return !!pr && pr.proofType === p.proofType && sorted(pr.requiredFields as string[]).join("|") === p.requiredFields.join("|");
 }
 
 export async function planProcessWorkBreakdown(input: WorkBreakdownInput): Promise<{ packages: Array<AssignedTask & { key: string; alreadyDelegated: boolean }>; workOrderId: string | null }> {
-  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey } })) as SourceRow | null;
+  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey }, select: { id: true, businessId: true, status: true, ownerVisibleSummary: true, costEstimate: true, requiredEvidence: true } })) as (SourceRow & { requiredEvidence: string[] }) | null;
   if (!src) throw new NotFoundError("ProcessExecutionTask", input.taskKey);
   const commitment = minorUnits(src.costEstimate);
-  validatePlan(input.packages, commitment);
-  const single = input.packages.length === 1 && (input.packages[0].key ?? "") === "";
+  const plan: Plan = { taskKey: input.taskKey, commitment, packages: input.packages.map((p) => ({
+    key: p.key ?? "", title: (p.title ?? src.ownerVisibleSummary).slice(0, 200), assignedUserId: p.assignedUserId, locationId: p.locationId ?? null,
+    taskType: p.taskType ?? "process_correction", amountCents: p.amountCents && p.amountCents > 0 ? p.amountCents : null, dependsOn: sorted(p.dependsOn),
+    proofType: p.proofType ?? ProofType.DOCUMENT, requiredFields: sorted(p.requiredFields ?? ["note"]), evidenceFor: sorted(p.evidenceFor) })) };
+  validatePlan(plan.packages, commitment, src.requiredEvidence ?? []);
+  const single = plan.packages.length === 1 && plan.packages[0].key === "";
+  const hash = planHashOf(plan);
   const workOrderId = single ? null : workOrderIdFor(input.workspaceId, input.taskKey);
-  if (workOrderId) await db.workOrder.upsert({ where: { id: workOrderId }, create: { id: workOrderId, workspaceId: input.workspaceId, title: src.ownerVisibleSummary.slice(0, 200), createdByUserId: input.actorId, updatedAt: new Date() }, update: {} });
+
+  if (workOrderId) {
+    const existing = (await db.workOrder.findFirst({ where: { id: workOrderId, workspaceId: input.workspaceId }, select: { planHash: true } })) as { planHash: string | null } | null;
+    if (existing && existing.planHash !== hash) throw new BadRequestError("This work is already planned with different details.");
+    if (!existing) await db.workOrder.create({ data: { id: workOrderId, workspaceId: input.workspaceId, title: src.ownerVisibleSummary.slice(0, 200), status: "PLANNING", createdByUserId: input.actorId, plan: plan as never, planHash: hash, updatedAt: new Date() } });
+  }
 
   const out: Array<AssignedTask & { key: string; alreadyDelegated: boolean }> = [];
-  for (const p of input.packages) {
-    const key = p.key ?? "";
-    const amountCents = p.amountCents && p.amountCents > 0 ? p.amountCents : null;
-    const taskType = p.taskType ?? "process_correction";
-    const existing = await packageRow(input.workspaceId, input.taskKey, key);
+  for (const p of plan.packages) {
+    const existing = (await db.delegatedTask.findFirst({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: input.taskKey, workPackageKey: p.key }, select: rowSelect })) as PkgRow | null;
     if (existing) {
-      const same = existing.assignedUserId === p.assignedUserId && (existing.locationId ?? null) === (p.locationId ?? null) && existing.taskType === taskType
-        && (existing.amountCents ?? null) === (amountCents === null ? null : BigInt(amountCents)) && [...existing.dependsOnPackageKeys].sort().join("|") === [...(p.dependsOn ?? [])].sort().join("|");
-      if (!same) throw new BadRequestError("This work is already delegated with different details.");
+      if (!rowMatchesPlan(existing, p, true) || !(await proofConfigMatches(input.workspaceId, existing, p))) throw new BadRequestError("This work is already delegated with different details.");
       const proof = await db.proof.findFirst({ where: { taskId: existing.id, workspaceId: input.workspaceId }, orderBy: { createdAt: "desc" }, select: { id: true } });
-      out.push({ taskId: existing.id, workspaceId: input.workspaceId, status: existing.status as DelegatedTaskStatus, proofRequirementId: existing.proofRequirementId, proofId: proof?.id ?? null, key, alreadyDelegated: true });
+      out.push({ taskId: existing.id, workspaceId: input.workspaceId, status: existing.status as DelegatedTaskStatus, proofRequirementId: existing.proofRequirementId, proofId: proof?.id ?? null, key: p.key, alreadyDelegated: true });
       continue;
     }
     try {
       const r = await assignDelegatedTask({
-        workspaceId: input.workspaceId, actorId: input.actorId, title: (p.title ?? src.ownerVisibleSummary).slice(0, 200),
-        assignedUserId: p.assignedUserId, locationId: p.locationId ?? null, taskType, amountCents,
-        processExecutionTaskKey: input.taskKey, workPackageKey: key, workOrderId, dependsOnPackageKeys: p.dependsOn ?? [],
-        requireProof: { proofType: p.proofType ?? ProofType.DOCUMENT, requiredFields: p.requiredFields ?? ["note"], riskLevel: amountCents ? ProofRiskLevel.MEDIUM : ProofRiskLevel.LOW },
+        workspaceId: input.workspaceId, actorId: input.actorId, title: p.title, assignedUserId: p.assignedUserId, locationId: p.locationId, taskType: p.taskType, amountCents: p.amountCents,
+        processExecutionTaskKey: input.taskKey, workPackageKey: p.key, workOrderId, dependsOnPackageKeys: p.dependsOn,
+        requireProof: { proofType: p.proofType as ProofType, requiredFields: p.requiredFields, riskLevel: p.amountCents ? ProofRiskLevel.MEDIUM : ProofRiskLevel.LOW },
         inTx: async (rawTx) => {
           const tx = rawTx as Tx;
-          // The source is claimed and re-validated INSIDE the transaction: what is acted on is what is read here.
-          const claimed = await claimProcessTaskForDelegation(tx, input.workspaceId, input.taskKey, new Date());
+          // Validate (and for a single package, claim) the source INSIDE the transaction: what is acted on is what is read here.
+          const claimed = await claimProcessTaskForDelegation(tx, input.workspaceId, input.taskKey, new Date(), { flip: single });
           if ("error" in claimed) throw new BadRequestError(claimed.error);
           if (minorUnits(claimed.costEstimate) !== commitment || claimed.businessId !== src.businessId) throw new BadRequestError("The task changed while it was being delegated; reload and retry.");
           await assertBusinessEligibility(tx, input.workspaceId, claimed.businessId, p.assignedUserId, p.locationId);
         },
       });
-      out.push({ ...r, key, alreadyDelegated: false });
+      out.push({ ...r, key: p.key, alreadyDelegated: false });
     } catch (e) {
       if ((e as { code?: string })?.code === "P2002") throw new BadRequestError("This work is already delegated.");
       throw e;
     }
   }
+  if (workOrderId) await activateWorkPlan(input.workspaceId, input.actorId, input.taskKey, workOrderId, plan, hash);
   return { packages: out, workOrderId };
+}
+
+/** The single atomic step that makes a multi-package plan executable: the stored plan, the rows and the source must all agree. */
+async function activateWorkPlan(workspaceId: string, actorId: string, taskKey: string, workOrderId: string, plan: Plan, hash: string): Promise<void> {
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const wo = await tx.workOrder.findFirst({ where: { id: workOrderId, workspaceId }, select: { status: true, planHash: true } });
+    if (!wo || wo.planHash !== hash) throw new BadRequestError("This work is already planned with different details.");
+    if (wo.status === "ACTIVE") return;
+    const rows = (await tx.delegatedTask.findMany({ where: { workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];
+    if (rows.length !== plan.packages.length) throw new BadRequestError("The work plan is incomplete or has extra packages.");
+    for (const p of plan.packages) {
+      const r = rows.find((x) => x.workPackageKey === p.key);
+      if (!r || r.workOrderId !== workOrderId || !rowMatchesPlan(r, p, true)) throw new BadRequestError("The work plan does not match its packages.");
+    }
+    const claimed = await claimProcessTaskForDelegation(tx as never, workspaceId, taskKey, new Date());
+    if ("error" in claimed) throw new BadRequestError(claimed.error);
+    if (minorUnits(claimed.costEstimate) !== plan.commitment) throw new BadRequestError("The task changed while it was being planned; reload and retry.");
+    const flipped = await tx.workOrder.updateMany({ where: { id: workOrderId, workspaceId, status: "PLANNING", planHash: hash }, data: { status: "ACTIVE", updatedAt: new Date() } });
+    if (flipped.count !== 1) throw new BadRequestError("The work plan changed while it was being activated; reload and retry.");
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.TASK_ASSIGNED, actorId, workspaceId, entityType: "work_order", entityId: workOrderId, payload: { workPlanActivated: true, taskKey, planHash: hash, packages: plan.packages.map((p) => p.key) } }, tx as never);
+  }, { maxWait: 30000, timeout: 60000 });
 }
 
 /** Whole-task delegation: a breakdown of one undivided package. */
@@ -159,9 +232,10 @@ export type FinalizeResult = CompleteTaskResult | { ok: false; reason: string; c
 const REALLY_COMPLETED = new Set(["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"]);
 
 /**
- * Close the source task from the delegated work. Requires the COMPLETE plan (amounts add up to the commitment) and EVERY
- * package approved-complete with an accepted proof; one distinct evidence item per package goes to the source task's own
- * evidence gate. Idempotent only for a source that is really completed; any other non-open state is refused.
+ * Close the source task from the delegated work. Bound to the approved plan VERSION: the stored plan must be ACTIVE, every
+ * package must exist unchanged (only the assignee may differ, through an audited reassignment), nothing extra may exist and
+ * every package must be approved-complete with an accepted proof. Each source evidence requirement is satisfied only through
+ * a package that declared it. Idempotent only for a source that is really completed; any other non-open state is refused.
  */
 export async function finalizeDelegatedProcessTask(input: { workspaceId: string; delegatedTaskId: string; actorId: string; actorRole: string }): Promise<FinalizeResult & { alreadyCompleted?: boolean }> {
   const dt = (await db.delegatedTask.findFirst({ where: { id: input.delegatedTaskId, workspaceId: input.workspaceId }, select: { processExecutionTaskKey: true } })) as { processExecutionTaskKey: string | null } | null;
@@ -171,15 +245,27 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   if (!src) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
   if (REALLY_COMPLETED.has(src.status)) return { ok: true, taskId: src.id, reassessmentId: null, alreadyCompleted: true };
   if (src.status !== "IN_PROGRESS") return { ok: false, reason: `The task is ${src.status.toLowerCase()} and cannot be completed from delegated work.`, code: "INVALID_TRANSITION" };
-  const pkgs = (await db.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey }, select: { id: true, status: true, amountCents: true } })) as Array<{ id: string; status: string; amountCents: bigint | null }>;
-  const planned = pkgs.reduce((a, p) => a + Number(p.amountCents ?? BigInt(0)), 0);
-  if (planned !== minorUnits(src.costEstimate)) return { ok: false, reason: "The work breakdown is incomplete.", code: "INVALID_TRANSITION" };
-  if (pkgs.some((p) => p.status !== DelegatedTaskStatus.APPROVED_COMPLETE)) return { ok: false, reason: "Not all delegated work has been approved complete.", code: "INVALID_TRANSITION" };
-  const refs: string[] = [];
-  for (const p of pkgs) {
-    const proof = (await db.proof.findFirst({ where: { taskId: p.id, workspaceId: input.workspaceId, status: ProofStatus.ACCEPTED }, orderBy: { createdAt: "desc" }, select: { id: true } })) as { id: string } | null;
-    if (!proof) return { ok: false, reason: "A work package has no accepted proof.", code: "EVIDENCE_REQUIRED" };
-    refs.push(`delegated-proof:${proof.id}`);
+  const rows = (await db.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];
+  const incomplete = (reason: string): FinalizeResult => ({ ok: false, reason, code: "INVALID_TRANSITION" });
+  let plan: Plan | null = null;
+  const woId = rows.find((r) => r.workOrderId)?.workOrderId ?? null;
+  if (woId) {
+    const wo = (await db.workOrder.findFirst({ where: { id: woId, workspaceId: input.workspaceId }, select: { status: true, plan: true, planHash: true } })) as { status: string; plan: unknown; planHash: string | null } | null;
+    if (!wo || wo.status !== "ACTIVE" || !wo.plan || wo.planHash !== planHashOf(wo.plan as Plan)) return incomplete("The work plan is not complete and approved.");
+    plan = wo.plan as Plan;
+    if (rows.length !== plan.packages.length || rows.some((r) => r.workOrderId !== woId)) return incomplete("The work breakdown is incomplete or has unapproved packages.");
+    for (const p of plan.packages) { const r = rows.find((x) => x.workPackageKey === p.key); if (!r || !rowMatchesPlan(r, p, false)) return incomplete("A work package no longer matches the approved plan."); }
+  } else if (!(rows.length === 1 && rows[0].workPackageKey === "" && !rows[0].workOrderId)) {
+    return incomplete("The work breakdown is incomplete.");
   }
-  return completeProcessTask({ workspaceId: input.workspaceId, businessId: src.businessId, actorId: input.actorId, actorRole: input.actorRole, taskKey, evidenceRefs: refs, outcomeNotes: `Executed via ${pkgs.length} delegated work package(s)` });
+  if (rows.some((r) => r.status !== DelegatedTaskStatus.APPROVED_COMPLETE)) return incomplete("Not all delegated work has been approved complete.");
+  const refs: string[] = [];
+  for (const r of rows) {
+    const proof = (await db.proof.findFirst({ where: { taskId: r.id, workspaceId: input.workspaceId, status: ProofStatus.ACCEPTED }, orderBy: { createdAt: "desc" }, select: { id: true } })) as { id: string } | null;
+    if (!proof) return { ok: false, reason: "A work package has no accepted proof.", code: "EVIDENCE_REQUIRED" };
+    const covers = plan?.packages.find((p) => p.key === r.workPackageKey)?.evidenceFor ?? [];
+    if (covers.length === 0) refs.push(`delegated-proof:${proof.id}`);
+    else for (const item of covers) refs.push(`delegated-proof:${proof.id}#${item}`);
+  }
+  return completeProcessTask({ workspaceId: input.workspaceId, businessId: src.businessId, actorId: input.actorId, actorRole: input.actorRole, taskKey, evidenceRefs: refs, outcomeNotes: `Executed via ${rows.length} delegated work package(s)` });
 }

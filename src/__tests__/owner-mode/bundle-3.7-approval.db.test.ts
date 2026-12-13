@@ -54,6 +54,11 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
           updatedAt: new Date(),
         },
       });
+      // Approval decisions fail closed: the actor must be a live member (here the workspace owner) of the workspace.
+      for (const w of [workspaceId, otherWorkspace]) {
+        await db.workspace.create({ data: { id: w, name: `Approval WS ${w.slice(0, 6)}`, slug: `ap-${w.slice(0, 8)}` } });
+        await db.workspaceMembership.create({ data: { userId: actor, workspaceId: w, role: "owner" } });
+      }
       // createApproval() now enforces that businessId belongs to the
       // caller's own workspace -- every test below needs a REAL
       // OwnerBusiness row, not a bare randomUUID() standing in for one.
@@ -77,6 +82,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
       await db.auditEvent.deleteMany({ where: { actorId: actor } });
       await teardownOwnerBusiness(businessId);
       await teardownOwnerBusiness(otherWorkspaceBusinessId);
+      await db.workspaceMembership.deleteMany({ where: { userId: actor } });
       await db.user.delete({ where: { id: actor } });
     });
 
