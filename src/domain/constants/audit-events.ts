@@ -3,6 +3,8 @@ export const AUDIT_EVENTS = {
   USER_LOGGED_IN: "user.logged_in",
   USER_LOGGED_OUT: "user.logged_out",
   USER_SESSION_REVOKED: "user.session_revoked",
+  WORKSPACE_ORG_UNIT_CREATED: "workspace.org_unit_created",
+  WORKSPACE_ORG_UNIT_MEMBER_SET: "workspace.org_unit_member_set",
   WORKSPACE_LOCATION_CREATED: "workspace.location_created",
   WORKSPACE_LOCATION_ARCHIVED: "workspace.location_archived",
   WORKSPACE_LOCATION_MEMBER_SCOPED: "workspace.location_member_scoped",

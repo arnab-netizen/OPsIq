@@ -1520,9 +1520,9 @@ model WorkspaceInvitation {
 }
 
 model Workspace {
-  ssoConfig WorkspaceSsoConfig?
-  ssoLoginStates SsoLoginState[]
-  ssoIdentities UserSsoIdentity[]
+  ssoConfig             WorkspaceSsoConfig?
+  ssoLoginStates        SsoLoginState[]
+  ssoIdentities         UserSsoIdentity[]
   id                    String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name                  String
   slug                  String                         @unique
@@ -1544,6 +1544,7 @@ model Workspace {
   workspaceMemberships  WorkspaceMembership[]
   workspaceInvitations  WorkspaceInvitation[]
   locations             WorkspaceLocation[]
+  orgUnits              OrgUnit[]
   scimTokens            ScimToken[]
   externalConnections   ExternalConnection[]
   connectionConsents    ExternalConnectionConsent[]
@@ -5263,11 +5264,11 @@ model DelegatedTask {
 
   /// Governed link to the finance/process correction task this work executes (ProcessExecutionTask.taskKey, same
   /// workspace). One delegated task per source task: the unique key makes delegation idempotent and race-safe.
-  processExecutionTaskKey     String?   @map("process_execution_task_key")
+  processExecutionTaskKey String?  @map("process_execution_task_key")
   /// Work package within that source task ('' = the single, undivided task). Packages of one breakdown share a WorkOrder.
-  workPackageKey              String    @default("") @map("work_package_key")
+  workPackageKey          String   @default("") @map("work_package_key")
   /// Package keys (same source task) that must be APPROVED_COMPLETE before this package can be started.
-  dependsOnPackageKeys        String[]  @default([]) @map("depends_on_package_keys")
+  dependsOnPackageKeys    String[] @default([]) @map("depends_on_package_keys")
 
   @@unique([workspaceId, processExecutionTaskKey, workPackageKey])
   @@index([workspaceId, status])
@@ -7740,15 +7741,15 @@ model MembershipLocationScope {
 
 /// Per-workspace OIDC single sign-on configuration. Disabled until an owner/admin enables it; the client secret is stored encrypted (never returned).
 model WorkspaceSsoConfig {
-  id              String   @id @db.Uuid
-  workspaceId     String   @unique @map("workspace_id") @db.Uuid
+  id              String    @id @db.Uuid
+  workspaceId     String    @unique @map("workspace_id") @db.Uuid
   issuer          String
-  clientId        String   @map("client_id")
-  clientSecretEnc String   @map("client_secret_enc")
-  enabled         Boolean  @default(false)
-  createdById     String?  @map("created_by_id") @db.Uuid
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  clientId        String    @map("client_id")
+  clientSecretEnc String    @map("client_secret_enc")
+  enabled         Boolean   @default(false)
+  createdById     String?   @map("created_by_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
   workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@map("workspace_sso_configs")
@@ -7756,21 +7757,21 @@ model WorkspaceSsoConfig {
 
 /// One in-flight SSO sign-in (state + nonce + PKCE verifier). Single use, short lived.
 model SsoLoginState {
-  id               String    @id @db.Uuid
-  workspaceId      String    @map("workspace_id") @db.Uuid
-  stateHash        String    @unique @map("state_hash")
-  nonce            String
-  codeVerifierEnc  String    @map("code_verifier_enc")
+  id                 String    @id @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  stateHash          String    @unique @map("state_hash")
+  nonce              String
+  codeVerifierEnc    String    @map("code_verifier_enc")
   /// sha256 of the random cookie value set in the SAME browser at /start: the callback must present it (login CSRF / session-fixation guard).
-  browserBindingHash String  @map("browser_binding_hash")
+  browserBindingHash String    @map("browser_binding_hash")
   /// sha256(issuer|clientId) at /start: a configuration change mid-flight invalidates the transaction.
-  configBinding    String    @map("config_binding")
+  configBinding      String    @map("config_binding")
   /// Set only when an already-signed-in member is linking their IdP identity (no session is issued in that mode).
-  linkUserId       String?   @map("link_user_id") @db.Uuid
-  expiresAt        DateTime  @map("expires_at")
-  usedAt           DateTime? @map("used_at")
-  createdAt        DateTime  @default(now()) @map("created_at")
-  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  linkUserId         String?   @map("link_user_id") @db.Uuid
+  expiresAt          DateTime  @map("expires_at")
+  usedAt             DateTime? @map("used_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
   @@map("sso_login_states")
@@ -7790,4 +7791,46 @@ model UserSsoIdentity {
   @@unique([workspaceId, issuer, subject])
   @@unique([workspaceId, userId, issuer])
   @@map("user_sso_identities")
+}
+
+/// Optional organisation structure (solopreneurs never need it). kind: LEGAL_ENTITY (only what the owner enters; never inferred from an OwnerBusiness), DEPARTMENT, TEAM.
+/// Workspace is the tenant boundary; businessId (same workspace, checked in the service) scopes a unit to one operating business, NULL = cross-business.
+/// sharedService = an explicitly authorised team that serves the businesses listed in servesBusinessIds.
+model OrgUnit {
+  id                String          @id @db.Uuid
+  workspaceId       String          @map("workspace_id") @db.Uuid
+  kind              String
+  name              String
+  parentId          String?         @map("parent_id") @db.Uuid
+  businessId        String?         @map("business_id") @db.Uuid
+  sharedService     Boolean         @default(false) @map("shared_service")
+  servesBusinessIds String[]        @default([]) @map("serves_business_ids")
+  /// Optional owner-entered registration details for a LEGAL_ENTITY; never auto-populated.
+  legalDetails      Json?           @map("legal_details")
+  status            String          @default("ACTIVE")
+  createdById       String?         @map("created_by_id") @db.Uuid
+  createdAt         DateTime        @default(now()) @map("created_at")
+  archivedAt        DateTime?       @map("archived_at")
+  workspace         Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parent            OrgUnit?        @relation("OrgUnitTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children          OrgUnit[]       @relation("OrgUnitTree")
+  members           OrgUnitMember[]
+
+  @@unique([workspaceId, kind, name])
+  @@index([workspaceId, status])
+  @@map("org_units")
+}
+
+model OrgUnitMember {
+  id          String   @id @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  unitId      String   @map("unit_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  isLead      Boolean  @default(false) @map("is_lead")
+  createdAt   DateTime @default(now()) @map("created_at")
+  unit        OrgUnit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, userId])
+  @@index([workspaceId, userId])
+  @@map("org_unit_members")
 }

@@ -4236,6 +4236,24 @@
   "enforcement": "none"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/org-units",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/org-units",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
+  "route": "/api/owner/org-units/[unitId]/members",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
   "method": "PUT",
   "route": "/api/owner/members/[userId]/approval-grant",
   "classification": "FREE_FOUNDATION",
