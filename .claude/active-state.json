@@ -140,7 +140,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-7 local gates done (tsc 0, build 0, ratchet 0 changed-file errors, vitest 42409 pass; 2 release-gate failures were a stale local ledger checksum for the amended migration 13, fixed, 5/5). LANE_B dispatched on the pushed head; record run id; then continue open items.",
+    "next_action": "Await LANE_B 49118175979 (monitor, no polling). Meanwhile no code commits on the candidate; open items: item 4 factor-reset, item 7 (needs capability-model owner decision), approval ceilings, wider roadmap.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -209,5 +209,14 @@
     "local_gates": "tsc 0; full suite 2094 files/42396 tests pass; build 0; ratchet 0 changed-file errors (1756 vs 2344)",
     "lane_b_run": "49043296642",
     "lane_b_status": "completed success"
-  }
+  },
+  "active_ci": [
+    {
+      "workflow": "db-verification.yml (LANE_B)",
+      "run_id": "49118175979",
+      "head": "386cc9890",
+      "candidate": "7",
+      "dispatched": "2026-12-13"
+    }
+  ]
 }
