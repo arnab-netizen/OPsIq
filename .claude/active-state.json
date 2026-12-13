@@ -145,7 +145,6 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Recreate the local disposable DB (loopback only) before the next local full run",
       "Item 7 browser acceptance after owner capability-model decision",
       "Wider roadmap: equipment page and further domain audit"
     ],
@@ -178,7 +177,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-11 CI_PROVEN (LANE_B 49148380881). Next: recreate local DB; equipment page; further domain audit; item 7 after owner capability decision; candidate-12 only if code changes.",
+    "next_action": "Local DB recreated (residue-class confirmed). Next: equipment page; further domain audit; item 7 after owner capability decision; candidate-12 only if code changes.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -253,5 +252,6 @@
   "candidate9_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list test (paged asc list; local DB holds 111 residue beta_requests so new row falls off page 1; environment/residue class; to be confirmed by clean throwaway PG16 in LANE_B)",
   "commercial_checkpoint_2026-12-13": "Read-only production SELECT: users 10 (0 in 14d), beta_requests 4 (0 in 14d), billing_accounts 0, workspaces 10. No signup, activation, pilot or revenue evidenced; 18 Dec milestone not data-evidenced. Traffic is not customer acquisition.",
   "candidate10_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list (known local-DB residue, 111+ beta_requests; passed in clean CI for candidate-9)",
-  "candidate11_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 7 failed in 6 files, all global-count/residue tests (beta-requests-rbac, signup-account-graph, cross-tenant-hostile-two-workspaces, beta-cap-race x3, capacity-alerts, capacity-unverified-abuse). Local loopback DB holds 185 beta_requests, 7362 workspaces, 12713 users from repeated full runs: environment/residue class, unrelated to staff-training routes; confirm via clean throwaway PG16 in LANE_B. Local DB should be recreated before the next local full run."
+  "candidate11_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 7 failed in 6 files, all global-count/residue tests (beta-requests-rbac, signup-account-graph, cross-tenant-hostile-two-workspaces, beta-cap-race x3, capacity-alerts, capacity-unverified-abuse). Local loopback DB holds 185 beta_requests, 7362 workspaces, 12713 users from repeated full runs: environment/residue class, unrelated to staff-training routes; confirm via clean throwaway PG16 in LANE_B. Local DB should be recreated before the next local full run.",
+  "local_db_recreated": "2026-12-13: loopback disposable opsiq_gate_clean2 (127.0.0.1:5433) dropped/recreated and fully migrated; previously residue-failing beta/signup/cap tests pass 34/34 on the fresh DB (confirms residue class)."
 }
