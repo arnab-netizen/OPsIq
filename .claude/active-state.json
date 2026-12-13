@@ -76,6 +76,14 @@
       "result": "success",
       "covers": "candidate-5 scope + reassign UI + reporting-line selector + scoped flake fixes",
       "level": "CI_PROVEN (branch only; not hosted/real-owner evidence)"
+    },
+    {
+      "workflow": "db-verification.yml (LANE_B)",
+      "run_id": "49118175979",
+      "head": "386cc989015cc0b97566d55e53bc8f9354543c45",
+      "candidate": "7",
+      "conclusion": "success",
+      "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence)"
     }
   ],
   "authority": {
@@ -140,14 +148,14 @@
         ]
       }
     ],
-    "next_action": "Await LANE_B 49118175979 (monitor, no polling). Meanwhile no code commits on the candidate; open items: item 4 factor-reset, item 7 (needs capability-model owner decision), approval ceilings, wider roadmap.",
+    "next_action": "Candidate-7 CI_PROVEN (LANE_B 49118175979). Next: item 4 owner-only factor reset, approval amount/risk ceilings, item 7 after owner capability-model decision, wider roadmap; then candidate-8 if code changes.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-13T13:46:26.357Z",
-      "reason": "loop bound: identical blocked state repeated 2x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
+      "at": "2026-12-13T13:55:37.555Z",
+      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
       "actionable_work_preserved": true
@@ -210,13 +218,5 @@
     "lane_b_run": "49043296642",
     "lane_b_status": "completed success"
   },
-  "active_ci": [
-    {
-      "workflow": "db-verification.yml (LANE_B)",
-      "run_id": "49118175979",
-      "head": "386cc9890",
-      "candidate": "7",
-      "dispatched": "2026-12-13"
-    }
-  ]
+  "active_ci": []
 }
