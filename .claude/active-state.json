@@ -105,14 +105,14 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Hierarchical approval routing + bounded delegation of approval authority reusing OwnerApprovalRequest/standing instructions/BudgetAuthority/managerId (item 1)",
       "Minimum organisational model: departments/teams/legal-entity optional, reusing OwnerBusiness/WorkspaceLocation/memberships (item 2)",
       "Password screening deployment readiness: acknowledgement, no sensitive logging, truthful status surfaced (item 3)",
       "Privileged-user MFA policy design + controlled enrollment/recovery/emergency access; secret-provisioning requirements (item 4)",
       "Navigation integration + journeys in dev/acceptance (item 5)",
       "Authenticated browser acceptance across management/supervisor/worker/verifier (item 8)",
       "Consolidated migration + compatibility approval package (item 9)",
-      "Wider roadmap domains (item 10)"
+      "Wider roadmap domains (item 10)",
+      "Approval routing follow-ups: owner-policy-configurable delegable domains + amount ceilings (needs amount on request), expiry of delegations, conflict-detection report"
     ],
     "blockers": [
       {
@@ -143,7 +143,7 @@
         ]
       }
     ],
-    "next_action": "Items 6+7 committed b79048e69 (local proven; not yet in a LANE_B). Next: item 1 approval routing (reuse OwnerApprovalRequest/BudgetAuthority/managerId), then item 2, item 3, then freeze candidate-7.",
+    "next_action": "Item 1 core committed (reporting-line routing gate in makeDecision). Next: item 3 password screening readiness, item 2 org model, then freeze candidate-7 (one local gate, one LANE_B).",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",

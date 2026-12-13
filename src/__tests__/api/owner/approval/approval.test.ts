@@ -30,6 +30,7 @@ const {
 
 vi.mock("@/lib/db", () => ({
   db: {
+    workspaceMembership: { findMany: async () => [] },
     ownerApprovalRequest: {
       findFirst: mockFindFirst,
       create: mockCreate,

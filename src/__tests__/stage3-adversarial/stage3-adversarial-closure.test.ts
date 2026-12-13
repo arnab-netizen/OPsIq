@@ -74,6 +74,7 @@ vi.mock("@/lib/db", () => ({
       count: vi.fn().mockResolvedValue(0),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
+    workspaceMembership: { findMany: async () => [] },
     ownerApprovalRequest: {
       findFirst: mockApprovalFindFirst,
       create: mockApprovalCreate,

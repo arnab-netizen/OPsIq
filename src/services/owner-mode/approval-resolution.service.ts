@@ -13,7 +13,7 @@
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { NotFoundError, ValidationError } from "@/infra/errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
 
 // ─── Status machine ──────────────────────────────────────────────────────────
@@ -292,6 +292,8 @@ export async function submitEvidence(input: SubmitEvidenceInput): Promise<Public
 
 // ─── Make Decision ───────────────────────────────────────────────────────────
 
+import { resolveApproverEligibility } from "@/services/owner-mode/approval-routing.service";
+
 export interface MakeDecisionInput {
   workspaceId: string;
   actorId: string;
@@ -313,6 +315,9 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
       `Cannot decide on approval in status ${approval.status}. Only PENDING or DEFERRED approvals can be decided.`
     );
   }
+
+  const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: approval.requestedBy, actionDomain: approval.actionDomain ?? null });
+  if (!verdict.eligible) throw new ForbiddenError(verdict.reason);
 
   await db.ownerApprovalRequest.update({
     where: { id: approvalId },
