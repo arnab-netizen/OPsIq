@@ -129,8 +129,9 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Item 7 browser acceptance after owner capability-model decision (POST approval create still CONSULTING_APPROVE)",
-      "Wider roadmap domains (item 10): finance, operations, staff, SOPs, procurement, inventory, equipment, sales, marketing, customers, compliance, risk, startup, strategy, recovery; commercial validation (18 Dec)"
+      "Candidate-10 frozen (equipment list/PATCH): local gates running /tmp/c10-*.log then ONE LANE_B",
+      "Item 7 browser acceptance after owner capability-model decision",
+      "Wider roadmap: staff-training list gap and further domain audit"
     ],
     "blockers": [
       {
@@ -161,7 +162,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-10 content so far: equipment list/PATCH (committed). Continue domain-gap audit (sop pages, procurement/inventory update paths), then freeze candidate-10: one local gate run + one LANE_B. Item 7 still needs owner capability decision.",
+    "next_action": "Wait for candidate-10 local gates (/tmp/c10-lint.log '^lint=' marks end), then dispatch ONE LANE_B and record; no code commits during gates/run.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
