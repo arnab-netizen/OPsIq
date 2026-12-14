@@ -25,6 +25,12 @@ async function main() {
     await prisma.user.upsert({ where: { id: p.userId }, update: { hashedPassword }, create: { id: p.userId, email: p.email, name: `SYNTHETIC ${key}`, hashedPassword, isActive: true, updatedAt: now } });
   }
   await prisma.workspace.upsert({ where: { slug: "e2e-delegated-journey" }, update: {}, create: { id: J_WORKSPACE_ID, name: "SYNTHETIC delegated journey", slug: "e2e-delegated-journey", createdBy: J.owner.userId, description: "Synthetic journey workspace" } });
+  // owner_action_outcomes.workspaceId references client_accounts(id): same UUID as the workspace (pattern of scripts/seed-private-owner.ts).
+  await prisma.clientAccount.upsert({
+    where: { id: J_WORKSPACE_ID },
+    update: { status: "active" },
+    create: { id: J_WORKSPACE_ID, workspaceId: J_WORKSPACE_ID, name: "SYNTHETIC delegated journey", status: "active", visibility: "internal", updatedAt: new Date() },
+  });
   const grant = { approvalGrant: { domains: ["OPERATIONS"], businessId: null, expiresAt: new Date(Date.now() + 90 * 86_400_000).toISOString(), maxAmountCents: J_SUPERVISOR_CEILING_CENTS } };
   const members = [
     { u: J.owner.userId, role: "owner", managerId: null, authorityLimits: null },

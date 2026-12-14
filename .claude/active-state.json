@@ -204,8 +204,9 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Item 7 PARTIAL legs remaining: work-breakdown UI, outcome recording, reassessment (implement where real routes exist; else record PARTIAL)",
-      "Commercial after release only: /admin/commercial provenance entries (owner production write); no outreach/spend"
+      "Item 7 legs still PARTIAL: reassessment (engagement review-cycles/shock-events need a seeded engagement + owner/supervisor interface) and work-breakdown UI (no worker/supervisor interface; owner-only routes) \u2014 implement where real routes exist",
+      "Commercial after release only: /admin/commercial provenance entries (owner production write); no outreach/spend",
+      "Next frozen candidate (candidate-21) only when a material code batch accrues; journey outcome leg + seed client_accounts row are test/script-only, local-proven (journey 11/11)"
     ],
     "blockers": [
       {
@@ -236,7 +237,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-20 LANE_B 49307456900 SUCCESS at 10364c6d7 (CI_PROVEN branch only; not hosted/real evidence; no stage closed). Continue item-7 PARTIAL legs.",
+    "next_action": "Assess reassessment leg (engagement review-cycles seed + route) and work-breakdown; record PARTIAL honestly if no real interface. Journey outcome-recording leg local-proven 11/11.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",

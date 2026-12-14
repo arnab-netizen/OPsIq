@@ -5,7 +5,7 @@
  * Covers: assigned access, approval requests, bounded approvals (ceiling + reserved class), evidence submission, independent
  * verification, correction request + resubmission, rejection, and focused negative authorization.
  * Reassignment runs through the real owner route (no UI exists for it; the owner leg is an API call from the authenticated owner session).
- * NOT covered here (recorded as open in the ledger): work-breakdown UI, outcome/reassessment legs.
+ * NOT covered here (recorded as open in the ledger): work-breakdown UI, reassessment leg (engagement review cycles need a seeded engagement) and work-breakdown UI.
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { authenticateUser } from "./helpers";
@@ -174,5 +174,18 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     expect(await done.text()).not.toContain("transition_denied");
     await worker.page.goto("/work", { waitUntil: "networkidle" });
     await expect(taskCard(worker.page, J_TASK_RESUBMIT).getByTestId("work-task-status")).toHaveText("APPROVED_COMPLETE");
+  });
+
+  test("outcome recording: only the owner records a measured result; workers and verifiers cannot", async () => {
+    const biz = "d3000000-0000-4000-8000-000000000001";
+    const url = `/api/owner/businesses/${biz}/outcomes`;
+    const body = { outcomeStatus: "worked", ownerReportedResult: "Synthetic: prep-area checks completed on time", actualMetricName: "synthetic_checks_on_time_pct", beforeValue: 60, afterValue: 90, evidenceQuality: "moderate" };
+    expect((await worker.ctx.request.post(url, { data: body })).status()).toBe(403);
+    expect((await verifier.ctx.request.post(url, { data: body })).status()).toBe(403);
+    const recorded = await owner.ctx.request.post(url, { data: body });
+    expect(recorded.status(), await recorded.text()).toBeLessThan(300);
+    const list = await owner.ctx.request.get(url);
+    expect(list.status()).toBe(200);
+    expect(await list.text()).toContain("synthetic_checks_on_time_pct");
   });
 });
