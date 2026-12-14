@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-14T08:38Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -204,9 +204,9 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Candidate-20 frozen gate in flight at HEAD 83db61813 (logs /tmp/c20-*.log): on pass dispatch ONE LANE_B and record run id/result; on failure root-cause first",
+      "Candidate-20 LANE_B run 49307456900 at 10364c6d7 in progress (local gate: tsc 0; vitest non-DB 38557 pass/652 skipped; vitest DB serial 3880 pass/1 expected fail; build 0; lint:ratchet 0, changed-file errors 0): record result; root-cause first on failure",
       "Item 7 PARTIAL legs remaining: work-breakdown UI, outcome recording, reassessment (implement where real routes exist; else record PARTIAL)",
-      "Commercial after release only: /admin/commercial provenance entries (owner production write); measure /resources->/tools->Start free; no outreach/spend"
+      "Commercial after release only: /admin/commercial provenance entries (owner production write); no outreach/spend"
     ],
     "blockers": [
       {
@@ -237,13 +237,13 @@
         ]
       }
     ],
-    "next_action": "Await c20 gate chain (tsc, vitest A, vitest B serial, build, lint:ratchet); then one LANE_B on claude/r6-integration-candidate; record results. Item-7 completion gap CLOSED locally: PATCH /api/employee/tasks/[taskId]/status + journey 10/10 (commit 83db61813, local-proven only).",
+    "next_action": "Check LANE_B 49307456900 once (no polling loop); record CI_PROVEN on branch only if success; continue item-7 PARTIAL legs.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-14T13:30:55.712Z",
+      "at": "2026-12-14T14:00:54.853Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "CONTINUE",
       "kind": "UNPRODUCTIVE_REPETITION",
