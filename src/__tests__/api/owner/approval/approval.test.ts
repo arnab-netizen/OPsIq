@@ -30,7 +30,7 @@ const {
 
 vi.mock("@/lib/db", () => ({
   db: {
-    workspaceMembership: { findMany: async () => [{ userId: "actor000-0000-0000-0000-000000000001", role: "owner", isActive: true, suspendedAt: null, offboardedAt: null, managerId: null, authorityLimits: null }], findFirst: async () => ({ id: "m1" }) },
+    workspaceMembership: { findMany: async () => [{ userId: "actor000-0000-0000-0000-000000000001", role: "owner", isActive: true, suspendedAt: null, offboardedAt: null, managerId: null, authorityLimits: null }], findFirst: async () => ({ id: "m1", role: "owner", isActive: true, suspendedAt: null, offboardedAt: null }) },
     $transaction: async function (this: unknown, fn: (t: unknown) => unknown) { return fn(this); },
     ownerApprovalRequest: {
       findFirst: mockFindFirst,
@@ -142,9 +142,9 @@ describe("Static enforcement", () => {
     expect(src).toContain("ValidationError");
   });
 
-  it("route uses CONSULTING_APPROVE capability", () => {
+  it("route uses APPROVAL_REQUEST capability for creation", () => {
     const src = fs.readFileSync("src/app/api/owner/approval/route.ts", "utf-8");
-    expect(src).toContain("CAPABILITIES.CONSULTING_APPROVE");
+    expect(src).toContain("CAPABILITIES.APPROVAL_REQUEST");
   });
 
   it("route enforces requireWorkspace on POST", () => {
@@ -250,7 +250,8 @@ describe("createApproval", () => {
 
     expect(mockCreate).toHaveBeenCalledOnce();
     expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.created" })
+      expect.objectContaining({ eventName: "approval.created" }),
+      expect.anything() // written inside the creation transaction
     );
     expect(result.status).toBe("PENDING");
   });
@@ -273,6 +274,7 @@ describe("createApproval", () => {
 
   it("passes optional actionId and actionDomain", async () => {
     mockFindFirst.mockResolvedValueOnce(null);
+    mockAssignmentFindFirst.mockResolvedValueOnce({ actionDomain: "sales", assignedTo: ACTOR }); // the class comes from the owner-made assignment
     mockCreate.mockResolvedValueOnce(makeApprovalRow({ actionId: "act-1", actionDomain: "sales" }));
 
     await createApproval({
@@ -304,7 +306,8 @@ describe("createApproval", () => {
       expect.objectContaining({
         eventName: "approval.created",
         payload: expect.objectContaining({ idempotencyKey: "key-abc" }),
-      })
+      }),
+      expect.anything() // written inside the creation transaction
     );
   });
 });
@@ -673,7 +676,8 @@ describe("initiateAppeal", () => {
       expect.objectContaining({
         eventName: "approval.appeal_initiated",
         payload: expect.objectContaining({ priorApprovalId: PRIOR_ID }),
-      })
+      }),
+      expect.anything() // written inside the creation transaction
     );
   });
 });
@@ -897,7 +901,8 @@ describe("Audit events", () => {
         entityType: "OwnerApprovalRequest",
         workspaceId: WS_A,
         actorId: ACTOR,
-      })
+      }),
+      expect.anything() // written inside the creation transaction
     );
   });
 
@@ -973,7 +978,8 @@ describe("Audit events", () => {
     });
 
     expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.appeal_initiated" })
+      expect.objectContaining({ eventName: "approval.appeal_initiated" }),
+      expect.anything() // written inside the creation transaction
     );
   });
 

@@ -20,7 +20,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
       { userId: peer, workspaceId: ws, role: "admin" },
     ] });
     const future = new Date(Date.now() + 86_400_000);
-    const q = (actorId: string, actionDomain: string | null = "OPERATIONS", businessId: string | null = null) => resolveApproverEligibility({ workspaceId: ws, actorId, requesterId: worker, actionDomain, businessId });
+    const q = (actorId: string, actionDomain: string | null = "OPERATIONS", businessId: string | null = null) => resolveApproverEligibility({ workspaceId: ws, actorId, requesterId: worker, actionDomain, businessId, amountCents: 0 });
     expect(await q(owner, "FINANCE")).toMatchObject({ eligible: true, basis: "owner" });
     expect(await q(randomUUID())).toMatchObject({ eligible: false }); // non-member fails closed
     expect(await q(mid)).toMatchObject({ eligible: false }); // reporting line alone grants nothing
@@ -30,10 +30,16 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     await setApprovalGrant(ws, owner, top, { domains: ["OPERATIONS"], expiresAt: future });
     expect(await q(mid)).toMatchObject({ eligible: true, basis: "granted_supervisor" });
     expect(await q(top)).toMatchObject({ eligible: true }); // skip-level
+    expect(await resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: null })).toMatchObject({ eligible: false, reason: expect.stringMatching(/exposure/) }); // undeclared exposure is owner-reserved
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: mid }, data: { authorityLimits: { approvalGrant: { domains: ["OPERATIONS"], businessId: null, expiresAt: "not-a-date", maxAmountCents: 100 } } } });
+    expect(await q(mid)).toMatchObject({ eligible: false }); // an unparseable expiry fails closed, never "never expires"
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future });
+    await expect(setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: new Date("invalid") })).rejects.toThrow(/future expiry/);
     expect(await q(peer)).toMatchObject({ eligible: false }); // sideways, no grant
     expect(await q(worker)).toMatchObject({ eligible: false }); // self
     const amt = (n: number | null, actor = mid) => resolveApproverEligibility({ workspaceId: ws, actorId: actor, requesterId: worker, actionDomain: "OPERATIONS", businessId: null, amountCents: n });
-    expect(await amt(null)).toMatchObject({ eligible: true }); // no declared exposure
+    expect(await amt(null)).toMatchObject({ eligible: false }); // no declared exposure is owner-reserved (fail closed)
+    expect(await amt(0)).toMatchObject({ eligible: true }); // declared zero exposure
     expect(await amt(1)).toMatchObject({ eligible: false }); // default ceiling is 0: any money is owner-reserved
     await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future, maxAmountCents: 5000 });
     expect(await amt(5000)).toMatchObject({ eligible: true });
@@ -41,7 +47,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     await expect(setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future, maxAmountCents: -1 })).rejects.toThrow(/ceiling/);
     expect(await q(mid, "FINANCE")).toMatchObject({ eligible: false }); // owner-reserved
     expect(await q(mid, null)).toMatchObject({ eligible: false });
-    expect(await resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: null, now: new Date(Date.now() + 2 * 86_400_000) })).toMatchObject({ eligible: false }); // expired
+    expect(await resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: null, amountCents: 0, now: new Date(Date.now() + 2 * 86_400_000) })).toMatchObject({ eligible: false }); // expired
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: mid }, data: { suspendedAt: new Date() } }); // absence
     expect(await q(mid)).toMatchObject({ eligible: false });
     expect(await q(top)).toMatchObject({ eligible: true }); // escalates past the absent manager
@@ -61,7 +67,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
       { userId: owner, workspaceId: ws, role: "owner" }, { userId: sup, workspaceId: ws, role: "admin" }, { userId: worker, workspaceId: ws, role: "submitter", managerId: sup },
     ] });
     const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: owner } });
-    const mk = (domain: string) => db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionDomain: domain, requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
+    const mk = (domain: string) => db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionDomain: domain, amountCents: BigInt(0), requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
     const routine = await mk("OPERATIONS"), reserved = await mk("FINANCE");
     await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/granted/); // reporting line alone grants nothing
     await setApprovalGrant(ws, owner, sup, { domains: ["OPERATIONS"], businessId: biz.id, expiresAt: new Date(Date.now() + 86_400_000) });

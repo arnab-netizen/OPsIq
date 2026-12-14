@@ -46,10 +46,12 @@ export async function resolveApproverEligibility(
   const grant = readApprovalGrant(actor.authorityLimits);
   const now = input.now ?? new Date();
   if (!grant || !grant.domains.map((d) => d.toUpperCase()).includes(domain)) return { eligible: false, reason: "No approval authority has been granted for this kind of decision." };
-  if (Date.parse(grant.expiresAt) <= now.getTime()) return { eligible: false, reason: "The approval authority has expired." };
+  const expiry = Date.parse(grant.expiresAt);
+  if (!Number.isFinite(expiry) || expiry <= now.getTime()) return { eligible: false, reason: "The approval authority has expired." };
   if (grant.businessId && grant.businessId !== input.businessId) return { eligible: false, reason: "The approval authority does not cover this business." };
-  // Money ceiling: a grant covers only the amount it names (default 0 = no money). A request that declares no amount carries no declared exposure.
-  if (input.amountCents != null && Number(input.amountCents) > grant.maxAmountCents) return { eligible: false, reason: "The amount exceeds the approval authority granted; the owner must decide." };
+  // Money ceiling: a grant covers only the amount it names (default 0 = no money). A request that declares no exposure is owner-reserved (fail closed).
+  if (input.amountCents == null) return { eligible: false, reason: "The financial exposure was not declared; the owner must decide." };
+  if (Number(input.amountCents) > grant.maxAmountCents) return { eligible: false, reason: "The amount exceeds the approval authority granted; the owner must decide." };
   const byId = new Map(members.map((m) => [m.userId, m]));
   const seen = new Set<string>();
   let cur = byId.get(input.requesterId)?.managerId ?? null;
@@ -74,7 +76,7 @@ export async function setApprovalGrant(workspaceId: string, actorId: string, use
     if (grant) {
       const domains = [...new Set(grant.domains.map((d) => d.toUpperCase()))];
       if (domains.length === 0 || domains.some((d) => !DELEGABLE_APPROVAL_DOMAINS.has(d))) throw new BadRequestError("Only routine operational domains can be delegated.");
-      if (grant.expiresAt.getTime() <= Date.now() || grant.expiresAt.getTime() > Date.now() + 366 * 86_400_000) throw new BadRequestError("An approval grant needs a future expiry within one year.");
+      if (!Number.isFinite(grant.expiresAt.getTime()) || grant.expiresAt.getTime() <= Date.now() || grant.expiresAt.getTime() > Date.now() + 366 * 86_400_000) throw new BadRequestError("An approval grant needs a future expiry within one year.");
       if (grant.businessId) {
         const b = await tx.ownerBusiness.findFirst({ where: { id: grant.businessId, workspaceId }, select: { id: true } });
         if (!b) throw new BadRequestError("That business is not in this workspace.");

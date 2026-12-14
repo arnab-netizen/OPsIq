@@ -15,7 +15,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { resolveApproverEligibility } from "@/services/owner-mode/approval-routing.service";
 import type { Prisma } from "@/generated/prisma/client";
-import { ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
 
 // ─── Status machine ──────────────────────────────────────────────────────────
@@ -199,51 +199,64 @@ export interface CreateApprovalInput {
 }
 
 export async function createApproval(input: CreateApprovalInput): Promise<PublicApprovalDTO> {
-  const { workspaceId, actorId, idempotencyKey, businessId, actionId, actionDomain } = input;
+  const { workspaceId, actorId, idempotencyKey, businessId, actionId } = input;
 
-  const existing = await db.ownerApprovalRequest.findFirst({
-    where: { workspaceId, idempotencyKey },
-    select: approvalSelect,
-  });
-  if (existing) return toPublicDTO(existing as ApprovalRow);
+  // Idempotency is requester-specific: a replay by the same requester returns their own request; a key already used by a
+  // different requester is a conflict and never reveals the other request.
+  const replay = async (): Promise<PublicApprovalDTO | null> => {
+    const existing = await db.ownerApprovalRequest.findFirst({ where: { workspaceId, idempotencyKey }, select: approvalSelect });
+    if (!existing) return null;
+    if ((existing as ApprovalRow).requestedBy !== actorId) throw new ConflictError("That idempotency key is already in use.");
+    return toPublicDTO(existing as ApprovalRow);
+  };
+  const first = await replay();
+  if (first) return first;
 
-  // Ownership check (workspace-boundary hardening): the UI's business
-  // selector is not authorization. Without this, a caller who knows
-  // another workspace's businessId could create an approval request
-  // attributed to a business they do not own, matching every other
-  // domain's create-flow convention (see founder-recovery/business.service's
-  // own getBusiness() docstring: "Ensure ownership before update"). Runs
-  // after the idempotency short-circuit above so a replayed create with
-  // the same idempotencyKey never re-validates a (possibly now-stale)
-  // businessId argument -- matching this function's own existing
-  // idempotent-replay contract.
+  // Ownership check (workspace-boundary hardening): the UI's business selector is not authorization.
   await getBusiness(businessId, workspaceId);
 
-  const row = await db.ownerApprovalRequest.create({
-    data: {
-      workspaceId,
-      idempotencyKey,
-      businessId,
-      actionId: actionId ?? null,
-      actionDomain: actionDomain ?? null,
-      amountCents: input.amountCents ?? null,
-      requestedBy: actorId,
-      status: "PENDING",
-      createdBy: actorId,
-    },
-    select: approvalSelect,
-  });
+  // The decision class is NOT caller-controlled. It comes from the owner-created assignment of this action (authoritative
+  // fact); a non-owner may request only for an action assigned to them, and an action with no assignment is owner-reserved.
+  const member = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId }, select: { role: true, isActive: true, suspendedAt: true, offboardedAt: true } });
+  if (!member || !member.isActive || member.suspendedAt || member.offboardedAt) throw new ForbiddenError("Not an active member of this workspace.");
+  let actionDomain: string | null = null;
+  if (actionId) {
+    const assignment = await db.ownerActionAssignment.findFirst({ where: { workspaceId, businessId, actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true, assignedTo: true } });
+    if (assignment) {
+      if (member.role !== "owner" && assignment.assignedTo !== actorId) throw new ForbiddenError("This action is not assigned to you.");
+      actionDomain = assignment.actionDomain;
+    } else if (member.role !== "owner") {
+      throw new ForbiddenError("This action is not assigned to you.");
+    }
+  } else if (member.role !== "owner") {
+    throw new ForbiddenError("An approval request must name the assigned action it concerns.");
+  }
+  if (input.actionDomain && actionDomain && input.actionDomain.toUpperCase() !== actionDomain.toUpperCase()) {
+    throw new ValidationError("The decision class is set by the assigned action and cannot be overridden.");
+  }
 
-  await emitAuditEvent({
-    workspaceId,
-    actorId,
-    eventName: AUDIT_EVENTS.APPROVAL_CREATED,
-    entityType: "OwnerApprovalRequest",
-    entityId: row.id,
-    payload: { businessId, actionId, actionDomain, idempotencyKey },
-  });
-
-  return toPublicDTO(row as ApprovalRow);
+  try {
+    return await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      const row = await tx.ownerApprovalRequest.create({
+        data: {
+          workspaceId, idempotencyKey, businessId,
+          actionId: actionId ?? null,
+          actionDomain,
+          amountCents: input.amountCents ?? null,
+          requestedBy: actorId, status: "PENDING", createdBy: actorId,
+        },
+        select: approvalSelect,
+      });
+      await emitAuditEvent({
+        workspaceId, actorId, eventName: AUDIT_EVENTS.APPROVAL_CREATED, entityType: "OwnerApprovalRequest", entityId: row.id,
+        payload: { businessId, actionId, actionDomain, idempotencyKey, amountDeclared: input.amountCents != null },
+      }, tx as never);
+      return toPublicDTO(row as ApprovalRow);
+    });
+  } catch (e) {
+    if ((e as { code?: string })?.code === "P2002") { const again = await replay(); if (again) return again; }
+    throw e;
+  }
 }
 
 // ─── Submit Evidence ──────────────────────────────────────────────────────────
@@ -451,38 +464,35 @@ export async function initiateAppeal(input: InitiateAppealInput): Promise<Public
     );
   }
 
-  const existing = await db.ownerApprovalRequest.findFirst({
-    where: { workspaceId, idempotencyKey },
-    select: approvalSelect,
-  });
-  if (existing) return toPublicDTO(existing as ApprovalRow);
+  const replay = async (): Promise<PublicApprovalDTO | null> => {
+    const existing = await db.ownerApprovalRequest.findFirst({ where: { workspaceId, idempotencyKey }, select: approvalSelect });
+    if (!existing) return null;
+    if ((existing as ApprovalRow).requestedBy !== actorId) throw new ConflictError("That idempotency key is already in use.");
+    return toPublicDTO(existing as ApprovalRow);
+  };
+  const first = await replay();
+  if (first) return first;
 
-  const row = await db.ownerApprovalRequest.create({
-    data: {
-      workspaceId,
-      idempotencyKey,
-      businessId: prior.businessId,
-      actionId: prior.actionId,
-      actionDomain: prior.actionDomain,
-      amountCents: (prior as { amountCents?: bigint | null }).amountCents ?? null,
-      requestedBy: actorId,
-      status: "PENDING",
-      appealOfId: priorApprovalId,
-      createdBy: actorId,
-    },
-    select: approvalSelect,
-  });
-
-  await emitAuditEvent({
-    workspaceId,
-    actorId,
-    eventName: AUDIT_EVENTS.APPROVAL_APPEAL_INITIATED,
-    entityType: "OwnerApprovalRequest",
-    entityId: row.id,
-    payload: { priorApprovalId, businessId: prior.businessId, actionId: prior.actionId },
-  });
-
-  return toPublicDTO(row as ApprovalRow);
+  try {
+    return await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      const row = await tx.ownerApprovalRequest.create({
+        data: {
+          workspaceId, idempotencyKey, businessId: prior.businessId, actionId: prior.actionId, actionDomain: prior.actionDomain,
+          amountCents: (prior as { amountCents?: bigint | null }).amountCents ?? null,
+          requestedBy: actorId, status: "PENDING", appealOfId: priorApprovalId, createdBy: actorId,
+        },
+        select: approvalSelect,
+      });
+      await emitAuditEvent({
+        workspaceId, actorId, eventName: AUDIT_EVENTS.APPROVAL_APPEAL_INITIATED, entityType: "OwnerApprovalRequest", entityId: row.id,
+        payload: { priorApprovalId, businessId: prior.businessId, actionId: prior.actionId },
+      }, tx as never);
+      return toPublicDTO(row as ApprovalRow);
+    });
+  } catch (e) {
+    if ((e as { code?: string })?.code === "P2002") { const again = await replay(); if (again) return again; }
+    throw e;
+  }
 }
 
 // ─── List / Get ───────────────────────────────────────────────────────────────

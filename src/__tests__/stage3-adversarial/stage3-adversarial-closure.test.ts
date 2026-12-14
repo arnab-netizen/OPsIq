@@ -74,7 +74,7 @@ vi.mock("@/lib/db", () => ({
       count: vi.fn().mockResolvedValue(0),
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
-    workspaceMembership: { findMany: async () => ["actora00-0000-0000-0000-000000000001", "actorb00-0000-0000-0000-000000000002"].map((userId) => ({ userId, role: "owner", isActive: true, suspendedAt: null, offboardedAt: null, managerId: null, authorityLimits: null })), findFirst: async () => ({ id: "m1" }) },
+    workspaceMembership: { findMany: async () => ["actora00-0000-0000-0000-000000000001", "actorb00-0000-0000-0000-000000000002"].map((userId) => ({ userId, role: "owner", isActive: true, suspendedAt: null, offboardedAt: null, managerId: null, authorityLimits: null })), findFirst: async () => ({ id: "m1", role: "owner", isActive: true, suspendedAt: null, offboardedAt: null }) },
     $transaction: async function (this: unknown, fn: (t: unknown) => unknown) { return fn(this); },
     ownerApprovalRequest: {
       findFirst: mockApprovalFindFirst,
@@ -526,7 +526,7 @@ describe("audit completeness — every material mutation emits audit event", () 
       createdAt: new Date(), updatedAt: new Date(), evidences: [],
     });
     await createApproval({ workspaceId: WS_A, actorId: ACTOR_A, idempotencyKey: "ik1", businessId: BIZ_ID });
-    expect(mockEmitAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ eventName: "approval.created" }));
+    expect(mockEmitAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ eventName: "approval.created" }), expect.anything());
   });
 
   it("makeDecision emits audit event", async () => {
@@ -687,8 +687,8 @@ describe("auth capability boundary — static verification", () => {
     expect(r).toContain("withCanonicalEnforcement");
   });
 
-  it("approval route enforces CONSULTING_APPROVE", () => {
-    expect(readRoute("approval")).toContain("CONSULTING_APPROVE");
+  it("approval route enforces APPROVAL_REQUEST for creation", () => {
+    expect(readRoute("approval")).toContain("APPROVAL_REQUEST");
   });
 
   it("onboarding-lifecycle route enforces OWNER_ONBOARD", () => {
