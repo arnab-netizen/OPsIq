@@ -204,10 +204,9 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Item 7 happy-path completion gap (product defect, found by journey): a worker cannot progress an assigned task (ACKNOWLEDGED/IN_PROGRESS/PROOF_SUBMITTED) because /api/owner/tasks/[taskId]/status is OWNER_MANAGE-only; accepted evidence therefore cannot reach APPROVED_COMPLETE (owner /api/owner/tasks/complete answers transition_denied from ASSIGNED). Build an assignee-scoped status route over runTaskTransition (assignee-only, FSM-bounded, SoD kept), then prove completion in the journey",
-      "Item 7 PARTIAL legs also remaining: work-breakdown UI, outcome recording, reassessment",
-      "Commercial after release only: /admin/commercial provenance entries (owner production write); measure /resources->/tools->Start free via existing funnel; no outreach/spend",
-      "Candidate-20 (single frozen) after the above"
+      "Candidate-20 frozen gate in flight at HEAD 83db61813 (logs /tmp/c20-*.log): on pass dispatch ONE LANE_B and record run id/result; on failure root-cause first",
+      "Item 7 PARTIAL legs remaining: work-breakdown UI, outcome recording, reassessment (implement where real routes exist; else record PARTIAL)",
+      "Commercial after release only: /admin/commercial provenance entries (owner production write); measure /resources->/tools->Start free; no outreach/spend"
     ],
     "blockers": [
       {
@@ -238,7 +237,7 @@
         ]
       }
     ],
-    "next_action": "Design assignee-scoped task status route (EVIDENCE_SUBMIT||APPROVAL_REQUEST any-of gate, task must be assigned to caller, only worker-legal FSM transitions via existing runTaskTransition), add journey completion happy path, then candidate-20 gates. Candidate-19 CI_PROVEN at ff005e677; journey 9/9 local.",
+    "next_action": "Await c20 gate chain (tsc, vitest A, vitest B serial, build, lint:ratchet); then one LANE_B on claude/r6-integration-candidate; record results. Item-7 completion gap CLOSED locally: PATCH /api/employee/tasks/[taskId]/status + journey 10/10 (commit 83db61813, local-proven only).",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
