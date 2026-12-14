@@ -44,6 +44,7 @@ export default function WorkPage() {
   const [note, setNote] = useState<Record<string, string>>({});
   const [fileHash, setFileHash] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [blockerNotice, setBlockerNotice] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
     const r = await loadTasks();
@@ -67,6 +68,18 @@ export default function WorkPage() {
       setReqNotice((n) => ({ ...n, [a.id]: res.ok ? "Approval requested. Your manager or the owner will decide." : (body?.error?.message ?? body?.error ?? "That could not be requested.") }));
     } catch { setReqNotice((n) => ({ ...n, [a.id]: "That could not be requested. Try again." })); }
     finally { setBusy(null); }
+  }
+
+  async function raiseBlocker(taskId: string, blocker: string) {
+    try {
+      const res = await fetch("/api/employee/escalations", {
+        method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ taskId, blocker }),
+      });
+      const body = await res.json().catch(() => null);
+      const target = body?.route?.target;
+      setBlockerNotice((n) => ({ ...n, [taskId]: res.ok ? `Raised${target ? ` — routed to ${String(target).replace(/_/g, " ")}` : ""}.` : (body?.error?.message ?? body?.error ?? "That could not be raised.") }));
+    } catch { setBlockerNotice((n) => ({ ...n, [taskId]: "That could not be raised. Try again." })); }
   }
 
   async function submit(taskId: string) {
@@ -138,6 +151,15 @@ export default function WorkPage() {
                 <Button onClick={() => void submit(t.id)} disabled={busy === t.id}>Submit evidence</Button>
                 {notice[t.id] && <p role="status" className="text-sm" data-testid="work-notice">{notice[t.id]}</p>}
               </div>
+            </details>
+            <details className="mt-2">
+              <summary className="cursor-pointer text-sm">Something is blocking this</summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {([["instruction_unclear", "Instruction unclear"], ["stock_issue", "Stock problem"], ["machine_issue", "Equipment problem"], ["owner_approval_needed", "Need owner approval"]] as const).map(([key, label]) => (
+                  <Button key={key} type="button" onClick={() => void raiseBlocker(t.id, key)}>{label}</Button>
+                ))}
+              </div>
+              {blockerNotice[t.id] && <p role="status" className="mt-1 text-sm" data-testid="work-blocker-notice">{blockerNotice[t.id]}</p>}
             </details>
           </li>
         ))}

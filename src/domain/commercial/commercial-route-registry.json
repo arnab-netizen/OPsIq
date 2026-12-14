@@ -4452,5 +4452,11 @@
   "route": "/api/admin/commercial-baseline",
   "classification": "NON_COMMERCIAL",
   "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/employee/escalations",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
  }
 ]

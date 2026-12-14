@@ -5,7 +5,7 @@
  * Covers: assigned access, approval requests, bounded approvals (ceiling + reserved class), evidence submission, independent
  * verification, correction request + resubmission, rejection, and focused negative authorization.
  * Reassignment runs through the real owner route (no UI exists for it; the owner leg is an API call from the authenticated owner session).
- * NOT covered here (recorded as open in the ledger): work-breakdown UI, escalation, completion/outcome/reassessment legs.
+ * NOT covered here (recorded as open in the ledger): work-breakdown UI, completion/outcome/reassessment legs.
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { authenticateUser } from "./helpers";
@@ -22,7 +22,7 @@ const taskCard = (page: Page, id: string) => page.locator(`[data-testid="work-ta
 async function submitEvidence(page: Page, taskId: string, note: string, hash: string) {
   await page.goto("/work", { waitUntil: "networkidle" });
   const card = taskCard(page, taskId);
-  await card.locator("summary").click();
+  await card.getByText("Submit evidence", { exact: true }).first().click();
   await card.getByLabel("What was done").fill(note);
   await card.getByLabel("Evidence reference").fill(hash);
   await card.getByRole("button", { name: "Submit evidence" }).click();
@@ -138,5 +138,16 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     await expect(taskCard(worker.page, J_TASK_REASSIGN)).toHaveCount(0);
     await worker2.page.goto("/work", { waitUntil: "networkidle" });
     await expect(taskCard(worker2.page, J_TASK_REASSIGN)).toHaveCount(1);
+  });
+
+  test("escalation: a worker raises a blocker on their own task; not on someone else's", async () => {
+    await worker2.page.goto("/work", { waitUntil: "networkidle" });
+    const mine = taskCard(worker2.page, J_TASK_REASSIGN); // moved to worker2 by the reassignment leg
+    await mine.getByText("Something is blocking this").click();
+    await mine.getByRole("button", { name: "Stock problem" }).click();
+    await expect(mine.getByTestId("work-blocker-notice")).toContainText(/Raised/i);
+    // the previous assignee can no longer raise one on it, by route
+    const denied = await worker.ctx.request.post("/api/employee/escalations", { data: { taskId: J_TASK_REASSIGN, blocker: "stock_issue" } });
+    expect(denied.status()).toBe(403);
   });
 });
