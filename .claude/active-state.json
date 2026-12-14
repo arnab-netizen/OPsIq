@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-14T08:38Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -196,9 +196,9 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Item 7 PARTIAL legs: (a) escalation: POST /api/escalation needs ACTION_UPDATE which least-privilege workers do not hold; design a narrow worker-scoped raise-blocker path via existing raiseEscalationHandler (no widening of ACTION_UPDATE), then journey leg; (b) work-breakdown UI, completion, outcome recording (/api/owner/outcomes/[outcomeId]), reassessment: no worker/supervisor interface proven yet; build/prove or record PARTIAL",
-      "Candidate-19 (single frozen): covers 667cc3348 (resource calculator step) + bc9e01448 (journey reassignment leg) + any item-7 additions; local gates with db serial, then ONE LANE_B",
-      "Commercial: after release only - /admin/commercial provenance entries (owner production write) and measurement of /resources->/tools->Start free via existing funnel; no outreach/spend"
+      "Candidate-19 LANE_B 49290611726: monitor to completion, record result",
+      "Item 7 PARTIAL legs remaining: work-breakdown UI, completion, outcome recording (/api/owner/outcomes/[outcomeId]), reassessment (reassignment and escalation now locally proven via journey 8/8)",
+      "Commercial after release only: /admin/commercial provenance entries (owner production write); measure /resources->/tools->Start free via existing funnel; no outreach/spend"
     ],
     "blockers": [
       {
@@ -229,13 +229,13 @@
         ]
       }
     ],
-    "next_action": "Fresh-session continuation: read CLAUDE.md and this file; verify HEAD vs origin/claude/r6-integration-candidate (bc9e01448 or later) and that candidate-18 LANE_B 49274069173 is success at ec60eb36a; then design the narrow worker escalation path (existing raiseEscalationHandler, EVIDENCE_SUBMIT||APPROVAL_REQUEST any-of gate like /api/employee/assigned-actions), add journey leg, then candidate-19 gates. Loopback DB: source scratchpad env2.sh; run playwright with it sourced (dev server PORT=3001 LOGIN_RATE_LIMIT_MAX_ATTEMPTS=1000 NEXT_PUBLIC_OPSIQ_ACCEPTANCE_NAV=1).",
+    "next_action": "Record LANE_B 49290611726 result for candidate-19 (ff005e677); then item-7 PARTIAL legs. Loopback DB via scratchpad env2.sh; Playwright needs it sourced; dev server PORT=3001 LOGIN_RATE_LIMIT_MAX_ATTEMPTS=1000 NEXT_PUBLIC_OPSIQ_ACCEPTANCE_NAV=1.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-14T11:58:15.884Z",
+      "at": "2026-12-14T12:27:24.894Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "CONTINUE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -299,7 +299,14 @@
     "lane_b_run": "49043296642",
     "lane_b_status": "completed success"
   },
-  "active_ci": null,
+  "active_ci": {
+    "run_id": 49290611726,
+    "sha": "ff005e677",
+    "lane": "LANE_B",
+    "candidate": 19,
+    "local_gates": "tsc 0; vitest non-db 38556 pass; vitest db serial 3880 pass; build 0; lint:ratchet 0 (changed-file errors 0)",
+    "note": "adds resource calculator step, journey reassignment+escalation legs (journey itself is local Playwright 8/8, not in LANE_B), worker escalation route"
+  },
   "candidate8_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 4 failed (signup-pending-source-flood x2, capacity-unverified-abuse x2: count-based DB tests; pass 17/17 in isolation on loopback DB; classified local-DB residue/concurrency, to be confirmed by clean throwaway PG16 in LANE_B)",
   "candidate9_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list test (paged asc list; local DB holds 111 residue beta_requests so new row falls off page 1; environment/residue class; to be confirmed by clean throwaway PG16 in LANE_B)",
   "commercial_checkpoint_2026-12-13": "Read-only production SELECT: users 10 (0 in 14d), beta_requests 4 (0 in 14d), billing_accounts 0, workspaces 10. No signup, activation, pilot or revenue evidenced; 18 Dec milestone not data-evidenced. Traffic is not customer acquisition.",
