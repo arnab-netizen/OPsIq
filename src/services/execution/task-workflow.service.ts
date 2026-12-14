@@ -104,6 +104,44 @@ export async function transitionTaskStatus(command: TransitionTaskCommand): Prom
   return runTaskTransition(task, command.to, OWNER_TASK_ACTOR, command.actorId);
 }
 
+const ASSIGNEE_TASK_ACTOR: TaskActor = {
+  role: TaskActorRole.EMPLOYEE,
+  isAssignee: true,
+  canApproveCompletion: false,
+  canReviewProof: false,
+  canAssign: false,
+};
+
+/**
+ * Transition a task's status as the employee it is assigned to. Only the FSM's employee-drivable steps
+ * (acknowledge, start, block, escalate, submit proof, mark done for review) are allowed; completion approval,
+ * review outcomes, assignment and cancellation stay with owner/manager authority inside the FSM itself.
+ * @throws TaskWorkflowNotFoundError — task not in workspace, or not assigned to this actor
+ */
+export async function transitionAssignedTaskStatus(command: TransitionTaskCommand): Promise<DelegatedTaskStatus> {
+  enforceWorkspaceId(command.workspaceId, "transitionAssignedTaskStatus", "DelegatedTask");
+  const row = await db.delegatedTask.findFirst({
+    where: { id: command.taskId, workspaceId: command.workspaceId, assignedUserId: command.actorId },
+    select: {
+      id: true, workspaceId: true, status: true, assignedUserId: true, assignedRole: true, workOrderId: true,
+      approvedBoundaryId: true, approvedBoundaryVersion: true, boundaryContentHash: true,
+    },
+  });
+  if (!row) throw new TaskWorkflowNotFoundError(command.taskId);
+  const task: DelegatedTask = {
+    taskId: row.id,
+    workspaceId: row.workspaceId,
+    workOrderId: row.workOrderId,
+    assignedUserId: row.assignedUserId,
+    assignedRole: row.assignedRole,
+    status: row.status as DelegatedTaskStatus,
+    approvedBoundaryId: row.approvedBoundaryId,
+    approvedBoundaryVersion: row.approvedBoundaryVersion,
+    boundaryContentHash: row.boundaryContentHash,
+  };
+  return runTaskTransition(task, command.to, ASSIGNEE_TASK_ACTOR, command.actorId);
+}
+
 // ── Proof submission ──────────────────────────────────────────────────────────
 
 export interface SubmitProofCommand {

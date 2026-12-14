@@ -4458,5 +4458,11 @@
   "route": "/api/employee/escalations",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "PATCH",
+  "route": "/api/employee/tasks/[taskId]/status",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
  }
 ]

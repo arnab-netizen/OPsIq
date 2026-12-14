@@ -82,6 +82,18 @@ export default function WorkPage() {
     } catch { setBlockerNotice((n) => ({ ...n, [taskId]: "That could not be raised. Try again." })); }
   }
 
+  async function moveTask(taskId: string, to: string) {
+    try {
+      const res = await fetch(`/api/employee/tasks/${taskId}/status`, {
+        method: "PATCH", credentials: "same-origin", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ to }),
+      });
+      const body = await res.json().catch(() => null);
+      setBlockerNotice((n) => ({ ...n, [taskId]: res.ok ? `Updated — now ${String(body?.status ?? to).replace(/_/g, " ").toLowerCase()}.` : (body?.error?.message ?? body?.error ?? "That update is not allowed right now.") }));
+      if (res.ok) await refresh();
+    } catch { setBlockerNotice((n) => ({ ...n, [taskId]: "That could not be updated. Try again." })); }
+  }
+
   async function submit(taskId: string) {
     setBusy(taskId);
     try {
@@ -134,6 +146,11 @@ export default function WorkPage() {
               <span className="text-xs uppercase tracking-wide text-muted-foreground" data-testid="work-task-status">{t.status}</span>
             </div>
             {t.description && <p className="mt-1 text-sm text-muted-foreground">{t.description}</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="button" onClick={() => void moveTask(t.id, "ACKNOWLEDGED")}>Acknowledge</Button>
+              <Button type="button" onClick={() => void moveTask(t.id, "IN_PROGRESS")}>Start work</Button>
+              <Button type="button" onClick={() => void moveTask(t.id, "COMPLETED_PENDING_REVIEW")}>Mark done for review</Button>
+            </div>
             <details className="mt-3">
               <summary className="cursor-pointer text-sm">Submit evidence</summary>
               <div className="mt-2 flex flex-col gap-2 max-w-md">
