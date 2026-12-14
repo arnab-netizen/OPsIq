@@ -274,6 +274,30 @@ const OWNER_SCOPED_CAPABILITIES: readonly CapabilityName[] = [
   CAPABILITIES.SOP_MANAGE,
 ];
 
+// ─── Least-privilege operational capabilities (delegated execution) ──────────
+//
+// Two narrow derivations, both through this single resolver (no second authorization engine):
+//  1. An invited member's WorkspaceMembership.role grants only the operational capabilities below. Tenant, assignment,
+//     authority and separation-of-duties boundaries stay enforced where they always were (proof intake: assignee only;
+//     approval routing: resolveApproverEligibility; consulting evidence: engagement membership).
+//  2. An owner-granted guided-execution permission (a workspace-scoped, revocable UserRoleAssignment whose role is the
+//     `gep:` permission) is the explicit authorization an independent verifier needs to validate evidence.
+// Neither includes any OWNER_*, CONSULTING_APPROVE, APPROVAL_DECIDE or administration capability.
+const WORKSPACE_ROLE_OPERATIONAL_CAPABILITIES: Readonly<Record<string, readonly CapabilityName[]>> = {
+  submitter: [CAPABILITIES.EVIDENCE_SUBMIT, CAPABILITIES.APPROVAL_REQUEST],
+  approver: [CAPABILITIES.APPROVAL_REQUEST],
+};
+const GRANTED_PERMISSION_CAPABILITIES: Readonly<Record<string, readonly CapabilityName[]>> = {
+  "gep:proof_review_low_risk": [CAPABILITIES.EVIDENCE_VALIDATE],
+  "gep:proof_review_payment": [CAPABILITIES.EVIDENCE_VALIDATE],
+  "gep:proof_review_complaint": [CAPABILITIES.EVIDENCE_VALIDATE],
+};
+
+/** Operational capabilities derived from the caller's workspace membership role (empty for any other role). */
+export function operationalCapabilitiesForWorkspaceRole(workspaceRole?: string | null): readonly CapabilityName[] {
+  return (workspaceRole && WORKSPACE_ROLE_OPERATIONAL_CAPABILITIES[workspaceRole]) || [];
+}
+
 /** The WorkspaceMembership.role value POST /api/auth/signup writes for every self-serve signup. */
 const SELF_SERVE_OWNER_WORKSPACE_ROLE = "owner";
 
@@ -361,7 +385,7 @@ export function getCapabilitiesForRole(
   ) {
     return OWNER_SCOPED_CAPABILITIES;
   }
-  return ROLE_CAPABILITIES[role] ?? [];
+  return ROLE_CAPABILITIES[role] ?? GRANTED_PERMISSION_CAPABILITIES[role as string] ?? [];
 }
 
 /**
@@ -395,6 +419,9 @@ export function hasCapability(
       return true;
     }
   }
+
+  // Membership-derived operational capabilities (workspace-wide; never engagement-scoped).
+  if (scope?.type !== "engagement" && operationalCapabilitiesForWorkspaceRole(ctx.workspaceRole).includes(capability)) return true;
 
   // Check engagement memberships for engagement-scoped capabilities
   if (scope?.type === "engagement" && ctx.engagementMemberships) {

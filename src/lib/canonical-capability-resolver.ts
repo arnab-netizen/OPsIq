@@ -14,7 +14,7 @@
 
 import type { PolicyContext } from "@/policies/capability-check";
 import type { CapabilityName } from "@/domain/constants/capabilities";
-import { hasCapability } from "@/policies/capability-check";
+import { hasCapability, operationalCapabilitiesForWorkspaceRole } from "@/policies/capability-check";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 
 /**
@@ -81,6 +81,9 @@ export function resolveCanonicalCapabilities(
       }
     }
   }
+
+  // Phase 1b: least-privilege operational capabilities derived from the active workspace membership role.
+  for (const cap of operationalCapabilitiesForWorkspaceRole(policy.workspaceRole)) global.add(cap);
 
   // Phase 2: Collect capabilities from engagement-scoped memberships
   // These are direct role assignments within specific engagements

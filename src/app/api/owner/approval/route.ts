@@ -5,7 +5,9 @@
  * GET   /api/owner/approval  — list approvals (?businessId=&status=&actionId=).
  * PATCH /api/owner/approval  — submit_evidence | decide | initiate_appeal.
  *
- * Auth: CONSULTING_APPROVE. Workspace-scoped.
+ * Auth: POST needs APPROVAL_REQUEST (a request carries no decision authority); GET/PATCH are authorised per member server-side
+ * (resolveApproverEligibility). The decision class and requester entitlement come from the owner-made assignment, never the caller.
+ * Workspace-scoped.
  */
 import { z } from "zod";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
@@ -66,7 +68,7 @@ export const POST = withCanonicalEnforcement(
     });
     return canonicalJson(dto, { status: 201 });
   },
-  { requireCommercial: "approval_resolution", requireCapabilities: [CAPABILITIES.CONSULTING_APPROVE], requireWorkspace: true }
+  { requireCommercial: "approval_resolution", requireCapabilities: [CAPABILITIES.APPROVAL_REQUEST], requireWorkspace: true }
 );
 
 export const GET = withCanonicalEnforcement(

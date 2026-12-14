@@ -1,7 +1,7 @@
 import { getSession, getPolicyContext } from "@/services/auth";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/ui/shell";
-import { getCapabilitiesForRole } from "@/policies/capability-check";
+import { getCapabilitiesForRole, operationalCapabilitiesForWorkspaceRole } from "@/policies/capability-check";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +31,7 @@ export default async function AuthenticatedLayout({
       for (const r of policy.roles) {
         for (const c of getCapabilitiesForRole(r.role, policy.workspaceRole)) caps.add(c);
       }
+      for (const c of operationalCapabilitiesForWorkspaceRole(policy.workspaceRole)) caps.add(c);
       canViewOwnerRecovery = caps.has(CAPABILITIES.OWNER_VIEW);
       capabilities = Array.from(caps);
     }

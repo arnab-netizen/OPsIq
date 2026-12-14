@@ -209,6 +209,8 @@ export async function updateEvidence(
     where: { id: evidenceId, engagement: { workspaceId: validatedWorkspaceId } },
   });
   if (!evidence) throw new NotFoundError("Evidence", evidenceId);
+  // Engagement boundary: evidence is changed only by a member of its engagement (a delegated capability never crosses it).
+  await assertEngagementAccess(userId, evidence.engagementId, validatedWorkspaceId);
 
   // Check version first
   if (evidence.version !== input.version) {
@@ -482,6 +484,8 @@ export async function validateEvidence(
     where: { id: evidenceId, engagement: { workspaceId } },
   });
   if (!evidence) throw new NotFoundError("Evidence", evidenceId);
+  // Engagement boundary: only a member of the evidence's engagement may validate it.
+  await assertEngagementAccess(actor, evidence.engagementId, workspaceId);
 
   if (evidence.status === "validated") {
     throw new ValidationError("Evidence is already validated");
