@@ -58,7 +58,7 @@ export default function DecisionsPage() {
             </div>
             <div className="mt-3 flex flex-col gap-2 max-w-md">
               <label className="text-xs">Rationale (optional)
-                <Input aria-label="Rationale" value={rationale[a.id] ?? ""} onChange={(e) => setRationale((r) => ({ ...r, [a.id]: e.target.value }))} />
+                <Input aria-label="Rationale" value={rationale[a.id] ?? ""} onChange={(e) => { const v = e.target.value; setRationale((r) => ({ ...r, [a.id]: v })); }} />
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => void decide(a.id, "APPROVED")} disabled={busy === a.id}>Approve</Button>

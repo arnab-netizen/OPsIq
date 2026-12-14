@@ -63,7 +63,7 @@ export default function VerifyPage() {
             </div>
             <div className="mt-3 flex flex-col gap-2 max-w-md">
               <label className="text-xs">Reason (required to reject or ask for more)
-                <Input aria-label="Reason" value={reason[p.id] ?? ""} onChange={(e) => setReason((r) => ({ ...r, [p.id]: e.target.value }))} />
+                <Input aria-label="Reason" value={reason[p.id] ?? ""} onChange={(e) => { const v = e.target.value; setReason((r) => ({ ...r, [p.id]: v })); }} />
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={() => void review(p.id, "ACCEPTED")} disabled={busy === p.id}>Accept</Button>

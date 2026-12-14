@@ -102,7 +102,7 @@ export default function WorkPage() {
                   <summary className="cursor-pointer text-sm">Ask for approval</summary>
                   <div className="mt-2 flex flex-col gap-2 max-w-md">
                     <label className="text-xs">Amount at stake (leave blank if unknown; the owner decides when it is unknown)
-                      <Input aria-label="Amount at stake" value={amount[a.id] ?? ""} onChange={(e) => setAmount((p) => ({ ...p, [a.id]: e.target.value }))} />
+                      <Input aria-label="Amount at stake" value={amount[a.id] ?? ""} onChange={(e) => { const v = e.target.value; setAmount((p) => ({ ...p, [a.id]: v })); }} />
                     </label>
                     <Button onClick={() => void requestApproval(a)} disabled={busy === a.id}>Request approval</Button>
                     {reqNotice[a.id] && <p role="status" className="text-sm" data-testid="work-request-notice">{reqNotice[a.id]}</p>}
@@ -125,15 +125,15 @@ export default function WorkPage() {
               <summary className="cursor-pointer text-sm">Submit evidence</summary>
               <div className="mt-2 flex flex-col gap-2 max-w-md">
                 <label className="text-xs">Evidence type
-                  <select className="mt-1 block w-full rounded border border-border bg-background p-1 text-sm" value={proofType[t.id] ?? ProofType.PHOTO} onChange={(e) => setProofType((p) => ({ ...p, [t.id]: e.target.value }))}>
+                  <select className="mt-1 block w-full rounded border border-border bg-background p-1 text-sm" value={proofType[t.id] ?? ProofType.PHOTO} onChange={(e) => { const v = e.target.value; setProofType((p) => ({ ...p, [t.id]: v })); }}>
                     {Object.values(ProofType).map((v) => <option key={v} value={v}>{v.replace(/_/g, " ")}</option>)}
                   </select>
                 </label>
                 <label className="text-xs">What was done
-                  <Input aria-label="What was done" value={note[t.id] ?? ""} onChange={(e) => setNote((p) => ({ ...p, [t.id]: e.target.value }))} />
+                  <Input aria-label="What was done" value={note[t.id] ?? ""} onChange={(e) => { const v = e.target.value; setNote((p) => ({ ...p, [t.id]: v })); }} />
                 </label>
                 <label className="text-xs">Evidence reference (file fingerprint)
-                  <Input aria-label="Evidence reference" value={fileHash[t.id] ?? ""} onChange={(e) => setFileHash((p) => ({ ...p, [t.id]: e.target.value }))} />
+                  <Input aria-label="Evidence reference" value={fileHash[t.id] ?? ""} onChange={(e) => { const v = e.target.value; setFileHash((p) => ({ ...p, [t.id]: v })); }} />
                 </label>
                 <Button onClick={() => void submit(t.id)} disabled={busy === t.id}>Submit evidence</Button>
                 {notice[t.id] && <p role="status" className="text-sm" data-testid="work-notice">{notice[t.id]}</p>}
