@@ -5,7 +5,7 @@
  * Covers: assigned access, approval requests, bounded approvals (ceiling + reserved class), evidence submission, independent
  * verification, correction request + resubmission, rejection, and focused negative authorization.
  * Reassignment runs through the real owner route (no UI exists for it; the owner leg is an API call from the authenticated owner session).
- * NOT covered here (recorded as open in the ledger): work-breakdown UI, completion/outcome/reassessment legs.
+ * NOT covered here (recorded as open in the ledger): work-breakdown UI, completion happy path (needs assignee-scoped task status route), outcome/reassessment legs.
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { authenticateUser } from "./helpers";
@@ -149,5 +149,14 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     // the previous assignee can no longer raise one on it, by route
     const denied = await worker.ctx.request.post("/api/employee/escalations", { data: { taskId: J_TASK_REASSIGN, blocker: "stock_issue" } });
     expect(denied.status()).toBe(403);
+  });
+
+  test("completion gate: rejected evidence blocks completion and a worker cannot complete work", async () => {
+    const blocked = await owner.ctx.request.post("/api/owner/tasks/complete", { data: { taskId: J_TASK_REJECT } });
+    expect(blocked.status(), await blocked.text()).toBeGreaterThanOrEqual(400);
+    expect((await worker.ctx.request.post("/api/owner/tasks/complete", { data: { taskId: J_TASK_REASSIGN } })).status()).toBe(403);
+    // OPEN (recorded, not asserted as desired): completing the ACCEPTED-evidence task from ASSIGNED answers transition_denied,
+    // because the task FSM needs ACKNOWLEDGED -> IN_PROGRESS -> COMPLETED_PENDING_REVIEW first and those transitions are
+    // OWNER_MANAGE-only (no worker surface). Closing the happy path needs an assignee-scoped status route.
   });
 });
