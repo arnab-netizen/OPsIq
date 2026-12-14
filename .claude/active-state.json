@@ -202,7 +202,7 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "CONTINUE",
+    "state": "RESOURCE_INTERVENTION",
     "actionable_work": [
       "Candidate-22 (single frozen): includes independent outcome verification 72f19ec3f (local-proven journey 12/12) \u2014 freeze after next material batch, gate chain + ONE LANE_B",
       "Commercial: zero-cost acquisition/validation within existing infrastructure; 18-Dec checkpoint evidence in commercial_checkpoint_2026-12-14b",
@@ -237,7 +237,7 @@
         ]
       }
     ],
-    "next_action": "Candidate-21 LANE_B 49406177764 SUCCESS at d7e16bac5 (branch CI only). Next: batch further material changes, then candidate-22 frozen gate; continue commercial validation.",
+    "next_action": "FRESH SESSION: read CLAUDE.md + .claude/active-state.json. Next: batch material changes then candidate-22 frozen gate (includes 72f19ec3f) + ONE LANE_B; continue zero-cost commercial validation (Search Console/competitor data need owner access) and the next roadmap domain.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -251,6 +251,10 @@
     },
     "diagnosis_notes": {
       "scheduler_producers_test": "scheduler-producers.test.ts vi.mock('@/lib/db') omits ACQUISITION_QUEUE_WAIT_MS, now read via infra/scheduler -> webhook.service import chain added by earlier release-candidate commits (not this session). Class: regression-test (stale mock). Fix = importOriginal-based mock; separate commit after final LANE_B."
+    },
+    "execution_limit": {
+      "kind": "context",
+      "evidence": "Session context again well above the 80% mandatory-intervention threshold (long session; compaction pending). Disk 25% used/53 GB free; memory ~15 GB free. Checkpoint saved: candidate-21 LANE_B 49406177764 success at d7e16bac5; HEAD includes 72f19ec3f independent outcome verification (journey 12/12 local)."
     }
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
