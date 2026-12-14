@@ -118,6 +118,8 @@ export const CAPABILITIES = {
   OWNER_MANAGE: "owner:manage",
   /** Restricted staff/delegate: execute ONLY owner actions assigned to them (status, completion notes and evidence). No assignment, approval, verification or configuration. */
   OWNER_EXECUTE_ASSIGNED: "owner:execute_assigned",
+  /** Supervisor: break approved process work into packages and assign them within the caller's own delegated authority limits. No owner configuration, approval, verification or completion authority. */
+  TASK_ASSIGN: "task:assign",
 
   // Approval
   CONSULTING_APPROVE: "consulting:approve",

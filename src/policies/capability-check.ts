@@ -291,6 +291,9 @@ const GRANTED_PERMISSION_CAPABILITIES: Readonly<Record<string, readonly Capabili
   "gep:proof_review_low_risk": [CAPABILITIES.EVIDENCE_VALIDATE],
   "gep:proof_review_payment": [CAPABILITIES.EVIDENCE_VALIDATE],
   "gep:proof_review_complaint": [CAPABILITIES.EVIDENCE_VALIDATE],
+  // Owner-granted assignment permissions yield task assignment only; amount/type/location/reporting-scope limits are enforced by the assignment service.
+  "gep:task_assign_low_risk": [CAPABILITIES.TASK_ASSIGN],
+  "gep:task_assign_high_risk": [CAPABILITIES.TASK_ASSIGN],
 };
 
 /** Operational capabilities derived from the caller's workspace membership role (empty for any other role). */

@@ -4464,5 +4464,19 @@
   "route": "/api/employee/tasks/[taskId]/status",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/supervisor/work-breakdown",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "POST",
+  "route": "/api/supervisor/work-breakdown",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
  }
 ]

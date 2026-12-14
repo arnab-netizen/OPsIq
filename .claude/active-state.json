@@ -202,8 +202,12 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "RESOURCE_INTERVENTION",
-    "actionable_work": [],
+    "state": "CONTINUE",
+    "actionable_work": [
+      "Item 7: supervisor work-breakdown UI over /api/owner/process-execution/delegate (narrow capability, no OWNER_MANAGE); business reassessment via owner-mode reassessment-event service; journey linkage action->work->evidence->outcome->reassessment; negative authz",
+      "Commercial: account classification/directory UI preserved; zero-cost acquisition work; 18-Dec checkpoint with real evidence",
+      "Candidate-21 single frozen after batch"
+    ],
     "blockers": [
       {
         "kind": "OWNER",
@@ -233,7 +237,7 @@
         ]
       }
     ],
-    "next_action": "FRESH SESSION: read CLAUDE.md + .claude/active-state.json. Remaining item-7 legs PARTIAL: reassessment (engagement shock-events/review-cycles need seeded engagement + a supervisor interface; learning-candidates/reassess is not business reassessment) and work-breakdown UI (no interface; routes owner-only) \u2014 build where real routes exist, else record PARTIAL. Then candidate-21 only if a material code batch accrues. Commercial provenance entries are an owner production write after release.",
+    "next_action": "Inspect process-execution delegate route + reassessment-event service; build narrow supervisor breakdown route/page.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -247,10 +251,6 @@
     },
     "diagnosis_notes": {
       "scheduler_producers_test": "scheduler-producers.test.ts vi.mock('@/lib/db') omits ACQUISITION_QUEUE_WAIT_MS, now read via infra/scheduler -> webhook.service import chain added by earlier release-candidate commits (not this session). Class: regression-test (stale mock). Fix = importOriginal-based mock; separate commit after final LANE_B."
-    },
-    "execution_limit": {
-      "kind": "context",
-      "evidence": "Session context repeatedly compacted (multiple compactions this stretch; context well above the 80% mandatory-intervention threshold per CLAUDE.md). Checkpoint saved at HEAD (candidate-20 LANE_B 49307456900 success at 10364c6d7; journey 11/11 local). Disk 25% used/53 GB free, memory 15 GB free."
     }
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",

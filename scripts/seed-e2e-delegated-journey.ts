@@ -7,7 +7,7 @@
 import "./lib/assert-test-database";
 import * as bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
-import { J, J_WORKSPACE_ID, J_BUSINESS_ID, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT, J_TASK_REASSIGN, J_SUPERVISOR_CEILING_CENTS } from "../tests/browser/delegated-journey-fixtures";
+import { J, J_WORKSPACE_ID, J_BUSINESS_ID, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT, J_TASK_REASSIGN, J_PROCESS_TASK_KEY, J_PROCESS_TASK_ID, J_SUPERVISOR_CEILING_CENTS } from "../tests/browser/delegated-journey-fixtures";
 
 async function main() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -54,6 +54,7 @@ async function main() {
   });
   await assign(J.owner.userId, "admin_or_portfolio_manager");
   await assign(J.verifier.userId, "gep:proof_review_low_risk");
+  await assign(J.supervisor.userId, "gep:task_assign_low_risk");
 
   await prisma.ownerBusiness.upsert({ where: { id: J_BUSINESS_ID }, update: {}, create: { id: J_BUSINESS_ID, workspaceId: J_WORKSPACE_ID, name: "SYNTHETIC journey business", businessType: "generic_local_service", createdBy: J.owner.userId } });
   for (const [actionId, domain] of [[J_ACTION_ROUTINE, "OPERATIONS"], [J_ACTION_FINANCE, "FINANCE"]] as const) {
@@ -77,6 +78,9 @@ async function main() {
       create: { id: `d6000000-0000-0000-0000-00000000000${n}`, workspaceId: J_WORKSPACE_ID, businessId: J_BUSINESS_ID, taskId, proofRequirementId: reqId, proofType: "photo", status: "PENDING_SUBMISSION", updatedAt: now },
     });
   }
+  // SYNTHETIC approved process work the supervisor breaks down (no money attached; two evidence requirements split across packages).
+  const ptData = { workspaceId: J_WORKSPACE_ID, businessId: J_BUSINESS_ID, taskKey: J_PROCESS_TASK_KEY, sourceFamily: "CASH_PROFIT", sourceFindingKey: "synthetic_closing_checklist", executionRoute: "CREATE_STAFF_TASK", actionOwner: "STAFF", approvalLevel: "AUTO_ALLOWED", status: "PROPOSED", requiredEvidence: ["closing checklist photo", "till reconciliation note"], evidenceRefs: [], completionCriteria: "SYNTHETIC: both closing steps evidenced and accepted.", reassessmentTrigger: "SYNTHETIC: re-evaluate after the observation window.", riskIfIgnored: "SYNTHETIC: closing errors persist.", ownerVisibleSummary: "SYNTHETIC: standardise the closing routine", severity: "MEDIUM", priorityRank: 1, expectedBenefit: "SYNTHETIC: fewer closing errors", baselineMetricName: "synthetic_closing_errors_per_week", baselineValue: 6, targetMetricName: "synthetic_closing_errors_per_week", targetValue: 2, verificationWindowDays: 0, updatedAt: now };
+  await prisma.processExecutionTask.upsert({ where: { workspaceId_taskKey: { workspaceId: J_WORKSPACE_ID, taskKey: J_PROCESS_TASK_KEY } }, update: { status: "PROPOSED", actionOwner: "STAFF", workStartedAt: null, completedAt: null, completedByUserId: null, completedByRole: null, outcomeId: null, outcomeRecordedAt: null, reassessmentId: null, evidenceRefs: [] }, create: { id: J_PROCESS_TASK_ID, ...ptData } });
   console.log("[seed-e2e-delegated-journey] SYNTHETIC personas, business, assignments, tasks and proof contracts ready");
   await pool.end();
 }

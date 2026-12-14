@@ -3,13 +3,14 @@
  * pages, sessions and routes. SYNTHETIC DATA: seeded accounts/business/assignments/tasks (scripts/seed-e2e-delegated-journey.ts),
  * simulated evidence fingerprints, no real customer or business outcome. No persona is a platform admin and no capability is mocked.
  * Covers: assigned access, approval requests, bounded approvals (ceiling + reserved class), evidence submission, independent
+ * Also covers: supervisor work breakdown (TASK_ASSIGN, no OWNER_MANAGE), consolidated completion, outcome linked to the work item, verification (sole-operator flag asserted), business reassessment.
  * verification, correction request + resubmission, rejection, and focused negative authorization.
  * Reassignment runs through the real owner route (no UI exists for it; the owner leg is an API call from the authenticated owner session).
- * NOT covered here (recorded as open in the ledger): work-breakdown UI, reassessment leg (engagement review cycles need a seeded engagement) and work-breakdown UI.
+ * Open: independent (non-owner) outcome verification needs a narrow delegated verify capability.
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { authenticateUser } from "./helpers";
-import { J, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT, J_TASK_REASSIGN } from "./delegated-journey-fixtures";
+import { J, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT, J_TASK_REASSIGN, J_PROCESS_TASK_KEY } from "./delegated-journey-fixtures";
 
 type Persona = { email: string; password: string };
 async function login(browser: Browser, p: Persona): Promise<{ ctx: BrowserContext; page: Page }> {
@@ -19,10 +20,11 @@ async function login(browser: Browser, p: Persona): Promise<{ ctx: BrowserContex
   return { ctx, page };
 }
 const taskCard = (page: Page, id: string) => page.locator(`[data-testid="work-task"][data-task-id="${id}"]`);
-async function submitEvidence(page: Page, taskId: string, note: string, hash: string) {
+async function submitEvidence(page: Page, taskId: string, note: string, hash: string, type?: string) {
   await page.goto("/work", { waitUntil: "networkidle" });
   const card = taskCard(page, taskId);
   await card.getByText("Submit evidence", { exact: true }).first().click();
+  if (type) await card.getByLabel("Evidence type").selectOption(type);
   await card.getByLabel("What was done").fill(note);
   await card.getByLabel("Evidence reference").fill(hash);
   await card.getByRole("button", { name: "Submit evidence" }).click();
@@ -176,16 +178,105 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     await expect(taskCard(worker.page, J_TASK_RESUBMIT).getByTestId("work-task-status")).toHaveText("APPROVED_COMPLETE");
   });
 
-  test("outcome recording: only the owner records a measured result; workers and verifiers cannot", async () => {
+  test("outcome recording authorization: workers and verifiers cannot record a business outcome and nothing is stored", async () => {
     const biz = "d3000000-0000-4000-8000-000000000001";
     const url = `/api/owner/businesses/${biz}/outcomes`;
-    const body = { outcomeStatus: "worked", ownerReportedResult: "Synthetic: prep-area checks completed on time", actualMetricName: "synthetic_checks_on_time_pct", beforeValue: 60, afterValue: 90, evidenceQuality: "moderate" };
+    const body = { outcomeStatus: "worked", ownerReportedResult: "SYNTHETIC: unauthorised attempt", actualMetricName: "synthetic_unauthorised_metric", beforeValue: 1, afterValue: 2 };
     expect((await worker.ctx.request.post(url, { data: body })).status()).toBe(403);
     expect((await verifier.ctx.request.post(url, { data: body })).status()).toBe(403);
-    const recorded = await owner.ctx.request.post(url, { data: body });
-    expect(recorded.status(), await recorded.text()).toBeLessThan(300);
-    const list = await owner.ctx.request.get(url);
-    expect(list.status()).toBe(200);
-    expect(await list.text()).toContain("synthetic_checks_on_time_pct");
+    expect((await supervisor.ctx.request.post(url, { data: body })).status()).toBe(403);
+    expect(await (await owner.ctx.request.get(url)).text()).not.toContain("synthetic_unauthorised_metric");
+    // the positive path is proven in the next leg, where the outcome is linked to the completed work item (task key), verified and reassessed
+  });
+
+  test("work breakdown to measured outcome: supervisor splits approved work, workers execute, verifier accepts, owner finalises, outcome and reassessment follow", async () => {
+    test.setTimeout(240_000);
+    const processList = async () => ((await (await owner.ctx.request.get("/api/owner/process-execution")).json()) as { tasks?: Array<{ taskKey: string; status: string }> }).tasks?.find((t) => t.taskKey === J_PROCESS_TASK_KEY);
+    expect((await processList())?.status).toBe("PROPOSED");
+
+    // negative authorization first: a worker has no breakdown authority, a supervisor has no owner/finalise authority; nothing changes
+    expect((await worker.ctx.request.get("/api/supervisor/work-breakdown")).status()).toBe(403);
+    expect((await worker.ctx.request.post("/api/supervisor/work-breakdown", { data: { taskKey: J_PROCESS_TASK_KEY, packages: [{ key: "a", assignedUserId: J.worker.userId }, { key: "b", assignedUserId: J.worker2.userId }] } })).status()).toBe(403);
+    expect((await supervisor.ctx.request.post("/api/owner/process-execution/delegate", { data: { action: "breakdown", taskKey: J_PROCESS_TASK_KEY, packages: [{ key: "a", assignedUserId: J.worker.userId }, { key: "b", assignedUserId: J.worker2.userId }] } })).status()).toBe(403);
+    expect((await processList())?.status).toBe("PROPOSED");
+
+    // a supervisor cannot attach money beyond their delegated authority (task carries none); refused, still unchanged
+    const money = await supervisor.ctx.request.post("/api/supervisor/work-breakdown", { data: { taskKey: J_PROCESS_TASK_KEY, packages: [{ key: "a", assignedUserId: J.worker.userId, amountCents: 100, evidenceFor: ["closing checklist photo"] }, { key: "b", assignedUserId: J.worker2.userId, evidenceFor: ["till reconciliation note"] }] } });
+    expect(money.status()).toBeGreaterThanOrEqual(400);
+    expect((await processList())?.status).toBe("PROPOSED");
+
+    // supervisor breakdown through the page
+    await supervisor.page.goto("/work-breakdown", { waitUntil: "networkidle" });
+    await supervisor.page.locator("select").first().selectOption({ label: "SYNTHETIC: standardise the closing routine" });
+    const pk = supervisor.page.getByTestId("breakdown-package");
+    await pk.nth(0).getByLabel("Package name").fill("a");
+    await pk.nth(0).getByLabel("What this package covers").fill("SYNTHETIC closing checklist");
+    await pk.nth(0).getByLabel("Assign to").selectOption(J.worker.userId);
+    await pk.nth(0).getByLabel("Evidence covered").fill("closing checklist photo");
+    await pk.nth(1).getByLabel("Package name").fill("b");
+    await pk.nth(1).getByLabel("What this package covers").fill("SYNTHETIC till reconciliation");
+    await pk.nth(1).getByLabel("Assign to").selectOption(J.worker2.userId);
+    await pk.nth(1).getByLabel("Starts after").fill("a");
+    await pk.nth(1).getByLabel("Evidence covered").fill("till reconciliation note");
+    await supervisor.page.getByRole("button", { name: "Create plan" }).click();
+    await expect(supervisor.page.getByTestId("breakdown-notice")).toContainText(/Plan created/i);
+    expect((await processList())?.status).toBe("IN_PROGRESS");
+
+    // workers execute their own packages; independent verifier accepts; owner approves each completion
+    const idOf = async (w: typeof worker, title: string) => {
+      const list = (await (await w.ctx.request.get("/api/employee/tasks")).json()) as unknown;
+      const arr = (Array.isArray(list) ? list : (list as { tasks?: unknown[]; data?: unknown[] }).tasks ?? (list as { data?: unknown[] }).data ?? []) as Array<{ id: string; title: string }>;
+      return arr.find((t) => t.title.includes(title))!.id;
+    };
+    const run = async (w: typeof worker, title: string, hash: string) => {
+      const id = await idOf(w, title);
+      await w.page.goto("/work", { waitUntil: "networkidle" });
+      const card = taskCard(w.page, id);
+      await card.getByRole("button", { name: "Acknowledge" }).click();
+      await expect(card.getByTestId("work-task-status")).toHaveText("ACKNOWLEDGED");
+      await card.getByRole("button", { name: "Start work" }).click();
+      await expect(card.getByTestId("work-task-status")).toHaveText("IN_PROGRESS");
+      await submitEvidence(w.page, id, `SYNTHETIC: ${title} done`, hash, "document");
+      await verifier.page.goto("/verify", { waitUntil: "networkidle" });
+      const item = verifier.page.getByTestId("verify-item").filter({ hasText: title });
+      await expect(item).toHaveCount(1);
+      await item.getByRole("button", { name: "Accept" }).click();
+      await expect(verifier.page.getByTestId("verify-item").filter({ hasText: title })).toHaveCount(0);
+      await w.page.goto("/work", { waitUntil: "networkidle" });
+      await taskCard(w.page, id).getByRole("button", { name: "Mark done for review" }).click();
+      await expect(taskCard(w.page, id).getByTestId("work-task-status")).toHaveText("COMPLETED_PENDING_REVIEW");
+      const done = await owner.ctx.request.post("/api/owner/tasks/complete", { data: { taskId: id } });
+      expect(done.status(), await done.text()).toBe(200);
+      return id;
+    };
+    const idA = await run(worker, "SYNTHETIC closing checklist", "synthetic-hash-pkgA");
+    // consolidated completion is refused until every package is approved complete
+    const early = await owner.ctx.request.post("/api/owner/process-execution/delegate", { data: { action: "finalize", delegatedTaskId: idA } });
+    expect(early.status()).toBe(409);
+    await run(worker2, "SYNTHETIC till reconciliation", "synthetic-hash-pkgB");
+    const fin = await owner.ctx.request.post("/api/owner/process-execution/delegate", { data: { action: "finalize", delegatedTaskId: idA } });
+    expect(fin.status(), await fin.text()).toBe(200);
+    expect((await processList())?.status).toBe("COMPLETED");
+
+    // measured outcome linked to the completed work item, then verification and the business reassessment
+    const act = (body: Record<string, unknown>) => owner.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, businessId: "d3000000-0000-4000-8000-000000000001", ...body } });
+    expect((await worker.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, action: "RECORD_OUTCOME", outcomeStatus: "worked" } })).status()).toBe(403);
+    const rec = await act({ action: "RECORD_OUTCOME", outcomeStatus: "worked", outcomeNotes: "SYNTHETIC: closing errors fell in the test fixture; not a real business result" });
+    expect(rec.status(), await rec.text()).toBe(200);
+    expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
+    // a worker can neither verify the outcome nor change the task state
+    expect((await worker.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, action: "VERIFY_OUTCOME" } })).status()).toBe(403);
+    expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
+    const ver = await act({ action: "VERIFY_OUTCOME", reason: "SYNTHETIC: verification of the fixture outcome (not a real business result)" });
+    const verBody = await ver.json();
+    expect(ver.status(), JSON.stringify(verBody)).toBe(200);
+    expect(verBody.status).toBe("OUTCOME_VERIFIED");
+    expect(verBody.verificationClassification).toBe("SUCCESS");
+    // honest provenance: the owner both finalised and verified, so the platform flags the sole-operator exception rather than claiming independence
+    expect(verBody.selfVerified).toBe(true);
+    const re = await act({ action: "REQUEST_REASSESSMENT", reason: "SYNTHETIC: re-evaluate after the closing-routine change" });
+    const reBody = await re.json();
+    expect(re.status(), JSON.stringify(reBody)).toBe(200);
+    expect(reBody.reassessmentId ?? reBody.data?.reassessmentId).toBeTruthy();
   });
 });

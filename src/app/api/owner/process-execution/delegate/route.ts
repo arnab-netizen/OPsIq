@@ -10,6 +10,7 @@ import { z } from "zod";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
+import { workBreakdownInputSchema } from "@/domain/execution/work-breakdown-input";
 import { parseRequestBody } from "@/lib/validation";
 import { delegateProcessTask, planProcessWorkBreakdown, finalizeDelegatedProcessTask } from "@/services/execution/process-task-delegation.service";
 
@@ -25,21 +26,7 @@ const bodySchema = z.discriminatedUnion("action", [
     taskType: z.string().trim().min(1).max(80).optional(),
     amountCents: z.number().int().min(0).max(1_000_000_000_00).optional(),
   }),
-  z.object({
-    action: z.literal("breakdown"),
-    taskKey: z.string().trim().min(1).max(300),
-    packages: z.array(z.object({
-      key: z.string().trim().min(1).max(40),
-      title: z.string().trim().min(1).max(200).optional(),
-      assignedUserId: z.string().uuid(),
-      locationId: z.string().uuid().optional(),
-      taskType: z.string().trim().min(1).max(80).optional(),
-      amountCents: z.number().int().min(0).max(1_000_000_000_00).optional(),
-      dependsOn: z.array(z.string().trim().min(1).max(40)).max(19).optional(),
-      requiredFields: z.array(z.string().trim().min(1).max(60)).max(10).optional(),
-      evidenceFor: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
-    })).min(2).max(20),
-  }),
+  workBreakdownInputSchema.extend({ action: z.literal("breakdown") }),
   z.object({ action: z.literal("finalize"), delegatedTaskId: z.string().uuid() }),
 ]);
 

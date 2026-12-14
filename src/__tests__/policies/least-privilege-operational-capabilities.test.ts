@@ -35,4 +35,12 @@ describe("least-privilege operational capabilities", () => {
     const other = ctx("viewer", [{ role: "gep:view_team_tasks" as never, scope: "workspace", scopeId: WS }]);
     expect(hasCapability(other, CAPABILITIES.EVIDENCE_VALIDATE)).toBe(false);
   });
+  it("an owner-granted task-assignment permission yields task assignment only", () => {
+    const c = ctx("approver", [{ role: "gep:task_assign_low_risk" as never, scope: "workspace", scopeId: WS }]);
+    expect(hasCapability(c, CAPABILITIES.TASK_ASSIGN)).toBe(true);
+    expect(hasCapability(c, CAPABILITIES.EVIDENCE_VALIDATE)).toBe(false);
+    for (const u of UNRELATED) expect(hasCapability(c, u), u).toBe(false);
+    expect(hasCapability(ctx("approver"), CAPABILITIES.TASK_ASSIGN)).toBe(false);
+    expect(hasCapability(ctx("submitter"), CAPABILITIES.TASK_ASSIGN)).toBe(false);
+  });
 });

@@ -19,6 +19,8 @@ export const J_ACTION_ROUTINE = "synthetic-action-routine";
 /** Money action assigned to the worker (owner-reserved class). */
 export const J_ACTION_FINANCE = "synthetic-action-finance";
 export const J_TASK_RESUBMIT = "d4000000-0000-4000-8000-000000000001";
+export const J_PROCESS_TASK_KEY = `cp:d3000000-0000-4000-8000-000000000001:synthetic_closing_checklist`;
+export const J_PROCESS_TASK_ID = "d7000000-0000-4000-8000-000000000001";
 export const J_TASK_REJECT = "d4000000-0000-4000-8000-000000000002";
 export const J_TASK_REASSIGN = "d4000000-0000-4000-8000-000000000003";
 export const J_SUPERVISOR_CEILING_CENTS = 5000;
