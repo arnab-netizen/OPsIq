@@ -190,11 +190,8 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "ACTIONABLE",
-    "actionable_work": [
-      "Item 7 browser acceptance after owner capability-model decision",
-      "Wider roadmap: further domain audit; owner placement of equipment/SOP/training pages in the curated IA"
-    ],
+    "state": "OWNER_BLOCKED",
+    "actionable_work": [],
     "blockers": [
       {
         "kind": "OWNER",
@@ -222,9 +219,33 @@
           "live SSO proof",
           "production password screening"
         ]
+      },
+      {
+        "kind": "OWNER",
+        "dependency": "Capability-model decision: grant worker EVIDENCE_SUBMIT and verifier EVIDENCE_VALIDATE and let requesters create approvals without CONSULTING_APPROVE, without unrelated owner capabilities (item 7 journey cannot run through real routes otherwise)",
+        "authority_source": "CLAUDE.md: grants and role changes are owner-only; policy changes owner-only",
+        "evidence": {
+          "type": "doc",
+          "ref": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md#21"
+        },
+        "blocks": [
+          "item 7 authenticated browser acceptance journey (management-supervisor-worker-verifier)"
+        ]
+      },
+      {
+        "kind": "OWNER",
+        "dependency": "Placement of equipment/SOP/staff-training pages in the curated navigation (currently acceptance-only flag); information-architecture decision",
+        "authority_source": "CLAUDE.md: policy changes and release exposure are owner-only",
+        "evidence": {
+          "type": "code",
+          "ref": "src/ui/shell/sidebar-nav.tsx"
+        },
+        "blocks": [
+          "curated-nav exposure of /owner/equipment, /owner/sop, /owner/staff-training"
+        ]
       }
     ],
-    "next_action": "Candidate-17 CI_PROVEN (LANE_B 49190899984 success at cd081f581). Remaining: item 7 after owner capability-model decision; owner placement of equipment/SOP/training pages in curated nav. Remaining POST-only owner routes are action endpoints (no read gap).",
+    "next_action": "Candidate-17 CI_PROVEN (LANE_B 49190899984). Domain read-gap audit complete: remaining POST-only owner routes are action endpoints; opportunities read via owner-now-view. All remaining work needs owner decisions (capability model for item 7; nav placement; migrations/Gate 2/merges). On owner decision: implement item 7 seed + Playwright journey, or candidate-18 for nav.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
