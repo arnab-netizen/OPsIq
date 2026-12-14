@@ -1,7 +1,7 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-11",
+  "last_updated": "2026-12-14T08:38Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
@@ -25,18 +25,14 @@
   "branches": {
     "pr_b_candidate": {
       "name": "claude/r6-integration-candidate",
-      "role": "R6 / PR-B preparation; deployment suppressed; no PR opened"
+      "role": "R6 / PR-B preparation; deployment suppressed; no PR opened; HEAD 51c400970 (candidate-18 pending freeze)"
     },
-    "main_repair": {
-      "name": "claude/main-integration-repair",
-      "pr": "#744",
-      "head": "c57c3d6d3efae33e36a3c456819bbff48ecaedec",
-      "base": "main 08482e1c",
-      "scope": "two CI fixes + branch deployment suppression only",
-      "ci_run": "48497786803 (CI - Build & Test, pull_request) in progress at c57c3d6d; DB Verification and build-and-test pending; actionlint and Classify change risk passed"
+    "main": {
+      "sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
+      "note": "unchanged; no merge authorised"
     }
   },
-  "active_requirement": "REQ secure team invitation lifecycle: IMPLEMENTED on branch, LOCAL_PROVEN; owner team UI added (component test 3/3); next: LANE_B at final SHA, then 2026-12-25 secure identity/org scope work",
+  "active_requirement": "Owner direction 2026-12-14 (six points): capability model (done: least-privilege operational capabilities + approval-request corrections), curated nav (done, acceptance flag), authenticated delegated-execution journey (6/6 local; work-breakdown UI, reassignment, escalation, completion/outcome/reassessment legs still OPEN), active-state correction (this), commercial funnel reconciliation, client-detail-visibility root cause (done: test isolation), frozen candidate-18.",
   "pending_ci": [],
   "completed_ci": [
     {
@@ -190,12 +186,17 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "OWNER_BLOCKED",
-    "actionable_work": [],
+    "state": "CONTINUE",
+    "actionable_work": [
+      "Item 7 open legs: work-breakdown UI, reassignment, escalation, completion, outcome recording, reassessment (implement where real routes exist; otherwise record PARTIAL)",
+      "Commercial funnel reconciliation via authorised read-only evidence (Neon SELECT, Vercel analytics, Metricool) and conversion-barrier investigation",
+      "Frozen candidate-18: local gates (tsc, vitest with db serial, build, lint:ratchet) then ONE LANE_B",
+      "Targeted tests for new routes/pages (proof review GET/POST, assigned-actions, employee/tasks any-of gate, evidence engagement hardening)"
+    ],
     "blockers": [
       {
         "kind": "OWNER",
-        "dependency": "Production migrations (twelve pending additive migrations), backfills and deployments; Gate 2; exact-SHA merges; release/RELEASE_HOLD changes",
+        "dependency": "Production migrations (sixteen pending additive migrations), backfills and deployments; Gate 2; exact-SHA merges; release/RELEASE_HOLD changes",
         "authority_source": "CLAUDE.md destructive-operation boundaries; owner 2026-12-13 direction: no production migration authorisation",
         "evidence": {
           "type": "doc",
@@ -219,33 +220,9 @@
           "live SSO proof",
           "production password screening"
         ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "Capability-model decision: grant worker EVIDENCE_SUBMIT and verifier EVIDENCE_VALIDATE and let requesters create approvals without CONSULTING_APPROVE, without unrelated owner capabilities (item 7 journey cannot run through real routes otherwise)",
-        "authority_source": "CLAUDE.md: grants and role changes are owner-only; policy changes owner-only",
-        "evidence": {
-          "type": "doc",
-          "ref": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md#21"
-        },
-        "blocks": [
-          "item 7 authenticated browser acceptance journey (management-supervisor-worker-verifier)"
-        ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "Placement of equipment/SOP/staff-training pages in the curated navigation (currently acceptance-only flag); information-architecture decision",
-        "authority_source": "CLAUDE.md: policy changes and release exposure are owner-only",
-        "evidence": {
-          "type": "code",
-          "ref": "src/ui/shell/sidebar-nav.tsx"
-        },
-        "blocks": [
-          "curated-nav exposure of /owner/equipment, /owner/sop, /owner/staff-training"
-        ]
       }
     ],
-    "next_action": "Candidate-17 CI_PROVEN (LANE_B 49190899984). Domain read-gap audit complete: remaining POST-only owner routes are action endpoints; opportunities read via owner-now-view. All remaining work needs owner decisions (capability model for item 7; nav placement; migrations/Gate 2/merges). On owner decision: implement item 7 seed + Playwright journey, or candidate-18 for nav.",
+    "next_action": "Add focused route/page tests, then implement or honestly record the remaining item-7 legs, then commercial funnel evidence, then candidate-18. Owner-only items (Gate 2/production migrations, merges, deployments, secrets, production grants, RELEASE_HOLD) block only their dependent work, not the programme.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -263,8 +240,8 @@
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
-  "r6_branch_head": "5fe9c8f70 + state commit (org-scope slice 2 locations + owner locations UI; header-rule regression fixed; includes MFA, session lifecycle, invitation hardening, assignee enforcement)",
-  "local_unpushed_note": "2026-12-12: commits 3548ea6d7 (23 lazy-read sites), 1f7ea0dd6 (money-safe delegation + audit-in-tx + execution re-check), 29d1a8da3 (passkey ceremony binding), 5fd8cbcc1 (password 15 + screening), 29d7831e3 (location->business link), journey test. Unapplied additive migrations awaiting owner: 20261212010000..20261212090000 (nine).",
+  "r6_branch_head": "51c400970 (candidate-17 CI_PROVEN at cd081f581 via LANE_B 49190899984; later commits 937812b0c, e0bc6631f, 221e7bdae, 324501744, 51c400970 are local-proven only until candidate-18)",
+  "local_unpushed_note": "All commits pushed to origin/claude/r6-integration-candidate. Unapplied additive migrations awaiting owner: sixteen (20261212010000..20261213160000, section 21 of STAGE7_OWNER_APPROVAL_PACKAGE.md) after Gate 2 MAIN_BATCH (four migrations + guards 20261207010001 after PR-B merges). Previous 'twelve'/'nine' counts were stale.",
   "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied",
   "candidate_3": {
     "head": "1c9a2c761",
@@ -335,5 +312,11 @@
     "local_vitest": "42414 pass / 9 fail (client-detail-visibility.real.db, 14/14 pass in isolation; full-run residue)",
     "local_build": 0,
     "local_lint_ratchet": 0
+  },
+  "client_detail_visibility_root_cause": {
+    "class": "test isolation / execution mode (not a product defect)",
+    "cause": "schema-drift.db.test.ts, login-membership-lookup.db.test.ts and getPolicyContext-db-schema-drift.db.test.ts DROP/ADD workspace_memberships.primary_auth_method on the shared DB; any other DB test in a parallel worker reading that table fails in the window. CI LANE_B runs '.db.test.ts --maxWorkers=1' so it is unaffected.",
+    "reproduction": "vitest run --maxWorkers 2 of the three drift files + client-detail-visibility: 3-5 failures per run, 3/3 runs; rotating flaky files in c11/c12/c14/c15/c17 local logs share the same class",
+    "gate_consequence": "local full-suite gate must run non-db files in parallel and '.db.test.ts' with --maxWorkers=1, matching CI"
   }
 }
