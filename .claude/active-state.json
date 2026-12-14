@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-14T08:38Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -204,9 +204,9 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Candidate-21 LANE_B run 49406177764 at d7e16bac5 in progress (local gate: tsc 0; vitest non-DB 38559 pass/652 skipped; DB serial 3880 pass/1 expected fail; build 0; lint:ratchet 0, changed-file errors 0): record result; root-cause first on failure",
-      "Independent (non-owner) outcome verification via narrow delegated capability (journey asserts selfVerified flag today)",
-      "Commercial: zero-cost acquisition/validation; 18-Dec checkpoint evidence in commercial_checkpoint_2026-12-14b"
+      "Candidate-22 (single frozen): includes independent outcome verification 72f19ec3f (local-proven journey 12/12) \u2014 freeze after next material batch, gate chain + ONE LANE_B",
+      "Commercial: zero-cost acquisition/validation within existing infrastructure; 18-Dec checkpoint evidence in commercial_checkpoint_2026-12-14b",
+      "Remaining roadmap domains per permanent objective (continue next actionable requirement)"
     ],
     "blockers": [
       {
@@ -237,7 +237,7 @@
         ]
       }
     ],
-    "next_action": "Check LANE_B 49406177764 once; record CI_PROVEN (branch only) if success; then independent outcome verification.",
+    "next_action": "Candidate-21 LANE_B 49406177764 SUCCESS at d7e16bac5 (branch CI only). Next: batch further material changes, then candidate-22 frozen gate; continue commercial validation.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -379,5 +379,12 @@
     },
     "reading": "No genuine external adoption, activation, retention or revenue. Traffic is not commercial success. Funnel failure remains at first step (visitors not starting); causes untested.",
     "next_zero_cost": "measure /resources->/tools->Start free after release of the calculator next-step; Search Console/competitor data not available to this session (owner access needed)"
+  },
+  "candidate_21": {
+    "head": "d7e16bac5",
+    "lane_b_run": 49406177764,
+    "result": "success",
+    "level": "CI_PROVEN (branch only)",
+    "contents": "supervisor work breakdown (TASK_ASSIGN), journey breakdown->outcome->reassessment"
   }
 }
