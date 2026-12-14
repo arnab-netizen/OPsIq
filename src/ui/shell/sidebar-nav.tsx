@@ -228,6 +228,10 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "Money", href: "/owner/finance", requiresOwner: true },
       { label: "Sales", href: "/owner/sales", requiresOwner: true },
       { label: "Operations", href: "/owner/operations", requiresOwner: true },
+      // Owner-placed (2026-12-14): Equipment and SOP register sit with Operations. Exposure stays behind the acceptance flag for
+      // development/acceptance until release authorization (direct page/API access is enforced by the pages/routes, not by this nav).
+      { label: "Equipment", href: "/owner/equipment", requiresOwner: true, acceptanceOnly: true },
+      { label: "SOP register", href: "/owner/sop", requiresOwner: true, acceptanceOnly: true },
       // Renamed from "Customers": /owner/customers is isolated CRUD (create/list/tag customer
       // rows, see src/services/owner-sales/customer.service.ts) -- not read by any diagnosis,
       // recommendation, or Home/Pulse signal today, so it is demoted out of the Money/Sales/
@@ -285,10 +289,6 @@ const NAV_SECTIONS: NavSection[] = [
         blurb: "Track purchase orders through their own lifecycle. Not yet connected to Inventory or Vendors.",
       },
       { label: "Vendors", href: "/owner/vendor", requiresOwner: true },
-      // Operator surfaces added after the curated IA was fixed; shown only under the acceptance flag until the owner places them (direct page/API access is enforced by the pages/routes, not by this nav).
-      { label: "Equipment", href: "/owner/equipment", requiresOwner: true, acceptanceOnly: true },
-      { label: "SOP register", href: "/owner/sop", requiresOwner: true, acceptanceOnly: true },
-      { label: "Staff training", href: "/owner/staff-training", requiresOwner: true, acceptanceOnly: true },
       // /api/diagnosis requires ENGAGEMENT_CREATE (a consulting-engagement capability no
       // self-serve beta owner holds — this is the legacy consultant "create an engagement
       // diagnosis" page, not the self-serve owner's own business diagnosis, which lives
@@ -435,6 +435,8 @@ const NAV_SECTIONS: NavSection[] = [
       // directory, which "People" would suggest. Href and USER_VIEW gate unchanged.
       { label: "User accounts", href: "/users", requiresCapability: CAPABILITIES.USER_VIEW },
       { label: "Team & invitations", href: "/owner/team", requiresOwner: true, acceptanceOnly: true },
+      // People: training sits with the team surfaces (no separate People section exists; none is created).
+      { label: "Staff training", href: "/owner/staff-training", requiresOwner: true, acceptanceOnly: true },
       { label: "Locations", href: "/owner/locations", requiresOwner: true, acceptanceOnly: true },
       { label: "Delegated authority", href: "/owner/team-authority", requiresOwner: true, acceptanceOnly: true },
       { label: "Single sign-on", href: "/owner/sso", requiresOwner: true, acceptanceOnly: true },
