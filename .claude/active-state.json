@@ -228,7 +228,7 @@
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-14T09:36:54.033Z",
+      "at": "2026-12-14T09:50:14.261Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "CONTINUE",
       "kind": "UNPRODUCTIVE_REPETITION",
