@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { PublicSiteHeader } from "@/components/landing/PublicSiteHeader";
 import { PublicSiteFooter } from "@/components/landing/PublicSiteFooter";
 import { ResourceBody } from "@/components/resources/ResourceBody";
+import { resourceNextStep } from "@/services/resources/resource-next-step";
 import { ResourceDefaultCta } from "@/components/resources/ResourceCtaPanel";
 import { formatResourceDate } from "@/components/resources/resource-date";
 import { getVisibleResource, listVisibleResources } from "@/services/resources/resource-repository";
@@ -41,6 +42,7 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
   if (!doc) notFound();
 
   const { title, description, author, publishedAt, updatedAt, status } = doc.frontmatter;
+  const nextStep = resourceNextStep(slug);
 
   return (
     <main className="flex min-h-screen flex-col bg-background text-foreground">
@@ -75,6 +77,15 @@ export default async function ResourcePage({ params }: ResourcePageProps) {
         </header>
 
         <ResourceBody blocks={doc.blocks} />
+
+        {nextStep && (
+          <aside className="mt-10 rounded-xl border border-border px-6 py-5" data-testid="resource-next-step">
+            <p className="font-display text-lg font-bold tracking-tight">Check your own numbers first</p>
+            <p className="mt-2 text-sm leading-relaxed">
+              Free, no sign-up: try the <Link href={nextStep.href} className="text-[var(--primary-text)] underline">{nextStep.label}</Link> with your figures.
+            </p>
+          </aside>
+        )}
 
         <ResourceDefaultCta />
 
