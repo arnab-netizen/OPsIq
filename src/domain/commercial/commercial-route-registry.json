@@ -2952,6 +2952,12 @@
   "capability": "governed_execution"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/processes",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
   "method": "PATCH",
   "route": "/api/owner/processes",
   "classification": "PAID_CONTINUATION",
