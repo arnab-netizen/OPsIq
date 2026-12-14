@@ -204,7 +204,6 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Candidate-20 LANE_B run 49307456900 at 10364c6d7 in progress (local gate: tsc 0; vitest non-DB 38557 pass/652 skipped; vitest DB serial 3880 pass/1 expected fail; build 0; lint:ratchet 0, changed-file errors 0): record result; root-cause first on failure",
       "Item 7 PARTIAL legs remaining: work-breakdown UI, outcome recording, reassessment (implement where real routes exist; else record PARTIAL)",
       "Commercial after release only: /admin/commercial provenance entries (owner production write); no outreach/spend"
     ],
@@ -237,13 +236,13 @@
         ]
       }
     ],
-    "next_action": "Check LANE_B 49307456900 once (no polling loop); record CI_PROVEN on branch only if success; continue item-7 PARTIAL legs.",
+    "next_action": "Candidate-20 LANE_B 49307456900 SUCCESS at 10364c6d7 (CI_PROVEN branch only; not hosted/real evidence; no stage closed). Continue item-7 PARTIAL legs.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-14T14:00:54.853Z",
+      "at": "2026-12-14T14:20:24.100Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "CONTINUE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -354,5 +353,11 @@
     },
     "diagnosis": "Failure is at the top: visitors do not take the first step. 0 of 61 homepage visitors reached /signup; 83 visitors read /resources articles. Admission, capacity and registration are not the barrier. Untested hypotheses (do not state as fact): generic positioning, no audience-specific offer on article pages, low trust, thin external distribution. Vercel serves a bot-challenge page to non-browser clients (default firewall); effect on real search crawlers not verified.",
     "not_evidence_of_success": "traffic, test accounts, posts, tests, migrations, commits"
+  },
+  "candidate_20": {
+    "head": "10364c6d7",
+    "lane_b_run": 49307456900,
+    "result": "success",
+    "level": "CI_PROVEN (branch only)"
   }
 }
