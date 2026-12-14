@@ -204,9 +204,9 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Item 7: supervisor work-breakdown UI over /api/owner/process-execution/delegate (narrow capability, no OWNER_MANAGE); business reassessment via owner-mode reassessment-event service; journey linkage action->work->evidence->outcome->reassessment; negative authz",
-      "Commercial: account classification/directory UI preserved; zero-cost acquisition work; 18-Dec checkpoint with real evidence",
-      "Candidate-21 single frozen after batch"
+      "Candidate-21 frozen gate: local chain then ONE LANE_B at the frozen head",
+      "Independent (non-owner) outcome verification via narrow delegated capability (journey asserts selfVerified flag today)",
+      "Commercial: zero-cost acquisition/validation within existing infrastructure; 18-Dec checkpoint evidence recorded (commercial_checkpoint_2026-12-14b)"
     ],
     "blockers": [
       {
@@ -237,7 +237,7 @@
         ]
       }
     ],
-    "next_action": "Inspect process-execution delegate route + reassessment-event service; build narrow supervisor breakdown route/page.",
+    "next_action": "Run candidate-21 gate chain at HEAD (supervisor work breakdown batch).",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -360,5 +360,24 @@
     "lane_b_run": 49307456900,
     "result": "success",
     "level": "CI_PROVEN (branch only)"
+  },
+  "commercial_checkpoint_2026-12-14b": {
+    "measured_at": "2026-12-14 (read-only production queries; no production writes)",
+    "genuine_external_users": 0,
+    "registered_accounts": 10,
+    "classification": "all internal/QA/acceptance/trial per founder; /admin/commercial provenance entry is an owner production write after release",
+    "new_accounts_last_14d": 0,
+    "billing_accounts": 0,
+    "beta_requests_total": 4,
+    "web_traffic_2026-12-07..14": {
+      "visitors_by_referrer": {
+        "direct": 50,
+        "facebook.com": 4,
+        "g2.com": 3,
+        "google.com": 2
+      }
+    },
+    "reading": "No genuine external adoption, activation, retention or revenue. Traffic is not commercial success. Funnel failure remains at first step (visitors not starting); causes untested.",
+    "next_zero_cost": "measure /resources->/tools->Start free after release of the calculator next-step; Search Console/competitor data not available to this session (owner access needed)"
   }
 }
