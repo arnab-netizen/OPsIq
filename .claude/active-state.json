@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-14T08:38Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -188,10 +188,10 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Item 7 open legs: work-breakdown UI, reassignment, escalation, completion, outcome recording, reassessment (implement where real routes exist; otherwise record PARTIAL)",
-      "Commercial funnel reconciliation via authorised read-only evidence (Neon SELECT, Vercel analytics, Metricool) and conversion-barrier investigation",
-      "Frozen candidate-18: local gates (tsc, vitest with db serial, build, lint:ratchet) then ONE LANE_B",
-      "Targeted tests for new routes/pages (proof review GET/POST, assigned-actions, employee/tasks any-of gate, evidence engagement hardening)"
+      "Candidate-18 LANE_B 49274069173: monitor to completion, record result",
+      "Item 7 open legs (work-breakdown UI, reassignment, escalation, completion, outcome, reassessment): implement where real routes exist, else record PARTIAL",
+      "Zero-cost commercial validation: audience-specific CTA on /resources articles, existing-infra measurement; no outreach/spend",
+      "Owner-only: record EXTERNAL_CONFIRMED/other provenance for the 10 accounts via /admin/commercial after release (production write)"
     ],
     "blockers": [
       {
@@ -228,7 +228,7 @@
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-14T10:27:01.793Z",
+      "at": "2026-12-14T10:57:00.365Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "CONTINUE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -292,7 +292,14 @@
     "lane_b_run": "49043296642",
     "lane_b_status": "completed success"
   },
-  "active_ci": null,
+  "active_ci": {
+    "run_id": 49274069173,
+    "sha": "ec60eb36a",
+    "lane": "LANE_B",
+    "candidate": 18,
+    "local_gates": "tsc 0; vitest non-db 38554 pass; vitest db serial 3880 pass (CI-equivalent --maxWorkers=1); build 0; lint:ratchet 0 (changed-file errors 0)",
+    "note": "covers capability model, approval corrections, nav, delegated journey (local Playwright 6/6, not in LANE_B), commercial baseline"
+  },
   "candidate8_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 4 failed (signup-pending-source-flood x2, capacity-unverified-abuse x2: count-based DB tests; pass 17/17 in isolation on loopback DB; classified local-DB residue/concurrency, to be confirmed by clean throwaway PG16 in LANE_B)",
   "candidate9_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list test (paged asc list; local DB holds 111 residue beta_requests so new row falls off page 1; environment/residue class; to be confirmed by clean throwaway PG16 in LANE_B)",
   "commercial_checkpoint_2026-12-13": "Read-only production SELECT: users 10 (0 in 14d), beta_requests 4 (0 in 14d), billing_accounts 0, workspaces 10. No signup, activation, pilot or revenue evidenced; 18 Dec milestone not data-evidenced. Traffic is not customer acquisition.",
