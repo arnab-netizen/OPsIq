@@ -350,7 +350,7 @@ export async function getEvidenceById(
   if (!fullEvidence) throw new NotFoundError("Evidence", evidenceId);
 
   // Add backward compatibility fields for old interface
-  const result: any = fullEvidence;
+  const result = fullEvidence as typeof fullEvidence & Record<string, unknown>;
   result.category = fullEvidence.evidenceType === "document" ? "financial" : "operational";
   result.type = fullEvidence.evidenceType;
   result.sourceType = fullEvidence.evidenceType;
@@ -450,10 +450,10 @@ export async function listEvidence(
 
 export async function validateEvidence(
   input: { evidenceItemId: string; isValid: boolean; version: number } | string,
-  authContextOrActorId?: any | string,
+  authContextOrActorId?: CanonicalAuthContext | string,
   workspaceIdOrUndefined?: string
 ) {
-  // Handle both function signatures: new (any) and old (actorId) for backward compatibility
+  // Handle both function signatures: new (CanonicalAuthContext) and old (actorId) for backward compatibility
   let userId: string;
   let workspaceId: string;
 

@@ -38,6 +38,8 @@ describe("legacy Evidence service (repaired) [db]", () => {
     await db.user.create({ data: { id: submitterId, email: `${submitterId}@t.local`, isActive: true, updatedAt: new Date() } });
     await db.user.create({ data: { id: validatorId, email: `${validatorId}@t.local`, isActive: true, updatedAt: new Date() } });
     await db.clientAccount.create({ data: { id: clientId, name: "Test Client", updatedAt: new Date() } });
+    // Consulting evidence is engagement-scoped: both actors are active engagement members (validator separation of duties
+    // is then tested on its own merits, not masked by a missing membership).
     await db.engagement.create({
       data: {
         id: engagementId,
@@ -50,10 +52,14 @@ describe("legacy Evidence service (repaired) [db]", () => {
         updatedAt: new Date(),
       },
     });
+    for (const userId of [submitterId, validatorId]) {
+      await db.engagementMembership.create({ data: { id: randomUUID(), userId, engagementId, role: "consultant", isActive: true } });
+    }
   });
 
   afterEach(async () => {
     await db.evidence.deleteMany({ where: { engagementId } }).catch(() => {});
+    await db.engagementMembership.deleteMany({ where: { engagementId } }).catch(() => {});
     await db.engagement.deleteMany({ where: { id: engagementId } }).catch(() => {});
     await db.clientAccount.deleteMany({ where: { id: clientId } }).catch(() => {});
     await db.auditEvent.deleteMany({ where: { workspaceId } }).catch(() => {});
