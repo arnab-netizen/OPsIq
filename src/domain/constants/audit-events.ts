@@ -851,6 +851,9 @@ export const AUDIT_EVENTS = {
   BETA_COHORT_OWNER_ASSIGNED: "beta_cohort.owner_assigned",
   BETA_COHORT_EVIDENCE_RECORDED: "beta_cohort.evidence_recorded",
 
+  // Verified account provenance (operator-entered, append-only, platform-level; default-deny for commercial measures)
+  ACCOUNT_PROVENANCE_CLASSIFIED: "account.provenance_classified",
+
   // Administration V1 — beta operating control plane
   PLATFORM_SETTINGS_INITIALIZED: "platform_settings.initialized",
   PLATFORM_ADMISSION_MODE_CHANGED: "platform_settings.admission_mode_changed",

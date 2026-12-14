@@ -4440,5 +4440,17 @@
   "route": "/api/owner/scim-tokens/[tokenId]",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/admin/commercial-baseline",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/admin/commercial-baseline",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
  }
 ]

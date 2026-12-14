@@ -111,6 +111,7 @@ export default function AdminOverviewPage() {
       <div>
         <h1 className="text-3xl font-bold">Administration overview</h1>
         <p className="text-gray-600">Beta cohort usage, request pipeline, and system readiness.</p>
+        <p className="mt-1 text-sm"><a className="underline" href="/admin/commercial">Genuine customers (verified external only) →</a> The counts below include internal, QA and test accounts and are not customer adoption.</p>
       </div>
 
       <section className="space-y-3">
