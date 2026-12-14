@@ -64,6 +64,8 @@ export interface PublicApprovalDTO {
   businessId: string;
   actionId: string | null;
   actionDomain: string | null;
+  /** Declared financial exposure in minor units; null when the requester declared none (owner-reserved). */
+  amountCents: number | null;
   requestedBy: string;
   status: string;
   rationale: string | null;
@@ -164,6 +166,7 @@ function toPublicDTO(row: ApprovalRow): PublicApprovalDTO {
     businessId: row.businessId,
     actionId: row.actionId,
     actionDomain: row.actionDomain,
+    amountCents: (row as { amountCents?: bigint | null }).amountCents == null ? null : Number((row as { amountCents?: bigint | null }).amountCents),
     requestedBy: row.requestedBy,
     status: row.status,
     rationale: row.rationale,

@@ -626,6 +626,12 @@
  },
  {
   "method": "GET",
+  "route": "/api/employee/assigned-actions",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/employee/tasks",
   "classification": "FREE_READ",
   "enforcement": "none"
@@ -3897,6 +3903,13 @@
  {
   "method": "POST",
   "route": "/api/proof/dispute",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "GET",
+  "route": "/api/proof/review",
   "classification": "PAID_CONTINUATION",
   "enforcement": "requireCommercial",
   "capability": "governed_execution"
