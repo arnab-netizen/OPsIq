@@ -196,9 +196,9 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Item 7 open legs (work-breakdown UI, escalation, completion, outcome, reassessment; reassignment now proven locally via real owner route): implement where real routes exist, else record PARTIAL",
-      "Owner-only: record EXTERNAL_CONFIRMED/other provenance for the 10 accounts via /admin/commercial after release (production write)",
-      "Zero-cost commercial validation: free-calculator step shipped on 5 articles (branch only); measure /resources->/tools->Start free via existing funnel after release; no outreach/spend"
+      "Item 7 PARTIAL legs: (a) escalation: POST /api/escalation needs ACTION_UPDATE which least-privilege workers do not hold; design a narrow worker-scoped raise-blocker path via existing raiseEscalationHandler (no widening of ACTION_UPDATE), then journey leg; (b) work-breakdown UI, completion, outcome recording (/api/owner/outcomes/[outcomeId]), reassessment: no worker/supervisor interface proven yet; build/prove or record PARTIAL",
+      "Candidate-19 (single frozen): covers 667cc3348 (resource calculator step) + bc9e01448 (journey reassignment leg) + any item-7 additions; local gates with db serial, then ONE LANE_B",
+      "Commercial: after release only - /admin/commercial provenance entries (owner production write) and measurement of /resources->/tools->Start free via existing funnel; no outreach/spend"
     ],
     "blockers": [
       {
@@ -229,7 +229,7 @@
         ]
       }
     ],
-    "next_action": "Add focused route/page tests, then implement or honestly record the remaining item-7 legs, then commercial funnel evidence, then candidate-18. Owner-only items (Gate 2/production migrations, merges, deployments, secrets, production grants, RELEASE_HOLD) block only their dependent work, not the programme.",
+    "next_action": "Fresh-session continuation: read CLAUDE.md and this file; verify HEAD vs origin/claude/r6-integration-candidate (bc9e01448 or later) and that candidate-18 LANE_B 49274069173 is success at ec60eb36a; then design the narrow worker escalation path (existing raiseEscalationHandler, EVIDENCE_SUBMIT||APPROVAL_REQUEST any-of gate like /api/employee/assigned-actions), add journey leg, then candidate-19 gates. Loopback DB: source scratchpad env2.sh; run playwright with it sourced (dev server PORT=3001 LOGIN_RATE_LIMIT_MAX_ATTEMPTS=1000 NEXT_PUBLIC_OPSIQ_ACCEPTANCE_NAV=1).",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
