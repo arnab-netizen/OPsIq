@@ -6,7 +6,6 @@
  * Also covers: supervisor work breakdown (TASK_ASSIGN, no OWNER_MANAGE), consolidated completion, outcome linked to the work item, verification (sole-operator flag asserted), business reassessment.
  * verification, correction request + resubmission, rejection, and focused negative authorization.
  * Reassignment runs through the real owner route (no UI exists for it; the owner leg is an API call from the authenticated owner session).
- * Open: independent (non-owner) outcome verification needs a narrow delegated verify capability.
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { authenticateUser } from "./helpers";
@@ -267,13 +266,16 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     // a worker can neither verify the outcome nor change the task state
     expect((await worker.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, action: "VERIFY_OUTCOME" } })).status()).toBe(403);
     expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
-    const ver = await act({ action: "VERIFY_OUTCOME", reason: "SYNTHETIC: verification of the fixture outcome (not a real business result)" });
+    // independent verification: a verifier holding only the owner-granted proof-review permission, not the person who completed the work
+    expect((await worker.ctx.request.post("/api/verify/outcome", { data: { taskKey: J_PROCESS_TASK_KEY } })).status()).toBe(403);
+    expect((await supervisor.ctx.request.post("/api/verify/outcome", { data: { taskKey: J_PROCESS_TASK_KEY } })).status()).toBe(403);
+    expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
+    const ver = await verifier.ctx.request.post("/api/verify/outcome", { data: { taskKey: J_PROCESS_TASK_KEY, notes: "SYNTHETIC: independent verification of the fixture outcome (not a real business result)" } });
     const verBody = await ver.json();
     expect(ver.status(), JSON.stringify(verBody)).toBe(200);
     expect(verBody.status).toBe("OUTCOME_VERIFIED");
     expect(verBody.verificationClassification).toBe("SUCCESS");
-    // honest provenance: the owner both finalised and verified, so the platform flags the sole-operator exception rather than claiming independence
-    expect(verBody.selfVerified).toBe(true);
+    expect(verBody.selfVerified).toBe(false);
     const re = await act({ action: "REQUEST_REASSESSMENT", reason: "SYNTHETIC: re-evaluate after the closing-routine change" });
     const reBody = await re.json();
     expect(re.status(), JSON.stringify(reBody)).toBe(200);
