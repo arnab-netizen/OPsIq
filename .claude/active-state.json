@@ -196,9 +196,9 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Item 7 open legs (work-breakdown UI, reassignment, escalation, completion, outcome, reassessment): implement where real routes exist, else record PARTIAL",
-      "Zero-cost commercial validation: audience-specific CTA on /resources articles, existing-infra measurement; no outreach/spend",
-      "Owner-only: record EXTERNAL_CONFIRMED/other provenance for the 10 accounts via /admin/commercial after release (production write)"
+      "Item 7 open legs (work-breakdown UI, escalation, completion, outcome, reassessment; reassignment now proven locally via real owner route): implement where real routes exist, else record PARTIAL",
+      "Owner-only: record EXTERNAL_CONFIRMED/other provenance for the 10 accounts via /admin/commercial after release (production write)",
+      "Zero-cost commercial validation: free-calculator step shipped on 5 articles (branch only); measure /resources->/tools->Start free via existing funnel after release; no outreach/spend"
     ],
     "blockers": [
       {

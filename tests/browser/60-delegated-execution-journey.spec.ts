@@ -4,11 +4,12 @@
  * simulated evidence fingerprints, no real customer or business outcome. No persona is a platform admin and no capability is mocked.
  * Covers: assigned access, approval requests, bounded approvals (ceiling + reserved class), evidence submission, independent
  * verification, correction request + resubmission, rejection, and focused negative authorization.
- * NOT covered here (recorded as open in the ledger): work-breakdown UI, reassignment, escalation, completion/outcome/reassessment legs.
+ * Reassignment runs through the real owner route (no UI exists for it; the owner leg is an API call from the authenticated owner session).
+ * NOT covered here (recorded as open in the ledger): work-breakdown UI, escalation, completion/outcome/reassessment legs.
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { authenticateUser } from "./helpers";
-import { J, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT } from "./delegated-journey-fixtures";
+import { J, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT, J_TASK_REASSIGN } from "./delegated-journey-fixtures";
 
 type Persona = { email: string; password: string };
 async function login(browser: Browser, p: Persona): Promise<{ ctx: BrowserContext; page: Page }> {
@@ -50,7 +51,7 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
 
   test("assigned access: the worker sees only their own work and actions", async () => {
     await worker.page.goto("/work", { waitUntil: "networkidle" });
-    await expect(worker.page.getByTestId("work-task")).toHaveCount(2);
+    await expect(worker.page.getByTestId("work-task")).toHaveCount(3);
     await expect(worker.page.getByTestId("work-action")).toHaveCount(2);
     await worker2.page.goto("/work", { waitUntil: "networkidle" });
     await expect(worker2.page.getByTestId("work-empty")).toBeVisible(); // a non-assignee sees none of it
@@ -123,5 +124,19 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     await item.getByLabel("Reason").fill("Synthetic: reading is illegible");
     await item.getByRole("button", { name: "Reject" }).click();
     await expect(verifier.page.getByTestId("verify-item").filter({ hasText: "fridge" })).toHaveCount(0);
+  });
+
+  test("reassignment: the owner moves not-yet-started work to another worker; the worker cannot", async () => {
+    await worker.page.goto("/work", { waitUntil: "networkidle" });
+    await expect(taskCard(worker.page, J_TASK_REASSIGN)).toHaveCount(1);
+    // a worker has no authority to reassign work, by route
+    const denied = await worker.ctx.request.post(`/api/owner/tasks/${J_TASK_REASSIGN}/reassign`, { data: { newAssigneeId: J.worker2.userId, reason: "Synthetic: self-serve attempt" } });
+    expect(denied.status()).toBe(403);
+    const moved = await owner.ctx.request.post(`/api/owner/tasks/${J_TASK_REASSIGN}/reassign`, { data: { newAssigneeId: J.worker2.userId, reason: "Synthetic: worker unavailable this shift" } });
+    expect(moved.status(), await moved.text()).toBe(200);
+    await worker.page.goto("/work", { waitUntil: "networkidle" });
+    await expect(taskCard(worker.page, J_TASK_REASSIGN)).toHaveCount(0);
+    await worker2.page.goto("/work", { waitUntil: "networkidle" });
+    await expect(taskCard(worker2.page, J_TASK_REASSIGN)).toHaveCount(1);
   });
 });

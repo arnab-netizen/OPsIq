@@ -7,7 +7,7 @@
 import "./lib/assert-test-database";
 import * as bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
-import { J, J_WORKSPACE_ID, J_BUSINESS_ID, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT, J_SUPERVISOR_CEILING_CENTS } from "../tests/browser/delegated-journey-fixtures";
+import { J, J_WORKSPACE_ID, J_BUSINESS_ID, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT, J_TASK_REASSIGN, J_SUPERVISOR_CEILING_CENTS } from "../tests/browser/delegated-journey-fixtures";
 
 async function main() {
   const databaseUrl = process.env.DATABASE_URL;
@@ -57,7 +57,7 @@ async function main() {
       create: { id: randomUUID(), workspaceId: J_WORKSPACE_ID, businessId: J_BUSINESS_ID, idempotencyKey: `journey-${actionId}`, actionId, actionDomain: domain, assignedTo: J.worker.userId, assignedById: J.owner.userId, createdBy: J.owner.userId, updatedAt: now },
     });
   }
-  for (const [taskId, title, n] of [[J_TASK_RESUBMIT, "SYNTHETIC: wipe down and photograph the prep area", 1], [J_TASK_REJECT, "SYNTHETIC: record the fridge temperature log", 2]] as const) {
+  for (const [taskId, title, n] of [[J_TASK_RESUBMIT, "SYNTHETIC: wipe down and photograph the prep area", 1], [J_TASK_REJECT, "SYNTHETIC: record the fridge temperature log", 2], [J_TASK_REASSIGN, "SYNTHETIC: restock the dry-goods shelf", 3]] as const) {
     const reqId = `d5000000-0000-0000-0000-00000000000${n}`;
     await prisma.proofRequirement.upsert({ where: { id: reqId }, update: {}, create: { id: reqId, workspaceId: J_WORKSPACE_ID, taskId, proofType: "photo", requiredFields: ["note"], riskLevel: "LOW", reviewerRole: "owner" } });
     await prisma.delegatedTask.upsert({
