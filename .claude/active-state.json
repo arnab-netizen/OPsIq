@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-14T08:38Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -318,5 +318,26 @@
     "cause": "schema-drift.db.test.ts, login-membership-lookup.db.test.ts and getPolicyContext-db-schema-drift.db.test.ts DROP/ADD workspace_memberships.primary_auth_method on the shared DB; any other DB test in a parallel worker reading that table fails in the window. CI LANE_B runs '.db.test.ts --maxWorkers=1' so it is unaffected.",
     "reproduction": "vitest run --maxWorkers 2 of the three drift files + client-detail-visibility: 3-5 failures per run, 3/3 runs; rotating flaky files in c11/c12/c14/c15/c17 local logs share the same class",
     "gate_consequence": "local full-suite gate must run non-db files in parallel and '.db.test.ts' with --maxWorkers=1, matching CI"
+  },
+  "commercial_checkpoint_2026-12-14": {
+    "owner_correction": "All 10 registered accounts are internal/QA/acceptance/trial (owner inspected). Genuine external users = 0. Test activity is excluded from commercial measures; engineering results are reported separately.",
+    "defect": "countExternalBetaWorkspaces / admin overview / cohort overview treat signup_source PUBLIC_BETA/CONTROLLED_BETA_INVITE (7+1 workspaces) as external and use an email-domain heuristic for 'internal'; internal gmail accounts therefore inflate registered/verified/activated counts and consume the 100-slot capacity.",
+    "fix_staged": "default-deny commercial baseline: only owner-verified EXTERNAL_CONFIRMED provenance (append-only audit event) counts; /api/admin/commercial-baseline + phone-first /admin/commercial; no schema change; no production writes.",
+    "funnel_evidence_30d_to_2026-12-14": {
+      "site_visitors": 250,
+      "pageviews": 340,
+      "desktop_visitors": 218,
+      "mobile_visitors": 27,
+      "top_referrers": "direct 186, facebook (all) ~47, google 13, g2 3, producthunt 1",
+      "top_paths": "/resources 83, / 61, /agency 20, /tools 15",
+      "signup_page_visits": 0,
+      "beta_page_visits": 2,
+      "start_free_clicks_audit": 1,
+      "signup_started_audit": 2,
+      "beta_requests_30d": 0,
+      "admission": "OPEN_BETA, limit 100 (registration not blocked)"
+    },
+    "diagnosis": "Failure is at the top: visitors do not take the first step. 0 of 61 homepage visitors reached /signup; 83 visitors read /resources articles. Admission, capacity and registration are not the barrier. Untested hypotheses (do not state as fact): generic positioning, no audience-specific offer on article pages, low trust, thin external distribution. Vercel serves a bot-challenge page to non-browser clients (default firewall); effect on real search crawlers not verified.",
+    "not_evidence_of_success": "traffic, test accounts, posts, tests, migrations, commits"
   }
 }
