@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
   "last_updated": "2026-12-11",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -177,7 +177,7 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Candidate-16 frozen (acceptance-only nav for equipment/SOP/training): recreate local DB, local gates /tmp/c16-*.log, then ONE LANE_B",
+      "Candidate-16 LANE_B 49183950803 running: verify",
       "Item 7 browser acceptance after owner capability-model decision",
       "Wider roadmap: further domain audit; owner placement of the three pages in the curated IA"
     ],
@@ -210,13 +210,13 @@
         ]
       }
     ],
-    "next_action": "Recreate loopback disposable DB, run candidate-16 gates (/tmp/c16-lint.log '^lint='), then ONE LANE_B; no code commits during gates/run.",
+    "next_action": "Monitor LANE_B 49183950803 to completion, record; no code commits during run.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-13T23:42:39.506Z",
+      "at": "2026-12-14T00:11:07.959Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "ACTIONABLE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -280,7 +280,14 @@
     "lane_b_run": "49043296642",
     "lane_b_status": "completed success"
   },
-  "active_ci": [],
+  "active_ci": [
+    {
+      "workflow": "db-verification.yml (LANE_B)",
+      "run_id": "49183950803",
+      "head": "a957388c510b707bd8dda189ee3d3e995f716a68",
+      "candidate": "16 (acceptance-only nav; code frozen)"
+    }
+  ],
   "candidate8_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 4 failed (signup-pending-source-flood x2, capacity-unverified-abuse x2: count-based DB tests; pass 17/17 in isolation on loopback DB; classified local-DB residue/concurrency, to be confirmed by clean throwaway PG16 in LANE_B)",
   "candidate9_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list test (paged asc list; local DB holds 111 residue beta_requests so new row falls off page 1; environment/residue class; to be confirmed by clean throwaway PG16 in LANE_B)",
   "commercial_checkpoint_2026-12-13": "Read-only production SELECT: users 10 (0 in 14d), beta_requests 4 (0 in 14d), billing_accounts 0, workspaces 10. No signup, activation, pilot or revenue evidenced; 18 Dec milestone not data-evidenced. Traffic is not customer acquisition.",
@@ -290,5 +297,6 @@
   "candidate12_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest (fresh local DB) 2 files failed: cross-tenant-hostile-two-workspaces, capacity-unverified-abuse (global beta-capacity cap contention under full-suite parallelism; both pass 22/22 in isolation; passed in clean LANE_B for candidates 9-11). To be confirmed by LANE_B.",
   "candidate13_local_gates": "ALL GREEN on fresh local DB: tsc 0; full vitest 2104 files passed, 42418 tests passed, 0 failed, 1 expected fail, 739 skipped; build 0; lint:ratchet 0. Raw npm run lint not run clean (historical debt).",
   "candidate14_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list (local DB holds 111 beta_requests after two consecutive full runs; paged list oldest-first; residue class; local DB must be recreated before every full run). To be confirmed by LANE_B.",
-  "candidate15_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest (fresh local DB) 2 failed in beta-cap-race (global beta cap contention under full-suite parallelism); passes 3/3 in isolation. Confirm via LANE_B."
+  "candidate15_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest (fresh local DB) 2 failed in beta-cap-race (global beta cap contention under full-suite parallelism); passes 3/3 in isolation. Confirm via LANE_B.",
+  "candidate16_local_gates": "ALL GREEN on fresh local DB: tsc 0; full vitest 2106 files passed, 42422 tests passed, 0 failed, 1 expected fail, 739 skipped; build 0; lint:ratchet 0. Raw npm run lint not run clean (historical debt)."
 }
