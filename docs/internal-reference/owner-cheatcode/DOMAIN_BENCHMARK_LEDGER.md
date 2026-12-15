@@ -140,3 +140,21 @@ infrastructure, etc.; it is the governed decision/execution/safety layer above t
 ## Overall domain-hardening benchmark classification (updated)
 **Verified: all 7 domains EQUAL_FOR_OWNER_USE_CASE or BETTER (Strategy = BETTER).**
 Supersedes the earlier `DOMAIN_HARDENING_BENCHMARK_PROVEN_PARTIAL`.
+
+## Selected cross-domain commercial benchmark — 2026-12-15 (DOCUMENTED_ONLY)
+Selected ten tools, not a market-share ranking. Every row is **DOCUMENTED_ONLY** from official vendor pages read 2026-12-15; **no free evaluation was independently tested** (that needs account creation by the owner), and absence of a feature in public pages is not evidence of absence. Customer-review pain points were NOT collected this pass (UNVERIFIED); do not cite them.
+
+| Tool | Free / evaluation path (documented) | Setup / pricing signal (documented) | Control / evidence signal (documented) |
+|---|---|---|---|
+| Odoo | "One App Free" unlimited users, free trial | Standard CAD 35–44/user/mo, Custom CAD 57–73 (multi-company, Studio, API) | all-apps ERP; configuration burden is a hypothesis, untested |
+| Zoho One | Trial with full suite; permanent Free Plan up to 3 users, **LATAM (excl. Brazil) only** | per-user annual; all-employee model | admin panel, many apps; approvals per app |
+| QuickBooks Online | **Test drive: no-signup sample company "Craig's Design and Landscaping"**, changes not saved | paid plans; cash-flow planner/forecast (see row 1) | ledger-centric; no spend gating (see ledger row 1) |
+| Fathom | 14-day full trial, no card; **demo company** (outputs only, forecasting limited, no customisation) | Pro from $59 (1 co) / $450 (25 cos) per month; firm-oriented | reporting/KPIs/AI commentary; vendor says own data shows more than demo |
+| monday.com | Free forever up to 2 seats, 3 boards; 14-day Pro trial | Basic $9, Standard $12/seat/mo (annual) | boards/automations/AI credits; approvals not verified here |
+| ClickUp | Free Forever, unlimited members | Core $9, Business $17/user/mo; Enterprise permissions/audit logs | custom roles, audit logs only at Enterprise |
+| Asana | Personal free **2 users** | Starter $10.99, Advanced $24.99/user/mo annual | **approvals and proofing on Advanced**; SSO/SCIM at Enterprise |
+| MaintainX | Basic free forever (unlimited work orders; 2 with procedures) | Essential $20, Premium $65/user/mo | procedures with signature capture, inspection checks; escalation/custom permissions at Enterprise |
+| Mitti by SafetyCulture | Free up to 10 users (5 templates, basic tasks/issues) | Premium $24–29/seat/mo; per-location pricing option | inspections, permissions/SSO on Premium; SCIM at Enterprise |
+| Connecteam | 14-day full trial; Small Business plan free for life up to 10 users | Basic $29/mo first 30 users | time clock, forms, tasks, approvals for time off; automations from Advanced |
+
+**Reading for OpsIQ (hypotheses, not findings):** every compared tool lets a prospect see value without a purchase — a no-signup sample (QuickBooks), a demo company (Fathom), or a permanent free tier (Mitti, MaintainX, ClickUp, Connecteam, Odoo one-app). OpsIQ's documented public path is signup then one diagnosis. Acceptance requirements to carry into product work: a truthful no-signup sample, mobile-first employee task completion, evidence capture on tasks (MaintainX/Mitti pattern), and approval controls that do not force every routine item through the owner (Asana gates approvals to a higher plan). These stay requirements until tested; no superiority claim is made.
