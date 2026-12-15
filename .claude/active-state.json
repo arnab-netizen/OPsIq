@@ -587,7 +587,8 @@
     {
       "item": "G3",
       "status": "PARTIAL: approvals-pending DONE (5f7222e54, CI green); overdue-outcome notices need index migration (owner-gated); email needs preference schema (owner-gated)",
-      "evidence": "design: ledger section M (501193b18); uses Alert path, no new AlertType needed; owner gate = unsolicited notices"
+      "evidence": "design: ledger section M (501193b18); uses Alert path, no new AlertType needed; owner gate = unsolicited notices",
+      "finding_overdue_outcomes": "grep of owner-outcome services shows no canonical \"outcome overdue\" state (only verificationStatus values such as observation_window_open); defining overdue (e.g. period ended and unverified) would invent product semantics, so it needs the owner to define the rule before code; then index migration if volume warrants"
     },
     {
       "item": "G6",
