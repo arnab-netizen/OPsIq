@@ -202,64 +202,17 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "actionable_work": [],
-    "blockers": [
-      {
-        "kind": "EXTERNAL",
-        "dependency": "Read-only production migration-ledger/schema result for the 4-pending vs PR746 17-migration reconciliation (the originating session ended before delivering it)",
-        "authority_source": "Owner decision 2026-12-15 (cross-session message 2): the other session performs the production check; do not duplicate; no production access authorised here",
-        "evidence": {
-          "type": "transcript",
-          "ref": "send_message to session_01BKJBCkdGGURScWHYHy4k4U failed: session ended"
-        },
-        "blocks": [
-          "4-vs-17 migration reconciliation",
-          "PR746 separate-release compatibility proof"
-        ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "G2/G3: no fitting AlertType (closed union blocked|threshold_breach|execution_failure in src/services/alerts/alert-service.ts:10) and unsolicited owner notifications are a customer-facing communication; email digest needs a durable preference (owner-gated schema)",
-        "authority_source": "CLAUDE.md owner-only list (customer-facing communications; schema/policy)",
-        "evidence": {
-          "type": "file",
-          "ref": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md sections J"
-        },
-        "blocks": [
-          "G2",
-          "G3",
-          "G14"
-        ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "G7: critical-risk floor on standing instructions is an approval-policy change",
-        "authority_source": "CLAUDE.md owner-only list (policy changes); ledger section K records it as owner decision",
-        "evidence": {
-          "type": "file",
-          "ref": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md section K"
-        },
-        "blocks": [
-          "G7"
-        ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "G11 needs its own design under the Financial Governor and approval-memory rules before code (ledger); G13 is an owner strategic choice (agent-facing MCP endpoint); G6 needs Google/Microsoft OAuth app registration and credentials (owner-only secrets/accounts)",
-        "authority_source": "Ledger section I statuses; CLAUDE.md owner-only list (secrets/credentials, account creation, strategic deviation)",
-        "evidence": {
-          "type": "file",
-          "ref": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md section I"
-        },
-        "blocks": [
-          "G11",
-          "G13",
-          "G6"
-        ]
-      }
+    "state": "BLOCKED_EXECUTION_LIMIT",
+    "actionable_work": [
+      "Fix the 38 governance-scan findings listed in governance_scan_finding (critical path for PR746 CI) then re-run merge-candidate at exact head",
+      "4-vs-17 migration reconciliation after owner re-supplies the read-only production ledger/schema result"
     ],
-    "note": "All authorised engineering done: PR747 ab79a7c99 green; Route A ff6bf9aa5 green; a11y branch 0b32e2789 green. Branch evidence only; no merge/deploy/migration performed.",
-    "state": "OWNER_BLOCKED"
+    "execution_limit": {
+      "kind": "CONTEXT_WINDOW",
+      "evidence": "session has been compacted repeatedly (stop hooks and summaries in this transcript); a 22-file governed refactor needs a genuinely fresh session; checkpoint saved here"
+    },
+    "next_action": "Fresh session: read CLAUDE.md and this file, verify HEAD, run npm run governance:scan:strict, fix findings by class, re-run gates.",
+    "note": "PR747 ab79a7c99, Route A ff6bf9aa5, a11y 0b32e2789 green (branch CI); owner/external blockers for G2,G3,G6,G7,G11,G13 recorded in the previous stop_control revision and the ledger"
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
@@ -541,6 +494,16 @@
   "g5_pwa": {
     "head": "2de557b64ad812af62d9ac16d6e89b3a8b06990f",
     "note": "manifest + 192/512 icons on integration branch; CI dispatched (merge-candidate base main + LANE_B); installability metadata only",
-    "evidence_level": "LOCAL_PROVEN pending CI"
+    "evidence_level": "CI_PROVEN (LANE_B, branch only)",
+    "lane_b": "49600060898 success at 2de557b64",
+    "merge_candidate_49602265523": "failed at Governance compliance scan (see governance_scan_finding), not at tests"
+  },
+  "governance_scan_finding": {
+    "discovered": "2026-12-15",
+    "head": "fa3949e5f783094aa28090b0f0bbd83f70f97c29",
+    "what": "npm run governance:scan:strict: 38 NEW findings not in .claude/governance-baseline.json (26 frozen matched) on the integration branch, reproduced locally on the stashed baseline, i.e. not caused by the G5 change; merge-candidate (and therefore the PR #746 CI gate) fails at this step. LANE_B does not run this scan, so candidates 5-22 never exercised it.",
+    "classes": "unsafe-mutation (fetch mutation without useOperatorMutation) 16; unsafe-error-render 20; raw-error-message 1 (owner-outcome-verification.service.ts:733); sso.service.ts:128; client-idempotency.ts:89; scim-http.ts:20-21",
+    "files": "MfaChallengeForm, MemberAuthority, LocationsManager, SsoSettings, ReassignTask, ScimTokens, TwoStepSettings, SessionList, PasskeySettings, accept-invite page + route, mfa/verify route, MandatoryVerificationControl, work, work-breakdown, verify, my-decisions pages, scim-http, client-idempotency, sso.service, owner-outcome-verification.service",
+    "required": "root-cause fix (route through useOperatorMutation / operator-error-governance / toOperatorSafeError), NOT baseline inflation; one commit per root-cause class; re-run governance:scan:strict + auth scan + affected vitest + lint:ratchet; then merge-candidate at the exact head"
   }
 }
