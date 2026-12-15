@@ -202,18 +202,29 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "CONTINUE",
-    "actionable_work": [
-      "Governance-scan 38 findings fix in progress by a background subagent on claude/r6-integration-candidate (do not edit the same files); on completion verify scans 0 new, then dispatch merge-candidate + LANE_B at the exact head"
+    "state": "OWNER_BLOCKED",
+    "actionable_work": [],
+    "blockers": [
+      {
+        "kind": "OWNER",
+        "dependency": "Owner decisions: exact-SHA merge/release of PR746/Route A/PR747, production migrations (Gate 2), deployments and RELEASE_HOLD; G7 critical-risk floor; G2/G3 notification semantics and email-preference schema; G6 OAuth registration; G13 agent endpoint strategy; G11 executor scope",
+        "authority_source": "CLAUDE.md owner-only list and owner directive 2026-12-15 (no production migrations, restricted merges or deployments authorised)",
+        "evidence": {
+          "type": "file",
+          "ref": ".claude/active-state.json cross_session_directive_2026-12-15 + docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md sections I-L"
+        },
+        "blocks": [
+          "release of PR746 / Route A / PR747",
+          "G2",
+          "G3",
+          "G6",
+          "G7",
+          "G11",
+          "G13"
+        ]
+      }
     ],
-    "next_action": "Await subagent completion notification, verify its commits and scan output, then dispatch exact-head CI.",
-    "loop_bound_record": {
-      "at": "2026-12-15T18:02:21.118Z",
-      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
-      "prior_state": "CONTINUE",
-      "kind": "UNPRODUCTIVE_REPETITION",
-      "actionable_work_preserved": true
-    }
+    "note": "All authorised engineering complete on branch evidence: PR747 ab79a7c99, Route A ff6bf9aa5, a11y 0b32e2789, integration f3a357b40 (G5 manifest, governance-scan fixes, G12) green; production ledger/schema fingerprints reconcile with repo 1-193; no hosted/real-user evidence."
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
@@ -508,7 +519,7 @@
   "g5_pwa": {
     "head": "2de557b64ad812af62d9ac16d6e89b3a8b06990f",
     "note": "manifest + 192/512 icons on integration branch; CI dispatched (merge-candidate base main + LANE_B); installability metadata only",
-    "evidence_level": "CI_PROVEN (LANE_B, branch only)",
+    "evidence_level": "CI_PROVEN (merge-candidate + LANE_B at f3a357b40, branch only)",
     "lane_b": "49600060898 success at 2de557b64",
     "merge_candidate_49602265523": "failed at Governance compliance scan (see governance_scan_finding), not at tests"
   },
@@ -518,6 +529,13 @@
     "what": "npm run governance:scan:strict: 38 NEW findings not in .claude/governance-baseline.json (26 frozen matched) on the integration branch, reproduced locally on the stashed baseline, i.e. not caused by the G5 change; merge-candidate (and therefore the PR #746 CI gate) fails at this step. LANE_B does not run this scan, so candidates 5-22 never exercised it.",
     "classes": "unsafe-mutation (fetch mutation without useOperatorMutation) 16; unsafe-error-render 20; raw-error-message 1 (owner-outcome-verification.service.ts:733); sso.service.ts:128; client-idempotency.ts:89; scim-http.ts:20-21",
     "files": "MfaChallengeForm, MemberAuthority, LocationsManager, SsoSettings, ReassignTask, ScimTokens, TwoStepSettings, SessionList, PasskeySettings, accept-invite page + route, mfa/verify route, MandatoryVerificationControl, work, work-breakdown, verify, my-decisions pages, scim-http, client-idempotency, sso.service, owner-outcome-verification.service",
-    "required": "root-cause fix (route through useOperatorMutation / operator-error-governance / toOperatorSafeError), NOT baseline inflation; one commit per root-cause class; re-run governance:scan:strict + auth scan + affected vitest + lint:ratchet; then merge-candidate at the exact head"
+    "required": "root-cause fix (route through useOperatorMutation / operator-error-governance / toOperatorSafeError), NOT baseline inflation; one commit per root-cause class; re-run governance:scan:strict + auth scan + affected vitest + lint:ratchet; then merge-candidate at the exact head",
+    "status": "FIXED: 38 findings fixed in 3 root-cause commits (6d02bbc0e, 74fab038d, 9a3519279); strict scan 26 frozen/26 matched/0 new; auth scan compliant; baseline/scanner/eslint untouched",
+    "ci": {
+      "head": "f3a357b405555a92097debd5099c7983714c5d84",
+      "merge_candidate_base_main": "49622788971 success",
+      "lane_b": "49622788817 success",
+      "earlier_failures": "49612321039 (2 test failures: cron test missing Paddle producer mock; service-economics test race) and 49617192640 (race fix incomplete) fixed in 645700bfe and f3a357b40; test-only"
+    }
   }
 }
