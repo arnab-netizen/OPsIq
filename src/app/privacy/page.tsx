@@ -73,7 +73,7 @@ export default function PrivacyPage() {
           <p className="mt-2">
             <strong>Billing.</strong> If you subscribe to a paid plan, Paddle collects your payment details, billing
             name and address, and tax information and handles your payment as Merchant of Record under{" "}
-            <a href="https://www.paddle.com/legal/privacy" className="text-[var(--primary-text)] hover:underline">Paddle&rsquo;s privacy policy</a>.
+            <a href="https://www.paddle.com/legal/privacy" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Paddle&rsquo;s privacy policy</a>.
             OpsIQ receives and stores only Paddle&rsquo;s customer and subscription identifiers, your subscription status,
             plan, billing-period dates, and whether a cancellation is scheduled. OpsIQ never receives or stores your card number.
           </p>
@@ -110,7 +110,7 @@ export default function PrivacyPage() {
             ) : null}
             . Withdrawing stops new recording and reloads the page. To ask about recordings
             already collected, email{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
               {CONTACT_EMAIL}
             </a>
             . This is separate from the Vercel Web Analytics described above, which does not use
@@ -170,7 +170,7 @@ export default function PrivacyPage() {
           <p className="mt-1">
             You can request a copy of your data, a correction, or deletion of your account and
             data at any time by emailing{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
               {CONTACT_EMAIL}
             </a>
             . These requests are currently fulfilled manually by our team, not instantly or
@@ -183,7 +183,7 @@ export default function PrivacyPage() {
           <h2 className="font-semibold text-foreground">Privacy contact</h2>
           <p className="mt-1">
             Questions about this notice, or any privacy request:{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
               {CONTACT_EMAIL}
             </a>
             .
@@ -193,8 +193,8 @@ export default function PrivacyPage() {
         <p>
           Because OpsIQ is in beta, this notice and the service may change. We&rsquo;ll keep this
           page updated as the product matures. See also{" "}
-          <Link href="/beta" className="text-[var(--primary-text)] hover:underline">the Beta notice</Link>{" "}
-          and <Link href="/terms" className="text-[var(--primary-text)] hover:underline">Terms</Link>.
+          <Link href="/beta" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">the Beta notice</Link>{" "}
+          and <Link href="/terms" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Terms</Link>.
         </p>
       </div>
     </main>

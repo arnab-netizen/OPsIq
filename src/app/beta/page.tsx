@@ -38,7 +38,7 @@ export default async function BetaNoticePage() {
               open={
                 <>
                   You can create an account at{" "}
-                  <PublicLink href="/signup" className="text-[var(--primary-text)] hover:underline">
+                  <PublicLink href="/signup" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
                     /signup
                   </PublicLink>
                   , subject to the beta&rsquo;s capacity limit. If registration is full or paused, the
@@ -51,7 +51,7 @@ export default async function BetaNoticePage() {
                   beta access from the homepage — submitting a request does not guarantee access; we
                   follow up by email if you&rsquo;re selected. If you&rsquo;ve been invited, you can
                   complete your account at{" "}
-                  <PublicLink href="/signup" className="text-[var(--primary-text)] hover:underline">
+                  <PublicLink href="/signup" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
                     /signup
                   </PublicLink>
                   .{" "}
@@ -77,7 +77,7 @@ export default async function BetaNoticePage() {
           <p className="mt-1">
             OpsIQ gives you a structured second opinion on your business — it does not guarantee
             any result, and you remain responsible for the decisions you make. See{" "}
-            <Link href="/terms" className="text-[var(--primary-text)] hover:underline">Terms</Link>.
+            <Link href="/terms" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Terms</Link>.
           </p>
         </section>
 
@@ -88,7 +88,7 @@ export default async function BetaNoticePage() {
             data. <strong>Do not upload</strong>: passwords, API keys or credentials, payment-card
             data, government IDs, health data, sensitive employee or customer personal data, or
             other regulated secrets. See{" "}
-            <Link href="/privacy" className="text-[var(--primary-text)] hover:underline">Privacy</Link>{" "}
+            <Link href="/privacy" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Privacy</Link>{" "}
             for the full data policy.
           </p>
         </section>
@@ -117,7 +117,7 @@ export default async function BetaNoticePage() {
           <p className="mt-1">
             Use the &ldquo;Send beta feedback / Report a problem&rdquo; link inside the product, or
             email{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
               {CONTACT_EMAIL}
             </a>
             . Beta feedback directly shapes what we build next.

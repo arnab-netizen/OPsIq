@@ -41,7 +41,7 @@ export default function TermsPage() {
           <p className="mt-1">
             When a paid plan is offered, it is a monthly subscription that renews automatically until you cancel. The
             current price is shown on the{" "}
-            <PublicLink href="/pricing" className="text-[var(--primary-text)] hover:underline">Pricing</PublicLink> page and in
+            <PublicLink href="/pricing" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Pricing</PublicLink> page and in
             checkout before you pay. Payment is processed by Paddle, which acts as the Merchant of Record: Paddle sells
             the subscription to you, charges you, collects applicable tax, and issues receipts, and Paddle&rsquo;s checkout
             buyer terms apply to the purchase. OpsIQ does not receive or store your card details.
@@ -50,7 +50,7 @@ export default function TermsPage() {
             You can cancel any time from the Billing page; access continues until the end of the paid period. If a renewal
             payment fails, paid access continues for up to 7 days after the missed renewal date while Paddle retries and
             you update your payment method, and then ends if payment is not recovered. Refunds are described in the{" "}
-            <PublicLink href="/refund-policy" className="text-[var(--primary-text)] hover:underline">Refund and cancellation policy</PublicLink>.
+            <PublicLink href="/refund-policy" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Refund and cancellation policy</PublicLink>.
           </p>
         </section>
 
@@ -84,7 +84,7 @@ export default function TermsPage() {
             OpsIQ is for business operations, business metrics, and financial/business performance
             data. Do not upload passwords, API keys or credentials, payment-card data, government
             IDs, health data, sensitive employee or customer personal data, or other regulated
-            secrets. See <Link href="/privacy" className="text-[var(--primary-text)] hover:underline">Privacy</Link> for detail.
+            secrets. See <Link href="/privacy" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Privacy</Link> for detail.
           </p>
         </section>
 
@@ -101,7 +101,7 @@ export default function TermsPage() {
           <h2 className="font-semibold text-foreground">Feedback, support, and questions</h2>
           <p className="mt-1">
             Use the &ldquo;Send beta feedback&rdquo; link inside the product, or email{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] hover:underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
               {CONTACT_EMAIL}
             </a>
             .

@@ -329,3 +329,12 @@ describe("LandingPage — resources teaser", () => {
     expect(within(section).getByRole("link", { name: /see all resources/i })).toHaveAttribute("href", "/resources");
   });
 });
+
+describe("LandingPage — inline text links are distinguishable without colour alone (WCAG 1.4.1)", () => {
+  it("the 'Learn more' link inside the not-affiliated notice is underlined at rest, not only on hover", () => {
+    const { getByRole } = render(<LandingPage />);
+    const link = getByRole("link", { name: /learn more/i });
+    expect(link).toHaveAttribute("href", "/about");
+    expect(link.className.split(/\s+/)).toContain("underline");
+  });
+});
