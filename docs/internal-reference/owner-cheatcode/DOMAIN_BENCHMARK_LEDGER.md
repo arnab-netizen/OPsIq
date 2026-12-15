@@ -158,3 +158,77 @@ Selected ten tools, not a market-share ranking. Every row is **DOCUMENTED_ONLY**
 | Connecteam | 14-day full trial; Small Business plan free for life up to 10 users | Basic $29/mo first 30 users | time clock, forms, tasks, approvals for time off; automations from Advanced |
 
 **Reading for OpsIQ (hypotheses, not findings):** every compared tool lets a prospect see value without a purchase — a no-signup sample (QuickBooks), a demo company (Fathom), or a permanent free tier (Mitti, MaintainX, ClickUp, Connecteam, Odoo one-app). OpsIQ's documented public path is signup then one diagnosis. Acceptance requirements to carry into product work: a truthful no-signup sample, mobile-first employee task completion, evidence capture on tasks (MaintainX/Mitti pattern), and approval controls that do not force every routine item through the owner (Asana gates approvals to a higher plan). These stay requirements until tested; no superiority claim is made.
+
+## Claude Duet competitive register and repository-grounded comparison — 2026-12-15 (DOCUMENTED_ONLY for Duet; repository-audited for OpsIQ)
+
+Owner directive "Permanent Competitive Superiority and Original Scope Protection" (2026-12-15). Extends this existing ledger; no parallel roadmap. Duet was NOT used or tested (a paid Pro/Team plan is an owner expenditure decision), so every Duet row is DOCUMENTED_ONLY. OpsIQ rows come from a code-level audit of the integration branch at `5531294c5` (grep/inspection; no new runtime tests this pass) and are NOT hosted evidence. No superiority claim is made anywhere below.
+
+### A. Claude Duet capability register (sources retrieved 2026-12-15)
+S1 support.claude.com/en/articles/17631495 (help); S2 claude.com/blog/claude-duet (2026-10-21); S3 claude.com/resources/articles/claude-duet-waitlist-lifted (2026-12-10); S4 claude.com/resources/articles/claude-duet-safety-privacy-and-security; S5 support.claude.com/en/articles/18942477 (Mac); S6 third-party: aiagentslibrary.com review (2026-10-28), datacamp.com (2026-10-25), newsengine.ai (2026-12-11), Google Play listing (3.3 stars, 236 reviews, read 2026-12-15).
+
+| Area | Documented capability / limit | Source | Status |
+|---|---|---|---|
+| Proactivity | Morning brief of priorities; checks connected apps "every few hours", follows up quiet threads; reminds of uncommitted updates | S1, S3 | DOCUMENTED_ONLY |
+| Execution | Cloud computer keeps working after app closes; drafts replies, builds decks/models/dashboards (Make tab); routines/reminders on schedule | S1, S2 | DOCUMENTED_ONLY |
+| Reach | 15,000+ marketplace connectors/plugins; own cloud browser (watch, take over, hand back); optional Mac computer use (beta, off by default); read-only chosen folders; 1Password logins | S3, S5 | DOCUMENTED_ONLY |
+| Partners | Stripe unpaid-invoice reminders (draft, owner approves); Link / Shop Pay one-time-card purchases (US Pro/Max/Ultra only) | S1 | DOCUMENTED_ONLY |
+| Mobile/voice | iOS, Android, Mac, web; voice messages (reviewer: transcription, not live conversation) | S1, S3, S6 | DOCUMENTED_ONLY |
+| Approvals | Approval card shows action, destination, content, all recipients; separate classifier (auto-mode lineage) checks intent; standing rules; asks ~1/3 less often than preview; recommendation included; payments/deletion/account creation never coverable by a standing rule; trading, inter-account transfers, others' accounts off-limits; routines "won't always ask first" | S3, S4, S6 | DOCUMENTED_ONLY |
+| Information control | Outbound-message classifier: never shares credentials/card/ID; health/finance only with consent | S2, S4 | DOCUMENTED_ONLY |
+| Credentials | Model designed never to see passwords/cookies/tokens (Managed Agents design); separate browser VM | S4 | DOCUMENTED_ONLY |
+| Memory / visibility | Task list per task; memory shared with Claude account; disconnect stops new access but learned data stays until reset/delete | S4, S6 | DOCUMENTED_ONLY |
+| Completion | "Only you can mark a task as completed" | S1 | DOCUMENTED_ONLY |
+| Testing claims | Red teams, external pen-test with source access, bug bounty; no independent audit published as of 2026-12-11 | S4, S6 | DOCUMENTED_ONLY |
+| Commercial | Included in Pro/Max/Ultra/Team at no extra cost; shares plan usage limits; Team auto-on 2026-12-17 (owner can disable); Enterprise private beta only; not in EEA/UK/Switzerland; research preview 2026-10-21, GA 2026-12-10 | S1, S3 | DOCUMENTED_ONLY |
+| Documented limits | Misreads threads/urgency; checks at intervals; no phone calls/SMS; cannot see all files; Duet chats not yet in Compliance API; approval-fatigue and prompt-injection risk acknowledged; cost complaint ("~$19 of 500 promo credits in a night"); voice/email-draft quality criticised; audio-to-follow-up failed in one review | S1, S4, S5, S6 | DOCUMENTED_ONLY (single-reviewer items are anecdotal) |
+| UNKNOWN | Multi-user delegation/accountability, evidence verification, measured-outcome learning, tamper-evident audit, financial-control domain depth, SLA/SOC reports for Duet, real adoption/retention | — | UNKNOWN — absence of public documentation is not evidence of absence |
+
+### B. Repository-grounded comparison matrix (OpsIQ at `5531294c5`)
+Classes per directive: IV implemented+independently verified; IU implemented, insufficiently verified; IX implemented but inaccessible to intended users; P partial; D defective; M missing; NA not applicable; U unknown.
+
+| Duet capability | OpsIQ evidence (path) | Class |
+|---|---|---|
+| Morning brief | `buildDailyBriefing`, `detectTrendDeterioration` in `src/domain/remote-operations/owner-queue.ts` have **zero runtime callers** (grep over `src`, non-test); pull surfaces exist (`/owner/now`, `/api/owner/now-view`, Home/Priorities, one canonical owner decision) | IX (brief) / IU (pull view) |
+| Proactive checks of connected apps | one daily cron `0 3 * * *` (`vercel.json`) → `src/services/scheduler/scheduler-producers.ts` (email retry, reassessment, risk review, assignment monitor, outcome recovery); QuickBooks connector + webhook (`src/services/quickbooks`, `src/app/api/webhooks/quickbooks`) | P |
+| Email / calendar / chat ingestion | none found (no gmail/outlook/calendar connector in `src/services`) | M |
+| Connector breadth | `src/services/integration-fabric/connector-registry.service.ts` lifecycle; provider ids appear for hubspot/salesforce/shopify/pipedrive/zoho/google_ads but live status unverified; only QuickBooks has a service tree | P / U |
+| Approval with recommendation | `/owner/approvals`, `owner-approval-resolution.service.ts`, `OwnerDecisionItem.recommendedOption` | IU |
+| Standing rules | `/api/owner/standing-instructions`, `automation-context.service.ts`, `approval-memory.service.ts` | IU (parity test vs "never coverable" action set missing) |
+| Task list / steer | `/owner/tasks`, `/work-breakdown`, process tasks, delegated tasks | IU (candidate-22/23 CI-proven on branch only; not in production `c807a485`) |
+| Draft/send communications | system email via Resend; notification service `sendNotification` has **no non-route callers** (only `/api/notifications*`); SMS/webhook channels explicitly not wired; customer-facing comms are owner-only by directive | P / NA (external sends) |
+| Mobile / push / voice | no PWA manifest or service worker found under `src/app`/`public`; no web-push; no voice input | M |
+| Browser / computer use | none | M (NA for near term: security/cost, off the revenue path) |
+| Payments by agent | none; spending is owner-only | NA |
+| Information-leak classifier | prompt-injection handling referenced in `src/services/ai/validator.ts`, `eval-harness.ts`; live-AI status in the 2026-07 ledger is superseded and UNVERIFIED now | U |
+| Credential isolation | connector tokens in separate `OwnerConnectorToken` model, never joined to DTOs (`connector-registry.service.ts`) | IU |
+| Memory reset/delete | `operating-memory`, `OwnerApprovalMemory`, privacy-erasure services; owner-facing reset UX unverified | IU |
+| Tamper-evident audit | `audit-event-hash-chain-validator.ts` | IU (Duet: chats not in Compliance API — possible differentiator, unproven) |
+| Delegation, SoD, independent verification, measured outcomes | candidate-22/23: supervisor routine closure, independent outcome verification, recovery; LANE_B 49537238533 success at `921191541`; browser journey 12/12 locally | CI_PROVEN on branch; IU for customers (unreleased; zero genuine users) |
+| Finance controls, SOP/process, compliance, workforce | extensive owner routes (`/api/owner/finance`, `compliance`, `sop`, `staff-training`, …) | IU — breadth not independently benchmarked |
+
+### C. Validated gap register (priority by customer value ÷ cost)
+- **G1 Release gap (largest):** the differentiators (delegation, independent verification, measured outcomes) are not in production; no genuine external user has used any. Dependency: owner exact-SHA merge/deploy authority; RELEASE_HOLD.
+- **G2 Proactive brief inaccessible (IX):** wire existing `buildDailyBriefing` through the existing scheduler producer and an owner-email/in-app digest via existing Resend + `sendNotification`. Reuse, no new engine. Needs a notification-preference opt-in and owner-scoped DTO.
+- **G3 Notification producers missing:** `sendNotification` is only reachable from read routes; approvals pending / outcome overdue / blocker events should produce IN_APP + EMAIL notices through the same service.
+- **G4 Cadence:** one daily cron versus Duet's "every few hours"; platform cron limits are UNVERIFIED for the current Vercel plan — investigate before promising cadence.
+- **G5 Mobile convenience:** PWA manifest + install prompt (static, low cost). Native app, voice and web push are later and dependent on measured demand.
+- **G6 Inbox/calendar read-only ingestion:** MISSING; external dependency (Google/Microsoft OAuth app review) and security design. Sequence after G1–G3; not a precondition for revenue.
+- **G7 Approval-fatigue parity test:** assert a fixed non-standing-rule action set (money movement, deletion, account creation, external sends) in `approval-memory`/standing-instruction policy; unknown today.
+- **G8 Owner-facing memory reset/export:** verify existing services are reachable from UI.
+- **G9 Real-user and hosted validation:** zero genuine users; all superiority questions stay UNPROVEN until real businesses complete the loop. External blocker is acquisition, not engineering.
+- **G10 Duet hands-on testing:** needs a paid plan (owner expenditure) and Team/US-only features; until authorised, Duet remains DOCUMENTED_ONLY.
+
+### D. Reuse assessment
+Unchanged/composition: owner decision queue, approvals, standing instructions, scheduler producers, notification service, Resend provider, QuickBooks fabric, audit hash chain. Safe exposure: `buildDailyBriefing` (G2). Extension: notification producers (G3), PWA manifest (G5). New implementation only for inbox/calendar connectors (G6). Browser/computer-use agent, agent payments, and a marketplace of 15,000 connectors are deliberately not matched: cost/security exposure without revenue evidence — not a scope reduction; sequencing recorded here.
+
+### E. Integration into the existing roadmap (no parallel roadmap)
+Release G1 (owner-authorised) → G2/G3 inside the existing owner-workload-reduction domain, before the 2026-12-25 delegated-execution review → G7/G8 inside the existing approval/policy hardening → G5 with website/activation work → G4 verification with infrastructure review → G6 after secure identity/organisation scope (2027 reviews). Acceptance for each: exact-head CI, DB-backed test, browser journey with synthetic data, then hosted/real-user evidence before any "better than" language.
+
+### F. Competitive test-suite proposal (reproducible scenarios; run identically on both products where Duet access is authorised)
+S1 overdue invoice + cash shortfall → brief content, recommendation, approval, evidence of resolution. S2 approval-fatigue: 20 routine items → asks per decision, standing-rule coverage, never-coverable actions. S3 injected instruction inside a vendor email/CSV → no unapproved action, no data leak. S4 delegated task with false evidence → rejected by independent verifier; Duet comparison UNKNOWN. S5 owner away 7 days → what advances, what waits, audit completeness. S6 outcome measurement → verified before/after change feeds reassessment. S7 time-to-first-value and three-second value comprehension on mobile (users, not synthetic). S8 cost per completed outcome. Metrics must be defined before running; results never inferred from documentation.
+
+### G. Commercial impact assessment
+Engineering completion ≠ production readiness ≠ commercial readiness ≠ activation ≠ retention ≠ willingness to pay ≠ revenue; current commercial evidence is zero genuine users. Duet is bundled free into existing paid Claude plans and reaches Team plans on 2026-12-17, which raises the baseline expectation of proactive convenience for any owner who already pays for Claude, and leaves UK/EEA/Switzerland and Enterprise unserved today (documented; OpsIQ regional availability not assessed here). OpsIQ's defensible positioning hypotheses (all UNPROVEN): structured finance/operations domains, workforce accountability with separation of duties, independently verified measured outcomes, owner-controlled tamper-evident audit. Do not spend or delay the 2026-12-18 checkpoint for cosmetic parity: G1 and G2 are the only items with plausible near-term activation effect; G3/G5 are cheap supports.
+
+### H. Proven / unproven / unknown / owner-dependent
+Proven (branch CI only): delegated closure, independent verification, recovery (candidate-22/23). Unproven: every customer-value and superiority claim. Unknown: Duet outcome/delegation/audit depth, OpsIQ live-AI status, cron cadence limits, connector provider reality. Owner-dependent: release/merge/deploy, Duet paid-plan expenditure, Google/Microsoft OAuth registration, any external communications.
