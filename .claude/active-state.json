@@ -638,6 +638,12 @@
     "after": "axe wcag2a/aa none on 13 public routes at 390px (rebuilt integration branch)",
     "guard": "src/__tests__/a11y/inline-link-underline.test.ts (10 tests)",
     "not_done": "authenticated/app pages with hover:underline links not axe-scanned",
-    "evidence_level": "LOCAL_PROVEN; CI pending at final head"
+    "evidence_level": "CI_PROVEN (branch only)",
+    "final_code_head": "92295c10deadce6698a11636ca560ca1c9a48b53",
+    "ci": {
+      "merge_candidate": "49650575304 success",
+      "db_verification": "49650575231 success"
+    },
+    "extra": "firsttry-evidence/resources prose links fixed (static triage, not axe-rendered)"
   }
 }
