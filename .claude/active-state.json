@@ -202,8 +202,14 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "status": "ACTIONABLE",
-    "reason": "PR747 correction CI green; Route A merge-candidate re-dispatched; awaiting run result and Duet-session production schema result"
+    "status": "CONTINUE",
+    "actionable_work": [
+      "Route A merge-candidate run 49577693559 (base main, head 3b9d51887) in progress after timeout raise d01c50a14",
+      "4-pending vs PR746 17-migration reconciliation after Duet-session read-only production ledger/schema result (external, not duplicated)",
+      "link-in-text-block root-cause fix on its own branch off production baseline (pre-existing, not in PR 747)",
+      "competitor gaps G2/G3/G5/G6/G11/G13 within authority (no deploy)"
+    ],
+    "note": "commit d01c50a14 message overstates timeout cause: only run 49570761207 is a confirmed timeout cancel; 49553752986 cancelled by concurrent dispatch; 49562873974 cause unestablished"
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
