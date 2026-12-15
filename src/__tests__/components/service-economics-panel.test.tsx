@@ -41,6 +41,9 @@ describe("ServiceEconomicsPanel", () => {
     status = 400;
     fireEvent.change(screen.getByLabelText("Service line"), { target: { value: "Repairs" } });
     fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "-5" } });
+    // The first save is still settling (button disabled while busy); clicking before it settles is ignored by design,
+    // so wait for the button to be enabled instead of racing it (this raced on a slow single-worker CI run).
+    await waitFor(() => expect((screen.getByText("Save service economics").closest("button") as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByText("Save service economics"));
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
