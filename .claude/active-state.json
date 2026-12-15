@@ -216,7 +216,6 @@
         "blocks": [
           "release of PR746 / Route A / PR747",
           "G2",
-          "G3",
           "G6",
           "G7",
           "G11",
@@ -587,8 +586,7 @@
     },
     {
       "item": "G3",
-      "status": "BLOCKED by G2",
-      "blocker": "weekly digest/notification path depends on the G2 delivery decision and G14 durability (in-memory notification service)",
+      "status": "PARTIAL: approvals-pending DONE (5f7222e54, CI green); overdue-outcome notices need index migration (owner-gated); email needs preference schema (owner-gated)",
       "evidence": "design: ledger section M (501193b18); uses Alert path, no new AlertType needed; owner gate = unsolicited notices"
     },
     {
@@ -613,5 +611,15 @@
       "status": "BLOCKED owner",
       "blocker": "owner exact-SHA authorisation required"
     }
-  ]
+  ],
+  "g3_approval_alerts": {
+    "head": "5f7222e546a1b8e54cbe2c629158213c120e0b0e",
+    "what": "approval-waiting in-app alerts via scheduled scan (service, handler approval-pending-scan, producer, cron wiring, DB test 3/3)",
+    "ci": {
+      "merge_candidate": "49636280547 success",
+      "lane_b": "49636280633 success"
+    },
+    "evidence_level": "CI_PROVEN (branch only; unreleased)",
+    "correction": "Earlier blocker text treated in-app alerts to owners as a customer-facing communication; the overdue-risk scan already raises in-app owner alerts, so approvals-pending alerts follow that precedent and were implemented. Still owner-gated: email delivery, G2 daily-brief alert semantics, and overdue-outcome notices needing an index migration."
+  }
 }
