@@ -537,5 +537,77 @@
       "lane_b": "49622788817 success",
       "earlier_failures": "49612321039 (2 test failures: cron test missing Paddle producer mock; service-economics test race) and 49617192640 (race fix incomplete) fixed in 645700bfe and f3a357b40; test-only"
     }
-  }
+  },
+  "queue_exhaustion_check_2026-12-15": [
+    {
+      "item": "PR747 policy correction",
+      "status": "DONE",
+      "evidence": "ab79a7c99; runs 49564999349, 49564999469 success"
+    },
+    {
+      "item": "Route A",
+      "status": "DONE (branch CI)",
+      "evidence": "ff6bf9aa5; merge-candidate 49585412188, LANE_B 49553753330 (prior head, test-only delta)"
+    },
+    {
+      "item": "4 pending vs PR746 17 migrations vs production",
+      "status": "DONE (local proof vs read-only prod fingerprints)",
+      "evidence": "commit 244defa79; ledger md5 1dab18ef.. and schema md5 ae9e8d66.. match; 21 migrations apply cleanly"
+    },
+    {
+      "item": "link-in-text-block",
+      "status": "DONE (branch CI)",
+      "evidence": "0b32e2789; runs 49593505721, 49593506090"
+    },
+    {
+      "item": "governance scan (PR746 CI gate)",
+      "status": "DONE",
+      "evidence": "6d02bbc0e,74fab038d,9a3519279; integration f3a357b40 runs 49622788971, 49622788817 success"
+    },
+    {
+      "item": "G12 stale comments",
+      "status": "DONE",
+      "evidence": "f4294f378"
+    },
+    {
+      "item": "G5 manifest",
+      "status": "DONE (branch CI)",
+      "evidence": "2de557b64; LANE_B + merge-candidate green at f3a357b40"
+    },
+    {
+      "item": "G11",
+      "status": "DESIGN DONE; code blocked",
+      "blocker": "depends on G7 policy decision and a governed outbound executor that does not exist; owner authority needed for external actions"
+    },
+    {
+      "item": "G2",
+      "status": "BLOCKED owner",
+      "blocker": "closed AlertType union has no fitting type; unsolicited owner notifications = customer-facing communication; email digest needs owner-gated schema"
+    },
+    {
+      "item": "G3",
+      "status": "BLOCKED by G2",
+      "blocker": "weekly digest/notification path depends on the G2 delivery decision and G14 durability (in-memory notification service)"
+    },
+    {
+      "item": "G6",
+      "status": "BLOCKED owner/external",
+      "blocker": "Google/Microsoft OAuth app registration and credentials are owner-only"
+    },
+    {
+      "item": "G7",
+      "status": "BLOCKED owner",
+      "blocker": "approval-policy change is owner-only"
+    },
+    {
+      "item": "G13",
+      "status": "BLOCKED owner",
+      "blocker": "ledger records it as an owner strategic choice; no work until chosen"
+    },
+    {
+      "item": "release/merge/deploy/Gate 2/RELEASE_HOLD",
+      "status": "BLOCKED owner",
+      "blocker": "owner exact-SHA authorisation required"
+    }
+  ]
 }
