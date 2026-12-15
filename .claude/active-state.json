@@ -202,11 +202,42 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "status": "CONTINUE",
-    "actionable_work": [
-      "competitor gaps G2/G3/G5/G6/G11/G13 within authority (no deploy); each needs design under reuse-first, several need owner schema/policy decisions",
-      "4-pending vs PR746 17-migration reconciliation once read-only production ledger/schema result is supplied (previous session ended; owner must re-supply)"
-    ]
+    "status": "OWNER_BLOCKED",
+    "actionable_work": [],
+    "blockers": [
+      {
+        "kind": "EXTERNAL",
+        "dependency": "Read-only production migration-ledger/schema result for the 4-pending vs PR746 17-migration reconciliation (the originating session ended before delivering it)",
+        "authority_source": "Owner decision 2026-12-15 (cross-session message 2): the other session performs the production check; do not duplicate; no production access authorised here",
+        "evidence": {
+          "type": "transcript",
+          "ref": "send_message to session_01BKJBCkdGGURScWHYHy4k4U failed: session ended"
+        },
+        "blocks": [
+          "4-vs-17 migration reconciliation",
+          "PR746 separate-release compatibility proof"
+        ]
+      },
+      {
+        "kind": "OWNER",
+        "dependency": "Owner design/priority decision for competitor gaps G2/G3/G5/G6/G11/G13. G2 (daily brief) has no fitting AlertType (closed union blocked|threshold_breach|execution_failure) and raises unsolicited in-app notifications to workspace owners (customer-facing communication boundary); email digest needs a durable preference (schema, owner-gated). Directive 2026-12-15 forbids cosmetic-parity spend/delay before the 2026-12-18 commercial checkpoint",
+        "authority_source": "CLAUDE.md owner-only list (customer-facing communications, schema/policy changes) and Competitive Superiority directive 2026-12-15 commercial discipline",
+        "evidence": {
+          "type": "file",
+          "ref": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md sections J,K (G2/G14 minimum design; G7 policy)"
+        },
+        "blocks": [
+          "G2",
+          "G3",
+          "G5",
+          "G6",
+          "G7",
+          "G11",
+          "G13"
+        ]
+      }
+    ],
+    "note": "All authorised engineering done: PR747 ab79a7c99 green; Route A ff6bf9aa5 green; a11y branch 0b32e2789 green. Branch evidence only; no merge/deploy/migration performed."
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
