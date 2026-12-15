@@ -101,7 +101,7 @@ describe("LandingPage — structure and CTAs", () => {
   });
 
   it("every anchor CTA points at /login, never a dead link, and cold traffic is never sent straight to /signup", () => {
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage admissionMode="INVITE_ONLY" />);
     const hrefs = Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
@@ -114,7 +114,7 @@ describe("LandingPage — structure and CTAs", () => {
   });
 
   it("shows exactly three 'Request beta access' triggers (header, hero, final CTA) and 'Sign in' everywhere it appeared before", () => {
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage admissionMode="INVITE_ONLY" />);
     const triggers = Array.from(container.querySelectorAll("button")).filter(
       (b) => b.textContent === "Request beta access"
     );
@@ -235,6 +235,14 @@ describe("LandingPage — P1 conversion clarity", () => {
     expect(text).toMatch(/free controlled beta/i);
     expect(text).toMatch(/access by invitation/i);
     expect(text).not.toMatch(/instant|within \d+|immediately/i);
+  });
+
+  it("unresolved admission mode renders plain /signup links (work without JavaScript), never the modal trigger", () => {
+    const { container } = render(<LandingPage />);
+    const ctas = Array.from(container.querySelectorAll("a")).filter((a) => a.textContent === "Get started");
+    expect(ctas.length).toBeGreaterThanOrEqual(3);
+    for (const a of ctas) expect(a.getAttribute("href")).toBe("/signup");
+    expect(Array.from(container.querySelectorAll("button")).filter((b) => b.textContent === "Request beta access")).toHaveLength(0);
   });
 
   it("explains what the owner brings, what OpsIQ does, and what they get", () => {

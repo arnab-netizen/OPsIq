@@ -46,12 +46,12 @@ const OPEN_BETA_PRESENTATION: PublicBetaPresentation = {
 /**
  * Mode not yet resolved (statically generated server HTML, first paint, or a failed lookup). The copy states
  * only what is true in every admission mode, so crawlers and no-JS visitors never see an admission claim that
- * the resolved page then contradicts. The call to action stays the fail-closed request-access flow (the server
- * still decides every real signup); an explicitly known INVITE_ONLY/CLOSED/WAITLIST mode keeps its own copy.
+ * the resolved page then contradicts. The call to action is a plain link to /signup, which re-checks admission server-side in
+ * every mode (the server still decides every real signup); an explicitly known INVITE_ONLY/CLOSED/WAITLIST mode keeps its own copy.
  */
 const UNRESOLVED_PRESENTATION: PublicBetaPresentation = {
   openRegistration: false,
-  primaryCtaLabel: INVITE_ONLY_PRESENTATION.primaryCtaLabel,
+  primaryCtaLabel: "Get started",
   heroBadge: "Free beta · no credit card required",
   offerDescription: "Free beta, no credit card required",
   aboutSentence: OPEN_BETA_PRESENTATION.aboutSentence,

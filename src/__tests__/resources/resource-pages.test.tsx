@@ -89,16 +89,13 @@ describe("/resources/[slug]", () => {
     expect(meta.alternates?.canonical).toBe("https://opsiq.solutions/resources/profitable-but-short-on-cash");
   });
 
-  it("offers the existing beta-access modal from the article (inline CTA + closing CTA + header)", async () => {
+  it("offers plain /signup links from the article while admission mode is unresolved (inline CTA + closing CTA + header)", async () => {
     state.docs = [fixture];
     render(await ResourcePage(params("profitable-but-short-on-cash")));
-    const triggers = screen.getAllByRole("button", { name: "Request beta access" });
-    expect(triggers).toHaveLength(3);
-    fireEvent.click(triggers[1]);
-    const dialog = screen.getByRole("dialog", { name: "Request beta access" });
-    expect(within(dialog).getByLabelText("Email")).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    const links = screen.getAllByRole("link", { name: "Get started" });
+    expect(links).toHaveLength(3);
+    for (const l of links) expect(l.getAttribute("href")).toBe("/signup");
+    expect(screen.queryAllByRole("button", { name: "Request beta access" })).toHaveLength(0);
   });
 
   it("labels a draft on preview builds", async () => {
