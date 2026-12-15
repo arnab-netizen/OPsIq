@@ -204,12 +204,10 @@
   "stop_control": {
     "status": "CONTINUE",
     "actionable_work": [
-      "Route A merge-candidate run 49577693559 (base main, head 3b9d51887) in progress after timeout raise d01c50a14",
       "4-pending vs PR746 17-migration reconciliation after Duet-session read-only production ledger/schema result (external, not duplicated)",
-      "link-in-text-block root-cause fix on its own branch off production baseline (pre-existing, not in PR 747)",
+      "link-in-text-block root-cause fix on own branch off production baseline (not in PR 747)",
       "competitor gaps G2/G3/G5/G6/G11/G13 within authority (no deploy)"
-    ],
-    "note": "commit d01c50a14 message overstates timeout cause: only run 49570761207 is a confirmed timeout cancel; 49553752986 cancelled by concurrent dispatch; 49562873974 cause unestablished"
+    ]
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
@@ -460,7 +458,7 @@
     },
     "route_a": {
       "branch": "claude/route-a-reconciliation",
-      "head": "3b9d51887d1ddb385b5c6a2a8fefc42265328b2b",
+      "head": "ff6bf9aa59b0fccfd0c0570eb03197d96d7bf7f0",
       "base": "main e3b8d5da + 9 cherry-picked production-only commits (no conflicts; 45 files byte-identical to c807a485)",
       "runs": {
         "merge_candidate": 49553752986,
@@ -469,7 +467,10 @@
       "migrations": "4 pending verified additive; manifest offline checks 0 failures; ledger anchor over 193 committed baseline migrations matches manifest; 197 migrations apply in order on clean local PG; production-baseline code DB tests 7/7 on 197-schema (limited compat sample); production ledger checksum comparison UNVERIFIED (Neon MCP unavailable)",
       "lane_b": "49553753330 success",
       "merge_candidate_49562873974": "cancelled (superseded by concurrent dispatch, not failed); re-dispatched",
-      "next": "await re-dispatched merge-candidate; await Duet-session read-only production ledger/schema result; reconcile 4 pending vs PR746 17 migrations"
+      "next": "await re-dispatched merge-candidate; await Duet-session read-only production ledger/schema result; reconcile 4 pending vs PR746 17 migrations",
+      "merge_candidate": "49585412188 success (base main)",
+      "lane_b_earlier_head": "49553753330 success at 3b9d51887 (test-only delta since)",
+      "failed_run_49577693559": "1 failed test (vercel-release-hold-freeze exact-key guard) caused by my own vercel.json suppression key; fixed in ff6bf9aa5"
     },
     "pr746": "not separable: +17 migrations incl. non-additive DDL (amount_cents TYPE BIGINT, DROP INDEX on same-series table) and function/trigger guards; Route B own batch; merges cleanly into main",
     "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)"
