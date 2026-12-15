@@ -202,13 +202,8 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "CONTINUE",
-    "actionable_work": [
-      "journey: supervisor finalize + second owner persona",
-      "candidate-23 gate + ONE LANE_B",
-      "axe link-in-text-block baseline comparison",
-      "entry paths A/B/C copy; demo; Search Console; free-cycle vs trial analysis"
-    ],
+    "state": "RESOURCE_INTERVENTION",
+    "actionable_work": [],
     "blockers": [
       {
         "kind": "OWNER",
@@ -238,7 +233,7 @@
         ]
       }
     ],
-    "next_action": "Check LANE_B 49537238533 result and record; then axe link-in-text-block baseline vs c807a485; entry paths A/B/C, demo, free-cycle vs trial analysis (website candidate only for verified production functionality). PR #747 awaits owner exact-SHA authorization (387d141d5).",
+    "next_action": "Fresh session: read CLAUDE.md + this file; then (1) entry paths A/B/C copy on existing pages, (2) lowest-friction truthful demo options vs QuickBooks test drive/Fathom demo company, (3) free-cycle vs trial evaluation (no entitlement change), (4) Search Console titles/internal links/conversion instrumentation, (5) funnel reconciliation, (6) link-in-text-block underline fix as its own root-cause commit. PR #747 awaits owner exact-SHA authorization at 387d141d5.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -252,6 +247,10 @@
     },
     "diagnosis_notes": {
       "scheduler_producers_test": "scheduler-producers.test.ts vi.mock('@/lib/db') omits ACQUISITION_QUEUE_WAIT_MS, now read via infra/scheduler -> webhook.service import chain added by earlier release-candidate commits (not this session). Class: regression-test (stale mock). Fix = importOriginal-based mock; separate commit after final LANE_B."
+    },
+    "execution_limit": {
+      "kind": "context",
+      "evidence": "session has undergone repeated context compaction (>=3) with heavy usage; CLAUDE.md mandatory intervention: repeated compaction without further headroom"
     }
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
@@ -469,5 +468,10 @@
       "evidence_level": "CI_PROVEN (branch-only; no stage closed; not hosted/real-owner evidence)"
     },
     "recorded_utc": "2026-12-15T12:13:20.896212Z"
+  },
+  "axe_link_in_text_block": {
+    "result": "PRE_EXISTING",
+    "evidence": "live production (baseline c807a485) at 390px: / -> a[href$=about], /signup -> a[href$=beta] both serious link-in-text-block; same violation as website branch; branch changes touch no layout/CSS",
+    "fix": "separate root-cause class (link underline styling) \u2014 not in website-only copy PR"
   }
 }
