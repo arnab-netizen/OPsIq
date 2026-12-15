@@ -465,8 +465,8 @@
     "lane_b": {
       "run_id": 49537238533,
       "sha": "921191541",
-      "status": "dispatched",
-      "evidence_level": "IMPLEMENTED_UNVERIFIED until success; success = CI_PROVEN branch-only"
+      "status": "success",
+      "evidence_level": "CI_PROVEN (branch-only; no stage closed; not hosted/real-owner evidence)"
     },
     "recorded_utc": "2026-12-15T12:13:20.896212Z"
   }
