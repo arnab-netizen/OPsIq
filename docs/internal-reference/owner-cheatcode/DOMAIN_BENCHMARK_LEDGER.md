@@ -232,3 +232,19 @@ Engineering completion ≠ production readiness ≠ commercial readiness ≠ act
 
 ### H. Proven / unproven / unknown / owner-dependent
 Proven (branch CI only): delegated closure, independent verification, recovery (candidate-22/23). Unproven: every customer-value and superiority claim. Unknown: Duet outcome/delegation/audit depth, OpsIQ live-AI status, cron cadence limits, connector provider reality. Owner-dependent: release/merge/deploy, Duet paid-plan expenditure, Google/Microsoft OAuth registration, any external communications.
+
+### I. Addendum 2026-12-15 — reconciliation with the owner-side Duet page (artifact 1GWwtyPYgDqXMGrpYELTEQ) and the seven opportunities
+
+The owner-side page was written against `main` (e3b8d5da); this ledger audits the integration branch. Where they differ the difference is stated, not averaged. Points the earlier section lacked, now recorded: (a) OpsIQ as a connector/agent-facing endpoint is a distribution option and an owner strategic choice — a repository search finds no MCP/agent-connector code (MISSING, not started); (b) Duet's absence from the UK/EEA/Switzerland (S3) is a dated positioning window, usable only through owner-authorised public copy — owner/commercial decision, no engineering dependency; (c) independent review friction is documented only by third parties (connector reconnects, generic first suggestions, wrong answers about its own features) — DOCUMENTED_ONLY, not reproduced; (d) hands-on Duet testing may need no new spend if the owner's existing account already has Duet — whether it matches the Team tier is UNVERIFIED, and using the owner's account is an owner decision.
+
+| # | Opportunity (owner page) | Repository evidence (integration branch `141385080`) | Class | Ledger gap |
+|---|---|---|---|---|
+| 1 | Workload levels 3/4 behind standing instructions and approval memory | `WORKLOAD_TRANSFER_LEVELS` defines LEVEL_3/LEVEL_4 in `src/domain/owner-strategy/work-package.types.ts`; **no non-test consumer** of either level; standing instructions (`/api/owner/standing-instructions`) and approval memory exist | levels 3/4 M (type only); prerequisites IU | new G11 |
+| 2 | Push the command center to the owner | `buildDailyBriefing` has zero runtime callers; `sendNotification` reachable only from read routes; WEEKLY_DIGEST type exists | IX | G2/G3 |
+| 3 | Live read-only connector feeds | registry lifecycle only; live clients found: QuickBooks, Google Sheets OAuth (`src/services/external-systems/google-sheets-oauth.service.ts`); other providers unverified | P | G6 (extended: Sheets/Xero/HubSpot first, read-only) |
+| 4 | Complete delegated-task persistence | **Stale premise on this branch:** `delegated_tasks` migrations exist (20261212040000…130000) and the journey persists work-package closure and independent verification (LANE_B 49537238533 at `921191541`); but `delegated-task.service.ts`, `escalation.service.ts`, `domain/execution/proof.ts` still carry "MIGRATION_LANE_PENDING" comments — stale and misleading | IU (branch-CI-proven; unreleased) + stale-comment defect | new G12 (fix comments only) |
+| 5 | Installable mobile (manifest, push) | no manifest/service worker/push found | M | G5 |
+| 6 | Agent-facing connector (MCP) | none found | M (owner strategic choice) | new G13 |
+| 7 | UK marketing window | commercial, no engineering | NA (engineering) | owner |
+
+New gaps: **G11** levels 3/4 have no execution path — requires its own design under the Financial Governor and approval-memory rules before any code; **G12** remove stale MIGRATION_LANE_PENDING comments where the table now exists (documentation-only); **G13** agent-facing endpoint — strategic option, no work until the owner chooses.
