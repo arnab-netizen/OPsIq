@@ -238,7 +238,7 @@
         ]
       }
     ],
-    "next_action": "Journey: supervisor finalize + second owner persona (tests/browser/60-delegated-execution-journey.spec.ts); then candidate-23 gate + ONE LANE_B.",
+    "next_action": "Check LANE_B 49537238533 result and record; then axe link-in-text-block baseline vs c807a485; entry paths A/B/C, demo, free-cycle vs trial analysis (website candidate only for verified production functionality). PR #747 awaits owner exact-SHA authorization (387d141d5).",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -451,5 +451,23 @@
     "route": "POST /api/supervisor/process-tasks/finalize (TASK_FINALIZE <- gep:approve_routine_completion)",
     "boundaries": "assignee cannot close own work (SEPARATION_OF_DUTY, supervisor path only); OWNER_APPROVAL_REQUIRED tasks stay owner-completed (completeProcessTask); outcome verification owner-only; owner/solo path unchanged",
     "next": "journey step: supervisor closes routine task in browser + second owner persona; then candidate-23 frozen gate + ONE LANE_B"
+  },
+  "candidate_23": {
+    "head": "921191541",
+    "contents": "supervisor routine-finalize route+capability (TASK_FINALIZE, SoD), About page positioning, benchmark ledger section, journey: supervisor closure + second-owner independent verification",
+    "local_gate": {
+      "tsc": 0,
+      "vitest_full": "42440 passed; 4 failed in beta-cap-race.db + capacity-alerts.db = local DB residue from browser-acceptance seeding (confirmed: both files 11/11 pass on a freshly migrated clean loopback DB)",
+      "build": 0,
+      "lint_ratchet": 0,
+      "playwright_journey": "12/12"
+    },
+    "lane_b": {
+      "run_id": 49537238533,
+      "sha": "921191541",
+      "status": "dispatched",
+      "evidence_level": "IMPLEMENTED_UNVERIFIED until success; success = CI_PROVEN branch-only"
+    },
+    "recorded_utc": "2026-12-15T12:13:20.896212Z"
   }
 }
