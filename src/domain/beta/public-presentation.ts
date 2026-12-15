@@ -3,7 +3,7 @@
  *
  * This is display only. It is not an admission decision: POST /api/auth/signup re-checks admission
  * (canAdmitSignup, the single authority) on every request, and an unknown, failed or stale mode here falls
- * back to mode-neutral copy with the request-access call to action (an explicitly known non-open mode keeps the INVITE_ONLY wording). "Start free" is shown only when the
+ * back to mode-neutral copy with a plain "Get started" link to /signup (an explicitly known non-open mode keeps the INVITE_ONLY wording and the request-access call to action). "Start free" is shown only when the
  * mode is OPEN_BETA; nothing in this file can open or close registration.
  */
 import type { AdmissionMode } from "@/services/beta/platform-settings.service";

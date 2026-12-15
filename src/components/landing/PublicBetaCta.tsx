@@ -17,16 +17,19 @@ export function PublicBetaCta({ triggerClassName, initialMode = null }: { trigge
   const mode = usePublicAdmissionMode(initialMode);
   const presentation = presentationForAdmissionMode(mode);
   // Open registration, or mode not resolved yet (static server HTML, no JavaScript, slow or failed lookup): a
-  // plain link to /signup. It works without JavaScript, and /signup is itself server-checked for every mode
-  // (open form, invited-only form with a request-access pointer, or a "not open right now" notice), so the
-  // unresolved state never promises admission and never depends on the modal. Display only.
+  // plain link to /signup. The link itself works without JavaScript; the /signup page is server-checked for every
+  // mode (open form, invite-only form with a request-access pointer, or a "not open right now" notice), but its
+  // form needs JavaScript to submit, so a visitor without JavaScript can reach the page, not complete signup.
+  // The unresolved state never promises admission and never depends on the modal. Display only.
   if (presentation.openRegistration || mode == null) {
     return (
       <PublicLink
         href="/signup"
         className={triggerClassName}
         data-testid={presentation.openRegistration ? "start-free-cta" : "get-started-cta"}
-        onClick={() => reportAnonymousProductEvent("public_start_free_clicked")}
+        // Only the confirmed open-registration "Start free" button feeds the start-free count; the neutral "Get started"
+        // link is not counted there, so the metric stays comparable. Arrival at /signup is measured by signup_started.
+        onClick={presentation.openRegistration ? () => reportAnonymousProductEvent("public_start_free_clicked") : undefined}
       >
         {presentation.primaryCtaLabel}
       </PublicLink>

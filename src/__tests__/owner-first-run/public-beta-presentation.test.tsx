@@ -88,6 +88,11 @@ describe("statically generated public pages resolve the mode after mount (server
     expect(screen.getByTestId("get-started-cta").getAttribute("href")).toBe("/signup"); // works without JavaScript
     await waitFor(() => expect(screen.getByTestId("start-free-cta").getAttribute("href")).toBe("/signup"));
   });
+  it("clicking the neutral Get started link does not feed the start-free count", () => {
+    render(<PublicBetaCta triggerClassName="x" />);
+    fireEvent.click(screen.getByTestId("get-started-cta"));
+    expect(beacon).not.toHaveBeenCalled();
+  });
   it("a failed lookup keeps the plain /signup link (server decides); a known invite-only mode switches to request-access", async () => {
     fetchMock.mockRejectedValue(new Error("offline"));
     const failed = render(<PublicBetaCta triggerClassName="x" />);
