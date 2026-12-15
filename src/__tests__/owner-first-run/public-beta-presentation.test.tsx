@@ -92,8 +92,10 @@ describe("statically generated public pages resolve the mode after mount (server
   it("text switches the same way", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: () => Promise.resolve({ admissionMode: "OPEN_BETA" }) });
     render(<p data-testid="t"><PublicBetaText field="resourceLine" /></p>);
-    expect(screen.getByTestId("t").textContent).toMatch(/invite-only/);
-    await waitFor(() => expect(screen.getByTestId("t").textContent).not.toMatch(/invite/i));
+    // Unresolved first paint (and static server HTML) states only what is true in every mode.
+    expect(screen.getByTestId("t").textContent).not.toMatch(/invite/i);
+    expect(screen.getByTestId("t").textContent).toMatch(/free/i);
+    await waitFor(() => expect(screen.getByTestId("t").textContent).toBe("Free during the beta, no credit card required."));
   });
 });
 
@@ -167,5 +169,18 @@ describe("analytics contract", () => {
     expect(sanitiseProductEventProps({ timeToFirstValueSeconds: 1.5 })).toEqual({});
     expect(sanitiseProductEventProps({ timeToFirstValueSeconds: 10 ** 12 })).toEqual({});
     expect(sanitiseProductEventProps({ questionsAnswered: 3 })).toEqual({ questionsAnswered: 3 });
+  });
+});
+
+describe("unresolved vs explicit admission presentation", () => {
+  it("unresolved mode is neutral and keeps the fail-closed CTA; explicit non-open modes keep invite copy", async () => {
+    const { presentationForAdmissionMode } = await import("@/domain/beta/public-presentation");
+    for (const m of [null, undefined]) {
+      const p = presentationForAdmissionMode(m);
+      expect(p.openRegistration).toBe(false);
+      expect(p.primaryCtaLabel).toBe("Request beta access");
+      expect(JSON.stringify(p)).not.toMatch(/invite/i);
+    }
+    for (const m of ["INVITE_ONLY", "CLOSED", "WAITLIST"]) expect(presentationForAdmissionMode(m).aboutSentence).toMatch(/invite-only/);
   });
 });
