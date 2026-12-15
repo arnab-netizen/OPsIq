@@ -202,7 +202,7 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "CONTINUE",
+    "state": "RESOURCE_INTERVENTION",
     "actionable_work": [
       "website-only branch CI + browser proof (needs PR or dispatch)",
       "competitor benchmark with existing records",
@@ -238,7 +238,7 @@
         ]
       }
     ],
-    "next_action": "Verify website branch (CI via PR if user asks; local build in a worktree with its own npm ci), then benchmark, item 4, journey persona.",
+    "next_action": "Fresh session: read CLAUDE.md + this file; (1) ask owner to authorise PR for claude/website-beta-copy-correction so CI runs, then post-release JS off/on check + mobile/a11y; (2) About page positioning + OpsIQ name-confusion review; A/B/C entry-path copy on existing pages; (3) item 4 standing-policy finalization of routine delegated process tasks (reuse APPROVE_ROUTINE_COMPLETION, finalizeDelegatedProcessTask), keep owner-reserved/financial/safety/independent-verification; (4) second owner persona in journey tests/browser/60-delegated-execution-journey.spec.ts; (5) free-cycle vs trial analysis and sample-demo options (no policy change).",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -252,6 +252,10 @@
     },
     "diagnosis_notes": {
       "scheduler_producers_test": "scheduler-producers.test.ts vi.mock('@/lib/db') omits ACQUISITION_QUEUE_WAIT_MS, now read via infra/scheduler -> webhook.service import chain added by earlier release-candidate commits (not this session). Class: regression-test (stale mock). Fix = importOriginal-based mock; separate commit after final LANE_B."
+    },
+    "execution_limit": {
+      "kind": "context",
+      "evidence": "Session compacted once (summary at start) and is again long after ~100 tool calls; context use not directly measurable (UNKNOWN), compaction is the recorded signal. Fresh session advised per CLAUDE.md resource directive."
     }
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
