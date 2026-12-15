@@ -596,7 +596,7 @@ export default function OwnerDataHubPage() {
       {loading && <div className="mt-8"><CardDashboardSkeleton sections={4} label="Loading your setup" /></div>}
 
       {!loading && error && (
-        <p role="alert" className="mt-6 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+        <p role="alert" className="mt-6 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">
           {error}
         </p>
       )}

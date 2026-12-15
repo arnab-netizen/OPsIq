@@ -46,7 +46,7 @@ describe("FeedbackPage — governed error rendering", () => {
       expect(screen.queryByText(RAW_SERVER_TEXT)).toBeNull();
     });
     // A governed, non-empty message is still shown to the user.
-    expect(document.querySelector(".text-destructive")?.textContent?.length).toBeGreaterThan(0);
+    expect(document.querySelector(".text-destructive, [class*='destructive-text']")?.textContent?.length).toBeGreaterThan(0);
   });
 
   it("never renders a raw thrown Error#message (e.g. a network failure) on submission", async () => {
@@ -65,6 +65,6 @@ describe("FeedbackPage — governed error rendering", () => {
       expect(screen.queryByText(/internal-db-host\.corp\.local/i)).toBeNull();
       expect(screen.queryByText(/ENOTFOUND/i)).toBeNull();
     });
-    expect(document.querySelector(".text-destructive")?.textContent?.length).toBeGreaterThan(0);
+    expect(document.querySelector(".text-destructive, [class*='destructive-text']")?.textContent?.length).toBeGreaterThan(0);
   });
 });

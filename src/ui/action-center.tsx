@@ -253,7 +253,7 @@ export function ActionCenter({
 
         {/* Error message */}
         {hasError && (
-          <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+          <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
             {hasError}
           </div>
         )}

@@ -645,7 +645,7 @@ export default function OwnerFinancePage() {
         <div
           role="alert"
           data-testid="finance-page-error"
-          className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+          className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]"
         >
           {error}
         </div>
@@ -849,7 +849,7 @@ export default function OwnerFinancePage() {
                 <div
                   role="alert"
                   data-testid="snapshot-save-error"
-                  className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+                  className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]"
                 >
                   <p>{snapshotError.message}</p>
                   {snapshotError.kind === "PERIOD_EXISTS" && !(snapshotError.existingSnapshotId && periods.some((r) => String(r.id) === snapshotError.existingSnapshotId)) && (

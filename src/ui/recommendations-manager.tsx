@@ -153,7 +153,7 @@ export function RecommendationsManager({
     <div className="space-y-4">
       {/* Error State */}
       {errors.form && (
-        <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+        <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
           {errors.form}
         </div>
       )}
@@ -216,7 +216,7 @@ export function RecommendationsManager({
                 )}
 
                 {errors[rec.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[rec.id]}
                   </div>
                 )}
@@ -301,7 +301,7 @@ export function RecommendationsManager({
                 )}
 
                 {errors[rec.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[rec.id]}
                   </div>
                 )}
@@ -386,7 +386,7 @@ export function RecommendationsManager({
                 )}
 
                 {errors[rec.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[rec.id]}
                   </div>
                 )}

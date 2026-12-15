@@ -147,7 +147,7 @@ export function ErrorState({
       </svg>
       <h3 className="mt-4 text-sm font-medium text-foreground">{title}</h3>
       {message && (
-        <p className="mt-1 text-sm text-muted-foreground">{message}</p>
+        <p className="mt-1 text-sm text-[var(--muted-foreground-accessible)]">{message}</p>
       )}
       {onRetry && (
         <button

@@ -142,7 +142,7 @@ function assertNoLeak(text: string) {
 
 /** Operations's error banner has no data-testid/role (unlike Money's) -- locate it structurally. */
 function getErrorBanner(container: HTMLElement): HTMLElement {
-  const el = container.querySelector(".text-destructive");
+  const el = container.querySelector(".text-destructive, [class*='destructive-text']");
   if (!el) throw new Error("Expected an error banner (.text-destructive) to be rendered");
   return el as HTMLElement;
 }
@@ -169,7 +169,7 @@ describe("Owner Operations page — governed, owner-safe error rendering", () =>
     installFetchMock();
     const { container } = renderPage();
     await waitFor(() => expect(screen.getByText("+ New business")).toBeInTheDocument());
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("NotFoundError: a 404 carrying a raw '<Entity> not found: <uuid>' message never reaches the owner verbatim", async () => {
@@ -362,7 +362,7 @@ describe("Owner Operations page — initial-load empty-state gating", () => {
 
     expect(await screen.findByRole("status", { name: "Loading your operations information" })).toBeInTheDocument();
     expect(screen.queryByText(/No businesses yet/)).not.toBeInTheDocument();
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("2. failed initial request with no dashboard payload: governed error only, no false no-business/no-snapshot guidance or data-dependent controls", async () => {
@@ -389,7 +389,7 @@ describe("Owner Operations page — initial-load empty-state gating", () => {
     const { container } = renderPage();
 
     await screen.findByText(/No businesses yet/);
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("4. successful response with an existing business but no snapshot: original no-snapshot guidance, no error", async () => {
@@ -398,7 +398,7 @@ describe("Owner Operations page — initial-load empty-state gating", () => {
     const { container } = renderPage();
 
     await screen.findByText(/Not enough operations information yet/);
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
     expect(screen.getByText("+ Add operations snapshot")).toBeInTheDocument();
   });
 
@@ -410,7 +410,7 @@ describe("Owner Operations page — initial-load empty-state gating", () => {
     const { container } = renderPage();
 
     await screen.findByText("OPERATIONS_A_ACTION");
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
 
     fireEvent.click(screen.getByText("Run operations diagnosis"));
 
@@ -432,6 +432,6 @@ describe("Owner Operations page — initial-load empty-state gating", () => {
     fireEvent.click(screen.getByTestId("switch-to-b"));
 
     await screen.findByText(/Not enough operations information yet/);
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 });

@@ -124,7 +124,7 @@ export function DomainDataGapNotice({
     ? `Some ${domainLabel} figures are missing${missing.length > 0 ? ` (${missing.join(", ")})` : ""}, so the ${domainLabel} scores are provisional.`
     : domainDataGapNotice(domainLabel, missing, owns, fallback);
   return (
-    <div data-testid="domain-data-gap-notice" className={owns ? "rounded-md border border-warning/40 bg-warning/5 p-3 text-sm font-medium" : "rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive font-medium"}>
+    <div data-testid="domain-data-gap-notice" className={owns ? "rounded-md border border-warning/40 bg-warning/5 p-3 text-sm font-medium" : "rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)] font-medium"}>
       {text}
     </div>
   );

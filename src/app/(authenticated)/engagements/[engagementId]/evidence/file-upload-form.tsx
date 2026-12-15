@@ -124,7 +124,7 @@ export function FileUploadForm({
       </p>
 
       {error && (
-        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}

@@ -531,7 +531,7 @@ export default function OwnerOnboardingPage() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">
           {error} <Button className="ml-2 min-h-[44px]" onClick={() => selected && void loadState(selected)}>Retry</Button>
         </div>
       )}

@@ -179,7 +179,7 @@ export function FinancePeriodEditor({
         </p>
       )}
       {failure && (
-        <div role="alert" className="mt-3 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" data-testid="finance-period-editor-error">
+        <div role="alert" className="mt-3 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]" data-testid="finance-period-editor-error">
           <p>{failure.message}</p>
           {failure.kind === "STALE" && (
             <Button type="button" variant="secondary" className="mt-2" onClick={onStale}>Show the latest figures</Button>

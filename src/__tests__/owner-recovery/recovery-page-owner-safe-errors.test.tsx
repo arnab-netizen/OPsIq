@@ -21,7 +21,7 @@ function businessIdOf(url: string): string | null {
 }
 
 function getErrorBanner(container: HTMLElement): HTMLElement | null {
-  return container.querySelector(".text-destructive");
+  return container.querySelector(".text-destructive, [class*='destructive-text']");
 }
 
 async function waitForErrorBanner(container: HTMLElement): Promise<HTMLElement> {

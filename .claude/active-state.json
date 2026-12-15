@@ -650,7 +650,7 @@
       "login": "seeded owner via scripts/seed-e2e-owner.ts on loopback opsiq_gate_clean2",
       "rules": "link-in-text-block,color-contrast",
       "link_in_text_block": "0 instances",
-      "color_contrast_finding": "1 node on 8 routes, ALL in error-state banners (destructive text #dc2626 on bg-destructive/5 = 4.46:1 vs 4.5; muted text 4.4:1 on same bg) - separate root cause, marginal, NOT fixed",
+      "color_contrast_finding": "FIXED: text-destructive on bg-destructive/5 (52 sites, 40 files) -> --destructive-text; ErrorState message -> --muted-foreground-accessible. Rebuilt + re-axe on the 9 affected routes: none.",
       "note": "error banners appeared because local run lacked full data; design token decision (error banner contrast) left for follow-up"
     }
   }

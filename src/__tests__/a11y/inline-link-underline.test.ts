@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { execSync } from "node:child_process";
 import { join } from "node:path";
 
 const FILES = [
@@ -40,5 +41,20 @@ describe("firsttry-evidence resources: inline prose links are underlined at rest
     const src = readFileSync(join(process.cwd(), "src/app/firsttry-evidence/resources/page.tsx"), "utf8");
     expect(src).not.toMatch(/text-primary underline-offset-2 hover:underline">Open the synthetic demo/);
     expect(src).not.toMatch(/className="underline-offset-2 hover:underline"/);
+  });
+});
+
+describe("error banners on tinted destructive backgrounds use accessible text tokens (color-contrast)", () => {
+  it("no source line pairs bg-destructive/5 with the raw text-destructive colour", () => {
+    const out = execSync(`grep -rn "bg-destructive/5" src --include=*.tsx || true`, { cwd: process.cwd(), encoding: "utf8", maxBuffer: 10_000_000 });
+    const bad = out
+      .split("\n")
+      .filter((l) => l && !l.includes("__tests__") && /(^|[^-\w])text-destructive([^-\w\/]|$)/.test(l));
+    expect(bad).toEqual([]);
+  });
+  it("ErrorState message text uses the accessible muted token", () => {
+    const src = readFileSync(join(process.cwd(), "src/ui/primitives/states.tsx"), "utf8");
+    const errorState = src.slice(src.indexOf("export function ErrorState"));
+    expect(errorState).toContain("text-[var(--muted-foreground-accessible)]");
   });
 });

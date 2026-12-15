@@ -342,7 +342,7 @@ export function FirstRunFlow() {
       <PageHeader title="Your first read" description="Give OpsIQ a few business numbers, then it shows you where to look first." />
       <div className="mx-auto w-full max-w-2xl space-y-4 px-0" data-testid="first-run-flow">
         {loadError && (
-          <div role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" data-testid="first-run-load-error">
+          <div role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]" data-testid="first-run-load-error">
             <p>{loadError}</p>
             <Button type="button" variant="secondary" className="mt-2 min-h-11" onClick={() => void (hasResult ? loadResult() : loadContext())}>Try again</Button>
           </div>
@@ -400,7 +400,7 @@ export function FirstRunFlow() {
           <p role="status" className="rounded-md border border-border bg-background p-3 text-sm text-foreground" data-testid="first-run-updating">Updating your read with your latest information…</p>
         )}
         {hasResult && view && !stale && diagnosing === "failed" && (
-          <div role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" data-testid="first-run-update-failed">
+          <div role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]" data-testid="first-run-update-failed">
             <p>The update didn&rsquo;t run, so the read below may be out of date. Your numbers are saved.</p>
             <Button type="button" variant="secondary" className="mt-2 min-h-11" onClick={() => void runDiagnosis()}>Try the update again</Button>
           </div>
@@ -460,7 +460,7 @@ export function FirstRunFlow() {
               onCorrect={() => openCorrection(null)}
               onImprove={() => setMode("improving")}
             />
-            {actionError && <p role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" data-testid="first-run-action-error">{actionError}</p>}
+            {actionError && <p role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]" data-testid="first-run-action-error">{actionError}</p>}
 
             {mode === "correcting" && (
               <FirstResultCorrection

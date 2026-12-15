@@ -243,7 +243,7 @@ describe("Owner Sales — stale business-switch response race (UX-04B)", () => {
     await flush();
 
     expect(screen.getByText("BUSINESS_B_SALES_ACTION")).toBeInTheDocument();
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("reload (remount) starts a fresh generation sequence with no leakage from the previous mount's unresolved requests", async () => {
@@ -334,7 +334,7 @@ describe("Owner Sales — stale business-switch response race (UX-04B)", () => {
       await flush();
 
       expect(screen.getByText("BUSINESS_B_SALES_ACTION")).toBeInTheDocument();
-      expect(container.querySelector(".text-destructive")).toBeNull();
+      expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
     });
   });
 });

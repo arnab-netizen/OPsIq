@@ -410,7 +410,7 @@ export default function OwnerCommandCenterPage() {
   );
   if (error && !data) return (
     <PageContainer>
-      <div className="rounded-md border border-destructive/20 bg-destructive/5 p-6 text-sm text-destructive">
+      <div className="rounded-md border border-destructive/20 bg-destructive/5 p-6 text-sm text-[var(--destructive-text)]">
         <p className="font-medium mb-2">Failed to load command center</p>
         <p className="mb-4">{error}</p>
         <Button onClick={() => activeBusinessId && void loadProfile(activeBusinessId)} className="min-h-[44px]">Retry</Button>
@@ -476,7 +476,7 @@ export default function OwnerCommandCenterPage() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}

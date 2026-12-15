@@ -216,7 +216,7 @@ export function QuickBooksConnectionCard({ businessId, firstRun = false }: { bus
         <p
           role={notice.tone === "error" ? "alert" : "status"}
           data-testid="qbo-notice"
-          className={`mt-2 rounded-md border p-2 text-sm ${notice.tone === "error" ? "border-destructive/20 bg-destructive/5 text-destructive" : "border-border bg-muted/40 text-foreground"}`}
+          className={`mt-2 rounded-md border p-2 text-sm ${notice.tone === "error" ? "border-destructive/20 bg-destructive/5 text-[var(--destructive-text)]" : "border-border bg-muted/40 text-foreground"}`}
         >
           {notice.text}{" "}
           <button type="button" className="underline" onClick={() => setNotice(null)}>Dismiss</button>

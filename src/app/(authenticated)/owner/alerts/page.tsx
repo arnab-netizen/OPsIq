@@ -253,7 +253,7 @@ export default function OwnerAlertsPage() {
       {loading ? (
         <TableListSkeleton label="Loading alerts" />
       ) : error ? (
-        <div className="rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive mb-4">
+        <div className="rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-[var(--destructive-text)] mb-4">
           {error}
           <Button onClick={() => void load()} className="ml-3 min-h-[44px] text-xs px-3">Retry</Button>
         </div>
