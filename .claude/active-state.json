@@ -204,7 +204,7 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "website-only truthful-beta-copy correction branch from c807a485",
+      "website-only branch CI + browser proof (needs PR or dispatch)",
       "competitor benchmark with existing records",
       "item 4 routine finalization via standing policy",
       "second owner persona in journey"
@@ -238,7 +238,7 @@
         ]
       }
     ],
-    "next_action": "Website-only correction branch from c807a485 (see commercial_website_correction_2026-12-15.proposed_minimal_fix), then competitor benchmark, item 4, journey second owner persona.",
+    "next_action": "Verify website branch (CI via PR if user asks; local build in a worktree with its own npm ci), then benchmark, item 4, journey persona.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -415,6 +415,21 @@
       "free-cycle vs trial offer analysis (no policy change)",
       "full funnel attribution reconciliation (2 signup_started vs 0 /signup pageviews: explained as intentional allowlist exclusion, humans-vs-bots unverified)",
       "website-only release candidate from c807a485"
-    ]
+    ],
+    "website_only_candidate": {
+      "branch": "claude/website-beta-copy-correction",
+      "base": "c807a4854 (production)",
+      "head": "89fc5abc6",
+      "diff": "7 files: 3 markdown resources, presentation domain, 2 test files, vercel.json deployment suppression for this branch; no app/schema/entitlement change",
+      "local_verification": "public-surface vitest 188 files 2462 passed on integration copy of identical files; not yet run on this branch (no node_modules in worktree) ",
+      "pending": [
+        "branch CI (needs PR; not opened because PR creation requires explicit user request)",
+        "Playwright JS-off/on against a preview build",
+        "mobile + a11y spot check",
+        "rollback = redeploy c807a485 (owner action)"
+      ],
+      "owner_action": "approve exact-SHA merge/deploy under RELEASE_HOLD; none taken"
+    },
+    "also_committed_on_integration_branch": "89fc5abc6-equivalent fix on claude/r6-integration-candidate so it ships with later releases"
   }
 }
