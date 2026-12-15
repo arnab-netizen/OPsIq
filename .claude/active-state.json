@@ -202,12 +202,14 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "RESOURCE_INTERVENTION",
+    "state": "CONTINUE",
     "actionable_work": [
-      "website-only branch CI + browser proof (needs PR or dispatch)",
-      "competitor benchmark with existing records",
+      "record merge-candidate-validation 49519209274 result",
+      "axe link-in-text-block baseline comparison",
+      "About positioning + name-confusion review; A/B/C entry paths",
       "item 4 routine finalization via standing policy",
-      "second owner persona in journey"
+      "second owner persona in journey",
+      "demo/Search Console/free-cycle analysis"
     ],
     "blockers": [
       {
@@ -238,7 +240,7 @@
         ]
       }
     ],
-    "next_action": "Fresh session: read CLAUDE.md + this file; (1) ask owner to authorise PR for claude/website-beta-copy-correction so CI runs, then post-release JS off/on check + mobile/a11y; (2) About page positioning + OpsIQ name-confusion review; A/B/C entry-path copy on existing pages; (3) item 4 standing-policy finalization of routine delegated process tasks (reuse APPROVE_ROUTINE_COMPLETION, finalizeDelegatedProcessTask), keep owner-reserved/financial/safety/independent-verification; (4) second owner persona in journey tests/browser/60-delegated-execution-journey.spec.ts; (5) free-cycle vs trial analysis and sample-demo options (no policy change).",
+    "next_action": "Record 49519209274 result; then item 4 and second owner persona; then About/name-confusion/entry paths.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -252,10 +254,6 @@
     },
     "diagnosis_notes": {
       "scheduler_producers_test": "scheduler-producers.test.ts vi.mock('@/lib/db') omits ACQUISITION_QUEUE_WAIT_MS, now read via infra/scheduler -> webhook.service import chain added by earlier release-candidate commits (not this session). Class: regression-test (stale mock). Fix = importOriginal-based mock; separate commit after final LANE_B."
-    },
-    "execution_limit": {
-      "kind": "context",
-      "evidence": "Session compacted once (summary at start) and is again long after ~100 tool calls; context use not directly measurable (UNKNOWN), compaction is the recorded signal. Fresh session advised per CLAUDE.md resource directive."
     }
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
@@ -423,7 +421,7 @@
     "website_only_candidate": {
       "branch": "claude/website-beta-copy-correction",
       "base": "c807a4854 (production)",
-      "head": "89fc5abc6",
+      "head": "1e805f1b8c2f01a34bebc990ff9e589f0c74cf61",
       "diff": "7 files: 3 markdown resources, presentation domain, 2 test files, vercel.json deployment suppression for this branch; no app/schema/entitlement change",
       "local_verification": "public-surface vitest 188 files 2462 passed on integration copy of identical files; not yet run on this branch (no node_modules in worktree) ",
       "pending": [
@@ -432,7 +430,13 @@
         "mobile+a11y spot check"
       ],
       "owner_action": "approve exact-SHA merge/deploy under RELEASE_HOLD; none taken",
-      "local_verification_on_branch": "89fc5abc6 worktree own npm ci: tsc clean; 5 affected vitest files 93/93; npm run build exit 0; next start + Playwright: server HTML (JS off) shows no \"invite-only\" on /, /about, /pricing, /resources/revenue-up-profit-down (only \"Request beta access\" fail-closed CTA, \"free beta\" neutral); with JS on and local DB mode=INVITE_ONLY hydrated copy follows the resolved mode (expected; production mode is OPEN_BETA). No OPEN_BETA hydrated run on this branch locally."
+      "local_verification_on_branch": "89fc5abc6 worktree own npm ci: tsc clean; 5 affected vitest files 93/93; npm run build exit 0; next start + Playwright: server HTML (JS off) shows no \"invite-only\" on /, /about, /pricing, /resources/revenue-up-profit-down (only \"Request beta access\" fail-closed CTA, \"free beta\" neutral); with JS on and local DB mode=INVITE_ONLY hydrated copy follows the resolved mode (expected; production mode is OPEN_BETA). No OPEN_BETA hydrated run on this branch locally.",
+      "draft_pr": "https://github.com/arnab-netizen/OPsIq/pull/747 (base release/firsttry-3-0-0-page-status-2 = production c807a485; DRAFT; 10 changed files: 3 markdown, presentation domain, PublicBetaCta, 4 tests, vercel.json)",
+      "ci_isolation": "ci.yml triggers only for PRs into main, so the baseline-based PR triggers no CI. Exact-SHA validation = merge-candidate-validation.yml dispatch with base_branch=release/firsttry-3-0-0-page-status-2 (run 49519209274 at 1e805f1b8, in_progress at record time; earlier run 49515148368 at 89fc5abc6 cancelled/superseded). Result must be recorded before any owner package.",
+      "deployment_safety": "vercel.json deploymentEnabled false for the branch; Vercel list_deployments since PR opening: zero deployments; production still dpl_CMkKGnPa\u2026 = c807a485.",
+      "browser_acceptance_local": "next start on branch build, local disposable DB, synthetic data, mobile 390px: JS off every mode (OPEN_BETA/INVITE_ONLY/CLOSED/WAITLIST) /about + article show plain \"Get started\"->/signup, no invite/request-access text; JS on: OPEN_BETA \"Start free\"; INVITE_ONLY/CLOSED/WAITLIST request-access modal button + their explicit invite copy (CLOSED/WAITLIST invite wording is pre-existing behaviour); slow admission (4s): Get started then Start free; failed admission: stays Get started; keyboard Enter on Start free reaches /signup; CTA height 44px; full journey Start free -> /signup -> synthetic email+business -> API 201 -> \"Check your email\" page. axe wcag2a/aa: one serious link-in-text-block on / and /signup (not yet compared to baseline; pre-existing UNVERIFIED).",
+      "rollback": "redeploy production deployment dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 (c807a485) \u2014 owner action; no DB/schema change so no data rollback.",
+      "owner_authorization_needed": "Explicit written owner authorisation naming exact SHA 1e805f1b8 (or later named head) to (a) mark PR #747 ready/merge into release/firsttry-3-0-0-page-status-2 and (b) deploy to production under RELEASE_HOLD; none given. Unchanged DB requirement: none."
     },
     "also_committed_on_integration_branch": "89fc5abc6-equivalent fix on claude/r6-integration-candidate so it ships with later releases"
   }
