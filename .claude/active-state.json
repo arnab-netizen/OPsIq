@@ -639,10 +639,10 @@
     "guard": "src/__tests__/a11y/inline-link-underline.test.ts (10 tests)",
     "not_done": "authenticated/app pages with hover:underline links not axe-scanned",
     "evidence_level": "CI_PROVEN (branch only)",
-    "final_code_head": "92295c10deadce6698a11636ca560ca1c9a48b53",
+    "final_code_head": "0dd86f77c72547f356a96667b2dd99a2e45321db",
     "ci": {
-      "merge_candidate": "49650575304 success",
-      "db_verification": "49650575231 success"
+      "merge_candidate": "49660419093 success",
+      "db_verification": "49660418959 success"
     },
     "extra": "firsttry-evidence/resources prose links fixed (static triage, not axe-rendered)",
     "authenticated_scan": {
