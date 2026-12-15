@@ -202,56 +202,8 @@
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "RESOURCE_INTERVENTION",
-    "actionable_work": [],
-    "blockers": [
-      {
-        "kind": "OWNER",
-        "dependency": "Production migrations (sixteen pending additive migrations), backfills and deployments; Gate 2; exact-SHA merges; release/RELEASE_HOLD changes",
-        "authority_source": "CLAUDE.md destructive-operation boundaries; owner 2026-12-13 direction: no production migration authorisation",
-        "evidence": {
-          "type": "doc",
-          "ref": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md#20g"
-        },
-        "blocks": [
-          "hosted proof",
-          "production exposure",
-          "stage acceptance"
-        ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "Production secrets (MFA_SECRET_ENCRYPTION_KEY, live-IdP credentials) and production enabling of external password screening (normal release approval)",
-        "authority_source": "CLAUDE.md owner-only boundaries; owner 2026-12-13 direction (conditional production use subject to release approval)",
-        "evidence": {
-          "type": "doc",
-          "ref": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md#organisational-scope-and-delegated-execution-baseline"
-        },
-        "blocks": [
-          "live SSO proof",
-          "production password screening"
-        ]
-      }
-    ],
-    "next_action": "Fresh session: implement G2 (wire buildDailyBriefing via scheduler producer + sendNotification digest, opt-in, owner-scoped) then G3, G7, G5; then entry paths/demo/free-vs-trial. PR #747 awaits owner exact-SHA authorization at 387d141d5.",
-    "acceptance_evidence": [],
-    "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
-    "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
-    "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
-    "loop_bound_record": {
-      "at": "2026-12-15T11:02:49.224Z",
-      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
-      "prior_state": "CONTINUE",
-      "kind": "UNPRODUCTIVE_REPETITION",
-      "actionable_work_preserved": true
-    },
-    "diagnosis_notes": {
-      "scheduler_producers_test": "scheduler-producers.test.ts vi.mock('@/lib/db') omits ACQUISITION_QUEUE_WAIT_MS, now read via infra/scheduler -> webhook.service import chain added by earlier release-candidate commits (not this session). Class: regression-test (stale mock). Fix = importOriginal-based mock; separate commit after final LANE_B."
-    },
-    "execution_limit": {
-      "kind": "context",
-      "evidence": "session has undergone repeated context compaction (>=3) with heavy usage; CLAUDE.md mandatory intervention: repeated compaction without further headroom"
-    }
+    "status": "ACTIONABLE",
+    "reason": "PR747 correction CI green; Route A merge-candidate re-dispatched; awaiting run result and Duet-session production schema result"
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
@@ -492,14 +444,13 @@
   },
   "cross_session_directive_2026-12-15": {
     "pr747": {
-      "head": "dd2397c128e464847a1c86c062cc95db64757d3a",
-      "fixes": "findings 1,3,4 (neutral link no longer counted as start-free; comments corrected; /signup needs JS stated); finding 2 (policy) stays owner decision; finding 5 vercel.json suppression kept until merge, owner may drop",
-      "files": 13,
+      "head": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
+      "policy": "cold-visitor policy retained: direct signup only when OPEN_BETA positively established; unknown/failed lookup keeps request-access with mode-neutral wording",
       "runs": {
-        "merge_candidate": 49553656779,
-        "lane_b_db_build": 49553656615
+        "merge_candidate": "49564999349 success",
+        "lane_b": "49564999469 success"
       },
-      "browser_acceptance": "local, head dd2397c12, log in session scratchpad pr747-dd2397c12-browser-acceptance.log: matrix identical to prior; slow/failed lookup, keyboard, axe link-in-text-block pre-existing on production"
+      "a11y_link_in_text_block": "pre-existing on production c807a485 (/ and /signup, serious); recorded against existing accessibility requirement; separate root-cause fix (link underline) pending, not in PR 747"
     },
     "route_a": {
       "branch": "claude/route-a-reconciliation",
@@ -509,7 +460,10 @@
         "merge_candidate": 49553752986,
         "lane_b": 49553753330
       },
-      "migrations": "4 pending verified additive; manifest offline checks 0 failures; ledger anchor over 193 committed baseline migrations matches manifest; 197 migrations apply in order on clean local PG; production-baseline code DB tests 7/7 on 197-schema (limited compat sample); production ledger checksum comparison UNVERIFIED (Neon MCP unavailable)"
+      "migrations": "4 pending verified additive; manifest offline checks 0 failures; ledger anchor over 193 committed baseline migrations matches manifest; 197 migrations apply in order on clean local PG; production-baseline code DB tests 7/7 on 197-schema (limited compat sample); production ledger checksum comparison UNVERIFIED (Neon MCP unavailable)",
+      "lane_b": "49553753330 success",
+      "merge_candidate_49562873974": "cancelled (superseded by concurrent dispatch, not failed); re-dispatched",
+      "next": "await re-dispatched merge-candidate; await Duet-session read-only production ledger/schema result; reconcile 4 pending vs PR746 17 migrations"
     },
     "pr746": "not separable: +17 migrations incl. non-additive DDL (amount_cents TYPE BIGINT, DROP INDEX on same-series table) and function/trigger guards; Route B own batch; merges cleanly into main",
     "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)"
