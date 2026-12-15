@@ -31,7 +31,7 @@
  */
 import { db } from "@/lib/db";
 import { DatabaseSchedulerProvider } from "@/infra/scheduler";
-import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY } from "@/infra/scheduler-handlers";
+import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_APPROVAL_PENDING_SCAN, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY } from "@/infra/scheduler-handlers";
 import { findOutcomesMissingReassessment } from "@/services/owner-mode/owner-outcome-verification.service";
 import { findWorkspacesWithExpiredCapabilityReservations } from "@/services/entitlement.service";
 import { OPEN_BUDGET_ACTION_STATUSES } from "@/domain/owner-budget/action-mapping";
@@ -193,6 +193,34 @@ export async function enqueueDueRiskReviewScanTasks(): Promise<ProducerScanResul
     enqueued++;
   }
 
+  return { candidatesFound: workspaceIds.length, enqueued };
+}
+
+/**
+ * Enqueue one approval-pending-scan per workspace that has a PENDING approval request or an unresolved
+ * "approval waiting" alert (whose request may since have been decided). Day-bucketed idempotency key; the
+ * handler re-scopes to the task's own claimed workspaceId.
+ */
+export async function enqueueDueApprovalPendingScanTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const now = new Date();
+  const [pending, openAlerts] = await Promise.all([
+    db.ownerApprovalRequest.findMany({ where: { status: "PENDING" }, select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN }),
+    db.alert.findMany({ where: { idempotencyKey: { startsWith: "approval_pending_" }, resolvedAt: null }, select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN }),
+  ]);
+  const workspaceIds = [...new Set([...pending, ...openAlerts].map((r: { workspaceId: string }) => r.workspaceId))].slice(0, MAX_ENQUEUE_PER_SCAN);
+  const dayBucket = now.toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const workspaceId of workspaceIds) {
+    await scheduler.schedule({
+      taskName: TASK_NAME_APPROVAL_PENDING_SCAN,
+      scheduledFor: now,
+      maxAttempts: 3,
+      workspaceId,
+      idempotencyKey: `${TASK_NAME_APPROVAL_PENDING_SCAN}:${workspaceId}:${dayBucket}`,
+    });
+    enqueued++;
+  }
   return { candidatesFound: workspaceIds.length, enqueued };
 }
 

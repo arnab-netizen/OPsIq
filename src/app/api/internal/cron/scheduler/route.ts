@@ -50,6 +50,7 @@ import {
   enqueueDueFinanceLearningBridgeTasks,
   enqueueDueReassessmentScanTasks,
   enqueueDueRiskReviewScanTasks,
+  enqueueDueApprovalPendingScanTasks,
   enqueueDueQuotaReservationSweepTasks,
   enqueueDueAssignmentMonitorTasks,
   enqueueDueOutcomeSideEffectRecoveryTasks,
@@ -144,6 +145,15 @@ export async function GET(request: Request): Promise<NextResponse> {
     (results.producers as Record<string, unknown>).assignmentMonitor = await enqueueDueAssignmentMonitorTasks();
   } catch (err) {
     errors.push("producers.assignmentMonitor: failed to enqueue assignment monitoring tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Owner decisions waiting on the owner (pending approvals → in-app alerts); independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).approvalPending = await enqueueDueApprovalPendingScanTasks();
+  } catch (err) {
+    errors.push("producers.approvalPending: failed to enqueue approval-waiting alert tasks");
     captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
   }
 
