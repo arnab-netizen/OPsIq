@@ -205,11 +205,10 @@
     "state": "CONTINUE",
     "actionable_work": [
       "record merge-candidate-validation 49519209274 result",
+      "journey: supervisor finalize + second owner persona",
+      "candidate-23 gate + ONE LANE_B",
       "axe link-in-text-block baseline comparison",
-      "About positioning + name-confusion review; A/B/C entry paths",
-      "item 4 routine finalization via standing policy",
-      "second owner persona in journey",
-      "demo/Search Console/free-cycle analysis"
+      "About positioning + name-confusion; entry paths; demo/Search Console/free-cycle"
     ],
     "blockers": [
       {
@@ -439,5 +438,11 @@
       "owner_authorization_needed": "Explicit written owner authorisation naming exact SHA 1e805f1b8 (or later named head) to (a) mark PR #747 ready/merge into release/firsttry-3-0-0-page-status-2 and (b) deploy to production under RELEASE_HOLD; none given. Unchanged DB requirement: none."
     },
     "also_committed_on_integration_branch": "89fc5abc6-equivalent fix on claude/r6-integration-candidate so it ships with later releases"
+  },
+  "item4_routine_finalization": {
+    "status": "IMPLEMENTED; LOCAL_PROVEN (db test + suites); not in journey yet; not in candidate-23 gate/LANE_B",
+    "route": "POST /api/supervisor/process-tasks/finalize (TASK_FINALIZE <- gep:approve_routine_completion)",
+    "boundaries": "assignee cannot close own work (SEPARATION_OF_DUTY, supervisor path only); OWNER_APPROVAL_REQUIRED tasks stay owner-completed (completeProcessTask); outcome verification owner-only; owner/solo path unchanged",
+    "next": "journey step: supervisor closes routine task in browser + second owner persona; then candidate-23 frozen gate + ONE LANE_B"
   }
 }
