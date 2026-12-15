@@ -204,7 +204,7 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "record merge-candidate-validation 49519209274 result",
+      "record merge-candidate-validation 49524826821 result at 387d141d5",
       "journey: supervisor finalize + second owner persona",
       "candidate-23 gate + ONE LANE_B",
       "axe link-in-text-block baseline comparison",
@@ -239,13 +239,13 @@
         ]
       }
     ],
-    "next_action": "Record 49519209274 result; then item 4 and second owner persona; then About/name-confusion/entry paths.",
+    "next_action": "Record 49524826821 result; then journey persona + supervisor finalize; candidate-23 gate/LANE_B; then About/name-confusion/entry paths.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-15T08:47:28.665Z",
+      "at": "2026-12-15T10:38:44.818Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "CONTINUE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -420,7 +420,7 @@
     "website_only_candidate": {
       "branch": "claude/website-beta-copy-correction",
       "base": "c807a4854 (production)",
-      "head": "1e805f1b8c2f01a34bebc990ff9e589f0c74cf61",
+      "head": "387d141d528540e11dfb9bb34ade05d64ea78dbf",
       "diff": "7 files: 3 markdown resources, presentation domain, 2 test files, vercel.json deployment suppression for this branch; no app/schema/entitlement change",
       "local_verification": "public-surface vitest 188 files 2462 passed on integration copy of identical files; not yet run on this branch (no node_modules in worktree) ",
       "pending": [
@@ -431,7 +431,7 @@
       "owner_action": "approve exact-SHA merge/deploy under RELEASE_HOLD; none taken",
       "local_verification_on_branch": "89fc5abc6 worktree own npm ci: tsc clean; 5 affected vitest files 93/93; npm run build exit 0; next start + Playwright: server HTML (JS off) shows no \"invite-only\" on /, /about, /pricing, /resources/revenue-up-profit-down (only \"Request beta access\" fail-closed CTA, \"free beta\" neutral); with JS on and local DB mode=INVITE_ONLY hydrated copy follows the resolved mode (expected; production mode is OPEN_BETA). No OPEN_BETA hydrated run on this branch locally.",
       "draft_pr": "https://github.com/arnab-netizen/OPsIq/pull/747 (base release/firsttry-3-0-0-page-status-2 = production c807a485; DRAFT; 10 changed files: 3 markdown, presentation domain, PublicBetaCta, 4 tests, vercel.json)",
-      "ci_isolation": "ci.yml triggers only for PRs into main, so the baseline-based PR triggers no CI. Exact-SHA validation = merge-candidate-validation.yml dispatch with base_branch=release/firsttry-3-0-0-page-status-2 (run 49519209274 at 1e805f1b8, in_progress at record time; earlier run 49515148368 at 89fc5abc6 cancelled/superseded). Result must be recorded before any owner package.",
+      "ci_isolation": "ci.yml only triggers for PRs into main; PR #747 (base = production baseline) triggers none. Exact-SHA validation = merge-candidate-validation.yml with base_branch=release/firsttry-3-0-0-page-status-2. Run 49519209274 at 1e805f1b8 FAILED: 1 test (public-admission-mode-mapping asserted old label; root cause = targeted run omitted src/__tests__/services/beta). Fixed in 387d141d5 (12 files vs baseline incl. 2 test updates); all 9 test files referencing the presentation symbols pass locally. Re-dispatched run 49524826821 at 387d141d5 (in_progress at record time).",
       "deployment_safety": "vercel.json deploymentEnabled false for the branch; Vercel list_deployments since PR opening: zero deployments; production still dpl_CMkKGnPa\u2026 = c807a485.",
       "browser_acceptance_local": "next start on branch build, local disposable DB, synthetic data, mobile 390px: JS off every mode (OPEN_BETA/INVITE_ONLY/CLOSED/WAITLIST) /about + article show plain \"Get started\"->/signup, no invite/request-access text; JS on: OPEN_BETA \"Start free\"; INVITE_ONLY/CLOSED/WAITLIST request-access modal button + their explicit invite copy (CLOSED/WAITLIST invite wording is pre-existing behaviour); slow admission (4s): Get started then Start free; failed admission: stays Get started; keyboard Enter on Start free reaches /signup; CTA height 44px; full journey Start free -> /signup -> synthetic email+business -> API 201 -> \"Check your email\" page. axe wcag2a/aa: one serious link-in-text-block on / and /signup (not yet compared to baseline; pre-existing UNVERIFIED).",
       "rollback": "redeploy production deployment dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 (c807a485) \u2014 owner action; no DB/schema change so no data rollback.",
