@@ -38,11 +38,14 @@ describe("ServiceEconomicsPanel", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const post = calls.find((c) => c.method === "POST")!;
     expect(JSON.parse(post.body!)).toMatchObject({ businessId: "b1", serviceLine: "Repairs", orders: [{ revenue: 900, labourCost: 300, reworkCost: 40, refundCost: 25 }], usage: { machineHours: 8 } });
+    // A successful save clears the form and then reloads; edits made before that finishes are wiped by the reset
+    // (raced on a slow single-worker CI run). Wait for the reset and the reload before editing again.
+    await waitFor(() => expect((screen.getByLabelText("Service line") as HTMLInputElement).value).toBe(""));
+    await waitFor(() => expect(calls.filter((c) => c.method !== "POST").length).toBeGreaterThanOrEqual(2));
     status = 400;
     fireEvent.change(screen.getByLabelText("Service line"), { target: { value: "Repairs" } });
     fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "-5" } });
-    // The first save is still settling (button disabled while busy); clicking before it settles is ignored by design,
-    // so wait for the button to be enabled instead of racing it (this raced on a slow single-worker CI run).
+    // Save is disabled while the first save is still busy; wait for it to be enabled rather than racing it.
     await waitFor(() => expect((screen.getByText("Save service economics").closest("button") as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByText("Save service economics"));
     expect(await screen.findByRole("alert")).toBeTruthy();
