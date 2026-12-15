@@ -204,7 +204,6 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "LANE_B 49494611894 result",
       "website-only truthful-beta-copy correction branch from c807a485",
       "competitor benchmark with existing records",
       "item 4 routine finalization via standing policy",
@@ -239,7 +238,7 @@
         ]
       }
     ],
-    "next_action": "Monitor LANE_B 49494611894 (frozen 92e40a929). Then website-only correction: branch from c807a485, implement proposed_minimal_fix, Playwright JS-off/on proof, owner approval package; then competitor benchmark reusing existing research records; then item 4 and journey second owner persona.",
+    "next_action": "Website-only correction branch from c807a485 (see commercial_website_correction_2026-12-15.proposed_minimal_fix), then competitor benchmark, item 4, journey second owner persona.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
@@ -393,9 +392,9 @@
     "head_code_commit": "72c68f6e6",
     "local_gate": "tsc 0; vitest non-DB 3 failures root-caused (cron test mock) fixed in 4c6deea90, file re-run 30/30; DB serial 3881 passed/1 expected fail; build 0; lint:ratchet 0",
     "lane_b_run": 49494611894,
-    "evidence_level": "LOCAL_PROVEN; CI pending; branch-only, no stage closed",
+    "evidence_level": "CI_PROVEN (branch LANE_B at 92e40a929 only; not hosted, no stage closed)",
     "frozen_head": "92e40a929142d21ca513b30a8f3ba1d6f11dbaf0",
-    "lane_b_result": "in_progress"
+    "lane_b_result": "success"
   },
   "commercial_checkpoint_2026-12-15": {
     "instrumentation_reconciliation": "ROOT CAUSE VERIFIED IN CODE: Vercel page-view analytics allowlist (src/lib/analytics/public-page-analytics.ts) deliberately excludes /signup,/login,/pricing (auth surfaces; asserted by src/__tests__/lib/public-page-analytics.test.tsx), so zero signup-page pageviews is by design, not evidence of zero interest. signup_started is a separate anonymous audit event from the form (src/app/signup/page.tsx -> /api/product-events). 250 visitors/340 pageviews counts only allowlisted public pages. Whether the 2 signup_started are humans or bots/QA: UNVERIFIED.",
