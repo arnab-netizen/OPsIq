@@ -3,7 +3,7 @@
  *
  * This is display only. It is not an admission decision: POST /api/auth/signup re-checks admission
  * (canAdmitSignup, the single authority) on every request, and an unknown, failed or stale mode here falls
- * back to mode-neutral copy with a plain "Get started" link to /signup (an explicitly known non-open mode keeps the INVITE_ONLY wording and the request-access call to action). "Start free" is shown only when the
+ * back to mode-neutral copy with the controlled request-access call to action (an explicitly known non-open mode keeps the INVITE_ONLY wording). "Start free" is shown only when the
  * mode is OPEN_BETA; nothing in this file can open or close registration.
  */
 import type { AdmissionMode } from "@/services/beta/platform-settings.service";
@@ -46,12 +46,12 @@ const OPEN_BETA_PRESENTATION: PublicBetaPresentation = {
 /**
  * Mode not yet resolved (statically generated server HTML, first paint, or a failed lookup). The copy states
  * only what is true in every admission mode, so crawlers and no-JS visitors never see an admission claim that
- * the resolved page then contradicts. The call to action is a plain link to /signup, which re-checks admission server-side in
- * every mode (the server still decides every real signup); an explicitly known INVITE_ONLY/CLOSED/WAITLIST mode keeps its own copy.
+ * the resolved page then contradicts. The call to action stays the controlled request-access flow: direct sign-up is offered
+ * only when OPEN_BETA is positively established, and the server still decides every real signup.
  */
 const UNRESOLVED_PRESENTATION: PublicBetaPresentation = {
   openRegistration: false,
-  primaryCtaLabel: "Get started",
+  primaryCtaLabel: "Request beta access",
   heroBadge: "Free beta · no credit card required",
   offerDescription: "Free beta, no credit card required",
   aboutSentence: OPEN_BETA_PRESENTATION.aboutSentence,

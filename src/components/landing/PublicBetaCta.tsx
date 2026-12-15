@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * The public primary call to action. Under OPEN_BETA it is a plain link to /signup ("Start free"); while the mode
- * is unresolved (or the lookup failed) it is the same plain link labelled "Get started"; under a known INVITE_ONLY,
- * CLOSED or WAITLIST mode it is the existing request-access flow.
+ * The public primary call to action. Under OPEN_BETA it is a plain link to /signup ("Start free"); in every
+ * other case (INVITE_ONLY, CLOSED, WAITLIST, unknown, fetch failed) it is the existing request-access flow.
  * Display only — the server decides every real signup. `initialMode` lets a server-rendered page (the
  * homepage) render the right button on first paint; statically generated pages resolve it after mount.
  */
@@ -16,20 +15,13 @@ import { reportAnonymousProductEvent } from "@/lib/analytics/product-event-clien
 export function PublicBetaCta({ triggerClassName, initialMode = null }: { triggerClassName: string; initialMode?: string | null }) {
   const mode = usePublicAdmissionMode(initialMode);
   const presentation = presentationForAdmissionMode(mode);
-  // Open registration, or mode not resolved yet (static server HTML, no JavaScript, slow or failed lookup): a
-  // plain link to /signup. The link itself works without JavaScript; the /signup page is server-checked for every
-  // mode (open form, invite-only form with a request-access pointer, or a "not open right now" notice), but its
-  // form needs JavaScript to submit, so a visitor without JavaScript can reach the page, not complete signup.
-  // The unresolved state never promises admission and never depends on the modal. Display only.
-  if (presentation.openRegistration || mode == null) {
+  if (presentation.openRegistration) {
     return (
       <PublicLink
         href="/signup"
         className={triggerClassName}
-        data-testid={presentation.openRegistration ? "start-free-cta" : "get-started-cta"}
-        // Only the confirmed open-registration "Start free" button feeds the start-free count; the neutral "Get started"
-        // link is not counted there, so the metric stays comparable. Arrival at /signup is measured by signup_started.
-        onClick={presentation.openRegistration ? () => reportAnonymousProductEvent("public_start_free_clicked") : undefined}
+        data-testid="start-free-cta"
+        onClick={() => reportAnonymousProductEvent("public_start_free_clicked")}
       >
         {presentation.primaryCtaLabel}
       </PublicLink>

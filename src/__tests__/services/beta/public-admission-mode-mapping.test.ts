@@ -97,6 +97,6 @@ describe("public-presentation.service.ts admission-mode row mapping", () => {
     await expect(getPublicAdmissionMode()).resolves.toBeNull();
     const presentation = await getPublicBetaPresentation();
     expect(presentation.openRegistration).toBe(false);
-    expect(presentation.primaryCtaLabel).toBe("Get started");
+    expect(presentation.primaryCtaLabel).toBe("Request beta access");
   });
 });
