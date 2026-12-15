@@ -164,7 +164,7 @@ describe("LandingPage content", () => {
   });
 
   it("includes a primary 'Request beta access' CTA instead of a direct /signup link", () => {
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage admissionMode="INVITE_ONLY" />);
     const signupLinks = container.querySelectorAll('a[href="/signup"]');
     expect(signupLinks.length).toBe(0);
 
