@@ -69,6 +69,10 @@ vi.mock("@/services/quickbooks/qbo-sync-scheduling", () => ({
   enqueueDueQboSyncTasks: vi.fn().mockResolvedValue({ considered: 0, enqueued: 0 }),
 }));
 
+vi.mock("@/services/billing/paddle-reconcile.service", () => ({
+  enqueueDuePaddleReconcileTasks: vi.fn().mockResolvedValue({ candidatesFound: 0, enqueued: 0 }),
+}));
+
 vi.mock("@/infra/observability", () => ({ captureError: vi.fn() }));
 
 const ROUTE_SRC = readFileSync(
