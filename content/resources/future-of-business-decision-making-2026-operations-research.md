@@ -56,7 +56,7 @@ Technology investment does not automatically translate into the outcomes organiz
 
 :::cta
 Try the diagnosis on your own numbers
-Request beta access to see what OpsIQ finds in your business.
+Use the button below to see what OpsIQ finds in your business.
 :::
 
 ## Sources

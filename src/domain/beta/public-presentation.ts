@@ -3,7 +3,7 @@
  *
  * This is display only. It is not an admission decision: POST /api/auth/signup re-checks admission
  * (canAdmitSignup, the single authority) on every request, and an unknown, failed or stale mode here falls
- * back to the INVITE_ONLY copy (the stricter, previously-live wording). "Start free" is shown only when the
+ * back to mode-neutral copy with the request-access call to action (an explicitly known non-open mode keeps the INVITE_ONLY wording). "Start free" is shown only when the
  * mode is OPEN_BETA; nothing in this file can open or close registration.
  */
 import type { AdmissionMode } from "@/services/beta/platform-settings.service";
@@ -43,6 +43,25 @@ const OPEN_BETA_PRESENTATION: PublicBetaPresentation = {
   betaNoticeHeading: "OpsIQ is in beta",
 };
 
+/**
+ * Mode not yet resolved (statically generated server HTML, first paint, or a failed lookup). The copy states
+ * only what is true in every admission mode, so crawlers and no-JS visitors never see an admission claim that
+ * the resolved page then contradicts. The call to action stays the fail-closed request-access flow (the server
+ * still decides every real signup); an explicitly known INVITE_ONLY/CLOSED/WAITLIST mode keeps its own copy.
+ */
+const UNRESOLVED_PRESENTATION: PublicBetaPresentation = {
+  openRegistration: false,
+  primaryCtaLabel: INVITE_ONLY_PRESENTATION.primaryCtaLabel,
+  heroBadge: "Free beta · no credit card required",
+  offerDescription: "Free beta, no credit card required",
+  aboutSentence: OPEN_BETA_PRESENTATION.aboutSentence,
+  resourceLine: OPEN_BETA_PRESENTATION.resourceLine,
+  betaPhrase: "a free beta with controlled access",
+  betaNoticeHeading: "OpsIQ is in beta",
+};
+
 export function presentationForAdmissionMode(mode: AdmissionMode | string | null | undefined): PublicBetaPresentation {
-  return mode === "OPEN_BETA" ? OPEN_BETA_PRESENTATION : INVITE_ONLY_PRESENTATION;
+  if (mode === "OPEN_BETA") return OPEN_BETA_PRESENTATION;
+  if (mode == null) return UNRESOLVED_PRESENTATION;
+  return INVITE_ONLY_PRESENTATION;
 }

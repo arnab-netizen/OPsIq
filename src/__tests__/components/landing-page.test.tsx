@@ -230,7 +230,7 @@ describe("LandingPage — P1 conversion clarity", () => {
   });
 
   it("states the beta is free, controlled and by invitation, with no timeline or instant-access promise", () => {
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage admissionMode="INVITE_ONLY" />);
     const text = container.textContent ?? "";
     expect(text).toMatch(/free controlled beta/i);
     expect(text).toMatch(/access by invitation/i);
