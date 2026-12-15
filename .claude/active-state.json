@@ -500,7 +500,8 @@
         "non_additive_in_17": "20261212070000 amount_cents TYPE BIGINT and 20261212130000 DROP INDEX act only on tables created in the same series (absent from production); guards migration adds function/trigger",
         "route_a_and_integration_shared_197": "0 checksum differences",
         "evidence_level": "LOCAL_PROVEN against read-only production fingerprints; production application of any migration remains owner-only"
-      }
+      },
+      "lane_b_at_final_head": "49628148269 success at ff6bf9aa5 (exact head)"
     },
     "pr746": "not separable: +17 migrations incl. non-additive DDL (amount_cents TYPE BIGINT, DROP INDEX on same-series table) and function/trigger guards; Route B own batch; merges cleanly into main",
     "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)",
@@ -587,12 +588,14 @@
     {
       "item": "G3",
       "status": "BLOCKED by G2",
-      "blocker": "weekly digest/notification path depends on the G2 delivery decision and G14 durability (in-memory notification service)"
+      "blocker": "weekly digest/notification path depends on the G2 delivery decision and G14 durability (in-memory notification service)",
+      "evidence": "design: ledger section M (501193b18); uses Alert path, no new AlertType needed; owner gate = unsolicited notices"
     },
     {
       "item": "G6",
       "status": "BLOCKED owner/external",
-      "blocker": "Google/Microsoft OAuth app registration and credentials are owner-only"
+      "blocker": "Google/Microsoft OAuth app registration and credentials are owner-only",
+      "evidence": "design: ledger section M"
     },
     {
       "item": "G7",
@@ -602,7 +605,8 @@
     {
       "item": "G13",
       "status": "BLOCKED owner",
-      "blocker": "ledger records it as an owner strategic choice; no work until chosen"
+      "blocker": "ledger records it as an owner strategic choice; no work until chosen",
+      "evidence": "design: ledger section M"
     },
     {
       "item": "release/merge/deploy/Gate 2/RELEASE_HOLD",
