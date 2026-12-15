@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod/v4";
 import { rateLimitClientKey } from "@/lib/client-address";
+import { signInExpiredResponse } from "@/lib/auth-challenge-response";
 import { parseRequestBody } from "@/lib/validation";
 import { requirePgRateLimit, RateLimitError, LOGIN_RATE_LIMIT } from "@/infra/rate-limit";
 import { UnauthorizedError } from "@/infra/errors";
@@ -19,7 +20,7 @@ export const POST = async (request: NextRequest): Promise<Response> => {
     return Response.json(await beginLoginAssertion(challenge), { headers: NO_STORE });
   } catch (error) {
     if (error instanceof RateLimitError) return Response.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
-    if (error instanceof UnauthorizedError) return Response.json({ error: "This sign-in has expired. Sign in again." }, { status: 401, headers: NO_STORE });
+    if (error instanceof UnauthorizedError) return signInExpiredResponse();
     console.error("[PASSKEY_OPTIONS_FAILED]", error instanceof Error ? error.constructor.name : "UnknownError");
     return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }
