@@ -125,7 +125,13 @@ export async function completeSso(state: string, code: string, redirectUri: stri
   let subject: string; let email: string;
   try {
     const d = await discover(cfg.issuer, deps.fetch);
-    const tokenRes = await deps.fetch(d.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, client_id: cfg.clientId, client_secret: decryptSecret(cfg.clientSecretEnc), code_verifier: decryptSecret(row.codeVerifierEnc) }).toString() });
+    // Outbound OIDC code exchange (server-to-provider, RFC 6749 §4.1.3) -- not an operator mutation, so no UI mutation hook applies.
+    const tokenRequest: RequestInit = {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: redirectUri, client_id: cfg.clientId, client_secret: decryptSecret(cfg.clientSecretEnc), code_verifier: decryptSecret(row.codeVerifierEnc) }).toString(),
+    };
+    const tokenRes = await deps.fetch(d.token_endpoint, tokenRequest);
     if (!tokenRes.ok) return fail(row.workspaceId, "token_exchange_failed");
     const idToken = ((await tokenRes.json()) as { id_token?: unknown }).id_token;
     if (typeof idToken !== "string") return fail(row.workspaceId, "no_id_token");

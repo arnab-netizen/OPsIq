@@ -46,7 +46,8 @@ export const POST = async (request: NextRequest) => {
     if (error instanceof InvitationPasswordRejectedError) return Response.json({ error: PASSWORD_SCREENING_TEXT, code: "password_rejected" }, { status: 400, headers: { "cache-control": "no-store" } });
     if (error instanceof RateLimitError) return Response.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
     if (error instanceof ValidationError) return Response.json({ error: "Check the details you entered and try again." }, { status: 400 });
-    if (error instanceof BadRequestError) return Response.json({ error: INVALID_INVITATION_TEXT }, { status: 400 }); // one fixed message for every refused link
+    // One fixed text for every refused link (no reason leaks which part was wrong).
+    if (error instanceof BadRequestError) return Response.json({ error: INVALID_INVITATION_TEXT }, { status: 400 });
     if (error instanceof ConflictError) return Response.json({ error: "You are already a member of this workspace. Sign in to continue." }, { status: 409 });
     console.error("[ACCEPT_INVITE_FAILED]", error instanceof Error ? error.constructor.name : "UnknownError");
     return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });

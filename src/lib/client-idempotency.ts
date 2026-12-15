@@ -60,7 +60,7 @@ function writeStore(all: Record<string, Entry>): void {
  * - A different operation or payload always gets a distinct key. A non-string body (FormData) is keyed by object
  *   identity (a file input cannot survive a refresh, so it is not persisted).
  */
-export function idempotentFetch(prefix: string, input: string, init: RequestInit = {}): Promise<Response> {
+export function idempotentFetch(prefix: string, url: string, init: RequestInit = {}): Promise<Response> {
   const now = Date.now();
   let key: string;
   let forget: () => void;
@@ -70,7 +70,7 @@ export function idempotentFetch(prefix: string, input: string, init: RequestInit
     objectBodyKeys.set(body, key);
     forget = () => objectBodyKeys.delete(body);
   } else {
-    const sig = `${prefix}|${init.method ?? "GET"}|${input}|${typeof init.body === "string" ? init.body : ""}`;
+    const sig = `${prefix}|${init.method ?? "GET"}|${url}|${typeof init.body === "string" ? init.body : ""}`;
     const all = readStore(now);
     key = all[sig]?.key ?? createClientIdempotencyKey(prefix);
     // Persist BEFORE sending so a refresh/crash mid-flight still has the key.
@@ -86,7 +86,7 @@ export function idempotentFetch(prefix: string, input: string, init: RequestInit
     if (left > 0) inflight.set(key, left); else inflight.delete(key);
     return left === 0;
   };
-  return fetch(input, { ...init, headers }).then(
+  return fetch(url, { ...init, headers }).then(
     (res) => {
       const unresolved = res.status >= 500 || res.status === 408 || res.status === 429;
       if (settle() && !unresolved) forget();

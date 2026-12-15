@@ -18,6 +18,7 @@
 
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { determineLearningEligibility } from "@/domain/execution/learning-gate";
@@ -730,7 +731,10 @@ export async function recoverVerifiedOutcomeSideEffects(workspaceId: string, sys
     try {
       const r = await triggerPostVerificationSideEffects(o.workspaceId, o.businessId, o.id, o.taskKey, o.verificationClassification as OwnerOutcomeVerificationClass, o.verifiedByActorId ?? systemActorId);
       if (r.reassessmentId) recovered++; else errors.push(`outcome ${o.id}: reassessment still not created`);
-    } catch (err) { errors.push(`outcome ${o.id}: ${err instanceof Error ? err.message : String(err)}`); }
+    } catch (err) {
+      console.error("[OUTCOME_SIDE_EFFECT_RECOVERY_FAILED]", o.id, err instanceof Error ? err.constructor.name : "UnknownError");
+      errors.push(`outcome ${o.id}: ${toOperatorSafeError(err, "action").error}`);
+    }
   }
   return { gapsFound: gaps.length, recovered, errors };
 }

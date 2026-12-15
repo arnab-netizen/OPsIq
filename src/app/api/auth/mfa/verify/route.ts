@@ -6,7 +6,7 @@ import { rateLimitClientKey } from "@/lib/client-address";
 import { parseRequestBody } from "@/lib/validation";
 import { requirePgRateLimit, RateLimitError, LOGIN_RATE_LIMIT } from "@/infra/rate-limit";
 import { BadRequestError, UnauthorizedError, ValidationError } from "@/infra/errors";
-import { completeLoginChallenge, MFA_INVALID_TEXT, MfaUnavailableError } from "@/services/auth/mfa.service";
+import { completeLoginChallenge, MFA_INVALID_TEXT, MFA_UNAVAILABLE_TEXT, MfaUnavailableError } from "@/services/auth/mfa.service";
 import { issueSession, writeSessionCookie } from "@/services/auth/session-lifecycle.service";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export const POST = async (request: NextRequest): Promise<Response> => {
     if (error instanceof ValidationError) return Response.json({ error: MFA_INVALID_TEXT }, { status: 400 });
     if (error instanceof BadRequestError) return Response.json({ error: MFA_INVALID_TEXT }, { status: 400, headers: NO_STORE });
     if (error instanceof UnauthorizedError) return Response.json({ error: "This sign-in has expired. Sign in again." }, { status: 401, headers: NO_STORE });
-    if (error instanceof MfaUnavailableError) return Response.json({ error: error.message }, { status: 503 });
+    if (error instanceof MfaUnavailableError) return Response.json({ error: MFA_UNAVAILABLE_TEXT }, { status: 503 });
     console.error("[MFA_VERIFY_FAILED]", error instanceof Error ? error.constructor.name : "UnknownError");
     return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }

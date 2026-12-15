@@ -22,7 +22,8 @@ export const MFA_CHALLENGE_MAX_ATTEMPTS = 5;
 export const RECOVERY_CODE_COUNT = 10;
 const ISSUER = "OpsIQ";
 const PERIOD = 30;
-export class MfaUnavailableError extends Error { constructor() { super("Two-step verification is not available right now."); this.name = "MfaUnavailableError"; } }
+export const MFA_UNAVAILABLE_TEXT = "Two-step verification is not available right now.";
+export class MfaUnavailableError extends Error { constructor() { super(MFA_UNAVAILABLE_TEXT); this.name = "MfaUnavailableError"; } }
 export const MFA_INVALID_TEXT = "That code is not valid. Check the code and try again.";
 
 function key(): Buffer {
