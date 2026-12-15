@@ -118,4 +118,20 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process delegation boundaries and wo
     await db.workspaceLocation.update({ where: { id: loc.id }, data: { status: "ARCHIVED", archivedAt: new Date() } });
     await expect(delegateProcessTask({ workspaceId: ws, actorId: sup, taskKey: t2.taskKey, assignedUserId: w1, locationId: loc.id })).rejects.toThrow();
   });
+
+  it("supervisor routine closure is independent: the person who did the work cannot close it; an independent supervisor can", async () => {
+    const { owner, sup, w1, ws, seed } = await world();
+    const t = await seed({ requiredEvidence: ["x"] });
+    const ok = await delegateProcessTask({ workspaceId: ws, actorId: sup, taskKey: t.taskKey, assignedUserId: w1, amountCents: 10000 });
+    await db.delegatedTask.update({ where: { id: ok.taskId }, data: { status: DelegatedTaskStatus.APPROVED_COMPLETE } });
+    await db.proof.create({ data: { id: randomUUID(), workspaceId: ws, proofType: "document", status: ProofStatus.ACCEPTED, taskId: ok.taskId, updatedAt: new Date() } as never });
+    // The assignee is refused on the delegated-authority path (and the source is untouched).
+    expect(await finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: ok.taskId, actorId: w1, actorRole: "manager", requireIndependentFinalizer: true })).toMatchObject({ ok: false, code: "SEPARATION_OF_DUTY" });
+    expect((await db.processExecutionTask.findFirstOrThrow({ where: { id: t.id } })).status).toBe("IN_PROGRESS");
+    // An independent supervisor closes it; the owner path (solo operator) is unchanged.
+    const fin = await finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: ok.taskId, actorId: sup, actorRole: "manager", requireIndependentFinalizer: true });
+    expect(fin, JSON.stringify(fin)).toMatchObject({ ok: true });
+    expect((await db.processExecutionTask.findFirstOrThrow({ where: { id: t.id } })).status).toBe("COMPLETED");
+    void owner;
+  });
 });

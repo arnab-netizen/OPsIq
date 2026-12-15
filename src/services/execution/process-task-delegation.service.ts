@@ -228,7 +228,7 @@ export async function delegateProcessTask(input: DelegateProcessTaskInput): Prom
   return r.packages[0];
 }
 
-export type FinalizeResult = CompleteTaskResult | { ok: false; reason: string; code: "INVALID_TRANSITION" | "NOT_FOUND_OR_FORBIDDEN" | "EVIDENCE_REQUIRED" };
+export type FinalizeResult = CompleteTaskResult | { ok: false; reason: string; code: "INVALID_TRANSITION" | "NOT_FOUND_OR_FORBIDDEN" | "EVIDENCE_REQUIRED" | "SEPARATION_OF_DUTY" };
 const REALLY_COMPLETED = new Set(["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"]);
 
 /**
@@ -237,7 +237,11 @@ const REALLY_COMPLETED = new Set(["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISP
  * every package must be approved-complete with an accepted proof. Each source evidence requirement is satisfied only through
  * a package that declared it. Idempotent only for a source that is really completed; any other non-open state is refused.
  */
-export async function finalizeDelegatedProcessTask(input: { workspaceId: string; delegatedTaskId: string; actorId: string; actorRole: string }): Promise<FinalizeResult & { alreadyCompleted?: boolean }> {
+/**
+ * `requireIndependentFinalizer` is set for delegated (supervisor) closure: the finaliser may not be an assignee of any
+ * package being closed. Owner closure leaves it off, so a solo operator can still close their own work.
+ */
+export async function finalizeDelegatedProcessTask(input: { workspaceId: string; delegatedTaskId: string; actorId: string; actorRole: string; requireIndependentFinalizer?: boolean }): Promise<FinalizeResult & { alreadyCompleted?: boolean }> {
   const dt = (await db.delegatedTask.findFirst({ where: { id: input.delegatedTaskId, workspaceId: input.workspaceId }, select: { processExecutionTaskKey: true } })) as { processExecutionTaskKey: string | null } | null;
   if (!dt || !dt.processExecutionTaskKey) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
   const taskKey = dt.processExecutionTaskKey;
@@ -259,6 +263,9 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
     return incomplete("The work breakdown is incomplete.");
   }
   if (rows.some((r) => r.status !== DelegatedTaskStatus.APPROVED_COMPLETE)) return incomplete("Not all delegated work has been approved complete.");
+  if (input.requireIndependentFinalizer && rows.some((r) => r.assignedUserId === input.actorId)) {
+    return { ok: false, reason: "The person who did the work cannot close it.", code: "SEPARATION_OF_DUTY" };
+  }
   const refs: string[] = [];
   for (const r of rows) {
     const proof = (await db.proof.findFirst({ where: { taskId: r.id, workspaceId: input.workspaceId, status: ProofStatus.ACCEPTED }, orderBy: { createdAt: "desc" }, select: { id: true } })) as { id: string } | null;

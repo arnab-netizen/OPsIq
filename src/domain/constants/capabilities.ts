@@ -120,6 +120,8 @@ export const CAPABILITIES = {
   OWNER_EXECUTE_ASSIGNED: "owner:execute_assigned",
   /** Supervisor: break approved process work into packages and assign them within the caller's own delegated authority limits. No owner configuration, approval, verification or completion authority. */
   TASK_ASSIGN: "task:assign",
+  /** Supervisor: close a delegated process task whose work packages are all approved complete with accepted proof. Granted only by gep:approve_routine_completion; the finaliser must not have done the work, and owner-approval tasks stay owner-completed. No outcome verification. */
+  TASK_FINALIZE: "task:finalize",
 
   // Approval
   CONSULTING_APPROVE: "consulting:approve",
