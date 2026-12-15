@@ -256,18 +256,6 @@
           "G13",
           "G6"
         ]
-      },
-      {
-        "kind": "OWNER",
-        "dependency": "G5 deferred on engineering evidence: no square 192/512 icon asset exists (public/opsiq-mark.png is 747x541), and a manifest without push/offline is cosmetic parity, which the 2026-12-15 commercial-discipline directive bars before the 2026-12-18 checkpoint; brand-asset creation is an owner design decision",
-        "authority_source": "Permanent Competitive Superiority directive 2026-12-15 (commercial discipline)",
-        "evidence": {
-          "type": "file",
-          "ref": "public/opsiq-mark.png (747x541)"
-        },
-        "blocks": [
-          "G5"
-        ]
       }
     ],
     "note": "All authorised engineering done: PR747 ab79a7c99 green; Route A ff6bf9aa5 green; a11y branch 0b32e2789 green. Branch evidence only; no merge/deploy/migration performed.",
@@ -549,5 +537,10 @@
       "local": "axe wcag2a/aa 390px / and /signup clean; landing-page 47/47",
       "scope_note": "only axe-reported instances fixed; other hover:underline links (57 files) not scanned; no PR opened; not merged/deployed"
     }
+  },
+  "g5_pwa": {
+    "head": "2de557b64ad812af62d9ac16d6e89b3a8b06990f",
+    "note": "manifest + 192/512 icons on integration branch; CI dispatched (merge-candidate base main + LANE_B); installability metadata only",
+    "evidence_level": "LOCAL_PROVEN pending CI"
   }
 }
