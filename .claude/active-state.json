@@ -204,11 +204,10 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "record merge-candidate-validation 49524826821 result at 387d141d5",
       "journey: supervisor finalize + second owner persona",
       "candidate-23 gate + ONE LANE_B",
       "axe link-in-text-block baseline comparison",
-      "About positioning + name-confusion; entry paths; demo/Search Console/free-cycle"
+      "entry paths A/B/C copy; demo; Search Console; free-cycle vs trial analysis"
     ],
     "blockers": [
       {
@@ -239,13 +238,13 @@
         ]
       }
     ],
-    "next_action": "Record 49524826821 result; then journey persona + supervisor finalize; candidate-23 gate/LANE_B; then About/name-confusion/entry paths.",
+    "next_action": "Journey: supervisor finalize + second owner persona (tests/browser/60-delegated-execution-journey.spec.ts); then candidate-23 gate + ONE LANE_B.",
     "acceptance_evidence": [],
     "independent_work_exhaustion_evidence": "docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md section 20a",
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-15T10:38:44.818Z",
+      "at": "2026-12-15T11:02:49.224Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "CONTINUE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -435,9 +434,17 @@
       "deployment_safety": "vercel.json deploymentEnabled false for the branch; Vercel list_deployments since PR opening: zero deployments; production still dpl_CMkKGnPa\u2026 = c807a485.",
       "browser_acceptance_local": "next start on branch build, local disposable DB, synthetic data, mobile 390px: JS off every mode (OPEN_BETA/INVITE_ONLY/CLOSED/WAITLIST) /about + article show plain \"Get started\"->/signup, no invite/request-access text; JS on: OPEN_BETA \"Start free\"; INVITE_ONLY/CLOSED/WAITLIST request-access modal button + their explicit invite copy (CLOSED/WAITLIST invite wording is pre-existing behaviour); slow admission (4s): Get started then Start free; failed admission: stays Get started; keyboard Enter on Start free reaches /signup; CTA height 44px; full journey Start free -> /signup -> synthetic email+business -> API 201 -> \"Check your email\" page. axe wcag2a/aa: one serious link-in-text-block on / and /signup (not yet compared to baseline; pre-existing UNVERIFIED).",
       "rollback": "redeploy production deployment dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 (c807a485) \u2014 owner action; no DB/schema change so no data rollback.",
-      "owner_authorization_needed": "Explicit written owner authorisation naming exact SHA 1e805f1b8 (or later named head) to (a) mark PR #747 ready/merge into release/firsttry-3-0-0-page-status-2 and (b) deploy to production under RELEASE_HOLD; none given. Unchanged DB requirement: none."
+      "owner_authorization_needed": "Explicit written owner authorisation naming exact SHA 1e805f1b8 (or later named head) to (a) mark PR #747 ready/merge into release/firsttry-3-0-0-page-status-2 and (b) deploy to production under RELEASE_HOLD; none given. Unchanged DB requirement: none.",
+      "validation": {
+        "run": 49524826821,
+        "sha": "387d141d528540e11dfb9bb34ade05d64ea78dbf",
+        "base": "release/firsttry-3-0-0-page-status-2 (c807a485)",
+        "result": "success (governance scans, tsc, prisma validate, recurrence scanners, non-DB vitest)",
+        "evidence_level": "CI_PROVEN for the exact website SHA on the production baseline; not hosted; no DB-suite (no schema/DB change)"
+      }
     },
-    "also_committed_on_integration_branch": "89fc5abc6-equivalent fix on claude/r6-integration-candidate so it ships with later releases"
+    "also_committed_on_integration_branch": "89fc5abc6-equivalent fix on claude/r6-integration-candidate so it ships with later releases",
+    "about_page": "Committed on integration branch only (not in website candidate): identity + scope wording, opsiq.solutions identifier, descriptive title."
   },
   "item4_routine_finalization": {
     "status": "IMPLEMENTED; LOCAL_PROVEN (db test + suites); not in journey yet; not in candidate-23 gate/LANE_B",
