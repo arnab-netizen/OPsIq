@@ -644,6 +644,14 @@
       "merge_candidate": "49650575304 success",
       "db_verification": "49650575231 success"
     },
-    "extra": "firsttry-evidence/resources prose links fixed (static triage, not axe-rendered)"
+    "extra": "firsttry-evidence/resources prose links fixed (static triage, not axe-rendered)",
+    "authenticated_scan": {
+      "routes": 25,
+      "login": "seeded owner via scripts/seed-e2e-owner.ts on loopback opsiq_gate_clean2",
+      "rules": "link-in-text-block,color-contrast",
+      "link_in_text_block": "0 instances",
+      "color_contrast_finding": "1 node on 8 routes, ALL in error-state banners (destructive text #dc2626 on bg-destructive/5 = 4.46:1 vs 4.5; muted text 4.4:1 on same bg) - separate root cause, marginal, NOT fixed",
+      "note": "error banners appeared because local run lacked full data; design token decision (error banner contrast) left for follow-up"
+    }
   }
 }
