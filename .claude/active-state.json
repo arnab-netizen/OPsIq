@@ -1,6 +1,6 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
+  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
   "last_updated": "2026-12-14T08:38Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
@@ -244,7 +244,7 @@
     "hook_runtime_verification": "VERIFIED 2026-12-10: <tmp>/opsiq-stop-hook/invocations.jsonl holds an entry for the real Claude Code session id (4497669c...) at 07:56:10Z, written by the Stop hook when the previous turn ended (decision: allow, EXTERNAL_BLOCKED with structured blocker evidence). Direct script runs used session ids dry-*/e2e-*/m-*.",
     "loop_bound_history_note": "2026-12-12: a loop-bound had been recorded as sticky BLOCKED_EXECUTION_LIMIT while work remained; hook corrected to record UNPRODUCTIVE_REPETITION without replacing state (scripts/hooks/stop-continuation-check.mjs; test: scripts/__tests__/stop-continuation-check.test.mjs).",
     "loop_bound_record": {
-      "at": "2026-12-15T08:09:59.676Z",
+      "at": "2026-12-15T08:45:15.227Z",
       "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
       "prior_state": "CONTINUE",
       "kind": "UNPRODUCTIVE_REPETITION",
@@ -403,7 +403,7 @@
     "owner_workload_item4": "Delegated completion approval already exists (APPROVE_ROUTINE_COMPLETION, delegated-task.ts:182); process-task finalization (finalizeDelegatedProcessTask) is still OWNER_MANAGE-only via /api/owner/process-execution/delegate. Candidate follow-up: standing-policy finalization for low-cost routine tasks with no financial/safety flag; not implemented this batch."
   },
   "commercial_website_correction_2026-12-15": {
-    "production_truth": "Vercel production latest READY deployment dpl_CMkKGnPa\u2026 at commit c807a48544a6557bf68b652ef1c519e5191f5ca3 (branch release/firsttry-3-0-0-page-status-2), confirms last recorded SHA. Candidate-21/22 functionality is NOT in production. Runtime admission mode observed via hydrated pages = OPEN_BETA (Start free -> /signup; /signup copy \"Create your account - beta access\"). Entitlements/integrations/navigation runtime not yet verified.",
+    "production_truth": "Vercel production latest READY deployment dpl_CMkKGnPa… at commit c807a48544a6557bf68b652ef1c519e5191f5ca3 (branch release/firsttry-3-0-0-page-status-2), confirms last recorded SHA. Candidate-21/22 functionality is NOT in production. Runtime admission mode observed via hydrated pages = OPEN_BETA (Start free -> /signup; /signup copy \"Create your account - beta access\"). Entitlements/integrations/navigation runtime not yet verified.",
     "website_inconsistency_root_cause": "VERIFIED with real browser (JS off vs on) on opsiq.solutions: statically generated pages (/about, /resources/*) serve INVITE_ONLY fail-closed copy in server HTML (no JS/crawler view: \"invite-only\", \"Request beta access\"), then hydrate to OPEN_BETA copy after /api/auth/beta-status. Homepage is server-resolved (consistent). /pricing consistent. Second cause: static markdown content/resources/revenue-up-profit-down.md and profitable-but-short-on-cash.md (and future-of-business...md line 59) hardcode \"free beta ... request access below / Request beta access\" regardless of mode. Mechanism: src/domain/beta/public-presentation.ts presentationForAdmissionMode fails closed to INVITE_ONLY for null; src/lib/public-admission-client.ts initial render null. Curl is blocked by Vercel security checkpoint (403) so use Playwright.",
     "proposed_minimal_fix": "(1) neutral pre-resolution presentation for null/undefined mode (copy true in every mode: \"Free beta, no credit card required\"; keep explicit INVITE_ONLY/CLOSED/WAITLIST copy and fail-closed CTA); (2) make the three markdown resource lines mode-neutral; update tests asserting null->invite copy (public-presentation.test.tsx, resource-pages.test.tsx, landing-page.test.tsx, BetaAccessCta tests, beta-notice-page.test.tsx); (3) build as website-only branch from c807a485 (not from integration candidate) so no unreleased code/schema/entitlements ship; produce owner approval package; no deploy/merge under RELEASE_HOLD.",
     "search_console_figures_recorded": "13 Sep-12 Dec 2026: 533 impressions, 4 clicks, 0.75% CTR, avg pos ~33; last28d 425/1 vs prev28d 51/1; home 53/0 pos10.57; revenue-up-profit-down 127/0 pos11.46; about 56/3; agency utilization 72/0. Causes not attributed. Note About static HTML showed invite-only text to crawlers (likely relevant to CTR/conversion expectations, unproven).",
