@@ -204,9 +204,8 @@
   "stop_control": {
     "status": "CONTINUE",
     "actionable_work": [
-      "4-pending vs PR746 17-migration reconciliation after Duet-session read-only production ledger/schema result (external, not duplicated)",
-      "link-in-text-block root-cause fix on own branch off production baseline (not in PR 747)",
-      "competitor gaps G2/G3/G5/G6/G11/G13 within authority (no deploy)"
+      "competitor gaps G2/G3/G5/G6/G11/G13 within authority (no deploy); each needs design under reuse-first, several need owner schema/policy decisions",
+      "4-pending vs PR746 17-migration reconciliation once read-only production ledger/schema result is supplied (previous session ended; owner must re-supply)"
     ]
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
@@ -473,6 +472,17 @@
       "failed_run_49577693559": "1 failed test (vercel-release-hold-freeze exact-key guard) caused by my own vercel.json suppression key; fixed in ff6bf9aa5"
     },
     "pr746": "not separable: +17 migrations incl. non-additive DDL (amount_cents TYPE BIGINT, DROP INDEX on same-series table) and function/trigger guards; Route B own batch; merges cleanly into main",
-    "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)"
+    "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)",
+    "a11y_link_in_text_block": {
+      "branch": "claude/a11y-link-in-text-block",
+      "head": "0b32e27895bfdded22fea031e17adedc51e19a19",
+      "base": "production c807a485 (release/firsttry-3-0-0-page-status-2)",
+      "runs": {
+        "merge_candidate": "49593505721 success",
+        "lane_b": "49593506090 success"
+      },
+      "local": "axe wcag2a/aa 390px / and /signup clean; landing-page 47/47",
+      "scope_note": "only axe-reported instances fixed; other hover:underline links (57 files) not scanned; no PR opened; not merged/deployed"
+    }
   }
 }
