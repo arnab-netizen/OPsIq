@@ -489,5 +489,29 @@
       "G9 real users",
       "G10 Duet hands-on needs owner expenditure"
     ]
+  },
+  "cross_session_directive_2026-12-15": {
+    "pr747": {
+      "head": "dd2397c128e464847a1c86c062cc95db64757d3a",
+      "fixes": "findings 1,3,4 (neutral link no longer counted as start-free; comments corrected; /signup needs JS stated); finding 2 (policy) stays owner decision; finding 5 vercel.json suppression kept until merge, owner may drop",
+      "files": 13,
+      "runs": {
+        "merge_candidate": 49553656779,
+        "lane_b_db_build": 49553656615
+      },
+      "browser_acceptance": "local, head dd2397c12, log in session scratchpad pr747-dd2397c12-browser-acceptance.log: matrix identical to prior; slow/failed lookup, keyboard, axe link-in-text-block pre-existing on production"
+    },
+    "route_a": {
+      "branch": "claude/route-a-reconciliation",
+      "head": "3b9d51887d1ddb385b5c6a2a8fefc42265328b2b",
+      "base": "main e3b8d5da + 9 cherry-picked production-only commits (no conflicts; 45 files byte-identical to c807a485)",
+      "runs": {
+        "merge_candidate": 49553752986,
+        "lane_b": 49553753330
+      },
+      "migrations": "4 pending verified additive; manifest offline checks 0 failures; ledger anchor over 193 committed baseline migrations matches manifest; 197 migrations apply in order on clean local PG; production-baseline code DB tests 7/7 on 197-schema (limited compat sample); production ledger checksum comparison UNVERIFIED (Neon MCP unavailable)"
+    },
+    "pr746": "not separable: +17 migrations incl. non-additive DDL (amount_cents TYPE BIGINT, DROP INDEX on same-series table) and function/trigger guards; Route B own batch; merges cleanly into main",
+    "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)"
   }
 }
