@@ -42,14 +42,14 @@ async function requestApproval(page: Page, actionId: string, amount: string) {
 test.describe.configure({ mode: "serial" });
 
 test.describe("60 - delegated execution journey (synthetic data)", () => {
-  let worker: { ctx: BrowserContext; page: Page }, supervisor: { ctx: BrowserContext; page: Page }, verifier: { ctx: BrowserContext; page: Page }, owner: { ctx: BrowserContext; page: Page }, worker2: { ctx: BrowserContext; page: Page };
+  let worker: { ctx: BrowserContext; page: Page }, supervisor: { ctx: BrowserContext; page: Page }, verifier: { ctx: BrowserContext; page: Page }, owner: { ctx: BrowserContext; page: Page }, worker2: { ctx: BrowserContext; page: Page }, owner2: { ctx: BrowserContext; page: Page };
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(240_000); // sequential real logins against a cold dev server
     const sessions: { ctx: BrowserContext; page: Page }[] = [];
-    for (const p of [J.worker, J.supervisor, J.verifier, J.owner, J.worker2]) sessions.push(await login(browser, p));
-    [worker, supervisor, verifier, owner, worker2] = sessions as never;
+    for (const p of [J.worker, J.supervisor, J.verifier, J.owner, J.worker2, J.owner2]) sessions.push(await login(browser, p));
+    [worker, supervisor, verifier, owner, worker2, owner2] = sessions as never;
   });
-  test.afterAll(async () => { for (const s of [worker, supervisor, verifier, owner, worker2]) await s?.ctx.close(); });
+  test.afterAll(async () => { for (const s of [worker, supervisor, verifier, owner, worker2, owner2]) await s?.ctx.close(); });
 
   test("assigned access: the worker sees only their own work and actions", async () => {
     await worker.page.goto("/work", { waitUntil: "networkidle" });
@@ -256,10 +256,14 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     };
     const idA = await run(worker, "SYNTHETIC closing checklist", "synthetic-hash-pkgA");
     // consolidated completion is refused until every package is approved complete
-    const early = await owner.ctx.request.post("/api/owner/process-execution/delegate", { data: { action: "finalize", delegatedTaskId: idA } });
+    const FIN = "/api/supervisor/process-tasks/finalize";
+    const early = await supervisor.ctx.request.post(FIN, { data: { delegatedTaskId: idA } });
     expect(early.status()).toBe(409);
     await run(worker2, "SYNTHETIC till reconciliation", "synthetic-hash-pkgB");
-    const fin = await owner.ctx.request.post("/api/owner/process-execution/delegate", { data: { action: "finalize", delegatedTaskId: idA } });
+    // routine closure is delegated: workers and the evidence verifier cannot close work; the supervisor (gep:approve_routine_completion, not an assignee) can, without the owner
+    for (const who of [worker, worker2, verifier]) expect((await who.ctx.request.post(FIN, { data: { delegatedTaskId: idA } })).status()).toBe(403);
+    expect(((await processList()) as { status: string }).status).toBe("IN_PROGRESS");
+    const fin = await supervisor.ctx.request.post(FIN, { data: { delegatedTaskId: idA } });
     expect(fin.status(), await fin.text()).toBe(200);
     expect((await processList())?.status).toBe("COMPLETED");
 
@@ -277,14 +281,18 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     }
     expect((await verifier.ctx.request.post("/api/verify/outcome", { data: { taskKey: J_PROCESS_TASK_KEY } })).status()).toBe(404);
     expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
-    const ver = await act({ action: "VERIFY_OUTCOME", reason: "SYNTHETIC: verification of the fixture outcome (not a real business result)" });
+    // the owner recorded the outcome, so with a second independent owner-level member available the owner may not verify it
+    const selfTry = await act({ action: "VERIFY_OUTCOME", reason: "SYNTHETIC: owner attempts to verify an outcome they recorded" });
+    expect(selfTry.status()).toBeGreaterThanOrEqual(400);
+    expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
+    const ver = await owner2.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, businessId: "d3000000-0000-4000-8000-000000000001", action: "VERIFY_OUTCOME", reason: "SYNTHETIC: independent verification of the fixture outcome (not a real business result)" } });
     const verBody = await ver.json();
     expect(ver.status(), JSON.stringify(verBody)).toBe(200);
     // measured: baseline 6 -> actual 3 against target 2 (direction derived down): improved, but short of target
     expect(verBody.verificationClassification).toBe("PARTIAL_SUCCESS");
     expect(verBody.basis).toBe("MEASURED");
-    // truthful provenance: the owner finalised the work and is the only verifier-capable member, so the sole-operator flag is set
-    expect(verBody.selfVerified).toBe(true);
+    // independent: the verifier took no part in the work, its closure or the outcome record
+    expect(verBody.selfVerified).toBe(false);
     expect(verBody.participantsKnown).toBe(true);
 
     // persisted records (SYNTHETIC fixtures): measurement, verification and the reassessment linked to the outcome
@@ -297,7 +305,7 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
       expect(o.pe).toBeTruthy();
       expect(o.eq).toBe("moderate");
       expect(o.vc).toBe("PARTIAL_SUCCESS");
-      expect(o.vb).toBe(J.owner.userId);
+      expect(o.vb).toBe(J.owner2.userId);
       let ev: Array<{ trigger: string }> = [];
       for (let i = 0; i < 20 && ev.length === 0; i++) {
         ev = (await db.query(`select trigger from owner_reassessment_events where "outcomeId" = $1`, [o.id])).rows;

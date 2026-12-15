@@ -13,6 +13,8 @@ export const J = {
   worker: { email: "journey-worker@staging.local", password: PW, userId: uid(3) },
   worker2: { email: "journey-worker2@staging.local", password: PW, userId: uid(4) },
   verifier: { email: "journey-verifier@staging.local", password: PW, userId: uid(5) },
+  /** A second, independent owner-level member: the only person who can verify a final outcome the first owner took part in. */
+  owner2: { email: "journey-owner2@staging.local", password: PW, userId: uid(6) },
 } as const;
 /** Routine operational action assigned to the worker (supervisor may decide up to the granted ceiling). */
 export const J_ACTION_ROUTINE = "synthetic-action-routine";

@@ -38,6 +38,7 @@ async function main() {
     { u: J.worker.userId, role: "submitter", managerId: J.supervisor.userId, authorityLimits: null },
     { u: J.worker2.userId, role: "submitter", managerId: J.supervisor.userId, authorityLimits: null },
     { u: J.verifier.userId, role: "approver", managerId: J.owner.userId, authorityLimits: null },
+    { u: J.owner2.userId, role: "owner", managerId: null, authorityLimits: null },
   ];
   for (const m of members) {
     await prisma.workspaceMembership.upsert({
@@ -55,6 +56,8 @@ async function main() {
   await assign(J.owner.userId, "admin_or_portfolio_manager");
   await assign(J.verifier.userId, "gep:proof_review_low_risk");
   await assign(J.supervisor.userId, "gep:task_assign_low_risk");
+  await assign(J.supervisor.userId, "gep:approve_routine_completion");
+  await assign(J.owner2.userId, "admin_or_portfolio_manager");
 
   await prisma.ownerBusiness.upsert({ where: { id: J_BUSINESS_ID }, update: {}, create: { id: J_BUSINESS_ID, workspaceId: J_WORKSPACE_ID, name: "SYNTHETIC journey business", businessType: "generic_local_service", createdBy: J.owner.userId } });
   for (const [actionId, domain] of [[J_ACTION_ROUTINE, "OPERATIONS"], [J_ACTION_FINANCE, "FINANCE"]] as const) {
