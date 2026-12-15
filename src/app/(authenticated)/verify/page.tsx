@@ -7,24 +7,26 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, PageContainer, PageHeader } from "@/ui/primitives";
+import { httpErrorFromEnvelope } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface QueueProof { id: string; taskId: string | null; taskTitle: string | null; status: string; proofType: string; submittedAt: string | null }
 
-async function loadQueue(): Promise<{ proofs: QueueProof[]; error: string | null }> {
+async function loadQueue(): Promise<{ proofs: QueueProof[]; error: unknown }> {
   try {
     const res = await fetch("/api/proof/review", { credentials: "same-origin" });
     const body = await res.json().catch(() => null);
-    if (!res.ok) return { proofs: [], error: (body && (body.error?.message ?? body.error)) || "The review queue could not be loaded." };
+    if (!res.ok) return { proofs: [], error: httpErrorFromEnvelope(res.status, body) };
     const list = Array.isArray(body?.proofs) ? body.proofs : Array.isArray(body?.data?.proofs) ? body.data.proofs : [];
     return { proofs: list as QueueProof[], error: null };
-  } catch {
-    return { proofs: [], error: "The review queue could not be loaded. Check your connection and try again." };
+  } catch (e) {
+    return { proofs: [], error: e };
   }
 }
 
 export default function VerifyPage() {
   const [proofs, setProofs] = useState<QueueProof[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [reason, setReason] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Record<string, string>>({});
@@ -51,7 +53,7 @@ export default function VerifyPage() {
   return (
     <PageContainer>
       <PageHeader title="Verify evidence" description="Evidence submitted by others that needs an independent check. You cannot review your own." />
-      {error && <div role="alert" className="mb-4 text-sm" data-testid="verify-error">{error}</div>}
+      {error != null && <div role="alert" className="mb-4 text-sm" data-testid="verify-error">{toOperatorSafeError(error, "load").error}</div>}
       {loading && <p className="text-sm text-muted-foreground">Loading the queue…</p>}
       {!loading && !error && proofs.length === 0 && <p className="text-sm text-muted-foreground" data-testid="verify-empty">Nothing is waiting for review.</p>}
       <ul className="flex flex-col gap-4">

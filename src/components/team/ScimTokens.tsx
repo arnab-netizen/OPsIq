@@ -3,13 +3,15 @@
 /** /owner/scim — issue and revoke the bearer tokens an identity provider uses for SCIM deprovisioning. Presentation only; the server decides who may do what. */
 import { useCallback, useEffect, useState } from "react";
 import { Button, EmptyState, ErrorState, PageContainer, PageHeader } from "@/ui/primitives";
+import { governedMutation } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface Token { id: string; name: string; createdAt: string; lastUsedAt: string | null }
 
 export function ScimTokens() {
   const [rows, setRows] = useState<Token[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
@@ -19,26 +21,21 @@ export function ScimTokens() {
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
   useEffect(() => { void load(); }, [load]);
-  async function call(url: string, init: RequestInit): Promise<Response> {
-    const r = await fetch(url, init);
-    if (!r.ok) { const d = (await r.json().catch(() => ({}))) as { error?: string; message?: string }; throw new Error(d.error ?? d.message ?? "Something went wrong. Please try again."); }
-    return r;
-  }
   async function create() {
     if (busy || !name.trim()) return;
     setBusy(true); setError(null);
-    try { const d = (await (await call("/api/owner/scim-tokens", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name.trim() }) })).json()) as { token: string }; setFresh(d.token); setName(""); await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Something went wrong. Please try again."); } finally { setBusy(false); }
+    try { const d = await governedMutation<{ token: string }>("POST", "/api/owner/scim-tokens", { name: name.trim() }); setFresh(d.token); setName(""); await load(); }
+    catch (e) { setError(e); } finally { setBusy(false); }
   }
   async function revoke(id: string) {
     setError(null);
-    try { await call(`/api/owner/scim-tokens/${id}`, { method: "DELETE" }); await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Something went wrong. Please try again."); }
+    try { await governedMutation("DELETE", `/api/owner/scim-tokens/${id}`); await load(); }
+    catch (e) { setError(e); }
   }
   return (
     <PageContainer>
       <PageHeader title="Identity provider access (SCIM)" description="Lets your identity provider suspend or remove people here when they leave. It cannot create accounts; people join by invitation." />
-      {error && <p role="alert" data-testid="scim-error" className="text-sm text-destructive">{error}</p>}
+      {error != null && <p role="alert" data-testid="scim-error" className="text-sm text-destructive">{toOperatorSafeError(error, "save").error}</p>}
       {fresh && <p data-testid="scim-fresh" className="rounded-lg border border-border p-3 text-sm [overflow-wrap:anywhere]">Copy this token now; it is shown only once: <code>{fresh}</code></p>}
       <form noValidate className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <label className="flex flex-col gap-1 text-sm">Token name

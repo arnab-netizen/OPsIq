@@ -30,7 +30,7 @@ describe("MandatoryVerificationControl", () => {
     render(<MandatoryVerificationControl />);
     await screen.findByText("Not required");
     fireEvent.click(screen.getByRole("button", { name: /Require independent verification/ }));
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Forbidden"));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("You don't have permission to do this."));
     expect(screen.getByText("Not required")).toBeTruthy();
   });
 

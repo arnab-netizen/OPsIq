@@ -7,6 +7,8 @@
 import { useEffect, useState } from "react";
 import { Badge, Button } from "@/ui/primitives";
 import { idempotentFetch } from "@/lib/client-idempotency";
+import { httpErrorFromEnvelope } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 const POLICY_KEY = "finance_independent_verification_required";
 const URL_ALL = "/api/owner/policies";
@@ -16,7 +18,7 @@ type PolicyRow = { policyKey: string; hardBlock: boolean; isActive?: boolean };
 export function MandatoryVerificationControl() {
   const [enforced, setEnforced] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const [reload, setReload] = useState(0);
 
@@ -47,12 +49,12 @@ export function MandatoryVerificationControl() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        setError(typeof body?.error === "string" ? body.error : "You do not have permission to change this setting.");
+        setError(httpErrorFromEnvelope(res.status, body));
       } else {
         setReload((n) => n + 1);
       }
-    } catch {
-      setError("Could not save the setting. Try again.");
+    } catch (e) {
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -73,7 +75,7 @@ export function MandatoryVerificationControl() {
       <Button type="button" variant="outline" disabled={busy} onClick={() => void set(!enforced)}>
         {enforced ? "Stop requiring independent verification" : "Require independent verification"}
       </Button>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error != null && <p role="alert" className="text-sm text-destructive">{toOperatorSafeError(error, "save").error}</p>}
     </section>
   );
 }

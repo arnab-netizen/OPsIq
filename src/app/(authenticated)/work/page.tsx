@@ -8,19 +8,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, PageContainer, PageHeader } from "@/ui/primitives";
 import { ProofType } from "@/domain/execution/proof";
+import { httpErrorFromEnvelope } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface AssignedAction { id: string; businessId: string; actionId: string; actionDomain: string; status: string; priority: string; dueAt: string | null }
 interface WorkTask { id: string; title: string; description?: string | null; status: string; priority?: string | null; dueAt?: string | null }
 
-async function loadTasks(): Promise<{ tasks: WorkTask[]; error: string | null }> {
+async function loadTasks(): Promise<{ tasks: WorkTask[]; error: unknown }> {
   try {
     const res = await fetch("/api/employee/tasks", { credentials: "same-origin" });
     const body = await res.json().catch(() => null);
-    if (!res.ok) return { tasks: [], error: (body && (body.error?.message ?? body.error)) || "Your work could not be loaded." };
+    if (!res.ok) return { tasks: [], error: httpErrorFromEnvelope(res.status, body) };
     const list = Array.isArray(body) ? body : Array.isArray(body?.tasks) ? body.tasks : Array.isArray(body?.data) ? body.data : [];
     return { tasks: list as WorkTask[], error: null };
-  } catch {
-    return { tasks: [], error: "Your work could not be loaded. Check your connection and try again." };
+  } catch (e) {
+    return { tasks: [], error: e };
   }
 }
 
@@ -37,7 +39,7 @@ export default function WorkPage() {
   const [amount, setAmount] = useState<Record<string, string>>({});
   const [reqNotice, setReqNotice] = useState<Record<string, string>>({});
   const [tasks, setTasks] = useState<WorkTask[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<Record<string, string>>({});
   const [proofType, setProofType] = useState<Record<string, string>>({});
@@ -113,7 +115,7 @@ export default function WorkPage() {
   return (
     <PageContainer>
       <PageHeader title="My work" description="The work assigned to you, and where you submit evidence that it was done." />
-      {error && <div role="alert" className="mb-4 text-sm" data-testid="work-error">{error}</div>}
+      {error != null && <div role="alert" className="mb-4 text-sm" data-testid="work-error">{toOperatorSafeError(error, "load").error}</div>}
       {loading && <p className="text-sm text-muted-foreground">Loading your work…</p>}
       {!loading && !error && tasks.length === 0 && <p className="text-sm text-muted-foreground" data-testid="work-empty">Nothing is assigned to you right now.</p>}
       {actions.length > 0 && (

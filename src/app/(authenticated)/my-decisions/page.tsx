@@ -7,21 +7,23 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Button, Input, PageContainer, PageHeader } from "@/ui/primitives";
+import { httpErrorFromEnvelope } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface Approval { id: string; status: string; actionId: string | null; actionDomain: string | null; amountCents?: number | string | null; requestedBy: string }
 
-async function loadApprovals(): Promise<{ approvals: Approval[]; error: string | null }> {
+async function loadApprovals(): Promise<{ approvals: Approval[]; error: unknown }> {
   try {
     const res = await fetch("/api/owner/approval?status=PENDING", { credentials: "same-origin" });
     const body = await res.json().catch(() => null);
-    if (!res.ok) return { approvals: [], error: (body && (body.error?.message ?? body.error)) || "Requests could not be loaded." };
+    if (!res.ok) return { approvals: [], error: httpErrorFromEnvelope(res.status, body) };
     return { approvals: Array.isArray(body?.approvals) ? body.approvals : [], error: null };
-  } catch { return { approvals: [], error: "Requests could not be loaded. Check your connection and try again." }; }
+  } catch (e) { return { approvals: [], error: e }; }
 }
 
 export default function DecisionsPage() {
   const [items, setItems] = useState<Approval[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [rationale, setRationale] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Record<string, string>>({});
@@ -46,7 +48,7 @@ export default function DecisionsPage() {
   return (
     <PageContainer>
       <PageHeader title="Decisions" description="Approval requests you are entitled to decide. Anything outside your granted authority stays with the owner." />
-      {error && <div role="alert" className="mb-4 text-sm" data-testid="decisions-error">{error}</div>}
+      {error != null && <div role="alert" className="mb-4 text-sm" data-testid="decisions-error">{toOperatorSafeError(error, "load").error}</div>}
       {loading && <p className="text-sm text-muted-foreground">Loading requests…</p>}
       {!loading && !error && items.length === 0 && <p className="text-sm text-muted-foreground" data-testid="decisions-empty">No pending requests for you.</p>}
       <ul className="flex flex-col gap-4">

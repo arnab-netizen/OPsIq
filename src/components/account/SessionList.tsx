@@ -3,6 +3,8 @@
 /** Settings → signed-in devices. Presentation only: the server decides which sessions exist and may be ended. */
 import { useCallback, useEffect, useState } from "react";
 import { Button, EmptyState, ErrorState, PageContainer, PageHeader } from "@/ui/primitives";
+import { governedMutation } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface SessionRow { id: string; createdAt: string; expiresAt: string; ipAddress: string | null; userAgent: string | null; current: boolean }
 
@@ -10,7 +12,7 @@ export function SessionList() {
   const [rows, setRows] = useState<SessionRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
     try {
@@ -27,18 +29,17 @@ export function SessionList() {
     if (busy) return;
     setBusy(row.id); setError(null);
     try {
-      const res = await fetch(`/api/auth/sessions/${row.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("revoke");
+      await governedMutation("DELETE", `/api/auth/sessions/${row.id}`);
       if (row.current) { window.location.assign("/login"); return; }
       await load();
-    } catch { setError("That device could not be signed out. Please try again."); }
+    } catch (e) { setError(e); }
     finally { setBusy(null); }
   }
 
   return (
     <PageContainer>
       <PageHeader title="Signed-in devices" description="End any session you don't recognise. Signing out a device takes effect on its next request." />
-      {error && <p role="alert" data-testid="session-error" className="text-sm text-destructive">{error}</p>}
+      {error != null && <p role="alert" data-testid="session-error" className="text-sm text-destructive">{toOperatorSafeError(error, "action").error}</p>}
       {failed ? <ErrorState title="Couldn't load your devices" message="Please try again." onRetry={() => void load()} />
         : rows === null ? <p className="text-sm text-muted-foreground">Loading…</p>
         : rows.length === 0 ? <EmptyState title="No active sessions" description="You are not signed in anywhere." />

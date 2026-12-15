@@ -7,6 +7,8 @@
  */
 import { useEffect, useState } from "react";
 import { Button, Input, PageContainer, PageHeader } from "@/ui/primitives";
+import { governedMutation, httpErrorFromEnvelope } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface OpenTask { taskKey: string; ownerVisibleSummary: string; status: string; severity: string; requiredEvidence: string[]; costEstimate: string | null }
 interface Member { userId: string; role: string; name: string }
@@ -16,7 +18,7 @@ const blank = (key: string): Pkg => ({ key, title: "", assignedUserId: "", amoun
 export default function WorkBreakdownPage() {
   const [tasks, setTasks] = useState<OpenTask[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [taskKey, setTaskKey] = useState("");
   const [pkgs, setPkgs] = useState<Pkg[]>([blank("a"), blank("b")]);
@@ -28,9 +30,9 @@ export default function WorkBreakdownPage() {
       try {
         const res = await fetch("/api/supervisor/work-breakdown", { credentials: "same-origin" });
         const body = await res.json().catch(() => null);
-        if (!res.ok) setError((body && (body.error?.message ?? body.error)) || "Open work could not be loaded.");
+        if (!res.ok) setError(httpErrorFromEnvelope(res.status, body));
         else { setTasks(body.tasks ?? []); setMembers(body.members ?? []); }
-      } catch { setError("Open work could not be loaded. Check your connection and try again."); }
+      } catch (e) { setError(e); }
       setLoading(false);
     })();
   }, []);
@@ -47,10 +49,9 @@ export default function WorkBreakdownPage() {
         amountCents: p.amount.trim() === "" ? undefined : Math.round(Number(p.amount) * 100),
         dependsOn: list(p.dependsOn).map(keyOf), evidenceFor: list(p.evidenceFor),
       }));
-      const res = await fetch("/api/supervisor/work-breakdown", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ taskKey, packages }) });
-      const body = await res.json().catch(() => null);
-      setNotice(res.ok ? `Plan created — ${body?.packages?.length ?? packages.length} packages assigned.` : (body?.error?.message ?? body?.error ?? "That plan could not be created."));
-    } catch { setNotice("That plan could not be created. Try again."); }
+      const body = await governedMutation<{ packages?: unknown[] }>("POST", "/api/supervisor/work-breakdown", { taskKey, packages });
+      setNotice(`Plan created — ${body?.packages?.length ?? packages.length} packages assigned.`);
+    } catch (e) { setNotice(toOperatorSafeError(e, "save").error); }
     finally { setBusy(false); }
   }
 
@@ -58,7 +59,7 @@ export default function WorkBreakdownPage() {
     <PageContainer>
       <PageHeader title="Break down work" description="Split approved work into packages, assign each to a person and say what evidence each needs." />
       {loading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {error && <p role="alert" className="text-sm">{error}</p>}
+      {error != null && <p role="alert" className="text-sm">{toOperatorSafeError(error, "load").error}</p>}
       {!loading && !error && tasks.length === 0 && <p className="text-sm text-muted-foreground" data-testid="breakdown-empty">No approved work is waiting to be assigned.</p>}
       {!loading && !error && tasks.length > 0 && (
         <div className="flex flex-col gap-4 max-w-2xl">

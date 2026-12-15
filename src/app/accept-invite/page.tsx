@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useLinkToken } from "@/lib/use-link-token";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { httpErrorFromEnvelope } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,7 @@ function AcceptInviteForm() {
   const [password, setPassword] = useState("");
   const [accept, setAccept] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [needsPassword, setNeedsPassword] = useState(false);
 
   if (!tokenChecked) return null;
@@ -50,9 +52,9 @@ function AcceptInviteForm() {
       const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string; redirect?: string };
       if (res.ok) { router.push(data.redirect ?? "/login"); return; }
       if (data.code === "CONSENT_REQUIRED") setNeedsPassword(true);
-      setError(data.error ?? "Something went wrong. Please try again.");
-    } catch {
-      setError("Something went wrong. Please try again.");
+      setError(httpErrorFromEnvelope(res.status, data));
+    } catch (e) {
+      setError(e);
     } finally {
       setBusy(false);
     }
@@ -79,7 +81,7 @@ function AcceptInviteForm() {
             </label>
           </>
         )}
-        {error && <p role="alert" className="m-0 text-sm text-destructive">{error}</p>}
+        {error != null && <p role="alert" className="m-0 text-sm text-destructive">{toOperatorSafeError(error, "action").error}</p>}
         <Button type="submit" isLoading={busy} disabled={busy}>Accept invitation</Button>
       </form>
     </main>

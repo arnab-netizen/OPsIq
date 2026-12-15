@@ -3,17 +3,18 @@
 /** /owner/team-authority — set what each member may be given (task types, amount cap). Presentation only; the server decides who may change what. */
 import { useCallback, useEffect, useState } from "react";
 import { Button, EmptyState, ErrorState, PageContainer, PageHeader } from "@/ui/primitives";
+import { governedMutation } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface Member { userId: string; role: string; managerId?: string | null; name: string | null; email: string | null; allowedTaskTypes: string[]; maxAmountCents: number | null }
 
-function ReportsTo({ m, all, onSaved, onError }: { m: Member; all: Member[]; onSaved: () => Promise<void>; onError: (s: string | null) => void }) {
+function ReportsTo({ m, all, onSaved, onError }: { m: Member; all: Member[]; onSaved: () => Promise<void>; onError: (e: unknown) => void }) {
   async function change(managerId: string) {
     onError(null);
     try {
-      const r = await fetch(`/api/owner/members/${m.userId}/manager`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ managerId: managerId || null }) });
-      if (!r.ok) { const d = (await r.json().catch(() => ({}))) as { error?: string; message?: string }; throw new Error(d.error ?? d.message ?? "Something went wrong. Please try again."); }
+      await governedMutation("PUT", `/api/owner/members/${m.userId}/manager`, { managerId: managerId || null });
       await onSaved();
-    } catch (e) { onError(e instanceof Error ? e.message : "Something went wrong. Please try again."); }
+    } catch (e) { onError(e); }
   }
   return (
     <label className="flex flex-col gap-1 text-sm">Reports to
@@ -25,7 +26,7 @@ function ReportsTo({ m, all, onSaved, onError }: { m: Member; all: Member[]; onS
   );
 }
 
-function Row({ m, all, onSaved, onError }: { m: Member; all: Member[]; onSaved: () => Promise<void>; onError: (s: string | null) => void }) {
+function Row({ m, all, onSaved, onError }: { m: Member; all: Member[]; onSaved: () => Promise<void>; onError: (e: unknown) => void }) {
   const [types, setTypes] = useState(m.allowedTaskTypes.join(", "));
   const [cap, setCap] = useState(m.maxAmountCents === null ? "" : String(m.maxAmountCents / 100));
   const [busy, setBusy] = useState(false);
@@ -35,10 +36,9 @@ function Row({ m, all, onSaved, onError }: { m: Member; all: Member[]; onSaved: 
     try {
       const allowedTaskTypes = types.split(",").map((t) => t.trim()).filter(Boolean);
       const maxAmountCents = cap.trim() === "" ? null : Math.round(Number(cap) * 100);
-      const r = await fetch(`/api/owner/members/${m.userId}/authority`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allowedTaskTypes, maxAmountCents }) });
-      if (!r.ok) { const d = (await r.json().catch(() => ({}))) as { error?: string; message?: string }; throw new Error(d.error ?? d.message ?? "Something went wrong. Please try again."); }
+      await governedMutation("PUT", `/api/owner/members/${m.userId}/authority`, { allowedTaskTypes, maxAmountCents });
       await onSaved();
-    } catch (e) { onError(e instanceof Error ? e.message : "Something went wrong. Please try again."); } finally { setBusy(false); }
+    } catch (e) { onError(e); } finally { setBusy(false); }
   }
   return (
     <li data-testid="member-authority-item" className="flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
@@ -62,7 +62,7 @@ function Row({ m, all, onSaved, onError }: { m: Member; all: Member[]; onSaved: 
 export function MemberAuthority() {
   const [rows, setRows] = useState<Member[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const load = useCallback(async () => {
     try { const r = await fetch("/api/owner/members"); if (!r.ok) throw new Error("load"); setRows(((await r.json()) as { members: Member[] }).members); setFailed(false); }
     catch { setFailed(true); }
@@ -72,7 +72,7 @@ export function MemberAuthority() {
   return (
     <PageContainer>
       <PageHeader title="Delegated authority" description="Limit what each team member can be given: the kinds of work and the largest amount." />
-      {error && <p role="alert" data-testid="authority-error" className="text-sm text-destructive">{error}</p>}
+      {error != null && <p role="alert" data-testid="authority-error" className="text-sm text-destructive">{toOperatorSafeError(error, "action").error}</p>}
       {failed ? <ErrorState title="Couldn't load members" message="Please try again." onRetry={() => void load()} />
         : rows === null ? <p className="text-sm text-muted-foreground">Loading…</p>
         : rows.length === 0 ? <EmptyState title="No members yet" description="Invite people from the team page first." />

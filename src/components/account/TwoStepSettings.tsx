@@ -3,14 +3,10 @@
 /** Settings → two-step verification (authenticator app). Presentation only: every check is server-side. */
 import { useState } from "react";
 import { Button, PageContainer, PageHeader } from "@/ui/primitives";
+import { governedMutation } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 type Phase = "idle" | "scan" | "codes" | "disable";
-async function post<T>(url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string; message?: string };
-  if (!res.ok) throw new Error(data.error ?? data.message ?? "Something went wrong. Please try again.");
-  return data;
-}
 
 export function TwoStepSettings() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -19,30 +15,30 @@ export function TwoStepSettings() {
   const [code, setCode] = useState("");
   const [codes, setCodes] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<string | null>(null);
 
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true); setError(null);
-    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong. Please try again."); } finally { setBusy(false); }
+    try { await fn(); } catch (e) { setError(e); } finally { setBusy(false); }
   }
 
   return (
     <PageContainer>
       <PageHeader title="Two-step verification" description="Add a code from an authenticator app to your password sign-in." />
-      {error && <p role="alert" data-testid="twostep-error" className="text-sm text-destructive">{error}</p>}
+      {error != null && <p role="alert" data-testid="twostep-error" className="text-sm text-destructive">{toOperatorSafeError(error, "action").error}</p>}
       {done && <p role="status" data-testid="twostep-done" className="text-sm">{done}</p>}
 
       {phase === "idle" && (
         <div className="flex gap-2">
-          <Button type="button" disabled={busy} onClick={() => void run(async () => { const r = await post<{ secret: string; otpauthUri: string }>("/api/auth/mfa/enroll"); setSecret(r.secret); setUri(r.otpauthUri); setCode(""); setDone(null); setPhase("scan"); })}>Turn on</Button>
+          <Button type="button" disabled={busy} onClick={() => void run(async () => { const r = await governedMutation<{ secret: string; otpauthUri: string }>("POST", "/api/auth/mfa/enroll", {}); setSecret(r.secret); setUri(r.otpauthUri); setCode(""); setDone(null); setPhase("scan"); })}>Turn on</Button>
           <Button type="button" variant="outline" disabled={busy} onClick={() => { setPhase("disable"); setCode(""); setError(null); }}>Turn off</Button>
         </div>
       )}
 
       {phase === "scan" && (
-        <form className="flex flex-col gap-3 sm:max-w-md" noValidate onSubmit={(e) => { e.preventDefault(); void run(async () => { const r = await post<{ recoveryCodes: string[] }>("/api/auth/mfa/confirm", { code }); setCodes(r.recoveryCodes); setSecret(""); setUri(""); setPhase("codes"); }); }}>
+        <form className="flex flex-col gap-3 sm:max-w-md" noValidate onSubmit={(e) => { e.preventDefault(); void run(async () => { const r = await governedMutation<{ recoveryCodes: string[] }>("POST", "/api/auth/mfa/confirm", { code }); setCodes(r.recoveryCodes); setSecret(""); setUri(""); setPhase("codes"); }); }}>
           <p className="text-sm">In your authenticator app choose “enter a setup key” and type this key, then enter the 6-digit code it shows.</p>
           <code data-testid="twostep-secret" className="rounded bg-muted p-2 text-sm [overflow-wrap:anywhere]">{secret}</code>
           <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Or open: {uri}</p>
@@ -62,7 +58,7 @@ export function TwoStepSettings() {
       )}
 
       {phase === "disable" && (
-        <form className="flex flex-col gap-3 sm:max-w-md" noValidate onSubmit={(e) => { e.preventDefault(); void run(async () => { await post("/api/auth/mfa/disable", /^\d{6}$/.test(code.trim()) ? { code: code.trim() } : { recoveryCode: code.trim() }); setDone("Two-step verification is off."); setPhase("idle"); }); }}>
+        <form className="flex flex-col gap-3 sm:max-w-md" noValidate onSubmit={(e) => { e.preventDefault(); void run(async () => { await governedMutation("POST", "/api/auth/mfa/disable", /^\d{6}$/.test(code.trim()) ? { code: code.trim() } : { recoveryCode: code.trim() }); setDone("Two-step verification is off."); setPhase("idle"); }); }}>
           <label className="flex flex-col gap-1 text-sm">Current 6-digit code, or a recovery code
             <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" className="min-h-11 rounded-md border border-border bg-background px-3" />
           </label>

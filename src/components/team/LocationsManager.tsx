@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, EmptyState, ErrorState, PageContainer, PageHeader } from "@/ui/primitives";
 import { useCapabilities } from "@/context/capabilities-context";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
+import { governedMutation } from "@/lib/governed-mutation-client";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface Loc { id: string; name: string }
 
@@ -14,7 +16,7 @@ export function LocationsManager() {
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
     try { const r = await fetch("/api/owner/locations"); if (!r.ok) throw new Error("load"); setRows(((await r.json()) as { locations: Loc[] }).locations); setFailed(false); }
@@ -23,22 +25,21 @@ export function LocationsManager() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
   useEffect(() => { void load(); }, [load]);
 
-  async function act(fn: () => Promise<Response>) {
+  async function act(fn: () => Promise<unknown>) {
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const r = await fn();
-      if (!r.ok) { const d = (await r.json().catch(() => ({}))) as { error?: string; message?: string }; throw new Error(d.error ?? d.message ?? "Something went wrong. Please try again."); }
+      await fn();
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong. Please try again."); } finally { setBusy(false); }
+    } catch (e) { setError(e); } finally { setBusy(false); }
   }
 
   return (
     <PageContainer>
       <PageHeader title="Locations" description="Sites or units you run. Work tied to a location can only be given to you, an admin, or someone you assign to that location." />
-      {error && <p role="alert" data-testid="location-error" className="text-sm text-destructive">{error}</p>}
+      {error != null && <p role="alert" data-testid="location-error" className="text-sm text-destructive">{toOperatorSafeError(error, "action").error}</p>}
       {canManage && (
-        <form noValidate className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void act(async () => { const r = await fetch("/api/owner/locations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) }); if (r.ok) setName(""); return r; }); }}>
+        <form noValidate className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); void act(async () => { await governedMutation("POST", "/api/owner/locations", { name }); setName(""); }); }}>
           <label className="flex flex-col gap-1 text-sm">New location name
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} className="min-h-11 rounded-md border border-border bg-background px-3" />
           </label>
@@ -53,7 +54,7 @@ export function LocationsManager() {
             {rows.map((l) => (
               <li key={l.id} data-testid="location-item" className="flex items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
                 <span className="[overflow-wrap:anywhere]">{l.name}</span>
-                {canManage && <Button type="button" variant="outline" disabled={busy} onClick={() => void act(() => fetch(`/api/owner/locations/${l.id}`, { method: "DELETE" }))}>Archive</Button>}
+                {canManage && <Button type="button" variant="outline" disabled={busy} onClick={() => void act(() => governedMutation("DELETE", `/api/owner/locations/${l.id}`))}>Archive</Button>}
               </li>
             ))}
           </ul>
