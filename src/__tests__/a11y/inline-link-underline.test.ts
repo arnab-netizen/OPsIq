@@ -34,3 +34,11 @@ describe("public legal pages: notice text on bg-muted uses the accessible muted 
     });
   }
 });
+
+describe("firsttry-evidence resources: inline prose links are underlined at rest", () => {
+  it("lines with prose links do not rely on hover-only underline", () => {
+    const src = readFileSync(join(process.cwd(), "src/app/firsttry-evidence/resources/page.tsx"), "utf8");
+    expect(src).not.toMatch(/text-primary underline-offset-2 hover:underline">Open the synthetic demo/);
+    expect(src).not.toMatch(/className="underline-offset-2 hover:underline"/);
+  });
+});

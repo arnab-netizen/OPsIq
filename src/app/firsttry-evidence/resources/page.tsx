@@ -52,14 +52,14 @@ export default function FirstTryResourcesPage() {
       <List items={DOWNLOADS} />
       <h2 className={h2}>Try the workflow with fictional data</h2>
       <p className="mt-2 text-sm">
-        <a href={DEMO_PATH} className="font-medium text-primary underline-offset-2 hover:underline">Open the synthetic demo</a>: the real interface running on recorded fictional results. No Jira data is used.
+        <a href={DEMO_PATH} className="font-medium text-primary underline underline-offset-2 hover:no-underline">Open the synthetic demo</a>: the real interface running on recorded fictional results. No Jira data is used.
       </p>
       <h2 className={h2}>Limits to know</h2>
       <p className="mt-2 text-sm">{RESOURCES_LIMITS}</p>
       <p className="mt-6 text-sm text-[var(--muted-foreground-accessible)]">
         FirstTry Evidence is made by the same publisher as these resources. The tools and templates are free and independent of the app.
         {" "}
-        <a href="https://marketplace.atlassian.com/apps/3096130889/firsttry-audit-evidence-for-jira?utm_source=opsiq_site&utm_medium=resources&utm_campaign=ft_resources" target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">View the app on the Atlassian Marketplace<span className="sr-only"> (opens in a new tab)</span></a>.
+        <a href="https://marketplace.atlassian.com/apps/3096130889/firsttry-audit-evidence-for-jira?utm_source=opsiq_site&utm_medium=resources&utm_campaign=ft_resources" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:no-underline">View the app on the Atlassian Marketplace<span className="sr-only"> (opens in a new tab)</span></a>.
       </p>
     </main>
   );
