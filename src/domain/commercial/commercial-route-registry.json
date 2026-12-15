@@ -4478,12 +4478,5 @@
   "classification": "PAID_CONTINUATION",
   "enforcement": "requireCommercial",
   "capability": "governed_execution"
- },
- {
-  "method": "POST",
-  "route": "/api/verify/outcome",
-  "classification": "PAID_CONTINUATION",
-  "enforcement": "requireCommercial",
-  "capability": "governed_execution"
  }
 ]

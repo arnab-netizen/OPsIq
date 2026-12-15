@@ -67,10 +67,11 @@ export interface VerifierEligibilityDb {
 export async function hasEligibleIndependentVerifier(
   db: VerifierEligibilityDb,
   workspaceId: string,
-  excludeUserId: string
+  excludeUserId: string | readonly string[]
 ): Promise<boolean> {
+  const excluded = typeof excludeUserId === "string" ? [excludeUserId] : [...excludeUserId];
   const otherMembers = await db.workspaceMembership.findMany({
-    where: { workspaceId, isActive: true, userId: { not: excludeUserId } },
+    where: { workspaceId, isActive: true, userId: typeof excludeUserId === "string" ? { not: excludeUserId } : { notIn: excluded } },
     select: { userId: true, role: true },
   });
   if (otherMembers.length === 0) return false;

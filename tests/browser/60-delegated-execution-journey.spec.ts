@@ -9,6 +9,7 @@
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { authenticateUser } from "./helpers";
+import { Client } from "pg";
 import { J, J_ACTION_ROUTINE, J_ACTION_FINANCE, J_TASK_RESUBMIT, J_TASK_REJECT, J_TASK_REASSIGN, J_PROCESS_TASK_KEY } from "./delegated-journey-fixtures";
 
 type Persona = { email: string; password: string };
@@ -204,6 +205,11 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     expect(money.status()).toBeGreaterThanOrEqual(400);
     expect((await processList())?.status).toBe("PROPOSED");
 
+    // visibility is scoped like assignment: the supervisor sees their own reports only, never the owner, the verifier (not their report) or themselves
+    const visible = (await (await supervisor.ctx.request.get("/api/supervisor/work-breakdown")).json()) as { members: Array<{ userId: string }>; tasks: Array<{ taskKey: string }> };
+    expect(visible.members.map((m) => m.userId).sort()).toEqual([J.worker.userId, J.worker2.userId].sort());
+    expect(visible.tasks.map((t) => t.taskKey)).toContain(J_PROCESS_TASK_KEY);
+
     // supervisor breakdown through the page
     await supervisor.page.goto("/work-breakdown", { waitUntil: "networkidle" });
     await supervisor.page.locator("select").first().selectOption({ label: "SYNTHETIC: standardise the closing routine" });
@@ -260,25 +266,56 @@ test.describe("60 - delegated execution journey (synthetic data)", () => {
     // measured outcome linked to the completed work item, then verification and the business reassessment
     const act = (body: Record<string, unknown>) => owner.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, businessId: "d3000000-0000-4000-8000-000000000001", ...body } });
     expect((await worker.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, action: "RECORD_OUTCOME", outcomeStatus: "worked" } })).status()).toBe(403);
-    const rec = await act({ action: "RECORD_OUTCOME", outcomeStatus: "worked", outcomeNotes: "SYNTHETIC: closing errors fell in the test fixture; not a real business result" });
+    const periodStart = new Date(Date.now() - 14 * 86_400_000).toISOString();
+    const periodEnd = new Date(Date.now() - 60_000).toISOString();
+    const rec = await act({ action: "RECORD_OUTCOME", outcomeStatus: "worked", measuredValue: 3, measurementPeriodStart: periodStart, measurementPeriodEnd: periodEnd, evidenceRefs: ["delegated-proof:synthetic"], outcomeNotes: "SYNTHETIC: fixture measurement, not a real business result" });
     expect(rec.status(), await rec.text()).toBe(200);
     expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
-    // a worker can neither verify the outcome nor change the task state
-    expect((await worker.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, action: "VERIFY_OUTCOME" } })).status()).toBe(403);
+    // final outcome verification is owner-reserved (gep:verify_final_outcome is non-delegable): neither a worker nor a supervisor nor an evidence verifier can do it
+    for (const who of [worker, supervisor, verifier]) {
+      expect((await who.ctx.request.post("/api/owner/process-execution", { data: { taskKey: J_PROCESS_TASK_KEY, action: "VERIFY_OUTCOME" } })).status()).toBe(403);
+    }
+    expect((await verifier.ctx.request.post("/api/verify/outcome", { data: { taskKey: J_PROCESS_TASK_KEY } })).status()).toBe(404);
     expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
-    // independent verification: a verifier holding only the owner-granted proof-review permission, not the person who completed the work
-    expect((await worker.ctx.request.post("/api/verify/outcome", { data: { taskKey: J_PROCESS_TASK_KEY } })).status()).toBe(403);
-    expect((await supervisor.ctx.request.post("/api/verify/outcome", { data: { taskKey: J_PROCESS_TASK_KEY } })).status()).toBe(403);
-    expect(((await processList()) as { status: string }).status).toBe("OUTCOME_RECORDED");
-    const ver = await verifier.ctx.request.post("/api/verify/outcome", { data: { taskKey: J_PROCESS_TASK_KEY, notes: "SYNTHETIC: independent verification of the fixture outcome (not a real business result)" } });
+    const ver = await act({ action: "VERIFY_OUTCOME", reason: "SYNTHETIC: verification of the fixture outcome (not a real business result)" });
     const verBody = await ver.json();
     expect(ver.status(), JSON.stringify(verBody)).toBe(200);
-    expect(verBody.status).toBe("OUTCOME_VERIFIED");
-    expect(verBody.verificationClassification).toBe("SUCCESS");
-    expect(verBody.selfVerified).toBe(false);
+    // measured: baseline 6 -> actual 3 against target 2 (direction derived down): improved, but short of target
+    expect(verBody.verificationClassification).toBe("PARTIAL_SUCCESS");
+    expect(verBody.basis).toBe("MEASURED");
+    // truthful provenance: the owner finalised the work and is the only verifier-capable member, so the sole-operator flag is set
+    expect(verBody.selfVerified).toBe(true);
+    expect(verBody.participantsKnown).toBe(true);
+
+    // persisted records (SYNTHETIC fixtures): measurement, verification and the reassessment linked to the outcome
+    const db = new Client({ connectionString: (process.env.DATABASE_URL ?? "").split("?")[0] });
+    await db.connect();
+    try {
+      const o = (await db.query(`select id, task_key, "actualMetricName" m, "beforeValue" b, "afterValue" a, "absoluteChange" ch, "measurementPeriodEnd" pe, evidence_quality_placeholder, verification_classification vc, verified_by_actor_id vb from owner_action_outcomes where task_key = $1`.replace(", evidence_quality_placeholder", ', "evidenceQuality" eq'), [J_PROCESS_TASK_KEY])).rows[0];
+      expect(o.m).toBe("synthetic_closing_errors_per_week");
+      expect([o.b, o.a, o.ch]).toEqual([6, 3, -3]);
+      expect(o.pe).toBeTruthy();
+      expect(o.eq).toBe("moderate");
+      expect(o.vc).toBe("PARTIAL_SUCCESS");
+      expect(o.vb).toBe(J.owner.userId);
+      let ev: Array<{ trigger: string }> = [];
+      for (let i = 0; i < 20 && ev.length === 0; i++) {
+        ev = (await db.query(`select trigger from owner_reassessment_events where "outcomeId" = $1`, [o.id])).rows;
+        if (ev.length === 0) await new Promise((r) => setTimeout(r, 500));
+      }
+      expect(ev.map((e) => e.trigger)).toContain("verified_outcome");
+    } finally { await db.end(); }
     const re = await act({ action: "REQUEST_REASSESSMENT", reason: "SYNTHETIC: re-evaluate after the closing-routine change" });
     const reBody = await re.json();
     expect(re.status(), JSON.stringify(reBody)).toBe(200);
-    expect(reBody.reassessmentId ?? reBody.data?.reassessmentId).toBeTruthy();
+    const reId = reBody.reassessmentId ?? reBody.data?.reassessmentId;
+    expect(reId).toBeTruthy();
+    const db2 = new Client({ connectionString: (process.env.DATABASE_URL ?? "").split("?")[0] });
+    await db2.connect();
+    try {
+      const row = (await db2.query(`select "businessId", status from owner_reassessment_events where id = $1`, [reId])).rows[0];
+      expect(row.businessId).toBe("d3000000-0000-4000-8000-000000000001");
+      expect(row.status).toBe("pending");
+    } finally { await db2.end(); }
   });
 });

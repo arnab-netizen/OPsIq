@@ -46,6 +46,10 @@ const schema = z.object({
     "not_measurable", "too_early_to_judge", "invalid_test",
     "executed_differently", "external_event_interference",
   ]).nullish(),
+  measuredValue: z.number().finite().nullish(),
+  measurementPeriodStart: z.iso.datetime().nullish(),
+  measurementPeriodEnd: z.iso.datetime().nullish(),
+  externalEventFlag: z.boolean().optional(),
 });
 
 const businessIdQuerySchema = z.string().trim().uuid().nullish();
@@ -154,6 +158,10 @@ export const POST = withCanonicalEnforcement(
       progressPct: input.progressPct ?? null,
       stage: input.stage ?? null,
       outcomeStatus: input.outcomeStatus ?? null,
+      measuredValue: input.measuredValue ?? null,
+      measurementPeriodStart: input.measurementPeriodStart ? new Date(input.measurementPeriodStart) : null,
+      measurementPeriodEnd: input.measurementPeriodEnd ? new Date(input.measurementPeriodEnd) : null,
+      externalEventFlag: input.externalEventFlag,
     });
     // WRONG_WORKSPACE and UNAUTHORIZED map to 403; all other failures are 400.
     if (!r.ok) {
@@ -172,6 +180,9 @@ export const POST = withCanonicalEnforcement(
       // independent verifier existed in the workspace. Never true for an ordinary
       // independent verification.
       selfVerified: r.selfVerified ?? null,
+      // MEASURED = judged on baseline/target/direction/actual/period numbers; REPORTED = qualitative owner report.
+      basis: r.basis ?? null,
+      participantsKnown: r.participantsKnown ?? null,
     }, { status: 200 });
   },
   { requireCommercial: "governed_execution", requireCapabilities: [CAPABILITIES.OWNER_MANAGE], requireWorkspace: true },

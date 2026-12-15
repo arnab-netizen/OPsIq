@@ -82,20 +82,36 @@ export function assertWithinDelegatedAuthority(m: MemberAuthority, taskType: str
  * may only give work to someone in their own reporting subtree (direct or indirect reports) — the owner is unrestricted.
  * A workspace with no recorded hierarchy keeps the flat behaviour (truthfully: nothing to scope by).
  */
-export async function assertAssigneeInReportingScope(
-  client: { workspaceMembership: { findFirst(a: unknown): Promise<unknown>; findMany(a: unknown): Promise<unknown> } },
-  workspaceId: string, actor: { id: string; role: string }, assigneeId: string,
-): Promise<void> {
-  if (actor.role === "owner" || actor.id === assigneeId) return;
+type ScopeClient = { workspaceMembership: { findFirst(a: unknown): Promise<unknown>; findMany(a: unknown): Promise<unknown> } };
+
+/**
+ * The people an actor may give work to under the reporting-line rule: null = unrestricted (owner, or a workspace with no
+ * recorded hierarchy), otherwise the actor's direct and indirect reports. The single source for assignment AND listing.
+ */
+export async function reportingScopeUserIds(client: ScopeClient, workspaceId: string, actor: { id: string; role: string }): Promise<Set<string> | null> {
+  if (actor.role === "owner") return null;
   const anyLine = await client.workspaceMembership.findFirst({ where: { workspaceId, managerId: { not: null }, isActive: true }, select: { id: true } });
-  if (!anyLine) return;
+  if (!anyLine) return null;
   const rows = (await client.workspaceMembership.findMany({ where: { workspaceId, isActive: true, managerId: { not: null } }, select: { userId: true, managerId: true } })) as Array<{ userId: string; managerId: string }>;
   const mgr = new Map(rows.map((r) => [r.userId, r.managerId]));
-  let cur: string | undefined = mgr.get(assigneeId);
-  for (let depth = 0; cur && depth < 20; depth++) { // depth cap also bounds a corrupt cycle
-    if (cur === actor.id) return;
-    cur = mgr.get(cur);
+  const out = new Set<string>();
+  for (const r of rows) {
+    let cur: string | undefined = r.managerId;
+    for (let depth = 0; cur && depth < 20; depth++) { // depth cap also bounds a corrupt cycle
+      if (cur === actor.id) { out.add(r.userId); break; }
+      cur = mgr.get(cur);
+    }
   }
+  return out;
+}
+
+export async function assertAssigneeInReportingScope(
+  client: ScopeClient,
+  workspaceId: string, actor: { id: string; role: string }, assigneeId: string,
+): Promise<void> {
+  if (actor.id === assigneeId) return;
+  const scope = await reportingScopeUserIds(client, workspaceId, actor);
+  if (scope === null || scope.has(assigneeId)) return;
   throw new BadRequestError("That person is outside your reporting line.");
 }
 

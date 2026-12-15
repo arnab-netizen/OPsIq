@@ -13,6 +13,7 @@
  */
 import type { TaskHandler, HandlerResult } from "@/infra/scheduler";
 import { retryEmailAlert } from "@/services/alerts/alert-email-retry.service";
+import { recoverVerifiedOutcomeSideEffects } from "@/services/owner-mode/owner-outcome-verification.service";
 import { reconcileMissingFinanceLearningSignals } from "@/services/owner-finance/learning-bridge.service";
 import { scanDueReassessments } from "@/services/owner-budget/due-reassessment.service";
 import { evaluateStallDetection } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
@@ -30,6 +31,7 @@ export const TASK_NAME_REASSESSMENT_SCAN = "reassessment-scan";
 export const TASK_NAME_RISK_REVIEW_SCAN = "risk-review-scan";
 export const TASK_NAME_QUOTA_RESERVATION_SWEEP = "quota-reservation-sweep";
 export const TASK_NAME_ASSIGNMENT_MONITOR = "assignment-monitor";
+export const TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY = "outcome-side-effect-recovery";
 
 /**
  * retryEmailAlert() never throws for a normal delivery outcome (it returns
@@ -199,6 +201,15 @@ const assignmentMonitorHandler: TaskHandler = async (_payload, context): Promise
   return { status: "SUCCESS", summary: `${stalled.length} overdue assignment(s) marked stalled and sent to reassessment.`, counts: { stalled: stalled.length } };
 };
 
+/** Recovers verified outcomes whose reassessment/learning side effects failed (state-driven gap, never throws). */
+const outcomeSideEffectRecoveryHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) throw new Error("outcome-side-effect-recovery task missing workspaceId — cannot enforce workspace isolation");
+  const r = await recoverVerifiedOutcomeSideEffects(context.workspaceId, SCHEDULER_SYSTEM_ACTOR);
+  if (r.errors.length > 0) return { status: "PARTIAL_FAILURE", summary: `${r.errors.length} of ${r.gapsFound} outcome side-effect gap(s) not recovered: ${r.errors.slice(0, 3).join("; ")}`, counts: { gapsFound: r.gapsFound, recovered: r.recovered, errors: r.errors.length } };
+  if (r.gapsFound === 0) return { status: "NO_WORK" };
+  return { status: "SUCCESS", counts: { gapsFound: r.gapsFound, recovered: r.recovered } };
+};
+
 /** The one production handler registry — pass to processDue() unmodified. */
 export function getProductionTaskHandlers(): Map<string, TaskHandler> {
   return new Map<string, TaskHandler>([
@@ -208,6 +219,7 @@ export function getProductionTaskHandlers(): Map<string, TaskHandler> {
     [TASK_NAME_RISK_REVIEW_SCAN, riskReviewScanHandler],
     [TASK_NAME_QUOTA_RESERVATION_SWEEP, quotaReservationSweepHandler],
     [TASK_NAME_ASSIGNMENT_MONITOR, assignmentMonitorHandler],
+    [TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY, outcomeSideEffectRecoveryHandler],
     // QuickBooks Online V1 read-only synchronisation (see src/services/quickbooks/qbo-sync-scheduling.ts).
     [TASK_NAME_QBO_SYNC, createQboSyncTaskHandler(() => ({ env: process.env }))],
     // Unattended first read once canonical evidence is sufficient (see src/services/owner-first-run/first-diagnosis-scheduling.ts).

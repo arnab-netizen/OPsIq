@@ -37,6 +37,11 @@ interface TaskRow {
   linkedStartupSessionId: string | null;
   linkedStartupBlueprintId: string | null;
   linkedStartupPlanId: string | null;
+  // Plan fields used to ground a measured outcome (baseline/target are persisted on the task, never caller-supplied)
+  baselineMetricName?: string | null;
+  baselineValue?: number | null;
+  targetMetricName?: string | null;
+  targetValue?: number | null;
 }
 interface ProgressDelegate {
   create(a: { data: Record<string, unknown> }): Promise<{ id: string }>;
@@ -529,9 +534,14 @@ export interface ProcessActionInput {
   progressPct?: number | null;
   stage?: string | null;
   outcomeStatus?: string | null;
+  /** Measured result of the task's target metric (the baseline and metric name come from the task's plan). */
+  measuredValue?: number | null;
+  measurementPeriodStart?: Date | null;
+  measurementPeriodEnd?: Date | null;
+  externalEventFlag?: boolean;
 }
 export type ProcessActionResult =
-  | { ok: true; taskId: string; status: string; reassessmentId?: string | null; outcomeId?: string | null; progressRecordId?: string | null; verificationClassification?: string | null; selfVerified?: boolean }
+  | { ok: true; taskId: string; status: string; reassessmentId?: string | null; outcomeId?: string | null; progressRecordId?: string | null; verificationClassification?: string | null; participantsKnown?: boolean; basis?: "MEASURED" | "REPORTED"; selfVerified?: boolean }
   | { ok: false; reason: string; code: ProcessActionCode };
 
 /** Owner-approval work is approval-first: it may only start, progress, pause or complete after the owner approved it. */
@@ -654,6 +664,13 @@ export async function applyProcessExecutionAction(
       outcomeStatus: outcomeStatusInput,
       ownerReportedResult: input.outcomeNotes ?? undefined,
       evidenceQuality: (input.evidenceRefs ?? []).length > 0 ? "moderate" : "weak",
+      // Numeric grounding: a measured value is judged against the baseline/metric persisted on the task's own plan.
+      ...(input.measuredValue != null && task.baselineValue != null && task.targetMetricName
+        ? { actualMetricName: task.targetMetricName, beforeValue: task.baselineValue, afterValue: input.measuredValue,
+            ...(input.measurementPeriodStart ? { measurementPeriodStart: input.measurementPeriodStart } : {}),
+            ...(input.measurementPeriodEnd ? { measurementPeriodEnd: input.measurementPeriodEnd } : {}) }
+        : {}),
+      ...(input.externalEventFlag ? { externalEventFlag: true } : {}),
       taskKey: input.taskKey,
       taskType: "process_execution",
     });
@@ -681,10 +698,14 @@ export async function applyProcessExecutionAction(
     await recordProductEvent({ name: "outcome_verification_started", workspaceId: input.workspaceId, actorId: input.actorId ?? undefined });
     let verificationClassification: string;
     let selfVerified = false;
+    let participantsKnown = true;
+    let basis: "MEASURED" | "REPORTED" = "REPORTED";
     try {
       const result = await verifyOwnerActionOutcome(input.workspaceId, task.outcomeId, input.actorId ?? "system", input.reason ?? null);
       verificationClassification = result.verificationClassification;
       selfVerified = result.selfVerified ?? false;
+      participantsKnown = result.participantsKnown ?? true;
+      basis = result.basis ?? "REPORTED";
     } catch (err: unknown) {
       if (err && typeof err === "object" && "statusCode" in err) {
         const e = err as { statusCode: number; message: string; code: string };
@@ -727,7 +748,7 @@ export async function applyProcessExecutionAction(
         input.actorId ?? "system"
       ).catch((err) => console.error("[phase3] post-verification side effects failed", err));
     });
-    return { ok: true, taskId: task.id, status: "OUTCOME_VERIFIED", verificationClassification, selfVerified };
+    return { ok: true, taskId: task.id, status: "OUTCOME_VERIFIED", verificationClassification, selfVerified, participantsKnown, basis };
   }
 
   // COMPLETE reuses the evidence-gated completion path (owner-only + fake-completion guard + reassessment).

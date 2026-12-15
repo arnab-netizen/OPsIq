@@ -52,6 +52,7 @@ import {
   enqueueDueRiskReviewScanTasks,
   enqueueDueQuotaReservationSweepTasks,
   enqueueDueAssignmentMonitorTasks,
+  enqueueDueOutcomeSideEffectRecoveryTasks,
 } from "@/services/scheduler/scheduler-producers";
 import { enqueueDuePaddleReconcileTasks } from "@/services/billing/paddle-reconcile.service";
 import { enqueueDueQboSyncTasks } from "@/services/quickbooks/qbo-sync-scheduling";
@@ -95,17 +96,19 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   // ─── 1. Producers: enqueue canonical ScheduledTask rows for outstanding work ──
   try {
-    const [emailScan, financeScan, reassessmentScan, riskReviewScan] = await Promise.all([
+    const [emailScan, financeScan, reassessmentScan, riskReviewScan, outcomeRecoveryScan] = await Promise.all([
       enqueueDueEmailRetryTasks(),
       enqueueDueFinanceLearningBridgeTasks(),
       enqueueDueReassessmentScanTasks(),
       enqueueDueRiskReviewScanTasks(),
+      enqueueDueOutcomeSideEffectRecoveryTasks(),
     ]);
     results.producers = {
       emailRetry: emailScan,
       financeLearningBridge: financeScan,
       reassessmentScan,
       riskReviewScan,
+      outcomeRecoveryScan,
     };
     logger.info("Cron: producer scans complete", results.producers as Record<string, unknown>);
   } catch (err) {
