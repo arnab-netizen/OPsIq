@@ -622,5 +622,22 @@
     },
     "evidence_level": "CI_PROVEN (branch only; unreleased)",
     "correction": "Earlier blocker text treated in-app alerts to owners as a customer-facing communication; the overdue-risk scan already raises in-app owner alerts, so approvals-pending alerts follow that precedent and were implemented. Still owner-gated: email delivery, G2 daily-brief alert semantics, and overdue-outcome notices needing an index migration."
+  },
+  "a11y_link_in_text_block_sweep_2026-12-15": {
+    "status": "DONE_BRANCH_EVIDENCE",
+    "root_cause": "in-paragraph links colour + hover-only underline (axe link-in-text-block) and notice text-muted-foreground on bg-muted (color-contrast)",
+    "instances_before": {
+      "/": 1,
+      "/terms": 4,
+      "/privacy": 6,
+      "/refund-policy": 2,
+      "/beta": 4,
+      "/signup": 2,
+      "color-contrast pages": 4
+    },
+    "after": "axe wcag2a/aa none on 13 public routes at 390px (rebuilt integration branch)",
+    "guard": "src/__tests__/a11y/inline-link-underline.test.ts (10 tests)",
+    "not_done": "authenticated/app pages with hover:underline links not axe-scanned",
+    "evidence_level": "LOCAL_PROVEN; CI pending at final head"
   }
 }

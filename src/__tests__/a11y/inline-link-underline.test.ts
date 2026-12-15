@@ -25,3 +25,12 @@ describe("public pages: inline prose links are underlined at rest", () => {
     });
   }
 });
+
+describe("public legal pages: notice text on bg-muted uses the accessible muted token", () => {
+  for (const f of ["terms", "privacy", "beta", "refund-policy"]) {
+    it(`src/app/${f}/page.tsx notice meets contrast (no text-muted-foreground on bg-muted)`, () => {
+      const src = readFileSync(join(process.cwd(), `src/app/${f}/page.tsx`), "utf8");
+      expect(src).not.toMatch(/bg-muted p-3 text-xs text-muted-foreground/);
+    });
+  }
+});

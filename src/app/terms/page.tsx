@@ -20,7 +20,7 @@ export default function TermsPage() {
       <p className="mt-2 text-sm text-muted-foreground">
         OpsIQ is currently in <PublicBetaText field="betaPhrase" />. Version {POLICY_VERSION}.
       </p>
-      <p className="mt-2 rounded bg-muted p-3 text-xs text-muted-foreground">
+      <p className="mt-2 rounded bg-muted p-3 text-xs text-[var(--muted-foreground-accessible)]">
         This page is written in plain language by the OpsIQ team. It has{" "}
         <strong>not been reviewed by a lawyer</strong>. It describes how the beta actually works
         today, not a polished legal contract.
