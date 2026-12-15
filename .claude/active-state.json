@@ -204,10 +204,16 @@
   "stop_control": {
     "state": "CONTINUE",
     "actionable_work": [
-      "Governance-scan 38 findings fix in progress by a background subagent on claude/r6-integration-candidate (do not edit the same files); on completion verify scans 0 new, then dispatch merge-candidate + LANE_B at the exact head",
-      "4-vs-17 migration reconciliation after owner re-supplies read-only production ledger/schema result"
+      "Governance-scan 38 findings fix in progress by a background subagent on claude/r6-integration-candidate (do not edit the same files); on completion verify scans 0 new, then dispatch merge-candidate + LANE_B at the exact head"
     ],
-    "next_action": "Await subagent completion notification, verify its commits and scan output, then dispatch exact-head CI."
+    "next_action": "Await subagent completion notification, verify its commits and scan output, then dispatch exact-head CI.",
+    "loop_bound_record": {
+      "at": "2026-12-15T18:02:21.118Z",
+      "reason": "loop bound: identical blocked state repeated 1x; recorded as BLOCKED_EXECUTION_LIMIT (not completion)",
+      "prior_state": "CONTINUE",
+      "kind": "UNPRODUCTIVE_REPETITION",
+      "actionable_work_preserved": true
+    }
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
@@ -470,7 +476,20 @@
       "next": "await re-dispatched merge-candidate; await Duet-session read-only production ledger/schema result; reconcile 4 pending vs PR746 17 migrations",
       "merge_candidate": "49585412188 success (base main)",
       "lane_b_earlier_head": "49553753330 success at 3b9d51887 (test-only delta since)",
-      "failed_run_49577693559": "1 failed test (vercel-release-hold-freeze exact-key guard) caused by my own vercel.json suppression key; fixed in ff6bf9aa5"
+      "failed_run_49577693559": "1 failed test (vercel-release-hold-freeze exact-key guard) caused by my own vercel.json suppression key; fixed in ff6bf9aa5",
+      "production_ledger_reconciliation": {
+        "source": "read-only SELECT by the Duet session 2026-12-15 ~14:31Z, Neon project OPSIQ NEW (patient-lake-61323111) default branch neondb; production-DB-host identity UNCONFIRMED (needs DATABASE_URL host check by owner)",
+        "prod": "_prisma_migrations 193 applied, 0 unfinished, 0 rolled back, last 20261119140000_subscription_stripe_subscription_created_at; 262 base tables, 4082 columns",
+        "ledger_fingerprint_prod": "1dab18ef4e243a75d59985a466ae605f",
+        "ledger_fingerprint_repo_first193": "1dab18ef4e243a75d59985a466ae605f (md5 of name:sha256(migration.sql) joined by comma, C order, repo dirs 1-193) => EXACT MATCH",
+        "schema_fingerprint_prod": "ae9e8d6673e318cd500a8904f2649786",
+        "schema_fingerprint_local_193_plus__prisma_migrations": "ae9e8d6673e318cd500a8904f2649786 => EXACT MATCH (262 tables, 4082 columns; local DB opsiq_anchor193, loopback)",
+        "pending_exactly": "repo migrations 194-197 (20261206000000, 20261206010000, 20261206020000, 20261207010000) are all newer than prod last and absent from prod ledger",
+        "pr746_17_files": "all newer than the 4 pending; apply cleanly in order on top of the 193 + 4 (21 applied, 0 failures, local loopback)",
+        "non_additive_in_17": "20261212070000 amount_cents TYPE BIGINT and 20261212130000 DROP INDEX act only on tables created in the same series (absent from production); guards migration adds function/trigger",
+        "route_a_and_integration_shared_197": "0 checksum differences",
+        "evidence_level": "LOCAL_PROVEN against read-only production fingerprints; production application of any migration remains owner-only"
+      }
     },
     "pr746": "not separable: +17 migrations incl. non-additive DDL (amount_cents TYPE BIGINT, DROP INDEX on same-series table) and function/trigger guards; Route B own batch; merges cleanly into main",
     "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)",
