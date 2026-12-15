@@ -8,9 +8,9 @@
  * workspace isolation). Authorization is the pure FSM
  * `@/domain/execution/delegated-task`.
  *
- * The Prisma `DelegatedTask` table is MIGRATION_LANE_PENDING; this service uses an
- * injected task/audit store and is unit-proven via DI fakes. The future table +
- * route must call this service (no transition logic in routes/UI).
+ * The Prisma `DelegatedTask` model and its migrations exist; this service takes an
+ * injected task/audit store (unit-proven via DI fakes, DB-proven through the process-task
+ * delegation services). Routes must call this service (no transition logic in routes/UI).
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";

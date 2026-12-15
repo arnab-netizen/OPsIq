@@ -7,7 +7,7 @@
  * only answer a clarification that is strictly inside the approved boundary;
  * anything outside is escalated, never answered.
  *
- * Persistence (the Prisma Escalation table) is MIGRATION_LANE_PENDING.
+ * Persistence is the Prisma `Escalation` model.
  */
 
 export enum BlockerType {

@@ -4,8 +4,8 @@
  * An employee raises a blocker; it is routed (owner/manager/supervisor) with a
  * severity + response SLA and persisted OPEN with an audit event. Resolution
  * requires a non-empty note + resolver and is applied with an audit write in one
- * transaction (a failed audit prevents the close). The Prisma Escalation table is
- * MIGRATION_LANE_PENDING; this service uses an injected store and is DI-proven.
+ * transaction (a failed audit prevents the close). The Prisma `Escalation` model exists;
+ * this service uses an injected store and is DI-proven.
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
