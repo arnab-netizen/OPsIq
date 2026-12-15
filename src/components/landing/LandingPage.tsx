@@ -477,7 +477,7 @@ export default function LandingPage({
         <p className="text-sm text-muted-foreground">
           <strong>Looking for a different OpsIQ?</strong> There are several unrelated products
           that also go by &quot;OpsIQ.&quot; We&apos;re not affiliated with any of them.{" "}
-          <Link href="/about" className="text-[var(--primary-text)] hover:underline">
+          <Link href="/about" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
             Learn more →
           </Link>
         </p>
