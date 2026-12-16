@@ -710,5 +710,35 @@
     "G11_consumer_open": null,
     "convergence_package": "0ebaf0486 ledger section P",
     "G11_consumer": "runSimulatedTransferExecution over ProcessExecutionTask (simulated only, idempotent, audited, fail-closed); db test 4/4"
+  },
+  "checkpoint_2026-12-16_hosted_and_migration": {
+    "utc": "2026-12-16T08:52Z",
+    "branch": "claude/r6-integration-candidate",
+    "head": "8a45ceee2",
+    "unpushed_commits": 18,
+    "remote_ci_dispatched": false,
+    "pr747_preview": {
+      "deployment": "dpl_D8pRy19u7BYcZEbXCrYXuewkcrzU",
+      "sha": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
+      "target": "preview",
+      "state": "READY",
+      "static_checks": "home+login+signup SSR ok; hydrated admission-mode not tested (needs Vercel bypass for browser)",
+      "db_url": "owner-created branch-scoped sensitive preview var; host unverifiable by agent"
+    },
+    "pr746_migration_signal": {
+      "run": "49726354515",
+      "root_cause": "destructive-pattern gate on 20261212070000 and 20261212110000",
+      "fix": "c27cf21df folded into 040000/100000; signal exit 0 locally; fresh DB deploy ok",
+      "status": "LOCAL_PROVEN"
+    },
+    "wording_branch": {
+      "branch": "claude/firsttry-evidence-wording-correction",
+      "commit": "240ddbd783696fd27d2353e443006076b53fa949",
+      "local_acceptance": "LOCAL_PROVEN (dev server HTML)",
+      "pushed": false,
+      "blocker": "no branch-scoped non-production preview DATABASE_URL; owner decision"
+    },
+    "bounded_int_param": "8a45ceee2 LOCAL_PROVEN",
+    "next_action": "owner: confirm PR747 preview DB, decide wording-branch env, authorise one CI run of batch; then push once"
   }
 }
