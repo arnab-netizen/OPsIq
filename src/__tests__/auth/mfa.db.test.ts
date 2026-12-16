@@ -148,4 +148,21 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] TOTP MFA", () => {
     await expect(beginEnrollment(U, "x")).rejects.toBeInstanceOf(MfaUnavailableError);
     process.env.MFA_SECRET_ENCRYPTION_KEY = saved;
   });
+
+  it("an audit outage on a refused verification never issues a session or token (fail closed, never a silent pass)", async () => {
+    const ch = (await (await login()).json() as { challenge: string }).challenge;
+    const fn = `mfa_audit_fail_${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+    await db.$executeRawUnsafe(`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.event_name = 'user.mfa_verification_failed' AND NEW.entity_id = '${U}' THEN RAISE EXCEPTION 'injected audit failure'; END IF; RETURN NEW; END $$`);
+    await db.$executeRawUnsafe(`CREATE TRIGGER ${fn} BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION ${fn}()`);
+    try {
+      jar.set.length = 0;
+      let status = 0;
+      try { status = (await verify({ challenge: ch, code: "000000" })).status; } catch { status = 500; }
+      expect(status).toBeGreaterThanOrEqual(400); // refused (the audit failure surfaces rather than being swallowed)
+      expect(jar.set).toHaveLength(0); // no session cookie was issued
+    } finally {
+      await db.$executeRawUnsafe(`DROP TRIGGER ${fn} ON audit_events`);
+      await db.$executeRawUnsafe(`DROP FUNCTION ${fn}()`);
+    }
+  });
 });
