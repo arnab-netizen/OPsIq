@@ -50,7 +50,7 @@ describe("[db] overdue-outcome alerts", () => {
     const alert = await db.alert.findFirst({ where: { workspaceId: ws, idempotencyKey: outcomeOverdueAlertKey(t.id) } });
     expect(alert).toMatchObject({ userId: actor, type: "overdue", channel: "in_app", severity: "medium", resolvedAt: null, entityId: t.id });
     const second = await scanOverdueOutcomeAlertsForWorkspace(ws, now);
-    expect(second).toMatchObject({ attempted: 1, created: 0, alreadyActive: 1 });
+    expect(second).toMatchObject({ attempted: 0, created: 0 });
     expect(await db.alert.count({ where: { workspaceId: ws } })).toBe(1);
     await db.processExecutionTask.update({ where: { id: t.id }, data: { status: "OUTCOME_RECORDED", outcomeId: "outcome-1" } });
     const third = await scanOverdueOutcomeAlertsForWorkspace(ws, now);
@@ -103,4 +103,21 @@ describe("[db] overdue-outcome alerts", () => {
     expect(await db.alert.count({ where: { workspaceId: ws } })).toBe(0);
     await cleanup(ws);
   });
+
+  it("does not starve newer overdue tasks when more than one batch is overdue (eventual, bounded, idempotent)", async () => {
+    const ws = await seed();
+    const total = 205; // > MAX_PER_SCAN (200)
+    for (let i = 0; i < total; i += 41) {
+      await Promise.all(Array.from({ length: Math.min(41, total - i) }, (_, k) => task(ws, { completedAt: new Date(now.getTime() - 10 * DAY + (i + k) * 1000) })));
+    }
+    const first = await scanOverdueOutcomeAlertsForWorkspace(ws, now);
+    expect(first).toMatchObject({ attempted: 200, created: 200, failed: 0, moreRemaining: true });
+    const second = await scanOverdueOutcomeAlertsForWorkspace(ws, now);
+    expect(second).toMatchObject({ attempted: 5, created: 5, failed: 0, moreRemaining: false });
+    expect(await db.alert.count({ where: { workspaceId: ws, resolvedAt: null } })).toBe(total);
+    const third = await scanOverdueOutcomeAlertsForWorkspace(ws, now);
+    expect(third).toMatchObject({ attempted: 0, created: 0, resolved: 0, failed: 0 });
+    expect(await db.alert.count({ where: { workspaceId: ws } })).toBe(total);
+    await cleanup(ws);
+  }, 180_000);
 });

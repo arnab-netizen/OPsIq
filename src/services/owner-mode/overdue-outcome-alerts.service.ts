@@ -15,7 +15,7 @@
  */
 import { db } from "@/lib/db";
 import { logger } from "@/infra/logger";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { SCHEDULER_SYSTEM_ACTOR, toAuditActor } from "@/domain/owner-budget/system-actor";
 import { raiseIdempotentAlert, resolveIdempotentAlerts, type IdempotentAlertOutcome } from "@/services/alerts/alert-service";
 
@@ -55,6 +55,13 @@ export function overdueDays(c: OverdueCandidate, now: Date): number | null {
   return Math.floor((now.getTime() - deadline.getTime()) / DAY_MS);
 }
 
+/** SQL for a task's measurement deadline: completion + window, or a later progress-recorded extension (mirrors measurementDeadline). */
+function deadlineSql(): Prisma.Sql {
+  return Prisma.sql`GREATEST(t.completed_at + t.verification_window_days * interval '1 day',
+    (SELECT max(p.revised_due_at) FROM process_execution_task_progress p
+      WHERE p.workspace_id = t.workspace_id AND p.task_id = t.id AND p.revised_due_at IS NOT NULL))`;
+}
+
 export interface OverdueOutcomeAlertResult {
   recipientFound: boolean;
   attempted: number;
@@ -80,14 +87,30 @@ export async function scanOverdueOutcomeAlertsForWorkspace(workspaceId: string, 
   if (!owner) return result;
   result.recipientFound = true;
 
-  // Candidates narrowed in SQL to completed, un-outcomed, windowed, non-fixture tasks; the deadline (and any
-  // extension) is applied in code, then bounded. Oldest completion first so a backlog drains deterministically.
-  const rows: Row[] = await db.processExecutionTask.findMany({
-    where: { workspaceId, status: "COMPLETED", outcomeId: null, isFixtureRecord: false, completedAt: { not: null }, verificationWindowDays: { gt: 0 } },
-    select: { id: true, taskKey: true, completedAt: true, verificationWindowDays: true, outcomeId: true, status: true, ownerVisibleSummary: true },
-    orderBy: [{ completedAt: "asc" }, { id: "asc" }],
-    take: MAX_PER_SCAN + 1,
-  });
+  // Candidates are selected in SQL as the tasks that still NEED work: overdue (deadline, including any progress
+  // extension, passed) AND missing their standing alert, or past the escalation threshold and missing the
+  // escalation alert. Taking the oldest N overdue tasks unconditionally would starve every newer one once more
+  // than MAX_PER_SCAN stay overdue (the already-alerted oldest rows fill every batch); selecting only what still
+  // needs an alert makes each scan advance and a backlog drain in ceil(n / MAX_PER_SCAN) bounded scans. The same
+  // pure overdueDays() is still applied in code below, so the rule has one definition.
+  const nowIso = now.toISOString();
+  const rows: Row[] = await db.$queryRaw<Row[]>(Prisma.sql`
+    SELECT t.id AS "id", t.task_key AS "taskKey", t.completed_at AS "completedAt",
+           t.verification_window_days AS "verificationWindowDays", t.outcome_id AS "outcomeId",
+           t.status AS "status", t.owner_visible_summary AS "ownerVisibleSummary"
+    FROM process_execution_tasks t
+    WHERE t.workspace_id = ${workspaceId}::uuid AND t.status = 'COMPLETED' AND t.outcome_id IS NULL
+      AND t.is_fixture_record = false AND t.completed_at IS NOT NULL AND t.verification_window_days > 0
+      AND ${deadlineSql()} < ${nowIso}::timestamp
+      AND (
+        NOT EXISTS (SELECT 1 FROM alerts a WHERE a.workspace_id = t.workspace_id AND a.resolved_at IS NULL
+                    AND a.idempotency_key = ${OUTCOME_OVERDUE_ALERT_PREFIX} || t.id::text)
+        OR (${deadlineSql()} + ${OUTCOME_OVERDUE_ESCALATION_DAYS} * interval '1 day' <= ${nowIso}::timestamp
+            AND NOT EXISTS (SELECT 1 FROM alerts a WHERE a.workspace_id = t.workspace_id AND a.resolved_at IS NULL
+                    AND a.idempotency_key = ${OUTCOME_OVERDUE_ESCALATED_PREFIX} || t.id::text))
+      )
+    ORDER BY t.completed_at ASC, t.id ASC
+    LIMIT ${MAX_PER_SCAN + 1}`);
   result.moreRemaining = rows.length > MAX_PER_SCAN;
   const batch = rows.slice(0, MAX_PER_SCAN);
   const progress: Array<{ taskId: string; revisedDueAt: Date | null }> = batch.length > 0
@@ -102,13 +125,10 @@ export async function scanOverdueOutcomeAlertsForWorkspace(workspaceId: string, 
   }
 
   const count: Record<IdempotentAlertOutcome, "created" | "reactivated" | "alreadyActive"> = { created: "created", reactivated: "reactivated", already_active: "alreadyActive" };
-  const stillOverdue = new Set<string>();
-  const stillEscalated = new Set<string>();
   const actor = toAuditActor(SCHEDULER_SYSTEM_ACTOR);
   for (const row of batch) {
     const days = overdueDays({ ...row, extendedUntil: extension.get(row.id) ?? null }, now);
     if (days === null) continue;
-    stillOverdue.add(row.id);
     result.attempted++;
     const summary = row.ownerVisibleSummary.length > 120 ? `${row.ownerVisibleSummary.slice(0, 117)}...` : row.ownerVisibleSummary;
     try {
@@ -121,7 +141,6 @@ export async function scanOverdueOutcomeAlertsForWorkspace(workspaceId: string, 
       );
       result[count[outcome]]++;
       if (days >= OUTCOME_OVERDUE_ESCALATION_DAYS) {
-        stillEscalated.add(row.id);
         const esc = await db.$transaction((tx: Prisma.TransactionClient) =>
           raiseIdempotentAlert(tx, {
             workspaceId, userId: owner.userId, type: "overdue", channel: "in_app", severity: "high",
@@ -137,31 +156,26 @@ export async function scanOverdueOutcomeAlertsForWorkspace(workspaceId: string, 
     }
   }
 
-  // Resolve open alerts whose task is no longer overdue (outcome recorded, extended, status moved on). Read from
-  // the open alerts themselves, so a bounded candidate list can never leave a stale one behind. A task beyond the
-  // bounded batch keeps its alert (it is still COMPLETED/un-outcomed); only provably-cleared ones resolve.
-  const open: Array<{ idempotencyKey: string | null }> = await db.alert.findMany({
-    where: { workspaceId, resolvedAt: null, idempotencyKey: { startsWith: OUTCOME_OVERDUE_ALERT_PREFIX } },
-    select: { idempotencyKey: true },
-    orderBy: { createdAt: "asc" },
-    take: 1000,
-  });
-  const parse = (key: string): { id: string; escalated: boolean } =>
-    key.startsWith(OUTCOME_OVERDUE_ESCALATED_PREFIX) ? { id: key.slice(OUTCOME_OVERDUE_ESCALATED_PREFIX.length), escalated: true } : { id: key.slice(OUTCOME_OVERDUE_ALERT_PREFIX.length), escalated: false };
-  const parsed = open.map((a) => parse(String(a.idempotencyKey)));
-  const ids = [...new Set(parsed.map((p) => p.id))];
-  const stillQualifying: Array<{ id: string }> = ids.length > 0
-    ? await db.processExecutionTask.findMany({ where: { workspaceId, id: { in: ids }, status: "COMPLETED", outcomeId: null }, select: { id: true } })
-    : [];
-  const qualifying = new Set(stillQualifying.map((t) => t.id));
-  const staleKeys: string[] = [];
-  for (const p of parsed) {
-    const cleared = !qualifying.has(p.id);
-    // A task still COMPLETED/un-outcomed but now extended past its (new) deadline is also no longer overdue.
-    const extendedAway = qualifying.has(p.id) && batch.some((b) => b.id === p.id) && !stillOverdue.has(p.id);
-    const deEscalated = p.escalated && qualifying.has(p.id) && batch.some((b) => b.id === p.id) && !stillEscalated.has(p.id);
-    if (cleared || extendedAway || deEscalated) staleKeys.push(p.escalated ? outcomeOverdueEscalatedKey(p.id) : outcomeOverdueAlertKey(p.id));
-  }
+  // Resolve open alerts whose task no longer qualifies (outcome recorded, extended past the deadline, status moved
+  // on, or no longer past the escalation threshold). Selected in SQL from the open alerts themselves, bounded per
+  // scan, so a long list of still-valid alerts can never crowd a cleared one out.
+  const staleRows = await db.$queryRaw<Array<{ key: string }>>(Prisma.sql`
+    SELECT a.idempotency_key AS "key"
+    FROM alerts a
+    WHERE a.workspace_id = ${workspaceId}::uuid AND a.resolved_at IS NULL
+      AND a.idempotency_key LIKE ${OUTCOME_OVERDUE_ALERT_PREFIX + "%"}
+      AND NOT EXISTS (
+        SELECT 1 FROM process_execution_tasks t
+        WHERE t.workspace_id = a.workspace_id AND t.status = 'COMPLETED' AND t.outcome_id IS NULL
+          AND t.is_fixture_record = false AND t.completed_at IS NOT NULL AND t.verification_window_days > 0
+          AND ${deadlineSql()} < ${nowIso}::timestamp
+          AND (CASE WHEN a.idempotency_key LIKE ${OUTCOME_OVERDUE_ESCALATED_PREFIX + "%"}
+                    THEN ${deadlineSql()} + ${OUTCOME_OVERDUE_ESCALATION_DAYS} * interval '1 day' <= ${nowIso}::timestamp
+                         AND a.idempotency_key = ${OUTCOME_OVERDUE_ESCALATED_PREFIX} || t.id::text
+                    ELSE a.idempotency_key = ${OUTCOME_OVERDUE_ALERT_PREFIX} || t.id::text END))
+    ORDER BY a.created_at ASC
+    LIMIT ${MAX_PER_SCAN}`);
+  const staleKeys: string[] = staleRows.map((r) => r.key);
   if (staleKeys.length > 0) {
     try {
       result.resolved += await db.$transaction((tx: Prisma.TransactionClient) =>
