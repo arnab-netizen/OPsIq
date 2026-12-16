@@ -313,11 +313,11 @@ Owner exact-SHA authorisation honoured: head `c57c3d6d3efae33e36a3c456819bbff48e
 | 4 | 20261212040000_delegated_task_authority_inputs | nullable columns (incl. `amount_cents INTEGER`) on `delegated_tasks` | 1-row table |
 | 5 | 20261212050000_user_passkeys | new tables | none |
 | 6 | 20261212060000_scim_tokens | new table | none |
-| 7 | 20261212070000_delegated_task_amount_bigint | `amount_cents` INTEGER→BIGINT | table rewrite on **1 row**: negligible lock; no value can exceed INT range yet, so no data conversion risk |
+| 7 | ~~20261212070000_delegated_task_amount_bigint~~ (folded 2026-12-16 into 20261212040000: column now created as BIGINT) | none | n/a - no standalone migration |
 | 8 | 20261212080000_passkey_challenge_binding | new columns | none |
 | 9 | 20261212090000_location_business_link | nullable FK column | none |
 | 10 | 20261212100000_workspace_sso | new tables | none |
-| 11 | 20261212110000_sso_identity_binding | new table + columns | none |
+| 11 | ~~20261212110000_sso_identity_binding~~ (folded 2026-12-16 into 20261212100000) | none | n/a - no standalone migration |
 | 12 | 20261212120000_delegated_task_process_link | nullable link columns + unique over NULLs | none |
 | 13 | 20261212130000_delegated_task_work_packages | 2 defaulted columns on `delegated_tasks`; **replaces** unique (ws, key) with (ws, key, package); `work_orders.plan`/`plan_hash` (nullable) | index swap on 1 row; new key is strictly weaker so no row can violate it. **This file was amended after its first local apply (plan columns added); the local DB needed a manual ALTER, a fresh database applies it cleanly.** |
 | 14 | 20261212140000_org_units | new tables `org_units`, `org_unit_members` | none; solopreneur workspaces create no rows |
