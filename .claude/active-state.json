@@ -706,6 +706,8 @@
     "next": "G6 Google Sheets read-only (simulated provider), G11 Level 3/4 simulated execution consumers; then ONE consolidated frozen candidate + CI-necessity record (est. runner minutes from history: CI-Build&Test ~14 min/run, Merge Candidate ~26, DB Verification ~28); prepared migrations pending owner Gate 2: 20261216000000_owner_daily_brief_preference, 20261216010000_owner_read_tokens",
     "G13": "62686d260 read-only agent access: OwnerReadToken + additive migration 20261216010000 PREPARED not applied; /api/owner/read-tokens (OWNER_MANAGE), GET-only /api/agent/owner/[resource] allowlist priorities+alerts; public-route exemption added with reason; governance:scan:auth clean",
     "G11_gate": "9d49c1ceb pure Level 3/4 execution gate (runtime consumer wiring still open)",
-    "G6": "governed-sheet-read service (simulated provider tests); live OAuth needs owner credentials"
+    "G6": "governed-sheet-read service (simulated provider tests); live OAuth needs owner credentials",
+    "G11_consumer_open": "No runtime entity yet represents an automatically executable delegated item (OwnerActionAssignment is human delegation). Wiring decideTransferExecution needs a thin simulated-execution service over a chosen entity; design choice recorded as the next engineering step, not guessed.",
+    "convergence_package": "0ebaf0486 ledger section P"
   }
 }
