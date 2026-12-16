@@ -707,7 +707,8 @@
     "G13": "62686d260 read-only agent access: OwnerReadToken + additive migration 20261216010000 PREPARED not applied; /api/owner/read-tokens (OWNER_MANAGE), GET-only /api/agent/owner/[resource] allowlist priorities+alerts; public-route exemption added with reason; governance:scan:auth clean",
     "G11_gate": "9d49c1ceb pure Level 3/4 execution gate (runtime consumer wiring still open)",
     "G6": "governed-sheet-read service (simulated provider tests); live OAuth needs owner credentials",
-    "G11_consumer_open": "No runtime entity yet represents an automatically executable delegated item (OwnerActionAssignment is human delegation). Wiring decideTransferExecution needs a thin simulated-execution service over a chosen entity; design choice recorded as the next engineering step, not guessed.",
-    "convergence_package": "0ebaf0486 ledger section P"
+    "G11_consumer_open": null,
+    "convergence_package": "0ebaf0486 ledger section P",
+    "G11_consumer": "runSimulatedTransferExecution over ProcessExecutionTask (simulated only, idempotent, audited, fail-closed); db test 4/4"
   }
 }

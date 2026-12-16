@@ -323,6 +323,8 @@ export const AUDIT_EVENTS = {
   OWNER_READ_TOKEN_CREATED: "owner.read_token_created",
   OWNER_READ_TOKEN_REVOKED: "owner.read_token_revoked",
   OWNER_READ_TOKEN_READ: "owner.read_token_read",
+  OWNER_TRANSFER_EXECUTION_SIMULATED: "owner.transfer_execution_simulated",
+  OWNER_TRANSFER_EXECUTION_HELD: "owner.transfer_execution_held",
   OWNER_ARBITRATION_RESOLVED: "owner.arbitration_resolved",
   OWNER_OPPORTUNITY_DECIDED: "owner.opportunity_decided",
   OWNER_OPPORTUNITY_SIGNAL_SUBMITTED: "owner.opportunity_signal_submitted",
