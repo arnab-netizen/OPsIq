@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 
 const { updateMany } = vi.hoisted(() => ({ updateMany: vi.fn() }));
-vi.mock("@/lib/db", () => ({ db: { ownerActionOutcome: { updateMany, findFirst: vi.fn().mockResolvedValue(null) } } }));
+vi.mock("@/lib/db", () => ({ db: { ownerActionOutcome: { updateMany, findFirst: vi.fn().mockResolvedValue(null) } }, getDbInstance: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/infra/audit", () => ({ emitAuditEvent: vi.fn() }));
 
 import { determineAndCreateLearningCandidate } from "@/services/owner-mode/owner-outcome-verification.service";

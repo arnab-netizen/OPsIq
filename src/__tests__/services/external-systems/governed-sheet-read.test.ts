@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const m = vi.hoisted(() => ({ allowed: vi.fn(), token: vi.fn(), audit: vi.fn() }));
-vi.mock("@/lib/db", () => ({ db: {} }));
+vi.mock("@/lib/db", () => ({ db: {}, getDbInstance: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/infra/audit", () => ({ emitAuditEvent: m.audit }));
 vi.mock("@/services/external-systems/spreadsheet-allowlist.service", () => ({ isSpreadsheetAllowed: m.allowed }));
 vi.mock("@/services/external-systems/token-lifecycle.service", () => ({ getValidOAuthToken: m.token }));

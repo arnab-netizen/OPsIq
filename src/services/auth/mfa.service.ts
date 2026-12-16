@@ -156,7 +156,7 @@ export async function completeLoginChallenge(challenge: string, input: { code?: 
       return { userId, usedRecoveryCode: !viaCode };
     });
   } catch (e) {
-    if (e instanceof BadRequestError) await emitAuditEvent({ eventName: AUDIT_EVENTS.USER_MFA_VERIFICATION_FAILED, workspaceId: ws, actorId: userId, entityType: "user", entityId: userId, visibility: "internal" }).catch(() => undefined);
+    if (e instanceof BadRequestError) await emitAuditEvent({ eventName: AUDIT_EVENTS.USER_MFA_VERIFICATION_FAILED, workspaceId: ws, actorId: userId, entityType: "user", entityId: userId, visibility: "internal" });
     throw e;
   }
 }

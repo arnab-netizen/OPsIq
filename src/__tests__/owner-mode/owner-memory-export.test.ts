@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const findMany = vi.fn();
 const deleteMany = vi.fn();
-vi.mock("@/lib/db", () => ({ db: { ownerApprovalMemory: { findMany: (...a: unknown[]) => findMany(...a), deleteMany: (...a: unknown[]) => deleteMany(...a) } } }));
+vi.mock("@/lib/db", () => ({ db: { ownerApprovalMemory: { findMany: (...a: unknown[]) => findMany(...a), deleteMany: (...a: unknown[]) => deleteMany(...a) } }, getDbInstance: vi.fn().mockResolvedValue({}) }));
 const emitAuditEvent = vi.fn(async () => "audit-id");
 vi.mock("@/infra/audit", () => ({ emitAuditEvent: (...a: unknown[]) => emitAuditEvent(...a) }));
 const getMemoryEntries = vi.fn();

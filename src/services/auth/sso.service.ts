@@ -110,7 +110,7 @@ export interface SsoResult { userId: string; workspaceId: string; mode: "login" 
 export async function completeSso(state: string, code: string, redirectUri: string, browserToken: string, issParam: string | null, injected?: Partial<SsoDeps>): Promise<SsoResult> {
   const deps = { ...defaultDeps(), ...injected };
   const fail = async (workspaceId: string | undefined, why: string): Promise<never> => {
-    await emitAuditEvent({ eventName: AUDIT_EVENTS.SSO_LOGIN_FAILED, workspaceId, actorId: undefined, entityType: "workspace", entityId: workspaceId ?? "unknown", payload: { reason: why }, visibility: "internal" }).catch(() => undefined);
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.SSO_LOGIN_FAILED, workspaceId, actorId: undefined, entityType: "workspace", entityId: workspaceId ?? "unknown", payload: { reason: why }, visibility: "internal" });
     throw new UnauthorizedError(SSO_FAILED_TEXT);
   };
   if (!state || !code || !browserToken) return fail(undefined, "missing_parameters");

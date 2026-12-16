@@ -129,7 +129,7 @@ export async function completeLoginWithPasskey(loginChallenge: string, response:
   const { userId, tokenHash } = await claimLoginAttempt(loginChallenge);
   const ws = await workspaceId(userId);
   const fail = async (): Promise<never> => {
-    await emitAuditEvent({ eventName: AUDIT_EVENTS.USER_PASSKEY_VERIFICATION_FAILED, workspaceId: ws, actorId: userId, entityType: "user", entityId: userId, visibility: "internal" }).catch(() => undefined);
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.USER_PASSKEY_VERIFICATION_FAILED, workspaceId: ws, actorId: userId, entityType: "user", entityId: userId, visibility: "internal" });
     throw new BadRequestError(PASSKEY_INVALID_TEXT);
   };
   const expected = signedChallenge(parsed as never);
