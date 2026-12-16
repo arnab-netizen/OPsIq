@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { CompactEmptyState } from "@/components/ui/GovernedEmptyState";
 
 interface Alert {
   id: string;
-  type: "blocked" | "threshold_breach" | "execution_failure" | "overdue";
+  type: "blocked" | "threshold_breach" | "execution_failure" | "overdue" | "briefing";
   channel: string;
   message: string;
   isRead: boolean;
@@ -27,11 +27,9 @@ export function AlertsPanel({
   onClose,
   maxVisible = 5,
 }: AlertsPanelProps) {
-  const [visible, setVisible] = useState(alerts.slice(0, maxVisible));
-
-  useEffect(() => {
-    setVisible(alerts.slice(0, maxVisible));
-  }, [alerts, maxVisible]);
+  // Derived from props (no effect-synced copy): the alerts the owner has closed are tracked by id.
+  const [closedIds, setClosedIds] = useState<ReadonlySet<string>>(new Set());
+  const visible = alerts.filter((a) => !closedIds.has(a.id)).slice(0, maxVisible);
 
   const getAlertIcon = (type: Alert["type"]) => {
     switch (type) {
@@ -43,6 +41,8 @@ export function AlertsPanel({
         return "❌";
       case "overdue":
         return "⏰";
+      case "briefing":
+        return "📋";
       default:
         return "ℹ️";
     }
@@ -58,6 +58,8 @@ export function AlertsPanel({
         return "border-l-4 border-orange-500 bg-orange-50";
       case "overdue":
         return "border-l-4 border-amber-500 bg-amber-50";
+      case "briefing":
+        return "border-l-4 border-blue-500 bg-blue-50";
       default:
         return "border-l-4 border-gray-500 bg-gray-50";
     }
@@ -70,7 +72,7 @@ export function AlertsPanel({
   };
 
   const handleClose = (alertId: string) => {
-    setVisible(visible.filter((a) => a.id !== alertId));
+    setClosedIds((prev) => new Set(prev).add(alertId));
     if (onClose) {
       onClose(alertId);
     }

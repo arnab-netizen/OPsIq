@@ -319,6 +319,7 @@ export const AUDIT_EVENTS = {
   OWNER_TASK_OVERRIDE_USED: "owner.task_override_used",
   OWNER_APPROVAL_AUTO_HANDLED: "owner.approval_auto_handled",
   OWNER_MEMORY_EXPORTED: "owner.memory_exported",
+  OWNER_DAILY_BRIEF_PREFERENCE_SET: "owner.daily_brief_preference_set",
   OWNER_ARBITRATION_RESOLVED: "owner.arbitration_resolved",
   OWNER_OPPORTUNITY_DECIDED: "owner.opportunity_decided",
   OWNER_OPPORTUNITY_SIGNAL_SUBMITTED: "owner.opportunity_signal_submitted",

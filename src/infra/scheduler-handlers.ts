@@ -20,6 +20,7 @@ import { evaluateStallDetection } from "@/services/owner-mode/owner-action-assig
 import { SCHEDULER_SYSTEM_ACTOR } from "@/domain/owner-budget/system-actor";
 import { scanOverdueRiskAlertsForWorkspace } from "@/services/owner-mode/business-risk.service";
 import { scanPendingApprovalAlertsForWorkspace } from "@/services/owner-mode/approval-pending-alerts.service";
+import { raiseDailyBriefsForWorkspace } from "@/services/owner-mode/owner-daily-brief.service";
 import { scanOverdueOutcomeAlertsForWorkspace } from "@/services/owner-mode/overdue-outcome-alerts.service";
 import { TASK_NAME_QBO_SYNC, createQboSyncTaskHandler } from "@/services/quickbooks/qbo-sync-scheduling";
 import { TASK_NAME_FIRST_DIAGNOSIS, firstDiagnosisTaskHandler } from "@/services/owner-first-run/first-diagnosis-scheduling";
@@ -33,6 +34,7 @@ export const TASK_NAME_REASSESSMENT_SCAN = "reassessment-scan";
 export const TASK_NAME_RISK_REVIEW_SCAN = "risk-review-scan";
 export const TASK_NAME_APPROVAL_PENDING_SCAN = "approval-pending-scan";
 export const TASK_NAME_OUTCOME_OVERDUE_SCAN = "outcome-overdue-scan";
+export const TASK_NAME_DAILY_BRIEF = "daily-brief";
 export const TASK_NAME_QUOTA_RESERVATION_SWEEP = "quota-reservation-sweep";
 export const TASK_NAME_ASSIGNMENT_MONITOR = "assignment-monitor";
 export const TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY = "outcome-side-effect-recovery";
@@ -205,6 +207,18 @@ const outcomeOverdueScanHandler: TaskHandler = async (_payload, context): Promis
   return { status: "SUCCESS", summary };
 };
 
+/** Opt-in daily briefing: one consolidated in-app briefing per opted-in owner per day (never a read path). */
+const dailyBriefHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) {
+    throw new Error("daily-brief task missing workspaceId — cannot enforce workspace isolation");
+  }
+  const r = await raiseDailyBriefsForWorkspace(context.workspaceId, new Date());
+  const summary = `${r.recipients} opted-in owner(s): ${r.created} briefing(s) raised, ${r.alreadyRaised} already raised, ${r.skippedEmpty} skipped (nothing to report); ${r.resolvedPrior} earlier briefing(s) superseded`;
+  if (r.failed > 0) return { status: "PARTIAL_FAILURE", summary: `${r.failed} briefing(s) could not be raised (${summary}).` };
+  if (r.recipients === 0 || (r.created === 0 && r.resolvedPrior === 0)) return { status: "NO_WORK" };
+  return { status: "SUCCESS", summary };
+};
+
 /**
  * Plan-quota crash recovery: return the unsettled units of this workspace's quota reservations that
  * expired without being finalized (see reconcileExpiredCapabilityReservations). Settled units are kept;
@@ -255,6 +269,7 @@ export function getProductionTaskHandlers(): Map<string, TaskHandler> {
     [TASK_NAME_RISK_REVIEW_SCAN, riskReviewScanHandler],
     [TASK_NAME_APPROVAL_PENDING_SCAN, approvalPendingScanHandler],
     [TASK_NAME_OUTCOME_OVERDUE_SCAN, outcomeOverdueScanHandler],
+    [TASK_NAME_DAILY_BRIEF, dailyBriefHandler],
     [TASK_NAME_QUOTA_RESERVATION_SWEEP, quotaReservationSweepHandler],
     [TASK_NAME_ASSIGNMENT_MONITOR, assignmentMonitorHandler],
     [TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY, outcomeSideEffectRecoveryHandler],

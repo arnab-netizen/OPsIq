@@ -52,6 +52,7 @@ import {
   enqueueDueRiskReviewScanTasks,
   enqueueDueApprovalPendingScanTasks,
   enqueueDueOutcomeOverdueScanTasks,
+  enqueueDueDailyBriefTasks,
   enqueueDueQuotaReservationSweepTasks,
   enqueueDueAssignmentMonitorTasks,
   enqueueDueOutcomeSideEffectRecoveryTasks,
@@ -164,6 +165,15 @@ export async function GET(request: Request): Promise<NextResponse> {
     (results.producers as Record<string, unknown>).outcomeOverdue = await enqueueDueOutcomeOverdueScanTasks();
   } catch (err) {
     errors.push("producers.outcomeOverdue: failed to enqueue overdue-outcome alert tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Opt-in daily briefing (in-app only); independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).dailyBrief = await enqueueDueDailyBriefTasks();
+  } catch (err) {
+    errors.push("producers.dailyBrief: failed to enqueue daily briefing tasks");
     captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
   }
 

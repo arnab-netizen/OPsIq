@@ -7837,3 +7837,19 @@ model OrgUnitMember {
   @@index([workspaceId, userId])
   @@map("org_unit_members")
 }
+
+/// Opt-in, per-owner preference for the consolidated in-app daily briefing (G2, owner decision 2026-12-16). One row per
+/// (workspace, user); absent row = not opted in (the default is OFF — the briefing is never sent unrequested).
+/// In-app only: email/push/external delivery stay separately controlled and are not represented here.
+model OwnerDailyBriefPreference {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  enabled     Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, userId])
+  @@index([enabled])
+  @@map("owner_daily_brief_preferences")
+}

@@ -31,7 +31,7 @@
  */
 import { db } from "@/lib/db";
 import { DatabaseSchedulerProvider } from "@/infra/scheduler";
-import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_APPROVAL_PENDING_SCAN, TASK_NAME_OUTCOME_OVERDUE_SCAN, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY } from "@/infra/scheduler-handlers";
+import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_APPROVAL_PENDING_SCAN, TASK_NAME_OUTCOME_OVERDUE_SCAN, TASK_NAME_DAILY_BRIEF, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY } from "@/infra/scheduler-handlers";
 import { findOutcomesMissingReassessment } from "@/services/owner-mode/owner-outcome-verification.service";
 import { findWorkspacesWithExpiredCapabilityReservations } from "@/services/entitlement.service";
 import { OPEN_BUDGET_ACTION_STATUSES } from "@/domain/owner-budget/action-mapping";
@@ -249,6 +249,23 @@ export async function enqueueDueOutcomeOverdueScanTasks(): Promise<ProducerScanR
     enqueued++;
   }
   return { candidatesFound: workspaceIds.length, enqueued };
+}
+
+/** Enqueue one daily-brief per workspace with at least one opted-in owner (day-bucketed key; handler re-scopes). */
+export async function enqueueDueDailyBriefTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const now = new Date();
+  const rows = await db.ownerDailyBriefPreference.findMany({ where: { enabled: true }, select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN });
+  const dayBucket = now.toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const { workspaceId } of rows) {
+    await scheduler.schedule({
+      taskName: TASK_NAME_DAILY_BRIEF, scheduledFor: now, maxAttempts: 3, workspaceId,
+      idempotencyKey: `${TASK_NAME_DAILY_BRIEF}:${workspaceId}:${dayBucket}`,
+    });
+    enqueued++;
+  }
+  return { candidatesFound: rows.length, enqueued };
 }
 
 /** Enqueue one assignment-monitor per workspace with an assigned, overdue, not-yet-stalled assignment (day-bucketed key). */
