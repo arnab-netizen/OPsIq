@@ -667,6 +667,10 @@
     "levels_3_4": "classifier branches + ProposedAction passthrough + withDerivedAuthorityBasis (reuses evaluateStandingAuthority); 33 + 6 tests; command-center service wires it (no-op without standingAuthority descriptor); no outbound executor added",
     "convergence_path": "ledger section N",
     "dry_run_conflicts": "route-a into integration: 2 conflicts only (vercel-release-hold-freeze test, firsttry-evidence/resources page)",
-    "ci": "pending at final head"
+    "ci": {
+      "at_54a75243b": "49712006525 + 49712006324 success",
+      "at_dad8144fa": "49716223578 + 49716223655 success"
+    },
+    "convergence_step_3": "DONE: Route A merged into integration at dad8144fa; CI merge-candidate 49716223578 + DB 49716223655 success"
   }
 }
