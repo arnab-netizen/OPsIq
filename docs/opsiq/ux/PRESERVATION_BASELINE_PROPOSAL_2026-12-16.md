@@ -1,0 +1,37 @@
+# Owner-feature preservation baseline — proposed diff (DRY RUN, not accepted, baseline NOT regenerated)
+
+Process: `PRESERVATION_CHANGE_PROCESS.md`. Candidate generated with
+`node scripts/ux/generate-owner-feature-baseline.mjs --output <external path>` against local HEAD; the accepted
+`OWNER_FEATURE_PRESERVATION_BASELINE.json` and the scanner are untouched. The verifier still reports the same 9
+violations at this HEAD (3 method-level `/api/owner/approval`, 6 coarse capability-set), which is the intended
+fail-closed state until the owner decides. Verifier unit tests: 33/33 pass.
+
+## A. Access-sensitive entries (each needs an explicit owner decision)
+
+| Entry | Original | Proposed | Callers | Authorization impact | Runtime proof | Owner status |
+|---|---|---|---|---|---|---|
+| GET `/api/owner/equipment`, `/processes`, `/sop-documents`, `/staff-training`, `/standing-instructions` (additive list handlers) | `OWNER_MANAGE` only (mutations) | + GET guarded by `OWNER_VIEW` + `requireWorkspace`; mutations still `OWNER_MANAGE` | owner pages for each module | Read-only; no read handler mutates; `OWNER_VIEW` is the narrower capability | `owner-read-route-capability-contract.test.ts` 5/5 (GET = exactly `owner:view`, mutations = `owner:manage`); `standing-instructions-route.db` tenant isolation; 195 owner route tests | **Conditionally approved** by owner (message 2); runtime DTO/tenant proof still being extended |
+| POST `/api/owner/approval` | `CONSULTING_APPROVE` | `APPROVAL_REQUEST` (narrower; consulting approval is an unrelated authority) | owner approvals UI, `createApproval` | Principle accepted by owner. Service now also binds declared amount to the requester's own money cap (`assertWithinDelegatedAuthority`) | `approval-route-matrix.db.test.ts` 6/6 (owner/granted/expired/other-business/over-ceiling supervisors, requester, peer, stranger, suspended, offboarded, foreign workspace, unauthenticated, malformed/stale; privileged step-up; paywall 402) | Principle accepted; gate removal below withheld |
+| GET + PATCH `/api/owner/approval` | `CONSULTING_APPROVE` | none at platform gate; authority decided in the service (workspace membership, supervisor chain, live grant, domain, business, ceiling, action binding) with authority-before-disclosure | approvals UI | **Owner approval WITHHELD** pending hostile review. Review result: service authority is now stronger than the old coarse gate (see commit 0e9955d78, b1badb1a2), with real-HTTP matrix proof | route matrix + `approval-hardening.db.test.ts` 11/11 | **Awaiting owner decision** |
+
+## B. Additive entries (no existing contract removed)
+
+ownerPageRoutes +11 new / ~18 changed (apiCapabilityRequirements of `/owner`, `/owner/alerts`, `/owner/approvals`,
+`/owner/automation`, `/owner/data`, `/owner/finance`, `/owner/first-run` gained entries); ownerApiRoutes +33 / ~6;
+sidebarItems +8 / ~1; capabilityGates +6; ownerActions mutationEndpoints/source/status literals added for
+process_execution (`/delegate`), tasks (`/reassign`), finance_actions (`/execute` + sources + status type),
+operations_actions (equipment PATCH added; method list POST→POST,PATCH), strategy_actions (transfer-execution
+sources), approvals (status literals PENDING/REJECTED observed), learning_actions (`/reassess`);
+domainPackages/domainServices/businessContextPages/public/consulting/admin touched-route lists additive.
+Nothing removed. Changed wording only: comingSoon "Integrations" blurb
+(“Connect QuickBooks, HubSpot…” → “QuickBooks connects from My Business. More tools are coming.”) and the matching
+sidebar item — the earlier note that a placeholder was *removed* is corrected: it is *reworded*; owner to confirm.
+
+## C. Equipment PATCH
+Independently verified: PATCH keeps `OWNER_MANAGE` (contract test), GET uses `OWNER_VIEW`.
+
+## D. Approval process to adopt the baseline (owner-only)
+1. Owner decides A (per row), confirms the comingSoon rewording.
+2. In one explicit change: regenerate the baseline with the generator (no scanner/allowlist/suppression change), record
+   the decision and exact SHA in the approval package, run the verifier + its 33 unit tests.
+3. No remote push/CI is implied by this document.
