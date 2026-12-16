@@ -8,6 +8,7 @@
  * instruction, so an owner could never seed the rules the resolver consults. No transition/gate
  * logic here — the service enforces owner authority + workspace/business scope and emits the audit.
  */
+import { isActiveWorkspaceOwner } from "@/policies/workspace-owner";
 import { z } from "zod";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { canonicalJson } from "@/lib/canonical-json-response";
@@ -52,7 +53,7 @@ export const POST = withCanonicalEnforcement(
       actorId: ctx.verifiedActorId,
       // OWNER_MANAGE enforcement above means the actor is an owner-manager (same derivation as
       // owner/gates/opt-out, owner/approvals/memory, owner/sop-documents).
-      actorIsOwner: true,
+      actorIsOwner: await isActiveWorkspaceOwner(ctx.verifiedWorkspaceId, ctx.verifiedActorId),
       businessId: input.businessId ?? null,
       scope: input.scope,
       allowedActionTypes: input.allowedActionTypes,

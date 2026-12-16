@@ -6,6 +6,7 @@
  * Reuses the pure rules in domain/owner-mode/owner-load (no duplicate logic).
  */
 
+import { ForbiddenError } from "@/infra/errors";
 import { emitAuditEvent, type AuditClient } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { assertBusinessInWorkspace, type BusinessScopeDb } from "@/services/owner-mode/business-scope";
@@ -44,10 +45,9 @@ async function resolveDefaultDeps(): Promise<OwnerLoadDeps> {
   return { db: db as unknown as OwnerLoadDb };
 }
 
-export class StandingInstructionUnauthorizedError extends Error {
-  readonly code = "STANDING_INSTRUCTION_UNAUTHORIZED";
+export class StandingInstructionUnauthorizedError extends ForbiddenError {
   constructor() {
-    super("Only an owner may create a standing instruction.");
+    super("WORKSPACE_DENIED", "Only an owner may create a standing instruction.");
     this.name = "StandingInstructionUnauthorizedError";
   }
 }

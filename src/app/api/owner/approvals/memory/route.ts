@@ -8,6 +8,7 @@
  *
  * OWNER_MANAGE, workspace-scoped, validated. The capability guard guarantees owner.
  */
+import { isActiveWorkspaceOwner } from "@/policies/workspace-owner";
 import { z } from "zod";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { canonicalJson } from "@/lib/canonical-json-response";
@@ -32,7 +33,7 @@ export const POST = withCanonicalEnforcement(
     await recordApproval({
       workspaceId: ctx.verifiedWorkspaceId,
       actorId: ctx.verifiedActorId,
-      actorIsOwner: true,
+      actorIsOwner: await isActiveWorkspaceOwner(ctx.verifiedWorkspaceId, ctx.verifiedActorId),
       scope: input.scope,
       contentHash: input.contentHash,
       riskClass: input.riskClass,

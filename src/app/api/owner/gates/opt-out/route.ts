@@ -8,6 +8,7 @@
  * OWNER_MANAGE, workspace-scoped, validated. The capability guard guarantees the
  * actor is an owner-manager, so actorIsOwner is true once enforcement passes.
  */
+import { isActiveWorkspaceOwner } from "@/policies/workspace-owner";
 import { z } from "zod";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { canonicalJson } from "@/lib/canonical-json-response";
@@ -34,7 +35,7 @@ export const POST = withCanonicalEnforcement(
     await recordGateOptOut({
       workspaceId: ctx.verifiedWorkspaceId,
       actorId: ctx.verifiedActorId,
-      actorIsOwner: true,
+      actorIsOwner: await isActiveWorkspaceOwner(ctx.verifiedWorkspaceId, ctx.verifiedActorId),
       reason: input.reason,
       riskClass: input.riskClass,
       expiresAt: input.expiresAt ? new Date(input.expiresAt) : undefined,
@@ -49,7 +50,7 @@ export const DELETE = withCanonicalEnforcement(
     await clearGateOptOut({
       workspaceId: ctx.verifiedWorkspaceId,
       actorId: ctx.verifiedActorId,
-      actorIsOwner: true,
+      actorIsOwner: await isActiveWorkspaceOwner(ctx.verifiedWorkspaceId, ctx.verifiedActorId),
     });
     return canonicalJson({ ok: true }, { status: 200 });
   },

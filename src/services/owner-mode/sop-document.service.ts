@@ -7,6 +7,7 @@
  * rules (no duplicate engine; the Module-7 SOP diagnosis is untouched).
  */
 
+import { ForbiddenError } from "@/infra/errors";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError } from "@/infra/errors";
@@ -51,10 +52,9 @@ async function resolveDefaultDeps(): Promise<SopDeps> {
   return { db: db as unknown as SopDb };
 }
 
-export class SopUnauthorizedError extends Error {
-  readonly code = "SOP_UNAUTHORIZED";
+export class SopUnauthorizedError extends ForbiddenError {
   constructor(action: string) {
-    super(`Only an owner may ${action} an SOP.`);
+    super("WORKSPACE_DENIED", `Only an owner may ${action} an SOP.`);
     this.name = "SopUnauthorizedError";
   }
 }

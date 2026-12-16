@@ -20,6 +20,7 @@
  *                  blocked/downgraded while low-risk GENERAL recs proceed with caution.
  */
 
+import { ForbiddenError } from "@/infra/errors";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { enforceBusinessImpactForPromotion } from "@/services/business-impact/recommendation-business-impact.service";
@@ -147,14 +148,14 @@ async function enforceOperatingPoliciesForPromotion(
   const now = new Date();
 
   // Resolve sensitivity via recommendation → finding → impactArea (same pattern as capacity-safety).
-  const rec = await (db as any).recommendation.findUnique({
+  const rec = await db.recommendation.findUnique({
     where: { id: recommendationId, workspaceId },
     select: { findingId: true },
   });
   const sensitivity: RecommendationSensitivity = rec?.findingId
     ? mapImpactAreaToSensitivity(
         (
-          await (db as any).finding.findFirst({
+          await db.finding.findFirst({
             where: { id: rec.findingId, engagement: { workspaceId } },
             select: { impactArea: true },
           })
@@ -162,7 +163,7 @@ async function enforceOperatingPoliciesForPromotion(
       )
     : RecommendationSensitivity.GENERAL;
 
-  const fleet = await (db as any).ownerEquipment.findMany({
+  const fleet = await db.ownerEquipment.findMany({
     where: { workspaceId },
     select: { name: true, utilization: true, downtimeState: true, maintenanceDueAt: true, status: true },
   });
@@ -251,10 +252,9 @@ export async function enforceOwnerGatesForPromotion(
 }
 
 /** Thrown when a non-owner attempts to record a gate opt-out. */
-export class GateOptOutUnauthorizedError extends Error {
-  readonly code = "GATE_OPT_OUT_UNAUTHORIZED";
+export class GateOptOutUnauthorizedError extends ForbiddenError {
   constructor() {
-    super("Only an owner may opt a workspace out of safety-gate enforcement.");
+    super("WORKSPACE_DENIED", "Only an owner may opt a workspace out of safety-gate enforcement.");
     this.name = "GateOptOutUnauthorizedError";
   }
 }
