@@ -8,7 +8,7 @@
  */
 import { db } from "@/lib/db";
 import { logger } from "@/infra/logger";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { SCHEDULER_SYSTEM_ACTOR, toAuditActor } from "@/domain/owner-budget/system-actor";
 import { raiseIdempotentAlert, resolveIdempotentAlerts, type IdempotentAlertOutcome } from "@/services/alerts/alert-service";
 
@@ -41,15 +41,24 @@ export async function scanPendingApprovalAlertsForWorkspace(workspaceId: string,
   if (!owner) return result;
   result.recipientFound = true;
 
-  // A QA blueprint's business must never raise a real owner-visible alert.
-  const fixtureBusinesses: Array<{ id: string }> = await db.ownerBusiness.findMany({ where: { workspaceId, isFixtureBusiness: true }, select: { id: true } });
-  const fixtureIds = fixtureBusinesses.map((b) => b.id);
-  const pending: Array<{ id: string; actionDomain: string | null }> = await db.ownerApprovalRequest.findMany({
-    where: { workspaceId, status: "PENDING", ...(fixtureIds.length > 0 ? { businessId: { notIn: fixtureIds } } : {}) },
-    select: { id: true, actionDomain: true },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: MAX_PER_SCAN,
-  });
+  // Selection is "pending requests that still NEED an alert" (no open alert for them), oldest first, bounded.
+  // Selecting the oldest pending requests unconditionally would starve everything newer once more than
+  // MAX_PER_SCAN requests stay pending: the same oldest rows (already alerted) would fill every batch. Excluding
+  // already-alerted requests in SQL makes every scan advance, so any backlog is fully alerted in
+  // ceil(backlog / MAX_PER_SCAN) scans while each scan stays bounded. QA-blueprint (fixture) businesses never
+  // raise a real owner-visible alert.
+  const pending = await db.$queryRaw<Array<{ id: string; actionDomain: string | null }>>(Prisma.sql`
+    SELECT ar.id AS "id", ar.action_domain AS "actionDomain"
+    FROM owner_approval_requests ar
+    WHERE ar.workspace_id = ${workspaceId}::uuid
+      AND ar.status = 'PENDING'
+      AND NOT EXISTS (SELECT 1 FROM owner_businesses b WHERE b.id = ar.business_id AND b.is_fixture_business)
+      AND NOT EXISTS (
+        SELECT 1 FROM alerts a
+        WHERE a.workspace_id = ar.workspace_id AND a.resolved_at IS NULL
+          AND a.idempotency_key = ${APPROVAL_PENDING_ALERT_PREFIX} || ar.id::text)
+    ORDER BY ar.created_at ASC, ar.id ASC
+    LIMIT ${MAX_PER_SCAN}`);
 
   const count: Record<IdempotentAlertOutcome, "created" | "reactivated" | "alreadyActive"> = { created: "created", reactivated: "reactivated", already_active: "alreadyActive" };
   for (const req of pending) {
@@ -69,20 +78,21 @@ export async function scanPendingApprovalAlertsForWorkspace(workspaceId: string,
     }
   }
 
-  // Resolve the open alerts of requests that are no longer pending (decided, withdrawn): read from the open alerts
-  // themselves so a bounded pending list can never leave a stale one behind.
-  const open: Array<{ idempotencyKey: string | null }> = await db.alert.findMany({
-    where: { workspaceId, resolvedAt: null, idempotencyKey: { startsWith: APPROVAL_PENDING_ALERT_PREFIX } },
-    select: { idempotencyKey: true },
-    orderBy: { createdAt: "asc" },
-    take: 1000,
-  });
-  const openIds = [...new Set(open.map((a) => String(a.idempotencyKey).slice(APPROVAL_PENDING_ALERT_PREFIX.length)))];
-  const stillPending: Array<{ id: string }> = openIds.length > 0
-    ? await db.ownerApprovalRequest.findMany({ where: { workspaceId, id: { in: openIds }, status: "PENDING" }, select: { id: true } })
-    : [];
-  const pendingSet = new Set(stillPending.map((r) => r.id));
-  const stale = openIds.filter((id) => !pendingSet.has(id));
+  // Resolve the open alerts of requests that are no longer pending (decided, withdrawn). Selected in SQL as
+  // "open alert whose request is not PENDING" so a bounded list can neither leave a stale alert behind forever
+  // (the oldest still-valid alerts cannot crowd it out) nor grow unbounded: at most MAX_PER_SCAN per scan.
+  const staleRows = await db.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+    SELECT substring(a.idempotency_key FROM ${APPROVAL_PENDING_ALERT_PREFIX.length + 1}::int) AS "id"
+    FROM alerts a
+    WHERE a.workspace_id = ${workspaceId}::uuid AND a.resolved_at IS NULL
+      AND a.idempotency_key LIKE ${APPROVAL_PENDING_ALERT_PREFIX + "%"}
+      AND NOT EXISTS (
+        SELECT 1 FROM owner_approval_requests ar
+        WHERE ar.workspace_id = a.workspace_id AND ar.status = 'PENDING'
+          AND ar.id::text = substring(a.idempotency_key FROM ${APPROVAL_PENDING_ALERT_PREFIX.length + 1}::int))
+    ORDER BY a.created_at ASC
+    LIMIT ${MAX_PER_SCAN}`);
+  const stale = staleRows.map((r) => r.id);
   if (stale.length > 0) {
     try {
       result.resolved += await db.$transaction((tx: Prisma.TransactionClient) =>

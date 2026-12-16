@@ -49,7 +49,7 @@ describe("[db] approval-waiting alerts", () => {
     expect(audit!.actorId).toBeNull();
     // A second scan the same day neither duplicates nor re-counts it as raised.
     const second = await scanPendingApprovalAlertsForWorkspace(ws);
-    expect(second).toMatchObject({ attempted: 1, created: 0, alreadyActive: 1, failed: 0 });
+    expect(second).toMatchObject({ attempted: 0, created: 0, failed: 0 });
     expect(await db.alert.count({ where: { workspaceId: ws, idempotencyKey: approvalPendingAlertKey(a.id) } })).toBe(1);
     // Decided ⇒ the alert is resolved by the next scan.
     await db.ownerApprovalRequest.update({ where: { id: a.id }, data: { status: "APPROVED", decidedById: actor, decidedAt: new Date() } });
@@ -77,4 +77,34 @@ describe("[db] approval-waiting alerts", () => {
     expect(await db.alert.count({ where: { workspaceId: ws } })).toBe(0);
     await cleanup(ws, businessId);
   });
+
+  it("does not starve newer pending approvals when more than one batch stays pending (eventual, bounded, idempotent)", async () => {
+    const { ws, businessId } = await seed();
+    const total = 205; // > MAX_PER_SCAN (200)
+    const base = Date.now() - 1_000_000;
+    await db.ownerApprovalRequest.createMany({
+      data: Array.from({ length: total }, (_, i) => ({
+        workspaceId: ws, idempotencyKey: randomUUID(), businessId, actionDomain: "marketing", requestedBy: actor, createdBy: actor, createdAt: new Date(base + i * 1000),
+      })) as any,
+    });
+    const first = await scanPendingApprovalAlertsForWorkspace(ws);
+    expect(first).toMatchObject({ attempted: 200, created: 200, failed: 0 });
+    // The scan is bounded: it did not touch the 5 newest yet.
+    expect(await db.alert.count({ where: { workspaceId: ws, resolvedAt: null } })).toBe(200);
+    // The next scan advances to the previously excluded (newest) requests instead of re-reading the oldest 200.
+    const second = await scanPendingApprovalAlertsForWorkspace(ws);
+    expect(second).toMatchObject({ attempted: 5, created: 5, failed: 0 });
+    expect(await db.alert.count({ where: { workspaceId: ws, resolvedAt: null } })).toBe(total);
+    // Fully caught up: nothing re-raised, no duplicates.
+    const third = await scanPendingApprovalAlertsForWorkspace(ws);
+    expect(third).toMatchObject({ attempted: 0, created: 0, resolved: 0, failed: 0 });
+    expect(await db.alert.count({ where: { workspaceId: ws } })).toBe(total);
+    // Decide the newest 3: their alerts auto-resolve on the next scan; the rest stay open.
+    const newest = await db.ownerApprovalRequest.findMany({ where: { workspaceId: ws }, orderBy: { createdAt: "desc" }, take: 3, select: { id: true } });
+    await db.ownerApprovalRequest.updateMany({ where: { id: { in: newest.map((n: any) => n.id) } }, data: { status: "APPROVED", decidedById: actor, decidedAt: new Date() } });
+    const fourth = await scanPendingApprovalAlertsForWorkspace(ws);
+    expect(fourth).toMatchObject({ attempted: 0, resolved: 3, failed: 0 });
+    expect(await db.alert.count({ where: { workspaceId: ws, resolvedAt: null } })).toBe(total - 3);
+    await cleanup(ws, businessId);
+  }, 120_000);
 });
