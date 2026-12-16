@@ -671,6 +671,12 @@
       "at_54a75243b": "49712006525 + 49712006324 success",
       "at_dad8144fa": "49716223578 + 49716223655 success"
     },
-    "convergence_step_3": "DONE: Route A merged into integration at dad8144fa; CI merge-candidate 49716223578 + DB 49716223655 success"
+    "convergence_step_3": "DONE: Route A merged into integration at dad8144fa; CI merge-candidate 49716223578 + DB 49716223655 success",
+    "g8_export": "BUILT: a45592109 + 03bc6547a; CI 49726352198 + 49726352193 success; reset unbuilt (owner-gated)",
+    "ci_latest": {
+      "head": "03bc6547a8c62b5ceaceb0393a6ab662af42f456",
+      "merge_candidate": "49726352198 success",
+      "db_verification": "49726352193 success"
+    }
   }
 }
