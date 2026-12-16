@@ -67,6 +67,7 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
     "/api/auth/reset-password", // Password-reset redemption - authorized by the single-use, hashed, expiring reset token, not session auth
     "/api/auth/sso/start", // OIDC SSO step 1 - redirect only; nothing is revealed about workspaces without SSO
     "/api/auth/sso/callback", // OIDC SSO step 2 - authorized by single-use state + verified ID token; existing active members only
+    "/api/agent/owner/[resource]", // Read-only agent access - authorized by a revocable, expiring, sha256-hashed, workspace-scoped bearer token with an allowlisted resource scope
     "/api/scim/v2/ServiceProviderConfig", // SCIM capability document - same bearer-token authorization as the other SCIM routes
     "/api/scim/v2/Users", // SCIM 2.0 deprovisioning for an identity provider - authorized by a per-workspace sha256-hashed bearer token
     "/api/scim/v2/Users/[userId]", // SCIM 2.0 member read/deactivate/offboard - authorized by a per-workspace sha256-hashed bearer token
@@ -129,6 +130,7 @@ export const EXEMPTION_REASONS = {
   "/api/auth/forgot-password": "Password-reset request endpoint - public and enumeration-resistant by design (a locked-out user isn't logged in); rate-limited per IP and email",
   "/api/auth/sso/start": "Starts workspace OIDC sign-in: redirects to the configured identity provider with PKCE/state/nonce; rate-limited per address; unknown workspace and disabled SSO are indistinguishable",
   "/api/auth/sso/callback": "Completes OIDC sign-in: single-use state, PKCE, signature/iss/aud/nonce/exp/email_verified checks; signs in only an existing active member of the workspace (no account creation); rate-limited; one generic failure",
+  "/api/agent/owner/[resource]": "Secure READ-ONLY agent access to existing governed owner read resources (priorities, alerts) - bearer-token authenticated (sha256 at rest, workspace taken only from the token, mandatory expiry, revocable, creator must remain an active owner/admin), per-resource scope allowlist, rate-limited per address, every read audited; GET only - no write verbs exist",
   "/api/scim/v2/ServiceProviderConfig": "Static SCIM capability document (deprovisioning only; no create, bulk, sort or password change) - bearer-token authenticated, rate-limited",
   "/api/scim/v2/Users": "SCIM 2.0 member list for an identity provider - bearer-token authenticated (sha256 at rest, workspace-scoped, revocable, attributable to an active owner/admin); rate-limited per address; POST is refused (provisioning is by invitation)",
   "/api/scim/v2/Users/[userId]": "SCIM 2.0 member read, deactivate (PATCH active) and offboard (DELETE) - bearer-token authenticated and workspace-scoped; runs through the employee-lifecycle service (atomic, session-revoking, audited, sole-owner guarded)",

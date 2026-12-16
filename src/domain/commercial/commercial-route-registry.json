@@ -4461,6 +4461,30 @@
  },
  {
   "method": "GET",
+  "route": "/api/owner/read-tokens",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/read-tokens",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/owner/read-tokens/[tokenId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/agent/owner/[resource]",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/admin/commercial-baseline",
   "classification": "NON_COMMERCIAL",
   "enforcement": "none"
