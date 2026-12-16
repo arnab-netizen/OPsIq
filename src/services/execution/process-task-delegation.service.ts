@@ -228,7 +228,7 @@ export async function delegateProcessTask(input: DelegateProcessTaskInput): Prom
   return r.packages[0];
 }
 
-export type FinalizeResult = CompleteTaskResult | { ok: false; reason: string; code: "INVALID_TRANSITION" | "NOT_FOUND_OR_FORBIDDEN" | "EVIDENCE_REQUIRED" | "SEPARATION_OF_DUTY" | "OUT_OF_SCOPE" };
+export type FinalizeResult = CompleteTaskResult | { ok: false; reason: string; code: "INVALID_TRANSITION" | "NOT_FOUND_OR_FORBIDDEN" | "EVIDENCE_REQUIRED" | "SEPARATION_OF_DUTY" };
 const REALLY_COMPLETED = new Set(["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"]);
 
 /**
@@ -247,15 +247,15 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   const taskKey = dt.processExecutionTaskKey;
   const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, businessId: true, status: true, costEstimate: true } })) as { id: string; businessId: string | null; status: string; costEstimate: { toString(): string } | null } | null;
   if (!src) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
-  if (REALLY_COMPLETED.has(src.status)) return { ok: true, taskId: src.id, reassessmentId: null, alreadyCompleted: true };
-  if (src.status !== "IN_PROGRESS") return { ok: false, reason: `The task is ${src.status.toLowerCase()} and cannot be completed from delegated work.`, code: "INVALID_TRANSITION" };
   const rows = (await db.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];
   if (input.enforceActorScope) {
     // A supervisor may close only work inside their authorised scope: the reporting-line subtree of every assignee and,
     // where a package is tied to a location, a location they are scoped to (owner/admin are unscoped by the location
     // rule; the owner is unrestricted by the reporting rule). Reuses the assignment-time policies unchanged; the reason is
     // deliberately generic so an out-of-scope task's state is never disclosed. Checked before any plan/proof detail.
-    const outOfScope: FinalizeResult = { ok: false, reason: "This work is outside your authorised scope.", code: "OUT_OF_SCOPE" };
+    // An out-of-scope caller receives exactly the answer for a task that does not exist (authority before disclosure:
+    // completed / invalid-state / plan / proof information is never observable outside scope).
+    const outOfScope: FinalizeResult = { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
     const me = (await db.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true } })) as { role: string } | null;
     if (!me) return outOfScope;
     const reporting = await reportingScopeUserIds(db as never, input.workspaceId, { id: input.actorId, role: me.role });
@@ -269,6 +269,8 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
       }
     }
   }
+  if (REALLY_COMPLETED.has(src.status)) return { ok: true, taskId: src.id, reassessmentId: null, alreadyCompleted: true };
+  if (src.status !== "IN_PROGRESS") return { ok: false, reason: `The task is ${src.status.toLowerCase()} and cannot be completed from delegated work.`, code: "INVALID_TRANSITION" };
   const incomplete = (reason: string): FinalizeResult => ({ ok: false, reason, code: "INVALID_TRANSITION" });
   let plan: Plan | null = null;
   const woId = rows.find((r) => r.workOrderId)?.workOrderId ?? null;

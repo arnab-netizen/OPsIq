@@ -57,14 +57,14 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] supervisor finalize - authority scop
 
     // Reporting line: a supervisor outside the assignee's line is refused and nothing mutates.
     const t1 = await ready(null);
-    expect(await fin(t1.id, supOut)).toMatchObject({ ok: false, code: "OUT_OF_SCOPE" });
+    expect(await fin(t1.id, supOut)).toMatchObject({ ok: false, code: "NOT_FOUND_OR_FORBIDDEN" });
     expect(await status(t1.key)).toBe("IN_PROGRESS");
     expect(await fin(t1.id, supIn)).toMatchObject({ ok: true });
     expect(await status(t1.key)).toBe("COMPLETED");
 
     // Location: an in-line supervisor not scoped to the package's location is refused until scoped; owner is unrestricted.
     const t2 = await ready(loc2.id);
-    expect(await fin(t2.id, supIn)).toMatchObject({ ok: false, code: "OUT_OF_SCOPE" });
+    expect(await fin(t2.id, supIn)).toMatchObject({ ok: false, code: "NOT_FOUND_OR_FORBIDDEN" });
     expect(await status(t2.key)).toBe("IN_PROGRESS");
     await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: supIn, locationId: loc2.id } });
     expect(await fin(t2.id, supIn)).toMatchObject({ ok: true });
@@ -75,16 +75,24 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] supervisor finalize - authority scop
     await db.workspaceMembership.create({ data: { userId: supNoSite, workspaceId: ws, role: "manager" } as never });
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: worker }, data: { managerId: supNoSite } });
     const t5 = await ready(null);
-    expect(await fin(t5.id, supNoSite)).toMatchObject({ ok: false, code: "OUT_OF_SCOPE" });
+    expect(await fin(t5.id, supNoSite)).toMatchObject({ ok: false, code: "NOT_FOUND_OR_FORBIDDEN" });
     expect(await status(t5.key)).toBe("IN_PROGRESS");
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: worker }, data: { managerId: supIn } });
 
     // Owner is unrestricted by reporting and location scope; a removed member is refused.
     const t3 = await ready(loc2.id);
     expect(await fin(t3.id, owner)).toMatchObject({ ok: true });
+    // Authority before disclosure: an out-of-scope supervisor gets the SAME answer for a completed task (t3, closed by the owner above),
+    // an in-scope-looking task in a non-open state, and an id that does not exist.
+    const unknown = await fin(randomUUID(), supOut);
+    const completed = await fin(t3.id, supOut);
+    expect(completed).toEqual(unknown);
+    await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey: t1.key }, data: { status: "CANCELLED" } });
+    expect(await fin(t1.id, supOut)).toEqual(unknown);
+    expect(unknown).toMatchObject({ ok: false, code: "NOT_FOUND_OR_FORBIDDEN" });
     const t4 = await ready(null);
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: supIn }, data: { isActive: false } });
-    expect(await fin(t4.id, supIn)).toMatchObject({ ok: false, code: "OUT_OF_SCOPE" });
+    expect(await fin(t4.id, supIn)).toMatchObject({ ok: false, code: "NOT_FOUND_OR_FORBIDDEN" });
     expect(await status(t4.key)).toBe("IN_PROGRESS");
   }, 120_000);
 });
