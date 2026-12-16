@@ -118,10 +118,13 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
         workspaceId,
         actorId: actor,
         idempotencyKey: "approval-idempotency-001",
-        businessId: randomUUID(),
+        businessId,
       });
       expect(second.id).toBe(first.id);
       expect(second.businessId).toBe(businessId);
+      // Intended contract change (H01, no re-presenting a record for another business): the same key carrying a DIFFERENT business is a
+      // conflict and never answered with the earlier record.
+      await expect(createApproval({ workspaceId, actorId: actor, idempotencyKey: "approval-idempotency-001", businessId: randomUUID() })).rejects.toThrow(/idempotency key/);
     });
 
     it("createApproval: rejects a businessId belonging to a different workspace", async () => {

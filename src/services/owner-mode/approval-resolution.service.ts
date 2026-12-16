@@ -217,8 +217,10 @@ export async function createApproval(input: CreateApprovalInput): Promise<Public
     // A replay must be the SAME request. A reused key carrying a different business, action or amount is never answered with the
     // earlier (possibly already APPROVED) record: an approval cannot be re-presented for a different action or exposure.
     const dto = toPublicDTO(existing as ApprovalRow);
-    const sameAmount = (dto.amountCents ?? null) === (input.amountCents == null ? null : Number(input.amountCents));
-    if (dto.businessId !== businessId || (dto.actionId ?? null) !== (actionId ?? null) || !sameAmount) throw new ConflictError("That idempotency key is already in use.");
+    // Fields the replay states must equal the stored ones; a field it omits is not a different request (it returns the same record).
+    const amountDiffers = input.amountCents != null && (dto.amountCents ?? null) !== Number(input.amountCents);
+    const actionDiffers = actionId != null && (dto.actionId ?? null) !== actionId;
+    if (dto.businessId !== businessId || actionDiffers || amountDiffers) throw new ConflictError("That idempotency key is already in use.");
     return dto;
   };
   const first = await replay();
