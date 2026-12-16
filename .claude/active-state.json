@@ -661,5 +661,12 @@
     "hosted_preview": "none exists: branch deployment suppressed in vercel.json (standing rule); enabling it would change the reviewed SHA",
     "owner_action": "ONE: authorise hosted acceptance of PR #747 (preview deployment at an exact SHA, then Gate 2/merge at exact SHA). Agent cannot deploy or merge.",
     "route_a_reconciliation": "DONE (production ledger/schema fingerprints match repo 1-193; pending 194-197; 17 PR#746 migrations apply cleanly)"
+  },
+  "owner_queue_2026-12-16": {
+    "g7": "DONE: critical-risk floor (c81c5f1ed), tests 69/69, lint ratchet pass",
+    "levels_3_4": "classifier branches + ProposedAction passthrough + withDerivedAuthorityBasis (reuses evaluateStandingAuthority); 33 + 6 tests; command-center service wires it (no-op without standingAuthority descriptor); no outbound executor added",
+    "convergence_path": "ledger section N",
+    "dry_run_conflicts": "route-a into integration: 2 conflicts only (vercel-release-hold-freeze test, firsttry-evidence/resources page)",
+    "ci": "pending at final head"
   }
 }

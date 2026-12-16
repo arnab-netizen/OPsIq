@@ -78,6 +78,15 @@ export interface WorkPackageInput {
   isSafe?: boolean | null; // default true
   isLegal?: boolean | null; // default true
   withinAuthority?: boolean | null; // default true
+  /**
+   * How execution is authorised, when OpsIQ (not the owner) performs it. Absent => levels 1/2 only (unchanged).
+   *  - "owner_per_instance": the owner approves each instance (OwnerApprovalRequest) => Level 3.
+   *  - "standing_instruction": an active standing instruction evaluated auto_allow for this request => Level 4, only when
+   *    the risk is not critical (mandatory owner approval floor) and independent outcome verification is required.
+   */
+  authorityBasis?: "owner_per_instance" | "standing_instruction" | null;
+  /** True when the outcome is verified independently of the executor (proof + verifier). Required for Level 4. */
+  independentVerification?: boolean | null;
   ownerApprovalRequired?: boolean | null;
   expectedOutcome?: string | null;
   measurementWindowDays?: number | null;

@@ -16,6 +16,7 @@ import { getBusiness, listBusinesses } from "@/services/founder-recovery/busines
 import { mapMetricSnapshotToWealthPathInput } from "@/services/owner-strategy/wealth-path.service";
 import { composeWealthCommandCenter } from "@/domain/owner-strategy/command-center";
 import type { WealthCommandCenter, ProposedAction } from "@/domain/owner-strategy/command-center.types";
+import { evaluateStandingAuthority, type OwnerLoadDeps } from "@/services/owner-mode/owner-load.service";
 import type { RiskAdjustedWealthInput } from "@/domain/owner-strategy/risk-adjusted-wealth.types";
 import type { WealthPathInput } from "@/domain/owner-strategy/wealth-path.types";
 
@@ -34,6 +35,27 @@ function baselineStabilizeAction(input: WealthPathInput): ProposedAction {
     grossMarginPotentialPct: input.grossMarginPct ?? undefined,
     problem: "Stabilize the core before pursuing growth.",
   };
+}
+
+/**
+ * Derive how a proposed action would be authorised, from the LIVE standing instruction (reuse: evaluateStandingAuthority,
+ * which enforces the critical-risk floor). An action with no `standingAuthority` descriptor is returned unchanged (levels 1/2).
+ * A matching active instruction that auto-allows => "standing_instruction" (Level 4 still needs independent verification);
+ * otherwise the owner approves each instance => "owner_per_instance" (Level 3). Never executes anything.
+ */
+export async function withDerivedAuthorityBasis(
+  action: ProposedAction,
+  ctx: { workspaceId: string; businessId?: string | null },
+  injected?: OwnerLoadDeps,
+): Promise<ProposedAction> {
+  const sa = action.standingAuthority;
+  if (!sa) return action;
+  const { outcome } = await evaluateStandingAuthority(
+    { workspaceId: ctx.workspaceId, businessId: ctx.businessId ?? null, scope: sa.scope, actionType: sa.actionType, amount: sa.amount ?? null, riskClass: sa.riskClass ?? null },
+    injected,
+  );
+  if (outcome === "forbidden") return { ...action, withinAuthority: false };
+  return { ...action, authorityBasis: outcome === "auto_allow" ? "standing_instruction" : "owner_per_instance" };
 }
 
 const PRESERVE_CASH_ALT: RiskAdjustedWealthInput = {
@@ -118,7 +140,7 @@ export async function getWealthCommandCenter(
     mode: "operating",
     businessName: business?.name ?? null,
     wealthPathInput,
-    proposedAction: baselineStabilizeAction(wealthPathInput),
+    proposedAction: await withDerivedAuthorityBasis(baselineStabilizeAction(wealthPathInput), { workspaceId, businessId: selectedBusinessId }),
     alternatives: [PRESERVE_CASH_ALT],
   });
 
