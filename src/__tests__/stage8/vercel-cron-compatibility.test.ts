@@ -44,6 +44,7 @@ const enqueueDueRiskReviewScanTasks = vi.fn();
 const enqueueDueQuotaReservationSweepTasks = vi.fn();
 const enqueueDueAssignmentMonitorTasks = vi.fn();
 const enqueueDueOutcomeSideEffectRecoveryTasks = vi.fn();
+const enqueueDueApprovalSignalRecoveryTasks = vi.fn();
 const enqueueDueApprovalPendingScanTasks = vi.fn();
 const enqueueDueOutcomeOverdueScanTasks = vi.fn();
 const enqueueDueDailyBriefTasks = vi.fn();
@@ -66,6 +67,7 @@ vi.mock("@/services/scheduler/scheduler-producers", () => ({
   enqueueDueQuotaReservationSweepTasks,
   enqueueDueAssignmentMonitorTasks,
   enqueueDueOutcomeSideEffectRecoveryTasks,
+  enqueueDueApprovalSignalRecoveryTasks,
   enqueueDueApprovalPendingScanTasks,
   enqueueDueOutcomeOverdueScanTasks,
   enqueueDueDailyBriefTasks,
@@ -131,6 +133,7 @@ beforeEach(() => {
   enqueueDueQuotaReservationSweepTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueAssignmentMonitorTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueOutcomeSideEffectRecoveryTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
+  enqueueDueApprovalSignalRecoveryTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueApprovalPendingScanTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueOutcomeOverdueScanTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueDailyBriefTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });

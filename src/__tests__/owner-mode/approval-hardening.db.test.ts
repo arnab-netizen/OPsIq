@@ -7,7 +7,7 @@ import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
-import { createApproval, makeDecision, submitEvidence, initiateAppeal, listApprovals } from "@/services/owner-mode/approval-resolution.service";
+import { createApproval, makeDecision, submitEvidence, initiateAppeal, listApprovals, recoverPendingApprovalSignals } from "@/services/owner-mode/approval-resolution.service";
 import { setApprovalGrant } from "@/services/owner-mode/approval-routing.service";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -18,6 +18,7 @@ async function fixture() {
   for (const [u, n] of [[owner, "o"], [sup, "s"], [worker, "w"], [stranger, "x"]] as const)
     await db.user.create({ data: { id: u, email: `ah-${n}-${u}@test.local`, name: n, isActive: true, hashedPassword: "x", updatedAt: new Date() } });
   await db.workspace.create({ data: { id: ws, name: "AH", slug: `ah-${ws.slice(0, 8)}` } });
+  await db.clientAccount.create({ data: { id: ws, name: `AH ${ws}`, status: "active", visibility: "internal", updatedAt: new Date() } }); // reassessment events reference the client account
   await db.workspaceMembership.createMany({ data: [
     { userId: owner, workspaceId: ws, role: "owner" }, { userId: sup, workspaceId: ws, role: "admin" },
     { userId: worker, workspaceId: ws, role: "submitter", managerId: sup }, { userId: stranger, workspaceId: ws, role: "submitter" },
@@ -163,5 +164,76 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
       }
       expect((await decide((await mkSession(f.sup, { mfa: true })).id))).toMatchObject({ r: "ok", status: "APPROVED" });
     } finally { if (prev === undefined) delete process.env.PRIVILEGED_MFA_ENFORCE; else process.env.PRIVILEGED_MFA_ENFORCE = prev; }
+  }, 60_000);
+
+  /** Inject an audit failure for one event name in one workspace (disposable test DB only), run `fn`, always clean up. */
+  async function withAuditFailure<T>(ws: string, eventName: string, fn: () => Promise<T>): Promise<T> {
+    const name = `ah_f_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    await db.$executeRawUnsafe(`CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.event_name = '${eventName}' AND NEW.workspace_id = '${ws}' THEN RAISE EXCEPTION 'injected audit failure'; END IF; RETURN NEW; END $$`);
+    await db.$executeRawUnsafe(`CREATE TRIGGER ${name} BEFORE INSERT ON audit_events FOR EACH ROW EXECUTE FUNCTION ${name}()`);
+    try { return await fn(); } finally {
+      await db.$executeRawUnsafe(`DROP TRIGGER ${name} ON audit_events`);
+      await db.$executeRawUnsafe(`DROP FUNCTION ${name}()`);
+    }
+  }
+
+  it("the approval-granted signal commits with the decision: a failed audit leaves the approval undecided and nothing is silently lost", async () => {
+    const f = await fixture();
+    const a = await f.mkApproval();
+    await withAuditFailure(f.ws, "owner.action_approval_granted", async () => {
+      await expect(makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: a.id, decision: "APPROVED" })).rejects.toThrow();
+    });
+    expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).status).toBe("PENDING");
+    await makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: a.id, decision: "APPROVED" }); // idempotent recovery: retry succeeds
+    expect(await db.auditEvent.count({ where: { workspaceId: f.ws, entityId: f.assignA.id, eventName: "owner.action_approval_granted" } })).toBe(1);
+    expect(await db.auditEvent.count({ where: { workspaceId: f.ws, entityId: f.assignB.id, eventName: "owner.action_approval_granted" } })).toBe(0);
+  });
+
+  it("a rejection signal whose audit fails after the decision committed is re-driven by recovery, exactly once", async () => {
+    const f = await fixture();
+    const a = await f.mkApproval();
+    await withAuditFailure(f.ws, "approval.action_rescoped", async () => {
+      await makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: a.id, decision: "REJECTED" }); // decision is durable; the signal is recoverable
+    });
+    const after = await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } });
+    expect(after.status).toBe("REJECTED");
+    expect(after.rescopeTriggered).toBe(false); // marker and audit are one unit: neither committed
+    expect(await db.auditEvent.count({ where: { workspaceId: f.ws, entityId: a.id, eventName: "approval.action_rescoped" } })).toBe(0);
+    expect(await recoverPendingApprovalSignals(f.ws, f.owner)).toBe(1);
+    expect(await recoverPendingApprovalSignals(f.ws, f.owner)).toBe(0); // idempotent
+    expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).rescopeTriggered).toBe(true);
+    expect(await db.auditEvent.count({ where: { workspaceId: f.ws, entityId: a.id, eventName: "approval.action_rescoped" } })).toBe(1);
+    expect(await db.ownerReassessmentEvent.count({ where: { workspaceId: f.ws, businessId: f.bizA.id, trigger: "external_event_invalidation" } })).toBe(1); // exactly-once effect, not a duplicate per attempt
+  }, 60_000);
+
+  it("a delegated approver cannot decide once the action identity changed or vanished; the owner still can", async () => {
+    const f = await fixture();
+    const a = await f.mkApproval();
+    await db.ownerActionAssignment.update({ where: { id: f.assignA.id }, data: { actionDomain: "FINANCE" } }); // identity/risk class changed after the request
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED" })).rejects.toThrow(/not found/i);
+    expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).status).toBe("PENDING");
+    await db.ownerActionAssignment.update({ where: { id: f.assignA.id }, data: { actionDomain: "OPERATIONS" } });
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED" })).resolves.toBeTruthy();
+    const b = await f.mkApproval();
+    await db.ownerActionAssignment.deleteMany({ where: { workspaceId: f.ws, businessId: f.bizA.id } }); // action vanished
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: b.id, decision: "APPROVED" })).rejects.toThrow(/not found/i);
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: b.id, decision: "APPROVED" })).resolves.toBeTruthy();
+  });
+
+  it("the scheduler path drives recovery: producer enqueues the workspace once per day and the registered handler delivers the signal", async () => {
+    const { enqueueDueApprovalSignalRecoveryTasks } = await import("@/services/scheduler/scheduler-producers");
+    const { getProductionTaskHandlers, TASK_NAME_APPROVAL_SIGNAL_RECOVERY } = await import("@/infra/scheduler-handlers");
+    const f = await fixture();
+    const a = await f.mkApproval();
+    await withAuditFailure(f.ws, "approval.action_rescoped", async () => { await makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: a.id, decision: "REJECTED" }); });
+    const first = await enqueueDueApprovalSignalRecoveryTasks();
+    expect(first.candidatesFound).toBeGreaterThanOrEqual(1);
+    const second = await enqueueDueApprovalSignalRecoveryTasks(); // same day bucket: scheduler dedupes on the idempotency key
+    expect(second.candidatesFound).toBeGreaterThanOrEqual(1);
+    expect(await db.scheduledTask.count({ where: { workspaceId: f.ws, taskName: TASK_NAME_APPROVAL_SIGNAL_RECOVERY } })).toBe(1);
+    const handler = getProductionTaskHandlers().get(TASK_NAME_APPROVAL_SIGNAL_RECOVERY)!;
+    const res = await handler({}, { workspaceId: f.ws } as never);
+    expect(res).toMatchObject({ status: "SUCCESS" });
+    expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).rescopeTriggered).toBe(true);
   }, 60_000);
 });

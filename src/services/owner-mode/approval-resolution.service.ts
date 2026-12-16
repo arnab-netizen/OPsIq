@@ -12,6 +12,8 @@
 
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
+import { toAuditActor } from "@/domain/owner-budget/system-actor";
+import { randomUUID } from "crypto";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { resolveApproverEligibility } from "@/services/owner-mode/approval-routing.service";
 import type { Prisma } from "@/generated/prisma/client";
@@ -351,6 +353,17 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
     // Authority is decided BEFORE anything about the approval's state is revealed. Memberships are share-locked first so a
     // concurrent revoke / suspension / reporting-line change cannot commit between this check and the decision committing.
     const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null, amountCents: (current as { amountCents?: bigint | null }).amountCents ?? null, lockMemberships: true }, tx);
+    // A delegated (non-owner) approver may decide only a request still bound to its live action: the assignment must exist in
+    // this business and carry the same domain the delegation was judged against. A changed or vanished action identity is
+    // owner-only, because the exposure the grant was reasoned about can no longer be established.
+    if (verdict.eligible && verdict.basis === "granted_supervisor") {
+      const bound = current.actionId
+        ? await tx.ownerActionAssignment.findFirst({ where: { workspaceId, businessId: current.businessId, actionId: current.actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true } })
+        : null;
+      if (!bound || (bound.actionDomain ?? "").toUpperCase() !== (current.actionDomain ?? "").toUpperCase()) {
+        throw new NotFoundError("OwnerApprovalRequest", approvalId);
+      }
+    }
     if (!verdict.eligible) {
       // The requester knows their own request exists and may be told why; any other refused caller gets the unknown-id answer.
       if (current.requestedBy === actorId) throw new ForbiddenError(verdict.reason);
@@ -374,6 +387,7 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
       entityId: approvalId,
       payload: { decision, actionId: current.actionId, actionDomain: current.actionDomain, authority: verdict.basis },
     }, tx as never);
+    if (decision === "APPROVED" && current.actionId) await recordApprovalGranted(tx, workspaceId, actorId, approvalId, current.businessId, current.actionId);
     return current;
   });
 
@@ -381,7 +395,6 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
   // the rescope signal has actually been delivered, so a REJECTED row with rescopeTriggered=false is re-driven by
   // recoverPendingApprovalSignals(). A failed signal never un-decides the committed decision.
   if (decision === "REJECTED") await deliverRescope(workspaceId, actorId, approvalId, approval.businessId, approval.actionId, approval.actionDomain);
-  if (decision === "APPROVED" && approval.actionId) await fireApprovalGrantedTrigger(workspaceId, actorId, approvalId, approval.businessId, approval.actionId);
 
   const reloaded = await loadApproval(approvalId, workspaceId);
   return toPublicDTO(reloaded);
@@ -389,9 +402,19 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
 
 async function deliverRescope(workspaceId: string, actorId: string, approvalId: string, businessId: string, actionId: string | null, actionDomain: string | null): Promise<boolean> {
   try {
-    await fireRescopeSignal(workspaceId, actorId, approvalId, businessId, actionId);
-    await db.ownerApprovalRequest.update({ where: { id: approvalId }, data: { rescopeTriggered: true } });
-    await emitAuditEvent({ workspaceId, actorId, eventName: AUDIT_EVENTS.APPROVAL_ACTION_RESCOPED, entityType: "OwnerApprovalRequest", entityId: approvalId, payload: { actionId, actionDomain } });
+    // ONE transaction: delivered-marker, the reassessment event it stands for, and the rescope audit commit together (exactly-once
+    // effect). Any failure rolls all three back, the marker stays false and recovery re-drives it; a concurrent recovery that
+    // finds the marker already set does nothing.
+    await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      const m = await tx.ownerApprovalRequest.updateMany({ where: { id: approvalId, workspaceId, rescopeTriggered: false }, data: { rescopeTriggered: true } });
+      if (m.count !== 1) return;
+      const { createReassessmentEvent } = await import("@/services/owner-mode/reassessment-event.service");
+      await createReassessmentEvent(
+        { workspaceId, businessId, trigger: "external_event_invalidation", triggerDescription: `Approval ${approvalId} rejected — action rescoped, domain re-evaluation triggered`, actorId, actionId: actionId ?? null },
+        { db: { ownerReassessmentEvent: tx.ownerReassessmentEvent, auditEvent: tx.auditEvent, $transaction: (fn: (t: never) => Promise<unknown>) => fn(tx as never) } as never, uuid: () => randomUUID(), now: () => new Date() },
+      );
+      await emitAuditEvent({ workspaceId, ...toAuditActor(actorId), eventName: AUDIT_EVENTS.APPROVAL_ACTION_RESCOPED, entityType: "OwnerApprovalRequest", entityId: approvalId, payload: { actionId, actionDomain } }, tx as never);
+    });
     return true;
   } catch {
     return false; // marker stays false: recoverPendingApprovalSignals() re-drives it
@@ -406,52 +429,12 @@ export async function recoverPendingApprovalSignals(workspaceId: string, actorId
   return n;
 }
 
-async function fireRescopeSignal(
-  workspaceId: string,
-  actorId: string,
-  approvalId: string,
-  businessId: string,
-  actionId: string | null,
-): Promise<void> {
-  const { routeApprovalRejectionSignal } = await import(
-    "@/services/owner-mode/stage3-signal-router.service"
-  );
-  await routeApprovalRejectionSignal(workspaceId, actorId, approvalId, businessId, actionId);
-}
-
-async function fireApprovalGrantedTrigger(
-  workspaceId: string,
-  actorId: string,
-  approvalId: string,
-  businessId: string,
-  actionId: string,
-): Promise<void> {
-  try {
-    // Find the linked OwnerActionAssignment to record the approval event.
-    const assignment = await db.ownerActionAssignment.findFirst({
-      where: { workspaceId, businessId, actionId },
-      orderBy: { createdAt: "desc" },
-      select: { id: true },
-    });
-    if (!assignment) return;
-
-    // Touch updatedBy to mark that an approval decision was recorded for this assignment.
-    await db.ownerActionAssignment.update({
-      where: { id: assignment.id },
-      data: { updatedBy: actorId },
-    });
-
-    await emitAuditEvent({
-      workspaceId,
-      actorId,
-      eventName: AUDIT_EVENTS.OWNER_ACTION_APPROVAL_GRANTED,
-      entityType: "OwnerActionAssignment",
-      entityId: assignment.id,
-      payload: { approvalId, actionId },
-    });
-  } catch {
-    // fire-and-forget — errors never propagate to caller
-  }
+/** Runs INSIDE the decision transaction: the assignment touch and its audit event commit with the decision or not at all. */
+async function recordApprovalGranted(tx: Prisma.TransactionClient, workspaceId: string, actorId: string, approvalId: string, businessId: string, actionId: string): Promise<void> {
+  const assignment = await tx.ownerActionAssignment.findFirst({ where: { workspaceId, businessId, actionId }, orderBy: { createdAt: "desc" }, select: { id: true } });
+  if (!assignment) return;
+  await tx.ownerActionAssignment.update({ where: { id: assignment.id }, data: { updatedBy: actorId } });
+  await emitAuditEvent({ workspaceId, actorId, eventName: AUDIT_EVENTS.OWNER_ACTION_APPROVAL_GRANTED, entityType: "OwnerActionAssignment", entityId: assignment.id, payload: { approvalId, actionId } }, tx as never);
 }
 
 // ─── Initiate Appeal ─────────────────────────────────────────────────────────

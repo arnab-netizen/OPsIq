@@ -58,6 +58,9 @@ vi.mock("@/infra/audit", () => ({
   emitAuditEvent: mockEmitAuditEvent,
 }));
 
+const { mockCreateReassessmentEvent } = vi.hoisted(() => ({ mockCreateReassessmentEvent: vi.fn().mockResolvedValue({ id: "ra-1", deduped: false }) }));
+vi.mock("@/services/owner-mode/reassessment-event.service", () => ({ createReassessmentEvent: mockCreateReassessmentEvent }));
+
 import {
   createApproval,
   submitEvidence,
@@ -472,7 +475,8 @@ describe("makeDecision", () => {
     });
 
     expect(result.status).toBe("REJECTED");
-    expect(mockUpdate).toHaveBeenCalledTimes(1); // rescopeTriggered marker only (the decision itself is one guarded updateMany inside the transaction)
+    expect(mockUpdate).not.toHaveBeenCalled(); // decision and rescope marker are both guarded updateMany calls inside transactions
+    expect(mockCreateReassessmentEvent).toHaveBeenCalledTimes(1); // the rescope reassessment is created in the same transaction as the marker
   });
 
   it("emits approval.action_rescoped when REJECTED", async () => {

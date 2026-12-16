@@ -31,7 +31,7 @@
  */
 import { db } from "@/lib/db";
 import { DatabaseSchedulerProvider } from "@/infra/scheduler";
-import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_APPROVAL_PENDING_SCAN, TASK_NAME_OUTCOME_OVERDUE_SCAN, TASK_NAME_DAILY_BRIEF, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY } from "@/infra/scheduler-handlers";
+import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_APPROVAL_PENDING_SCAN, TASK_NAME_OUTCOME_OVERDUE_SCAN, TASK_NAME_DAILY_BRIEF, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY, TASK_NAME_APPROVAL_SIGNAL_RECOVERY } from "@/infra/scheduler-handlers";
 import { findOutcomesMissingReassessment } from "@/services/owner-mode/owner-outcome-verification.service";
 import { findWorkspacesWithExpiredCapabilityReservations } from "@/services/entitlement.service";
 import { OPEN_BUDGET_ACTION_STATUSES } from "@/domain/owner-budget/action-mapping";
@@ -329,6 +329,20 @@ export async function enqueueDueOutcomeSideEffectRecoveryTasks(): Promise<Produc
   let enqueued = 0;
   for (const workspaceId of workspaces) {
     await scheduler.schedule({ taskName: TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY, scheduledFor: new Date(), maxAttempts: 3, workspaceId, idempotencyKey: `${TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY}:${workspaceId}:${dayBucket}` });
+    enqueued++;
+  }
+  return { candidatesFound: workspaces.length, enqueued };
+}
+
+/** One recovery task per workspace holding a REJECTED approval whose rescope signal was not delivered (day-bucketed idempotency). */
+export async function enqueueDueApprovalSignalRecoveryTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const rows = (await db.ownerApprovalRequest.findMany({ where: { status: "REJECTED", rescopeTriggered: false }, select: { workspaceId: true }, take: 200 })) as { workspaceId: string }[];
+  const workspaces = [...new Set(rows.map((r) => r.workspaceId))].slice(0, MAX_ENQUEUE_PER_SCAN);
+  const dayBucket = new Date().toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const workspaceId of workspaces) {
+    await scheduler.schedule({ taskName: TASK_NAME_APPROVAL_SIGNAL_RECOVERY, scheduledFor: new Date(), maxAttempts: 3, workspaceId, idempotencyKey: `${TASK_NAME_APPROVAL_SIGNAL_RECOVERY}:${workspaceId}:${dayBucket}` });
     enqueued++;
   }
   return { candidatesFound: workspaces.length, enqueued };

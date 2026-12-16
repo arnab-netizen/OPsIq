@@ -58,6 +58,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
       for (const w of [workspaceId, otherWorkspace]) {
         await db.workspace.create({ data: { id: w, name: `Approval WS ${w.slice(0, 6)}`, slug: `ap-${w.slice(0, 8)}` } });
         await db.workspaceMembership.create({ data: { userId: actor, workspaceId: w, role: "owner" } });
+        // The rescope reassessment event references the workspace's client account (platform-wide convention); delivery is now real, not swallowed.
+        await db.clientAccount.create({ data: { id: w, name: `Approval CA ${w.slice(0, 6)}`, status: "active", visibility: "internal", updatedAt: new Date() } });
       }
       // createApproval() now enforces that businessId belongs to the
       // caller's own workspace -- every test below needs a REAL
