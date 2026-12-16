@@ -457,7 +457,7 @@
     "firsttry_wording": "240ddbd783696fd27d2353e443006076b53fa949 local only (claude/firsttry-evidence-wording-correction)"
   },
   "checkpoint_2026-12-16_hostile_audit": {
-    "utc": "2026-12-16T13:00Z",
+    "utc": "2026-12-16T20:23Z",
     "last_code_commit": "3bc5417bbf444d0b668d2a29173d044d856aa6f7",
     "remote_head": "2ed7ef1a8983e3923ec7ca0be3f3d49eca8bdddb",
     "pushed": false,
@@ -473,6 +473,14 @@
     "local_gates": "tsc 0; build 0; lint:ratchet 0 changed-file errors (raw lint 1741 errors vs 2344 baseline, reported not hidden); governance:scan:strict 0 new; governance:scan:auth clean; governance:scan:a77 20/20; preservation verifier = same 9 intended violations, unit 33/33; stop-hook tests 13/13; approval-hardening.db 15/15; owner route+owner-mode+auth+stage8 suites pass after fixture updates",
     "postgres_termination": "Local PG 'terminations' = sandbox VM restore (4 'not properly shut down' recoveries; no SIGTERM/PANIC/OOM; 16 GB RAM, 50 GB disk free). CI PG topology not affected; no production DB touched. Mitigation: pg_isready before each run.",
     "not_authorised": "push, remote CI, baseline regeneration, merge, deploy, production migration, expenditure",
-    "next_action": "Owner decisions only (see stop_control blockers); then one corrective push + one automatic ci.yml run once authorised."
+    "next_action": "Owner decisions only (see stop_control blockers); then one corrective push + one automatic ci.yml run once authorised.",
+    "final_directive_2026-12-16": {
+      "frozen_code_head": "0c47e5eb84caecb57ece85963f4dd1506586b8e7",
+      "h01_financial": "Declared exposure never trusted; delegated approval = zero-declared + unchanged bound assignment in delegable domain, otherwise owner-only; replay cannot re-present an approval; amounts immutable; restriction registered in PERMANENT_PRODUCT_OBJECTIVE section 7",
+      "route_tests": "owner-only-route-matrix.db 5/5 (all 7 former actorIsOwner sites; admin/inactive/suspended refused; cross-workspace)",
+      "concurrency": "approval-hardening.db 18/18 incl. revoke/expire/suspend/offboard/reporting-line/assignment-change in flight and evidence-vs-decision race",
+      "local_gates": "tsc 0; prisma validate 0; build 0 (one transient Google Fonts fetch failure on first attempt, passed on retry); lint:ratchet 0 changed-file errors; strict/auth/a77 clean 20/20; preservation unit 33/33; wide owner/auth/stage8/supervisor suites pass after fixing 2 regression files",
+      "push": "NOT pushed; conditional approval requires explicit owner acceptance of the preservation contract changes first"
+    }
   }
 }
