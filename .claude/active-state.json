@@ -653,5 +653,13 @@
       "color_contrast_finding": "FIXED: text-destructive on bg-destructive/5 (52 sites, 40 files) -> --destructive-text; ErrorState message -> --muted-foreground-accessible. Rebuilt + re-axe on the 9 affected routes: none.",
       "note": "error banners appeared because local run lacked full data; design token decision (error banner contrast) left for follow-up"
     }
+  },
+  "pr747_release_gates_2026-12-16": {
+    "owner_review": "code correction confirmed satisfactory at ab79a7c9 (owner relay 2026-12-15T15:06Z); not reopened",
+    "head": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
+    "pr_state": "open, draft, mergeable",
+    "hosted_preview": "none exists: branch deployment suppressed in vercel.json (standing rule); enabling it would change the reviewed SHA",
+    "owner_action": "ONE: authorise hosted acceptance of PR #747 (preview deployment at an exact SHA, then Gate 2/merge at exact SHA). Agent cannot deploy or merge.",
+    "route_a_reconciliation": "DONE (production ledger/schema fingerprints match repo 1-193; pending 194-197; 17 PR#746 migrations apply cleanly)"
   }
 }
