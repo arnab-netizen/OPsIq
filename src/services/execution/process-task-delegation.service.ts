@@ -261,6 +261,8 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
     const reporting = await reportingScopeUserIds(db as never, input.workspaceId, { id: input.actorId, role: me.role });
     if (reporting !== null && rows.some((r) => r.assignedUserId !== null && !reporting.has(r.assignedUserId))) return outOfScope;
     if (me.role !== "owner" && me.role !== "admin") {
+      // Business scope: when the task's business has active sites, the supervisor must be scoped to one of them (the same rule that gates the worker).
+      try { await assertBusinessEligibility(db as never, input.workspaceId, src.businessId, input.actorId, null); } catch (e) { if (e instanceof BadRequestError) return outOfScope; throw e; }
       for (const locId of new Set(rows.map((r) => r.locationId).filter((l): l is string => !!l))) {
         const scoped = await db.membershipLocationScope.findUnique({ where: { userId_locationId: { userId: input.actorId, locationId: locId } }, select: { id: true } });
         if (!scoped) return outOfScope;

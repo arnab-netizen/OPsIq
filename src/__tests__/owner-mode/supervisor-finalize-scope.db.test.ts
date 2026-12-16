@@ -32,7 +32,9 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] supervisor finalize - authority scop
     ] as never });
     const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "Depot", businessType: "generic_local_service", createdBy: owner } });
     const loc = await db.workspaceLocation.create({ data: { id: randomUUID(), workspaceId: ws, name: "North", businessId: biz.id } });
-    await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: worker, locationId: loc.id } }); // worker is eligible for the business
+    const loc2 = await db.workspaceLocation.create({ data: { id: randomUUID(), workspaceId: ws, name: "South", businessId: biz.id } });
+    for (const l of [loc, loc2]) await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: worker, locationId: l.id } }); // worker is eligible for the business
+    await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: supIn, locationId: loc.id } }); // in-line supervisor works the North site only
     const seed = (taskKey: string) => db.processExecutionTask.create({ data: {
       id: randomUUID(), workspaceId: ws, businessId: biz.id, taskKey, sourceFamily: "OPERATIONS", sourceFindingKey: "stock-count-gap",
       executionRoute: "CREATE_CORRECTION_TASK", actionOwner: "OWNER", approvalLevel: "NONE", status: "PROPOSED", requiredEvidence: ["count sheet"], evidenceRefs: [],
@@ -61,14 +63,24 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] supervisor finalize - authority scop
     expect(await status(t1.key)).toBe("COMPLETED");
 
     // Location: an in-line supervisor not scoped to the package's location is refused until scoped; owner is unrestricted.
-    const t2 = await ready(loc.id);
+    const t2 = await ready(loc2.id);
     expect(await fin(t2.id, supIn)).toMatchObject({ ok: false, code: "OUT_OF_SCOPE" });
     expect(await status(t2.key)).toBe("IN_PROGRESS");
-    await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: supIn, locationId: loc.id } });
+    await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: supIn, locationId: loc2.id } });
     expect(await fin(t2.id, supIn)).toMatchObject({ ok: true });
 
+    // Business: a supervisor in the reporting line but scoped to no site of the task's business is refused even for a site-less package.
+    const supNoSite = randomUUID();
+    await db.user.create({ data: { id: supNoSite, email: `sfs-ns-${supNoSite}@test.local`, name: "ns", isActive: true, hashedPassword: "x", updatedAt: new Date() } });
+    await db.workspaceMembership.create({ data: { userId: supNoSite, workspaceId: ws, role: "manager" } as never });
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: worker }, data: { managerId: supNoSite } });
+    const t5 = await ready(null);
+    expect(await fin(t5.id, supNoSite)).toMatchObject({ ok: false, code: "OUT_OF_SCOPE" });
+    expect(await status(t5.key)).toBe("IN_PROGRESS");
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: worker }, data: { managerId: supIn } });
+
     // Owner is unrestricted by reporting and location scope; a removed member is refused.
-    const t3 = await ready(loc.id);
+    const t3 = await ready(loc2.id);
     expect(await fin(t3.id, owner)).toMatchObject({ ok: true });
     const t4 = await ready(null);
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: supIn }, data: { isActive: false } });
