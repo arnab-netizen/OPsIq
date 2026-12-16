@@ -72,6 +72,7 @@ export function StandingInstructionsPanel({ businessId }: { businessId?: string 
       <div className="mt-2 flex items-center gap-3">
         <Button disabled={busy || !f.scope?.trim()} onClick={save}>Save standing instruction</Button>
         {error ? <span role="alert" className="text-sm text-red-700">{error}</span> : null}
+        <a href="/api/owner/memory-export" download className="text-sm text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Download what OpsIQ remembers (JSON)</a>
       </div>
     </section>
   );

@@ -43,4 +43,12 @@ describe("StandingInstructionsPanel", () => {
     fireEvent.click(screen.getByText("Revoke finance.routine"));
     await waitFor(() => expect(calls).toEqual(["/api/owner/standing-instructions/i1/revoke"]));
   });
+
+  it("offers a download of what OpsIQ remembers (read-only export, underlined at rest)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ rows: [] }), { status: 200 })));
+    render(<StandingInstructionsPanel />);
+    const link = await screen.findByRole("link", { name: /download what opsiq remembers/i });
+    expect(link).toHaveAttribute("href", "/api/owner/memory-export");
+    expect(link.className.split(/\s+/)).toContain("underline");
+  });
 });
