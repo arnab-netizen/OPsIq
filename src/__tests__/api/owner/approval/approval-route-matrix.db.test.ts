@@ -13,7 +13,7 @@ import { seedPlanEntitlement } from "@/__tests__/test-helpers/plan-entitlement";
 import { setApprovalGrant } from "@/services/owner-mode/approval-routing.service";
 
 let currentUser: string | null = null;
-let currentSessionId = randomUUID();
+const currentSessionId = randomUUID();
 const session = () => ({ user: { id: currentUser!, email: "x@example.com", name: "X", isActive: true }, sessionId: currentSessionId, expiresAt: new Date(Date.now() + 86400000) });
 vi.mock("@/services/auth", async (orig) => {
   const actual = await orig<typeof import("@/services/auth")>();
