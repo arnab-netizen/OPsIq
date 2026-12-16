@@ -4423,5 +4423,371 @@
       "gate_2": "not executed",
       "next_authorised_action": "Gate 2 read-only recovery preparation and PR-B preparation; await owner permission to push the isolated repair branch (376c1934, local only) and for all owner-only gates"
     }
+  },
+  "active_state_archive_2026_12_16": {
+    "note": "Historical per-candidate gate results, completed CI list and superseded head/notes moved verbatim out of active-state.json so each active field has one current truth (commercial_checkpoint_2026-12-14 stays in active-state with its 2026-12-16 correction).",
+    "fields": {
+      "completed_ci": [
+        {
+          "run_id": 49014005859,
+          "sha": "c1177c663",
+          "lane": "LANE_B",
+          "result": "success",
+          "covers": "passkeys+binding, SCIM, delegation money/audit/re-check, password 15+screening, location->business, journey test, lazy-read fix"
+        },
+        {
+          "run": "49022935886",
+          "head": "1c9a2c761",
+          "result": "success",
+          "covers": "OIDC hardening, delegated-authority gating, finance<->delegated link, passkey test fix",
+          "not_covered": [
+            "14f8698e1 route",
+            "391f4966f SSO UI"
+          ]
+        },
+        {
+          "run": "49028579538",
+          "head": "886df8660",
+          "result": "success",
+          "covers": "candidate-3 scope + route /api/owner/process-execution/delegate + SSO config UI + second-family delegation test",
+          "level": "CI_PROVEN (branch only; not hosted/real-owner evidence)"
+        },
+        {
+          "run": "49037717412",
+          "head": "1a2fdff45",
+          "result": "success",
+          "covers": "candidate-4 scope + reassignment (service+route) + reporting-line scope/setMemberManager (+route) + route-level delegation tests + capped-member no-amount semantics + sso test scoping",
+          "level": "CI_PROVEN (branch only; not hosted/real-owner evidence)"
+        },
+        {
+          "run": "49043296642",
+          "head": "1018d46f0",
+          "result": "success",
+          "covers": "candidate-5 scope + reassign UI + reporting-line selector + scoped flake fixes",
+          "level": "CI_PROVEN (branch only; not hosted/real-owner evidence)"
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49118175979",
+          "head": "386cc989015cc0b97566d55e53bc8f9354543c45",
+          "candidate": "7",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence)"
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49125663127",
+          "head": "8a60595f656f343879da8aff5589b55cf7be9d99",
+          "candidate": "8 (code at e9bf0353d)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). The 4 local full-suite failures (count-based signup/capacity tests) did not reproduce in clean DB: local-DB residue class."
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49133187004",
+          "head": "6f1eda8e7fc190772f8e75dcad24a75bfcd04232",
+          "candidate": "9 (code at ed186afb9)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). Local beta-requests-rbac failure did not reproduce in clean DB: local-DB residue class."
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49141133683",
+          "head": "0f276590c695b4bc7b1c0df4bc91174d42b161aa",
+          "candidate": "10 (equipment list/PATCH)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). Local beta-requests-rbac failure again did not reproduce in clean DB (local residue)."
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49148380881",
+          "head": "5cc767e2338cbde807c29cd5f1a4cd0fae0dbb0d",
+          "candidate": "11 (staff-training list/complete)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). The 7 local residue-class failures did not reproduce in clean DB."
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49155462435",
+          "head": "fdb876070c0b2ae300644781abf71cdcd0fd7284",
+          "candidate": "12 (equipment page)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). Two local full-suite failures (global beta-cap contention) did not reproduce in clean CI."
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49162675374",
+          "head": "af39ef6540e183837523db6e62e5257434123124",
+          "candidate": "13 (SOP document list GET)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). Local gates also fully green (0 test failures)."
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49169996786",
+          "head": "5346fd7ed1d556c3dac76164aafbd0aeab79fd0c",
+          "candidate": "14 (SOP register page)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). Local beta-requests-rbac residue failure did not reproduce in clean CI."
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49176841149",
+          "head": "7aae9b0b8d30058ce8d4b0c5a45a40186489fd62",
+          "candidate": "15 (staff-training page)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). Local beta-cap-race failures (global cap contention under full-suite parallelism) did not reproduce in clean CI; pass 3/3 in isolation."
+        },
+        {
+          "workflow": "db-verification.yml (LANE_B)",
+          "run_id": "49183950803",
+          "head": "a957388c510b707bd8dda189ee3d3e995f716a68",
+          "candidate": "16 (acceptance-only nav for equipment/SOP/training)",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch, throwaway PG16; not hosted/real-owner evidence). Local gates fully green."
+        },
+        {
+          "run_id": 49190899984,
+          "candidate": 17,
+          "head": "cd081f581",
+          "conclusion": "success",
+          "level": "CI_PROVEN (branch only)"
+        },
+        {
+          "run_id": 49274069173,
+          "sha": "ec60eb36a",
+          "lane": "LANE_B",
+          "candidate": 18,
+          "result": "success",
+          "evidence_level": "CI_PROVEN (branch only; not hosted/real-owner evidence; no stage closed)"
+        },
+        {
+          "run_id": 49290611726,
+          "sha": "ff005e677",
+          "lane": "LANE_B",
+          "candidate": 19,
+          "result": "success",
+          "evidence_level": "CI_PROVEN (branch only; not hosted/real-owner evidence; no stage closed)"
+        }
+      ],
+      "r6_branch_head": "51c400970 (candidate-17 CI_PROVEN at cd081f581 via LANE_B 49190899984; later commits 937812b0c, e0bc6631f, 221e7bdae, 324501744, 51c400970 are local-proven only until candidate-18)",
+      "local_unpushed_note": "All commits pushed to origin/claude/r6-integration-candidate. Unapplied additive migrations awaiting owner: sixteen (20261212010000..20261213160000, section 21 of STAGE7_OWNER_APPROVAL_PACKAGE.md) after Gate 2 MAIN_BATCH (four migrations + guards 20261207010001 after PR-B merges). Previous 'twelve'/'nine' counts were stale.",
+      "candidate_3": {
+        "head": "1c9a2c761",
+        "contains": [
+          "OIDC hardening",
+          "delegated authority gating",
+          "finance<->delegated link + migration 20261212120000",
+          "passkey test determinism fix"
+        ],
+        "local_gates": "full suite 2088 files/42384 tests pass after fixing 1 test-fixture flake; tsc 0; build 0; ratchet 0 changed-file errors (1756 vs baseline 2344)",
+        "lane_b_run": "49022935886",
+        "lane_b_status": "completed success"
+      },
+      "candidate_4": {
+        "head": "886df8660",
+        "contains": [
+          "route /api/owner/process-execution/delegate",
+          "SSO config/link UI",
+          "second-family delegation test"
+        ],
+        "local_gates": "tsc 0; full suite 2091 files/42388 tests pass; build 0; ratchet 0 changed-file errors (1756 vs 2344)",
+        "lane_b_run": "49028579538",
+        "lane_b_status": "completed success"
+      },
+      "candidate_5": {
+        "head": "1a2fdff45",
+        "contains": [
+          "reassignDelegatedTask + route",
+          "reporting-line scope + setMemberManager + route",
+          "route-level delegation tests",
+          "capped-member no-declared-amount semantics",
+          "sso test scoping fix"
+        ],
+        "local_gates": "tsc 0; build 0; ratchet 0 changed-file errors (1756 vs 2344); full suite 42393 pass with 2 environment/test-isolation failures classified (local beta_requests residue cleared -> 17/17; sso global user count under parallel workers -> scoped, 6/6); both passed in isolation",
+        "lane_b_run": "49037717412",
+        "lane_b_status": "completed success",
+        "latent_same_class": []
+      },
+      "candidate_6": {
+        "head": "1018d46f0 (code identical to ae1629257; state-only commit on top)",
+        "contains": [
+          "reassign UI",
+          "reporting-line selector",
+          "flake scoping (activation, resend)"
+        ],
+        "note": "link is source-family agnostic by construction (keyed on ProcessExecutionTask.taskKey); proven on CASH_PROFIT and OPERATIONS + a two-evidence SOP route; further per-family tests would add no new behaviour",
+        "local_gates": "tsc 0; full suite 2094 files/42396 tests pass; build 0; ratchet 0 changed-file errors (1756 vs 2344)",
+        "lane_b_run": "49043296642",
+        "lane_b_status": "completed success"
+      },
+      "candidate8_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 4 failed (signup-pending-source-flood x2, capacity-unverified-abuse x2: count-based DB tests; pass 17/17 in isolation on loopback DB; classified local-DB residue/concurrency, to be confirmed by clean throwaway PG16 in LANE_B)",
+      "candidate9_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list test (paged asc list; local DB holds 111 residue beta_requests so new row falls off page 1; environment/residue class; to be confirmed by clean throwaway PG16 in LANE_B)",
+      "commercial_checkpoint_2026-12-13": "Read-only production SELECT: users 10 (0 in 14d), beta_requests 4 (0 in 14d), billing_accounts 0, workspaces 10. No signup, activation, pilot or revenue evidenced; 18 Dec milestone not data-evidenced. Traffic is not customer acquisition.",
+      "candidate10_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list (known local-DB residue, 111+ beta_requests; passed in clean CI for candidate-9)",
+      "candidate11_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 7 failed in 6 files, all global-count/residue tests (beta-requests-rbac, signup-account-graph, cross-tenant-hostile-two-workspaces, beta-cap-race x3, capacity-alerts, capacity-unverified-abuse). Local loopback DB holds 185 beta_requests, 7362 workspaces, 12713 users from repeated full runs: environment/residue class, unrelated to staff-training routes; confirm via clean throwaway PG16 in LANE_B. Local DB should be recreated before the next local full run.",
+      "local_db_recreated": "2026-12-13: loopback disposable opsiq_gate_clean2 (127.0.0.1:5433) dropped/recreated and fully migrated; previously residue-failing beta/signup/cap tests pass 34/34 on the fresh DB (confirms residue class).",
+      "candidate12_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest (fresh local DB) 2 files failed: cross-tenant-hostile-two-workspaces, capacity-unverified-abuse (global beta-capacity cap contention under full-suite parallelism; both pass 22/22 in isolation; passed in clean LANE_B for candidates 9-11). To be confirmed by LANE_B.",
+      "candidate13_local_gates": "ALL GREEN on fresh local DB: tsc 0; full vitest 2104 files passed, 42418 tests passed, 0 failed, 1 expected fail, 739 skipped; build 0; lint:ratchet 0. Raw npm run lint not run clean (historical debt).",
+      "candidate14_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest 1 failed: beta-requests-rbac list (local DB holds 111 beta_requests after two consecutive full runs; paged list oldest-first; residue class; local DB must be recreated before every full run). To be confirmed by LANE_B.",
+      "candidate15_local_gates": "tsc 0; build 0; lint:ratchet 0; full vitest (fresh local DB) 2 failed in beta-cap-race (global beta cap contention under full-suite parallelism); passes 3/3 in isolation. Confirm via LANE_B.",
+      "candidate16_local_gates": "ALL GREEN on fresh local DB: tsc 0; full vitest 2106 files passed, 42422 tests passed, 0 failed, 1 expected fail, 739 skipped; build 0; lint:ratchet 0. Raw npm run lint not run clean (historical debt).",
+      "candidate17": {
+        "head": "7bf9d2c1b",
+        "change": "listProcesses + GET /api/owner/processes (OWNER_VIEW, FREE_FOUNDATION) + test process-list.db.test.ts",
+        "local_tsc": 0,
+        "local_db_recreated": true,
+        "local_vitest": "42414 pass / 9 fail (client-detail-visibility.real.db, 14/14 pass in isolation; full-run residue)",
+        "local_build": 0,
+        "local_lint_ratchet": 0
+      },
+      "client_detail_visibility_root_cause": {
+        "class": "test isolation / execution mode (not a product defect)",
+        "cause": "schema-drift.db.test.ts, login-membership-lookup.db.test.ts and getPolicyContext-db-schema-drift.db.test.ts DROP/ADD workspace_memberships.primary_auth_method on the shared DB; any other DB test in a parallel worker reading that table fails in the window. CI LANE_B runs '.db.test.ts --maxWorkers=1' so it is unaffected.",
+        "reproduction": "vitest run --maxWorkers 2 of the three drift files + client-detail-visibility: 3-5 failures per run, 3/3 runs; rotating flaky files in c11/c12/c14/c15/c17 local logs share the same class",
+        "gate_consequence": "local full-suite gate must run non-db files in parallel and '.db.test.ts' with --maxWorkers=1, matching CI"
+      },
+      "commercial_checkpoint_2026-12-14": {
+        "owner_correction": "All 10 registered accounts are internal/QA/acceptance/trial (owner inspected). Genuine external users = 0. Test activity is excluded from commercial measures; engineering results are reported separately.",
+        "defect": "countExternalBetaWorkspaces / admin overview / cohort overview treat signup_source PUBLIC_BETA/CONTROLLED_BETA_INVITE (7+1 workspaces) as external and use an email-domain heuristic for 'internal'; internal gmail accounts therefore inflate registered/verified/activated counts and consume the 100-slot capacity.",
+        "fix_staged": "default-deny commercial baseline: only owner-verified EXTERNAL_CONFIRMED provenance (append-only audit event) counts; /api/admin/commercial-baseline + phone-first /admin/commercial; no schema change; no production writes.",
+        "funnel_evidence_30d_to_2026-12-14": {
+          "site_visitors": 250,
+          "pageviews": 340,
+          "desktop_visitors": 218,
+          "mobile_visitors": 27,
+          "top_referrers": "direct 186, facebook (all) ~47, google 13, g2 3, producthunt 1",
+          "top_paths": "/resources 83, / 61, /agency 20, /tools 15",
+          "signup_page_visits": "UNMEASURED: /signup is excluded from the public pageview allowlist by design (src/lib/analytics/public-page-analytics.ts PUBLIC_EXACT_PATHS; Clarity also forbids it), so a count of 0 is a structural artifact and is NOT evidence that nobody visited. Corrected 2026-12-16 per owner directive; the earlier value 0 was a misreading.",
+          "signup_funnel_measured_signals": "start-free CTA clicks and signup_started audit events (the allowlist-independent signals) plus beta_requests and users rows; traffic, CTA engagement, registration, activation, retention, willingness to pay and revenue are distinct stages and only the first two are observable here",
+          "beta_page_visits": 2,
+          "start_free_clicks_audit": 1,
+          "signup_started_audit": 2,
+          "beta_requests_30d": 0,
+          "admission": "OPEN_BETA, limit 100 (registration not blocked)"
+        },
+        "diagnosis": "CORRECTED 2026-12-16: the earlier reading (0 of 61 homepage visitors reached /signup) is withdrawn (/signup pageviews are not collected, so it was unmeasurable). What is measured: 250 visitors, 83 read /resources articles, 1 start-free click and 2 signup_started events in 30d, 0 beta requests and 0 users in 14d, 0 billing accounts. The drop-off between CTA engagement and registration is therefore the observable weakness, but the exact step is not instrumented. Admission, capacity and registration are not shown to be barriers. Untested hypotheses (do not state as fact): generic positioning, no audience-specific offer on article pages, low trust, thin external distribution. Vercel serves a bot-challenge page to non-browser clients (default firewall); effect on real search crawlers not verified.",
+        "not_evidence_of_success": "traffic, test accounts, posts, tests, migrations, commits"
+      },
+      "candidate_20": {
+        "head": "10364c6d7",
+        "lane_b_run": 49307456900,
+        "result": "success",
+        "level": "CI_PROVEN (branch only)"
+      },
+      "commercial_checkpoint_2026-12-14b": {
+        "measured_at": "2026-12-14 (read-only production queries; no production writes)",
+        "genuine_external_users": 0,
+        "registered_accounts": 10,
+        "classification": "all internal/QA/acceptance/trial per founder; /admin/commercial provenance entry is an owner production write after release",
+        "new_accounts_last_14d": 0,
+        "billing_accounts": 0,
+        "beta_requests_total": 4,
+        "web_traffic_2026-12-07..14": {
+          "visitors_by_referrer": {
+            "direct": 50,
+            "facebook.com": 4,
+            "g2.com": 3,
+            "google.com": 2
+          }
+        },
+        "reading": "No genuine external adoption, activation, retention or revenue. Traffic is not commercial success. Funnel failure remains at first step (visitors not starting); causes untested.",
+        "next_zero_cost": "measure /resources->/tools->Start free after release of the calculator next-step; Search Console/competitor data not available to this session (owner access needed)"
+      },
+      "candidate_21": {
+        "head": "d7e16bac5",
+        "lane_b_run": 49406177764,
+        "result": "success",
+        "level": "CI_PROVEN (branch only)",
+        "contents": "supervisor work breakdown (TASK_ASSIGN), journey breakdown->outcome->reassessment"
+      },
+      "candidate_22": {
+        "head_code_commit": "72c68f6e6",
+        "local_gate": "tsc 0; vitest non-DB 3 failures root-caused (cron test mock) fixed in 4c6deea90, file re-run 30/30; DB serial 3881 passed/1 expected fail; build 0; lint:ratchet 0",
+        "lane_b_run": 49494611894,
+        "evidence_level": "CI_PROVEN (branch LANE_B at 92e40a929 only; not hosted, no stage closed)",
+        "frozen_head": "92e40a929142d21ca513b30a8f3ba1d6f11dbaf0",
+        "lane_b_result": "success"
+      },
+      "commercial_checkpoint_2026-12-15": {
+        "instrumentation_reconciliation": "ROOT CAUSE VERIFIED IN CODE: Vercel page-view analytics allowlist (src/lib/analytics/public-page-analytics.ts) deliberately excludes /signup,/login,/pricing (auth surfaces; asserted by src/__tests__/lib/public-page-analytics.test.tsx), so zero signup-page pageviews is by design, not evidence of zero interest. signup_started is a separate anonymous audit event from the form (src/app/signup/page.tsx -> /api/product-events). 250 visitors/340 pageviews counts only allowlisted public pages. Whether the 2 signup_started are humans or bots/QA: UNVERIFIED.",
+        "competitor_public_research": "Float $105-265/mo, Fathom $59-450/mo (firm-priced, 14-day free trial), Jirav $10-15k/yr business plans (demo/quote), Cash Flow Frog $55/mo, Pulse $29/mo, Budgeter $74/mo, LivePlan $15-30/mo; all point products (cash/forecast/reporting) with free trials, no integrated owner-workload execution. Goldman Sachs 10KSB survey Mar 2026: only 14% of small businesses fully integrate AI; barriers privacy/security 50%, lack of technical expertise 49%, tool choice 48%. These are market hypotheses for OpsIQ, not verified OpsIQ acquisition barriers.",
+        "search_console": "No Search Console connector/tool available in this environment; exact missing item: Google Search Console property access (performance report by query/page) for opsiq.solutions via owner-authorised verification or API credential. Not obtainable independently.",
+        "owner_workload_item4": "Delegated completion approval already exists (APPROVE_ROUTINE_COMPLETION, delegated-task.ts:182); process-task finalization (finalizeDelegatedProcessTask) is still OWNER_MANAGE-only via /api/owner/process-execution/delegate. Candidate follow-up: standing-policy finalization for low-cost routine tasks with no financial/safety flag; not implemented this batch."
+      },
+      "commercial_website_correction_2026-12-15": {
+        "production_truth": "Vercel production latest READY deployment dpl_CMkKGnPa\u2026 at commit c807a48544a6557bf68b652ef1c519e5191f5ca3 (branch release/firsttry-3-0-0-page-status-2), confirms last recorded SHA. Candidate-21/22 functionality is NOT in production. Runtime admission mode observed via hydrated pages = OPEN_BETA (Start free -> /signup; /signup copy \"Create your account - beta access\"). Entitlements/integrations/navigation runtime not yet verified.",
+        "website_inconsistency_root_cause": "VERIFIED with real browser (JS off vs on) on opsiq.solutions: statically generated pages (/about, /resources/*) serve INVITE_ONLY fail-closed copy in server HTML (no JS/crawler view: \"invite-only\", \"Request beta access\"), then hydrate to OPEN_BETA copy after /api/auth/beta-status. Homepage is server-resolved (consistent). /pricing consistent. Second cause: static markdown content/resources/revenue-up-profit-down.md and profitable-but-short-on-cash.md (and future-of-business...md line 59) hardcode \"free beta ... request access below / Request beta access\" regardless of mode. Mechanism: src/domain/beta/public-presentation.ts presentationForAdmissionMode fails closed to INVITE_ONLY for null; src/lib/public-admission-client.ts initial render null. Curl is blocked by Vercel security checkpoint (403) so use Playwright.",
+        "proposed_minimal_fix": "(1) neutral pre-resolution presentation for null/undefined mode (copy true in every mode: \"Free beta, no credit card required\"; keep explicit INVITE_ONLY/CLOSED/WAITLIST copy and fail-closed CTA); (2) make the three markdown resource lines mode-neutral; update tests asserting null->invite copy (public-presentation.test.tsx, resource-pages.test.tsx, landing-page.test.tsx, BetaAccessCta tests, beta-notice-page.test.tsx); (3) build as website-only branch from c807a485 (not from integration candidate) so no unreleased code/schema/entitlements ship; produce owner approval package; no deploy/merge under RELEASE_HOLD.",
+        "search_console_figures_recorded": "13 Sep-12 Dec 2026: 533 impressions, 4 clicks, 0.75% CTR, avg pos ~33; last28d 425/1 vs prev28d 51/1; home 53/0 pos10.57; revenue-up-profit-down 127/0 pos11.46; about 56/3; agency utilization 72/0. Causes not attributed. Note About static HTML showed invite-only text to crawlers (likely relevant to CTR/conversion expectations, unproven).",
+        "not_started": [
+          "ten-competitor benchmark (DOCUMENTED_ONLY vs tested; reuse existing competitive research records first)",
+          "About page positioning review and OpsIQ name-confusion/discoverability",
+          "three entry paths A/B/C copy on existing pages",
+          "demo benchmark vs QuickBooks/Fathom sample company, first-value timing, mobile/a11y",
+          "free-cycle vs trial offer analysis (no policy change)",
+          "full funnel attribution reconciliation (2 signup_started vs 0 /signup pageviews: explained as intentional allowlist exclusion, humans-vs-bots unverified)",
+          "website-only release candidate from c807a485"
+        ],
+        "website_only_candidate": {
+          "branch": "claude/website-beta-copy-correction",
+          "base": "c807a4854 (production)",
+          "head": "387d141d528540e11dfb9bb34ade05d64ea78dbf",
+          "diff": "7 files: 3 markdown resources, presentation domain, 2 test files, vercel.json deployment suppression for this branch; no app/schema/entitlement change",
+          "local_verification": "public-surface vitest 188 files 2462 passed on integration copy of identical files; not yet run on this branch (no node_modules in worktree) ",
+          "pending": [
+            "branch CI (needs PR; not opened without explicit request)",
+            "post-release production check JS off/on on opsiq.solutions",
+            "mobile+a11y spot check"
+          ],
+          "owner_action": "approve exact-SHA merge/deploy under RELEASE_HOLD; none taken",
+          "local_verification_on_branch": "89fc5abc6 worktree own npm ci: tsc clean; 5 affected vitest files 93/93; npm run build exit 0; next start + Playwright: server HTML (JS off) shows no \"invite-only\" on /, /about, /pricing, /resources/revenue-up-profit-down (only \"Request beta access\" fail-closed CTA, \"free beta\" neutral); with JS on and local DB mode=INVITE_ONLY hydrated copy follows the resolved mode (expected; production mode is OPEN_BETA). No OPEN_BETA hydrated run on this branch locally.",
+          "draft_pr": "https://github.com/arnab-netizen/OPsIq/pull/747 (base release/firsttry-3-0-0-page-status-2 = production c807a485; DRAFT; 10 changed files: 3 markdown, presentation domain, PublicBetaCta, 4 tests, vercel.json)",
+          "ci_isolation": "ci.yml only triggers for PRs into main; PR #747 (base = production baseline) triggers none. Exact-SHA validation = merge-candidate-validation.yml with base_branch=release/firsttry-3-0-0-page-status-2. Run 49519209274 at 1e805f1b8 FAILED: 1 test (public-admission-mode-mapping asserted old label; root cause = targeted run omitted src/__tests__/services/beta). Fixed in 387d141d5 (12 files vs baseline incl. 2 test updates); all 9 test files referencing the presentation symbols pass locally. Re-dispatched run 49524826821 at 387d141d5 (in_progress at record time).",
+          "deployment_safety": "vercel.json deploymentEnabled false for the branch; Vercel list_deployments since PR opening: zero deployments; production still dpl_CMkKGnPa\u2026 = c807a485.",
+          "browser_acceptance_local": "next start on branch build, local disposable DB, synthetic data, mobile 390px: JS off every mode (OPEN_BETA/INVITE_ONLY/CLOSED/WAITLIST) /about + article show plain \"Get started\"->/signup, no invite/request-access text; JS on: OPEN_BETA \"Start free\"; INVITE_ONLY/CLOSED/WAITLIST request-access modal button + their explicit invite copy (CLOSED/WAITLIST invite wording is pre-existing behaviour); slow admission (4s): Get started then Start free; failed admission: stays Get started; keyboard Enter on Start free reaches /signup; CTA height 44px; full journey Start free -> /signup -> synthetic email+business -> API 201 -> \"Check your email\" page. axe wcag2a/aa: one serious link-in-text-block on / and /signup (not yet compared to baseline; pre-existing UNVERIFIED).",
+          "rollback": "redeploy production deployment dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 (c807a485) \u2014 owner action; no DB/schema change so no data rollback.",
+          "owner_authorization_needed": "Explicit written owner authorisation naming exact SHA 1e805f1b8 (or later named head) to (a) mark PR #747 ready/merge into release/firsttry-3-0-0-page-status-2 and (b) deploy to production under RELEASE_HOLD; none given. Unchanged DB requirement: none.",
+          "validation": {
+            "run": 49524826821,
+            "sha": "387d141d528540e11dfb9bb34ade05d64ea78dbf",
+            "base": "release/firsttry-3-0-0-page-status-2 (c807a485)",
+            "result": "success (governance scans, tsc, prisma validate, recurrence scanners, non-DB vitest)",
+            "evidence_level": "CI_PROVEN for the exact website SHA on the production baseline; not hosted; no DB-suite (no schema/DB change)"
+          }
+        },
+        "also_committed_on_integration_branch": "89fc5abc6-equivalent fix on claude/r6-integration-candidate so it ships with later releases",
+        "about_page": "Committed on integration branch only (not in website candidate): identity + scope wording, opsiq.solutions identifier, descriptive title."
+      },
+      "item4_routine_finalization": {
+        "status": "IMPLEMENTED; LOCAL_PROVEN (db test + suites); not in journey yet; not in candidate-23 gate/LANE_B",
+        "route": "POST /api/supervisor/process-tasks/finalize (TASK_FINALIZE <- gep:approve_routine_completion)",
+        "boundaries": "assignee cannot close own work (SEPARATION_OF_DUTY, supervisor path only); OWNER_APPROVAL_REQUIRED tasks stay owner-completed (completeProcessTask); outcome verification owner-only; owner/solo path unchanged",
+        "next": "journey step: supervisor closes routine task in browser + second owner persona; then candidate-23 frozen gate + ONE LANE_B"
+      },
+      "candidate_23": {
+        "head": "921191541",
+        "contents": "supervisor routine-finalize route+capability (TASK_FINALIZE, SoD), About page positioning, benchmark ledger section, journey: supervisor closure + second-owner independent verification",
+        "local_gate": {
+          "tsc": 0,
+          "vitest_full": "42440 passed; 4 failed in beta-cap-race.db + capacity-alerts.db = local DB residue from browser-acceptance seeding (confirmed: both files 11/11 pass on a freshly migrated clean loopback DB)",
+          "build": 0,
+          "lint_ratchet": 0,
+          "playwright_journey": "12/12"
+        },
+        "lane_b": {
+          "run_id": 49537238533,
+          "sha": "921191541",
+          "status": "success",
+          "evidence_level": "CI_PROVEN (branch-only; no stage closed; not hosted/real-owner evidence)"
+        },
+        "recorded_utc": "2026-12-15T12:13:20.896212Z"
+      },
+      "axe_link_in_text_block": {
+        "result": "PRE_EXISTING",
+        "evidence": "live production (baseline c807a485) at 390px: / -> a[href$=about], /signup -> a[href$=beta] both serious link-in-text-block; same violation as website branch; branch changes touch no layout/CSS",
+        "fix": "separate root-cause class (link underline styling) \u2014 not in website-only copy PR"
+      }
+    }
   }
 }
