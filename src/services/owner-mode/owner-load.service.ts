@@ -46,6 +46,8 @@ async function resolveDefaultDeps(): Promise<OwnerLoadDeps> {
 }
 
 export class StandingInstructionUnauthorizedError extends ForbiddenError {
+  /** Domain-specific machine-readable code, preserved from the original contract (the HTTP `code` is the platform WORKSPACE_DENIED). */
+  readonly domainCode = "STANDING_INSTRUCTION_UNAUTHORIZED";
   constructor() {
     super("WORKSPACE_DENIED", "Only an owner may create a standing instruction.");
     this.name = "StandingInstructionUnauthorizedError";

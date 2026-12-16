@@ -253,6 +253,8 @@ export async function enforceOwnerGatesForPromotion(
 
 /** Thrown when a non-owner attempts to record a gate opt-out. */
 export class GateOptOutUnauthorizedError extends ForbiddenError {
+  /** Domain-specific machine-readable code, preserved from the original contract (the HTTP `code` is the platform WORKSPACE_DENIED). */
+  readonly domainCode = "GATE_OPT_OUT_UNAUTHORIZED";
   constructor() {
     super("WORKSPACE_DENIED", "Only an owner may opt a workspace out of safety-gate enforcement.");
     this.name = "GateOptOutUnauthorizedError";

@@ -7,10 +7,9 @@
  * rules (no duplicate engine; the Module-7 SOP diagnosis is untouched).
  */
 
-import { ForbiddenError } from "@/infra/errors";
+import { ForbiddenError, NotFoundError } from "@/infra/errors";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { NotFoundError } from "@/infra/errors";
 import {
   planSopTransition,
   hashSopContent,
@@ -53,14 +52,16 @@ async function resolveDefaultDeps(): Promise<SopDeps> {
 }
 
 export class SopUnauthorizedError extends ForbiddenError {
+  /** Domain-specific machine-readable code, preserved from the original contract (the HTTP `code` is the platform WORKSPACE_DENIED). */
+  readonly domainCode = "SOP_UNAUTHORIZED";
   constructor(action: string) {
     super("WORKSPACE_DENIED", `Only an owner may ${action} an SOP.`);
     this.name = "SopUnauthorizedError";
   }
 }
-export class SopNotFoundError extends Error {
+export class SopNotFoundError extends NotFoundError {
   constructor(id: string) {
-    super(`SOP ${id} not found in workspace.`);
+    super("SopDocument", id); // 404, the same answer for an unknown id and another workspace's id
     this.name = "SopNotFoundError";
   }
 }

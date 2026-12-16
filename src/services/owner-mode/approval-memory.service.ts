@@ -46,6 +46,8 @@ async function resolveDefaultDeps(): Promise<ApprovalMemoryDeps> {
 }
 
 export class ApprovalMemoryUnauthorizedError extends ForbiddenError {
+  /** Domain-specific machine-readable code, preserved from the original contract (the HTTP `code` is the platform WORKSPACE_DENIED). */
+  readonly domainCode = "APPROVAL_MEMORY_UNAUTHORIZED";
   constructor() {
     super("WORKSPACE_DENIED", "Only an owner may record a reusable approval.");
     this.name = "ApprovalMemoryUnauthorizedError";
