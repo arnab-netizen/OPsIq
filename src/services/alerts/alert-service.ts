@@ -7,7 +7,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { getEmailProvider } from "@/lib/integrations/email-provider";
 
-export type AlertType = "blocked" | "threshold_breach" | "execution_failure";
+export type AlertType = "blocked" | "threshold_breach" | "execution_failure" | "overdue";
 export type AlertChannel = "in_app" | "email";
 export type AlertSeverity = "low" | "medium" | "high" | "critical";
 

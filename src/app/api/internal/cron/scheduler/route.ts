@@ -51,6 +51,7 @@ import {
   enqueueDueReassessmentScanTasks,
   enqueueDueRiskReviewScanTasks,
   enqueueDueApprovalPendingScanTasks,
+  enqueueDueOutcomeOverdueScanTasks,
   enqueueDueQuotaReservationSweepTasks,
   enqueueDueAssignmentMonitorTasks,
   enqueueDueOutcomeSideEffectRecoveryTasks,
@@ -154,6 +155,15 @@ export async function GET(request: Request): Promise<NextResponse> {
     (results.producers as Record<string, unknown>).approvalPending = await enqueueDueApprovalPendingScanTasks();
   } catch (err) {
     errors.push("producers.approvalPending: failed to enqueue approval-waiting alert tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Overdue outcomes (completed action, measurement deadline passed, no outcome → in-app alerts); independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).outcomeOverdue = await enqueueDueOutcomeOverdueScanTasks();
+  } catch (err) {
+    errors.push("producers.outcomeOverdue: failed to enqueue overdue-outcome alert tasks");
     captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
   }
 

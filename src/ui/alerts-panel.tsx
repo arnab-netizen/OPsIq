@@ -5,7 +5,7 @@ import { CompactEmptyState } from "@/components/ui/GovernedEmptyState";
 
 interface Alert {
   id: string;
-  type: "blocked" | "threshold_breach" | "execution_failure";
+  type: "blocked" | "threshold_breach" | "execution_failure" | "overdue";
   channel: string;
   message: string;
   isRead: boolean;
@@ -41,6 +41,8 @@ export function AlertsPanel({
         return "⚠️";
       case "execution_failure":
         return "❌";
+      case "overdue":
+        return "⏰";
       default:
         return "ℹ️";
     }
@@ -54,6 +56,8 @@ export function AlertsPanel({
         return "border-l-4 border-yellow-500 bg-yellow-50";
       case "execution_failure":
         return "border-l-4 border-orange-500 bg-orange-50";
+      case "overdue":
+        return "border-l-4 border-amber-500 bg-amber-50";
       default:
         return "border-l-4 border-gray-500 bg-gray-50";
     }

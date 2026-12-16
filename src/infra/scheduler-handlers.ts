@@ -20,6 +20,7 @@ import { evaluateStallDetection } from "@/services/owner-mode/owner-action-assig
 import { SCHEDULER_SYSTEM_ACTOR } from "@/domain/owner-budget/system-actor";
 import { scanOverdueRiskAlertsForWorkspace } from "@/services/owner-mode/business-risk.service";
 import { scanPendingApprovalAlertsForWorkspace } from "@/services/owner-mode/approval-pending-alerts.service";
+import { scanOverdueOutcomeAlertsForWorkspace } from "@/services/owner-mode/overdue-outcome-alerts.service";
 import { TASK_NAME_QBO_SYNC, createQboSyncTaskHandler } from "@/services/quickbooks/qbo-sync-scheduling";
 import { TASK_NAME_FIRST_DIAGNOSIS, firstDiagnosisTaskHandler } from "@/services/owner-first-run/first-diagnosis-scheduling";
 import { reconcileExpiredCapabilityReservations } from "@/services/entitlement.service";
@@ -31,6 +32,7 @@ export const TASK_NAME_FINANCE_LEARNING_BRIDGE = "finance-learning-bridge";
 export const TASK_NAME_REASSESSMENT_SCAN = "reassessment-scan";
 export const TASK_NAME_RISK_REVIEW_SCAN = "risk-review-scan";
 export const TASK_NAME_APPROVAL_PENDING_SCAN = "approval-pending-scan";
+export const TASK_NAME_OUTCOME_OVERDUE_SCAN = "outcome-overdue-scan";
 export const TASK_NAME_QUOTA_RESERVATION_SWEEP = "quota-reservation-sweep";
 export const TASK_NAME_ASSIGNMENT_MONITOR = "assignment-monitor";
 export const TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY = "outcome-side-effect-recovery";
@@ -188,6 +190,22 @@ const approvalPendingScanHandler: TaskHandler = async (_payload, context): Promi
 };
 
 /**
+ * Overdue outcomes: raise/resolve "outcome overdue" alerts (and the long-overdue escalation) for one workspace.
+ * An outcome becomes overdue by time passing, so this is the explicit scheduled process (never a read path).
+ */
+const outcomeOverdueScanHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) {
+    throw new Error("outcome-overdue-scan task missing workspaceId — cannot enforce workspace isolation");
+  }
+  const r = await scanOverdueOutcomeAlertsForWorkspace(context.workspaceId, new Date());
+  if (!r.recipientFound) return { status: "PARTIAL_FAILURE", summary: "No active workspace owner to receive overdue-outcome alerts." };
+  const summary = `${r.attempted} overdue outcome(s): ${r.created} alert(s) created, ${r.reactivated} reactivated, ${r.alreadyActive} already active, ${r.escalated} escalated; ${r.resolved} resolved${r.moreRemaining ? " (more remain for the next scan)" : ""}`;
+  if (r.failed > 0) return { status: "PARTIAL_FAILURE", summary: `${r.failed} overdue-outcome alert(s) could not be raised or resolved (${summary}).` };
+  if (r.attempted === 0 && r.resolved === 0) return { status: "NO_WORK" };
+  return { status: "SUCCESS", summary };
+};
+
+/**
  * Plan-quota crash recovery: return the unsettled units of this workspace's quota reservations that
  * expired without being finalized (see reconcileExpiredCapabilityReservations). Settled units are kept;
  * idempotent, so a retried or duplicated task returns nothing twice. A full batch means more may remain;
@@ -236,6 +254,7 @@ export function getProductionTaskHandlers(): Map<string, TaskHandler> {
     [TASK_NAME_REASSESSMENT_SCAN, reassessmentScanHandler],
     [TASK_NAME_RISK_REVIEW_SCAN, riskReviewScanHandler],
     [TASK_NAME_APPROVAL_PENDING_SCAN, approvalPendingScanHandler],
+    [TASK_NAME_OUTCOME_OVERDUE_SCAN, outcomeOverdueScanHandler],
     [TASK_NAME_QUOTA_RESERVATION_SWEEP, quotaReservationSweepHandler],
     [TASK_NAME_ASSIGNMENT_MONITOR, assignmentMonitorHandler],
     [TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY, outcomeSideEffectRecoveryHandler],

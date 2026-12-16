@@ -17,7 +17,7 @@ import Link from "next/link";
 import { Badge, Button, TableListSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 
 type AlertSeverity = "low" | "medium" | "high" | "critical";
-type AlertType = "blocked" | "threshold_breach" | "execution_failure";
+type AlertType = "blocked" | "threshold_breach" | "execution_failure" | "overdue";
 
 interface Alert {
   id: string;
@@ -43,6 +43,7 @@ const TYPE_LABEL: Record<AlertType, string> = {
   blocked: "Blocked",
   threshold_breach: "Threshold breach",
   execution_failure: "Execution failure",
+  overdue: "Overdue",
 };
 
 const SEVERITY_LABEL: Record<AlertSeverity, string> = {

@@ -31,7 +31,7 @@
  */
 import { db } from "@/lib/db";
 import { DatabaseSchedulerProvider } from "@/infra/scheduler";
-import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_APPROVAL_PENDING_SCAN, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY } from "@/infra/scheduler-handlers";
+import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_APPROVAL_PENDING_SCAN, TASK_NAME_OUTCOME_OVERDUE_SCAN, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY } from "@/infra/scheduler-handlers";
 import { findOutcomesMissingReassessment } from "@/services/owner-mode/owner-outcome-verification.service";
 import { findWorkspacesWithExpiredCapabilityReservations } from "@/services/entitlement.service";
 import { OPEN_BUDGET_ACTION_STATUSES } from "@/domain/owner-budget/action-mapping";
@@ -218,6 +218,33 @@ export async function enqueueDueApprovalPendingScanTasks(): Promise<ProducerScan
       maxAttempts: 3,
       workspaceId,
       idempotencyKey: `${TASK_NAME_APPROVAL_PENDING_SCAN}:${workspaceId}:${dayBucket}`,
+    });
+    enqueued++;
+  }
+  return { candidatesFound: workspaceIds.length, enqueued };
+}
+
+/**
+ * Enqueue one outcome-overdue-scan per workspace with a completed, un-outcomed, windowed action (the deadline is
+ * applied by the handler) or an unresolved overdue alert whose condition may since have cleared. Day-bucketed key.
+ */
+export async function enqueueDueOutcomeOverdueScanTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const now = new Date();
+  const [tasks, openAlerts] = await Promise.all([
+    db.processExecutionTask.findMany({
+      where: { status: "COMPLETED", outcomeId: null, isFixtureRecord: false, verificationWindowDays: { gt: 0 }, completedAt: { lt: new Date(now.getTime() - 86_400_000) } },
+      select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN,
+    }),
+    db.alert.findMany({ where: { idempotencyKey: { startsWith: "outcome_overdue_" }, resolvedAt: null }, select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN }),
+  ]);
+  const workspaceIds = [...new Set([...tasks, ...openAlerts].map((r: { workspaceId: string }) => r.workspaceId))].slice(0, MAX_ENQUEUE_PER_SCAN);
+  const dayBucket = now.toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const workspaceId of workspaceIds) {
+    await scheduler.schedule({
+      taskName: TASK_NAME_OUTCOME_OVERDUE_SCAN, scheduledFor: now, maxAttempts: 3, workspaceId,
+      idempotencyKey: `${TASK_NAME_OUTCOME_OVERDUE_SCAN}:${workspaceId}:${dayBucket}`,
     });
     enqueued++;
   }
