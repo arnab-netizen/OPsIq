@@ -197,6 +197,16 @@ const CAPABILITY_MAP: Partial<Record<PolicyActionType, { type: MissingCapability
   MISCONDUCT_ACCUSATION: { type: "IDENTITY_EVIDENCE_CHAIN", rec: "OpsIQ cannot establish intent or a verified evidence chain and must never accuse anyone. It can only surface a neutral pattern for the owner to investigate in person." },
 };
 
+/**
+ * Reserved / irreversible / high-harm action types (the NEVER_AUTO set). Standing instructions and approval memory must
+ * never authorise these automatically. Matches a free-form action type case-insensitively (standing-instruction action
+ * types are strings such as "payroll_change"); an unrecognised string is not "reserved" here (the risk-class and
+ * unknown-fails-closed rules in evaluateStandingInstruction cover it).
+ */
+export function isNeverAutoActionType(actionType: string): boolean {
+  return NEVER_AUTO_ACTIONS.has(actionType.trim().toUpperCase() as PolicyActionType);
+}
+
 const NEVER_AUTO_GUARDRAIL =
   "High-harm or irreversible actions are never auto-executed. OpsIQ prepares context only; the owner decides and acts in person.";
 const OWNER_GUARDRAIL =

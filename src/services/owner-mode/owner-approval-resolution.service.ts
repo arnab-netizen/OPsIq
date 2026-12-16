@@ -122,7 +122,7 @@ async function autoHandled(
         entityId: input.subjectRef ?? `${input.scope}:${input.contentHash.slice(0, 12)}`,
         payload: {
           scope: input.scope, reason, forbidden,
-          ...(input.subjectRef ? { subjectRef: input.subjectRef, instructionId, businessId: input.businessId ?? null, actionType: input.actionType, bound: true } : {}),
+          ...(input.subjectRef ? { subjectRef: input.subjectRef, instructionId, businessId: input.businessId ?? null, actionType: input.actionType, riskClass: input.riskClass, bound: true } : {}),
         },
       },
       tx,
@@ -216,7 +216,7 @@ export async function revalidateStandingAuthority(
     orderBy: { occurredAt: "desc" },
     select: { payload: true },
   });
-  const p = basis?.payload as { reason?: string; scope?: string; actionType?: string; amount?: number | null; businessId?: string | null; bound?: boolean } | null | undefined;
+  const p = basis?.payload as { reason?: string; scope?: string; actionType?: string; amount?: number | null; riskClass?: string | null; businessId?: string | null; bound?: boolean } | null | undefined;
   if (!p || p.reason !== "standing_instruction_allow" || !p.scope || !p.actionType) return { status: "not_applicable" };
   let { actionType, businessId, amount } = { actionType: p.actionType, businessId: p.businessId ?? null, amount: p.amount ?? null };
   if (p.bound) {
@@ -226,7 +226,7 @@ export async function revalidateStandingAuthority(
     actionType = action.recommendationCode; businessId = action.businessId; amount = UNKNOWN_AMOUNT;
   }
   const now = await evaluateStandingAuthority(
-    { workspaceId: input.workspaceId, businessId, scope: p.scope, actionType, amount },
+    { workspaceId: input.workspaceId, businessId, scope: p.scope, actionType, amount, riskClass: p.riskClass ?? null }, // an authority record without a recorded risk class fails closed
     tx ? ({ db: tx as unknown as OwnerLoadDeps["db"] } satisfies OwnerLoadDeps) : injected
   );
   if (now.outcome === "auto_allow") {

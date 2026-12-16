@@ -23,7 +23,7 @@ const action = (over: Partial<ProposedAction> = {}): ProposedAction => ({
   downsideRisk: "low",
   capitalRequirement: "low",
   evidenceStrength: "medium",
-  standingAuthority: { scope: "ops.routine", actionType: "send_reminder" },
+  standingAuthority: { scope: "ops.routine", actionType: "send_reminder", riskClass: "low" },
   independentVerification: true,
   ...over,
 });
@@ -45,7 +45,7 @@ describe("withDerivedAuthorityBasis", () => {
     expect((await withDerivedAuthorityBasis(a, ctx, deps(instruction))).authorityBasis).toBe("owner_per_instance");
   });
   it("a forbidden action type is moved outside authority (blocked)", async () => {
-    const a = action({ standingAuthority: { scope: "ops.routine", actionType: "wire_transfer" } });
+    const a = action({ standingAuthority: { scope: "ops.routine", actionType: "wire_transfer", riskClass: "low" } });
     expect((await withDerivedAuthorityBasis(a, ctx, deps(instruction))).withinAuthority).toBe(false);
   });
 });
@@ -56,6 +56,6 @@ describe("derived basis drives the transfer level end to end", () => {
   it("standing + verification => Level 4; per-instance => Level 3; forbidden => Level 5", async () => {
     expect(level(await withDerivedAuthorityBasis(action(), ctx, deps(instruction)))).toBe("LEVEL_4_APPROVED_AUTONOMOUS_ROUTINE_EXECUTION");
     expect(level(await withDerivedAuthorityBasis(action(), ctx, deps(null)))).toBe("LEVEL_3_SEMI_AUTOMATED_EXECUTION");
-    expect(level(await withDerivedAuthorityBasis(action({ standingAuthority: { scope: "ops.routine", actionType: "wire_transfer" } }), ctx, deps(instruction)))).toBe("LEVEL_5_BLOCKED");
+    expect(level(await withDerivedAuthorityBasis(action({ standingAuthority: { scope: "ops.routine", actionType: "wire_transfer", riskClass: "low" } }), ctx, deps(instruction)))).toBe("LEVEL_5_BLOCKED");
   });
 });

@@ -184,3 +184,20 @@ describe("enforceApprovalRequirement with owner context", () => {
     expect(result.autoHandled).toBeUndefined();
   });
 });
+
+describe("G7 floor in approval memory and resolution", () => {
+  it("a remembered approval is never reused for a critical-risk request", async () => {
+    const { deps } = makeDeps({ instruction: null, memoryReusable: true });
+    const r = await resolveOwnerApproval({ ...baseInput, riskClass: "critical" }, deps);
+    expect(r.outcome).toBe("needs_owner_approval");
+    expect(r.ownerActionRequired).toBe(true);
+  });
+  it("a NEVER_AUTO action type listed in a standing instruction is not auto-handled", async () => {
+    const { deps } = makeDeps({
+      instruction: { scope: "pricing.discount", allowedActionTypes: ["payroll_change"], forbiddenActionTypes: [], maxAmount: null, status: "active", validUntil: null },
+      memoryReusable: false,
+    });
+    const r = await resolveOwnerApproval({ ...baseInput, actionType: "payroll_change", amount: 10 }, deps);
+    expect(r.outcome).toBe("needs_owner_approval");
+  });
+});
