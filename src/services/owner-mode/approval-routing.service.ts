@@ -50,9 +50,13 @@ export async function resolveApproverEligibility(
   const expiry = Date.parse(grant.expiresAt);
   if (!Number.isFinite(expiry) || expiry <= now.getTime()) return { eligible: false, reason: "The approval authority has expired." };
   if (grant.businessId && grant.businessId !== input.businessId) return { eligible: false, reason: "The approval authority does not cover this business." };
-  // Money ceiling: a grant covers only the amount it names (default 0 = no money). A request that declares no exposure is owner-reserved (fail closed).
+  // Financial exposure: the amount on an approval request is caller-declared and no authoritative per-action exposure record exists
+  // (OwnerActionAssignment carries no amount; execution consumers enforce their own caps). A declared figure therefore never proves
+  // that no money is at stake, and a ceiling is never honoured for a delegated approver: any request that declares exposure, or none,
+  // is owner-reserved. Delegation covers only routine requests in delegable domains (the bound assignment is re-checked at decision
+  // time). Closure: an authoritative exposure source on the canonical execution backbone (see restrictions register, section 7).
   if (input.amountCents == null) return { eligible: false, reason: "The financial exposure was not declared; the owner must decide." };
-  if (Number(input.amountCents) > grant.maxAmountCents) return { eligible: false, reason: "The amount exceeds the approval authority granted; the owner must decide." };
+  if (Number(input.amountCents) !== 0) return { eligible: false, reason: "Requests that declare financial exposure are decided by the owner." };
   const byId = new Map(members.map((m) => [m.userId, m]));
   const seen = new Set<string>();
   let cur = byId.get(input.requesterId)?.managerId ?? null;

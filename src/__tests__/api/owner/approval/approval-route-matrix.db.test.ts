@@ -48,7 +48,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] /api/owner/approval authorisation ma
   let bizA = ""; let bizB = ""; let planFx: Awaited<ReturnType<typeof seedPlanEntitlement>> | null = null;
   const future = () => new Date(Date.now() + 86_400_000);
 
-  const mkApproval = async (over: Record<string, unknown> = {}) => (await db.ownerApprovalRequest.create({ data: { id: id(), workspaceId: ws, idempotencyKey: id(), businessId: bizA, actionId: "act-1", actionDomain: "OPERATIONS", amountCents: BigInt(100), requestedBy: u.worker, createdBy: u.worker, updatedAt: new Date(), ...over } as never })).id;
+  const mkApproval = async (over: Record<string, unknown> = {}) => (await db.ownerApprovalRequest.create({ data: { id: id(), workspaceId: ws, idempotencyKey: id(), businessId: bizA, actionId: "act-1", actionDomain: "OPERATIONS", amountCents: BigInt(0), requestedBy: u.worker, createdBy: u.worker, updatedAt: new Date(), ...over } as never })).id;
 
   beforeAll(async () => {
     for (const [k, v] of Object.entries(u)) await db.user.create({ data: { id: v, email: `rm-${k}-${v}@test.local`, name: k, isActive: true, hashedPassword: "x", updatedAt: new Date() } });
@@ -61,7 +61,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] /api/owner/approval authorisation ma
       { userId: u.suspended, workspaceId: ws, role: "admin", suspendedAt: new Date() }, { userId: u.offboarded, workspaceId: ws, role: "admin", isActive: false, offboardedAt: new Date() },
       { userId: u.foreign, workspaceId: wsForeign, role: "owner" },
     ] });
-    for (const k of ["owner", "sup", "peer", "expired", "otherBiz", "lowCeiling", "suspended", "offboarded", "foreign"] as const)
+    for (const k of ["owner", "sup", "peer", "expired", "otherBiz", "suspended", "offboarded", "foreign"] as const)
       await db.userRoleAssignment.create({ data: { id: id(), userId: u[k], role: "admin_or_portfolio_manager", scope: "workspace", scopeId: k === "foreign" ? wsForeign : ws } });
     // supervisors in the worker's reporting line (expired / otherBiz / lowCeiling report to sup's subtree via worker chain)
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: { in: [u.expired, u.otherBiz, u.lowCeiling, u.suspended, u.offboarded] } }, data: {} });
@@ -69,7 +69,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] /api/owner/approval authorisation ma
     bizB = (await db.ownerBusiness.create({ data: { id: id(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: u.owner } })).id;
     await db.ownerActionAssignment.create({ data: { id: id(), workspaceId: ws, businessId: bizA, idempotencyKey: id(), actionId: "act-1", actionDomain: "OPERATIONS", assignedTo: u.worker, assignedById: u.owner, createdBy: u.owner, updatedAt: new Date() } as never });
     // reporting chain: worker -> sup -> {expired, otherBiz, lowCeiling, suspended, offboarded} (all above the worker through sup)
-    for (const k of ["expired", "otherBiz", "lowCeiling", "suspended", "offboarded"] as const) await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: u.sup }, data: { managerId: u[k] } }); // last write wins; chain rebuilt below
+    for (const k of ["expired", "otherBiz", "suspended", "offboarded"] as const) await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: u.sup }, data: { managerId: u[k] } }); // last write wins; chain rebuilt below
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: u.sup }, data: { managerId: u.expired } });
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: u.expired }, data: { managerId: u.otherBiz } });
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: u.otherBiz }, data: { managerId: u.lowCeiling } });
@@ -107,15 +107,15 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] /api/owner/approval authorisation ma
     const owner = await idsFor(u.owner); expect(owner.ids).toEqual(expect.arrayContaining([mine, reserved]));
     const sup = await idsFor(u.sup); expect(sup.ids).toContain(mine); expect(sup.ids).not.toContain(reserved);
     const worker = await idsFor(u.worker); expect(worker.ids).toEqual(expect.arrayContaining([mine, reserved]));
-    for (const k of ["peer", "stranger", "expired", "otherBiz", "lowCeiling"] as const) { const r = await idsFor(u[k]); expect(r.ids).not.toContain(mine); expect(r.ids).not.toContain(reserved); }
+    for (const k of ["peer", "stranger", "expired", "otherBiz"] as const) { const r = await idsFor(u[k]); expect(r.ids).not.toContain(mine); expect(r.ids).not.toContain(reserved); }
     for (const k of ["suspended", "offboarded", "foreign"] as const) { const r = await idsFor(u[k]); expect(r.ids).toEqual([]); }
     expect((await call(null, "GET")).status).toBe(401);
   });
 
-  it("PATCH decide: authority is owner, or a live in-scope grant within the amount ceiling; everyone else is refused without disclosure", async () => {
+  it("PATCH decide: authority is owner, or a live in-scope grant on a zero-exposure bound request (ceilings are not honoured); everyone else is refused without disclosure", async () => {
     const decide = (user: string | null, approvalId: string, decision = "APPROVED") => call(user, "PATCH", { action: "decide", approvalId, decision });
     const unknown = (await decide(u.stranger, id())).status;
-    for (const k of ["peer", "stranger", "expired", "otherBiz", "lowCeiling", "suspended", "offboarded"] as const) {
+    for (const k of ["peer", "stranger", "expired", "otherBiz", "suspended", "offboarded"] as const) {
       const a = await mkApproval();
       const r = await decide(u[k], a);
       expect([unknown, 401, 403]).toContain(r.status); // never a distinguishable "exists" answer
@@ -124,10 +124,11 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] /api/owner/approval authorisation ma
     const self = await mkApproval(); expect((await decide(u.worker, self)).status).toBe(403); // separation of duties (requester knows it exists)
     const reservedA = await mkApproval({ actionDomain: "FINANCE" }); expect((await decide(u.sup, reservedA)).status).toBe(unknown); // owner-reserved
     const big = await mkApproval({ amountCents: BigInt(1001) }); expect((await decide(u.sup, big)).status).toBe(unknown); // above the ceiling
+    const withinCeiling = await mkApproval({ amountCents: BigInt(100) }); expect((await decide(u.sup, withinCeiling)).status).toBe(unknown); // declared exposure is never trusted: owner-reserved even inside the grant ceiling
     const undeclared = await mkApproval({ amountCents: null }); expect((await decide(u.sup, undeclared)).status).toBe(unknown); // undeclared exposure
     const ok = await mkApproval(); expect((await decide(u.sup, ok)).status).toBe(200);
     expect((await decide(u.owner, ok, "REJECTED")).status).toBe(400); // stale / already decided
-    for (const a of [reservedA, big, undeclared]) expect((await decide(u.owner, a)).status).toBe(200); // the owner can always operate their business
+    for (const a of [reservedA, big, withinCeiling, undeclared]) expect((await decide(u.owner, a)).status).toBe(200); // the owner can always operate their business
     expect((await call(u.owner, "PATCH", { action: "decide", approvalId: "not-a-uuid", decision: "APPROVED" })).status).toBe(400);
     expect((await call(u.owner, "PATCH", { action: "decide", approvalId: id(), decision: "MAYBE" })).status).toBe(400);
     expect((await call(null, "PATCH", { action: "decide", approvalId: ok, decision: "APPROVED" })).status).toBe(401);

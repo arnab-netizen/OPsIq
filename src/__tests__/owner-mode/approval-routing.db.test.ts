@@ -42,8 +42,10 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     expect(await amt(0)).toMatchObject({ eligible: true }); // declared zero exposure
     expect(await amt(1)).toMatchObject({ eligible: false }); // default ceiling is 0: any money is owner-reserved
     await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future, maxAmountCents: 5000 });
-    expect(await amt(5000)).toMatchObject({ eligible: true });
-    expect(await amt(5001)).toMatchObject({ eligible: false });
+    // A ceiling is never honoured for a delegated approver: declared exposure is not authoritative, so any money is owner-reserved.
+    expect(await amt(1)).toMatchObject({ eligible: false });
+    expect(await amt(5000)).toMatchObject({ eligible: false });
+    expect(await amt(0)).toMatchObject({ eligible: true });
     await expect(setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future, maxAmountCents: -1 })).rejects.toThrow(/ceiling/);
     expect(await q(mid, "FINANCE")).toMatchObject({ eligible: false }); // owner-reserved
     expect(await q(mid, null)).toMatchObject({ eligible: false });
@@ -67,7 +69,10 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
       { userId: owner, workspaceId: ws, role: "owner" }, { userId: sup, workspaceId: ws, role: "admin" }, { userId: worker, workspaceId: ws, role: "submitter", managerId: sup },
     ] });
     const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: owner } });
-    const mk = (domain: string) => db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionDomain: domain, amountCents: BigInt(0), requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
+    // Delegated approval is bound to a live assignment for the same action (server-held domain); it must predate the request.
+    await db.ownerActionAssignment.create({ data: { id: randomUUID(), workspaceId: ws, businessId: biz.id, idempotencyKey: randomUUID(), actionId: "act-routine", actionDomain: "OPERATIONS", assignedTo: worker, assignedById: owner, createdBy: owner, updatedAt: new Date() } as never });
+    await new Promise((r) => setTimeout(r, 20));
+    const mk = (domain: string) => db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionId: domain === "OPERATIONS" ? "act-routine" : null, actionDomain: domain, amountCents: BigInt(0), requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
     const routine = await mk("OPERATIONS"), reserved = await mk("FINANCE");
     await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/not found/); // reporting line alone grants nothing; an unauthorised caller gets the unknown-id answer
     await setApprovalGrant(ws, owner, sup, { domains: ["OPERATIONS"], businessId: biz.id, expiresAt: new Date(Date.now() + 86_400_000) });

@@ -15,7 +15,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { toAuditActor } from "@/domain/owner-budget/system-actor";
 import { randomUUID } from "crypto";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { resolveApproverEligibility } from "@/services/owner-mode/approval-routing.service";
+import { resolveApproverEligibility, DELEGABLE_APPROVAL_DOMAINS } from "@/services/owner-mode/approval-routing.service";
 import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
@@ -214,7 +214,12 @@ export async function createApproval(input: CreateApprovalInput): Promise<Public
     const existing = await db.ownerApprovalRequest.findFirst({ where: { workspaceId, idempotencyKey }, select: approvalSelect });
     if (!existing) return null;
     if ((existing as ApprovalRow).requestedBy !== actorId) throw new ConflictError("That idempotency key is already in use.");
-    return toPublicDTO(existing as ApprovalRow);
+    // A replay must be the SAME request. A reused key carrying a different business, action or amount is never answered with the
+    // earlier (possibly already APPROVED) record: an approval cannot be re-presented for a different action or exposure.
+    const dto = toPublicDTO(existing as ApprovalRow);
+    const sameAmount = (dto.amountCents ?? null) === (input.amountCents == null ? null : Number(input.amountCents));
+    if (dto.businessId !== businessId || (dto.actionId ?? null) !== (actionId ?? null) || !sameAmount) throw new ConflictError("That idempotency key is already in use.");
+    return dto;
   };
   const first = await replay();
   if (first) return first;
@@ -353,14 +358,16 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
     // Authority is decided BEFORE anything about the approval's state is revealed. Memberships are share-locked first so a
     // concurrent revoke / suspension / reporting-line change cannot commit between this check and the decision committing.
     const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null, amountCents: (current as { amountCents?: bigint | null }).amountCents ?? null, lockMemberships: true }, tx);
-    // A delegated (non-owner) approver may decide only a request still bound to its live action: the assignment must exist in
-    // this business and carry the same domain the delegation was judged against. A changed or vanished action identity is
-    // owner-only, because the exposure the grant was reasoned about can no longer be established.
+    // A delegated (non-owner) approver may decide only a request still bound to its live, UNCHANGED action: the latest assignment for
+    // (workspace, business, actionId) must exist, carry a delegable domain equal to the domain the request was judged against, and
+    // not have been modified since the request was made (reassignment, scope or domain change => the owner decides). The domain used
+    // is the assignment's own server-held value, never the requester's.
     if (verdict.eligible && verdict.basis === "granted_supervisor") {
       const bound = current.actionId
-        ? await tx.ownerActionAssignment.findFirst({ where: { workspaceId, businessId: current.businessId, actionId: current.actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true } })
+        ? await tx.ownerActionAssignment.findFirst({ where: { workspaceId, businessId: current.businessId, actionId: current.actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true, updatedAt: true } })
         : null;
-      if (!bound || (bound.actionDomain ?? "").toUpperCase() !== (current.actionDomain ?? "").toUpperCase()) {
+      const boundDomain = (bound?.actionDomain ?? "").toUpperCase();
+      if (!bound || boundDomain !== (current.actionDomain ?? "").toUpperCase() || !DELEGABLE_APPROVAL_DOMAINS.has(boundDomain) || new Date(bound.updatedAt).getTime() > new Date(current.createdAt).getTime()) {
         throw new NotFoundError("OwnerApprovalRequest", approvalId);
       }
     }

@@ -246,7 +246,11 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
     await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED" })).rejects.toThrow(/not found/i);
     expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).status).toBe("PENDING");
     await db.ownerActionAssignment.update({ where: { id: f.assignA.id }, data: { actionDomain: "OPERATIONS" } });
-    await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED" })).resolves.toBeTruthy();
+    // restored, but the assignment was modified after the request: the delegated approver stays locked out; the owner decides
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED" })).rejects.toThrow(/not found/i);
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: a.id, decision: "APPROVED" })).resolves.toBeTruthy();
+    const fresh = await f.mkApproval(); // a request made after the change is bound to the current, unchanged assignment
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: fresh.id, decision: "APPROVED" })).resolves.toBeTruthy();
     const b = await f.mkApproval();
     await db.ownerActionAssignment.deleteMany({ where: { workspaceId: f.ws, businessId: f.bizA.id } }); // action vanished
     await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: b.id, decision: "APPROVED" })).rejects.toThrow(/not found/i);
@@ -269,4 +273,20 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
     expect(res).toMatchObject({ status: "SUCCESS" });
     expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).rescopeTriggered).toBe(true);
   }, 60_000);
+
+  it("an approval cannot be re-presented for a different action, business or amount, and its declared fields are immutable", async () => {
+    const f = await fixture();
+    await db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.worker }, data: { authorityLimits: { maxAmountCents: 500 } } });
+    const first = await createApproval({ workspaceId: f.ws, actorId: f.worker, idempotencyKey: "reuse-1", businessId: f.bizA.id, actionId: "act-1", amountCents: 0 });
+    expect((await createApproval({ workspaceId: f.ws, actorId: f.worker, idempotencyKey: "reuse-1", businessId: f.bizA.id, actionId: "act-1", amountCents: 0 })).id).toBe(first.id); // true replay
+    await makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: first.id, decision: "APPROVED" });
+    for (const other of [{ amountCents: 400 }, { businessId: f.bizB.id }, { actionId: "act-2" }])
+      await expect(createApproval({ workspaceId: f.ws, actorId: f.worker, idempotencyKey: "reuse-1", businessId: f.bizA.id, actionId: "act-1", amountCents: 0, ...other })).rejects.toThrow(/idempotency key/);
+    // no code path updates the declared amount, action, business or domain of an existing request
+    const { readFileSync } = await import("fs");
+    const src = readFileSync("src/services/owner-mode/approval-resolution.service.ts", "utf8");
+    const updates = [...src.matchAll(/ownerApprovalRequest\.update(?:Many)?\(\{[\s\S]*?\}\)/g)].map((m) => m[0]);
+    expect(updates.length).toBeGreaterThan(0);
+    for (const u of updates) expect(u).not.toMatch(/amountCents|actionId|actionDomain|businessId:\s*[a-z]+\s*[,}]\s*\}|requestedBy/);
+  });
 });
