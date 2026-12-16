@@ -341,7 +341,7 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
 
   assertDecisionStatus(input.decision);
   const decision = input.decision as DecisionStatus;
-  if (input.sessionId) { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId: input.sessionId }); }
+  { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId: input.sessionId ?? null }); }
 
   // One transaction: state read, authority check (against the live membership), guarded update and audit commit together,
   // so a concurrent decision, a revoked grant or a failed audit write can never leave a half-recorded decision.

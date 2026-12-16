@@ -17,7 +17,7 @@ export const memberAuthoritySchema = z.object({
 });
 
 export async function setMemberAuthority(workspaceId: string, actorId: string, userId: string, input: unknown, sessionId?: string) {
-  if (sessionId) { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId }); }
+  { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId: sessionId ?? null }); }
   const { allowedTaskTypes, maxAmountCents } = memberAuthoritySchema.parse(input);
   const types = [...new Set(allowedTaskTypes)];
   return db.$transaction(async (tx: Prisma.TransactionClient) => {

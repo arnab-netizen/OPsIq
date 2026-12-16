@@ -30,7 +30,8 @@ export interface PrivilegedMfaInput {
 }
 
 export function privilegedMfaVerdict(i: PrivilegedMfaInput): PrivilegedMfaVerdict {
-  if (!(i.role === "owner" || i.role === "admin") || !i.elevated) return "ok";
+  // Assurance follows ACTUAL authority (`elevated`), not the role name: a delegated manager who exercises an approval grant or a money cap is held to it too.
+  if (!i.elevated) return "ok";
   const hasAny = i.factors.totp || i.factors.passkey;
   const block = (v: PrivilegedMfaVerdict): PrivilegedMfaVerdict => (i.enforce ? v : "advise");
   if (!hasAny) return block("enrollment_required");
@@ -41,22 +42,23 @@ export function privilegedMfaVerdict(i: PrivilegedMfaInput): PrivilegedMfaVerdic
 }
 
 /** Gather the real inputs (membership, authority, SSO, enrolled factors, the CURRENT session's assurance). */
-export async function evaluatePrivilegedAccess(input: { workspaceId: string; userId: string; sessionId: string }): Promise<PrivilegedMfaVerdict> {
+export async function evaluatePrivilegedAccess(input: { workspaceId: string; userId: string; sessionId?: string | null }): Promise<PrivilegedMfaVerdict> {
   const [m, others, sso, session, factors] = await Promise.all([
     db.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.userId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true, authorityLimits: true } }),
     db.workspaceMembership.count({ where: { workspaceId: input.workspaceId, userId: { not: input.userId }, isActive: true, suspendedAt: null, offboardedAt: null } }),
     db.workspaceSsoConfig.findFirst({ where: { workspaceId: input.workspaceId, enabled: true }, select: { id: true } }),
-    db.session.findFirst({ where: { id: input.sessionId, userId: input.userId, revokedAt: null }, select: { mfaVerifiedAt: true, mfaMethod: true } }),
+    input.sessionId ? db.session.findFirst({ where: { id: input.sessionId, userId: input.userId, revokedAt: null, expiresAt: { gt: new Date() } }, select: { mfaVerifiedAt: true, mfaMethod: true } }) : Promise.resolve(null),
     mfaMethods(input.userId),
   ]);
   if (!m) throw new ForbiddenError("Not an active member of this workspace.");
   const limits = m.authorityLimits as { maxAmountCents?: unknown } | null;
-  const elevated = others > 0 || !!sso || !!readApprovalGrant(m.authorityLimits) || (typeof limits?.maxAmountCents === "number" && limits.maxAmountCents > 0);
+  const holdsMoneyOrApprovalAuthority = !!readApprovalGrant(m.authorityLimits) || (typeof limits?.maxAmountCents === "number" && limits.maxAmountCents > 0);
+  const elevated = holdsMoneyOrApprovalAuthority || ((m.role === "owner" || m.role === "admin") && (others > 0 || !!sso));
   return privilegedMfaVerdict({ role: m.role, elevated, factors, sessionAssured: !!session?.mfaVerifiedAt, sessionPhishingResistant: session?.mfaMethod === "passkey", enterprisePhishingResistant: !!sso, enforce: process.env.PRIVILEGED_MFA_ENFORCE === "1" });
 }
 
-/** Step-up gate for privileged mutations. A missing/revoked session is never assured. No-op while enforcement is off. */
-export async function assertPrivilegedAssurance(input: { workspaceId: string; userId: string; sessionId: string }): Promise<void> {
+/** Step-up gate for privileged mutations. A missing, omitted or revoked session is never assured (omitting the session id cannot skip the gate). No-op while enforcement is off. */
+export async function assertPrivilegedAssurance(input: { workspaceId: string; userId: string; sessionId?: string | null }): Promise<void> {
   if (process.env.PRIVILEGED_MFA_ENFORCE !== "1") return;
   const v = await evaluatePrivilegedAccess(input);
   if (v !== "ok" && v !== "advise") throw new ForbiddenError(`Additional verification is required for this action (${v}). Sign in again with your second factor${v === "phishing_resistant_required" ? " using a passkey" : ""}.`);

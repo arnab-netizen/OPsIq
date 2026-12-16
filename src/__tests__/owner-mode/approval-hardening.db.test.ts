@@ -139,4 +139,29 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
     expect(rowA.updatedBy).toBe(f.owner);
     expect(rowB.updatedBy).toBeNull();
   });
+
+  it("privileged assurance follows authority and cannot be skipped: omitted, unknown, expired, revoked, unassured and foreign sessions are all refused", async () => {
+    const f = await fixture();
+    const prev = process.env.PRIVILEGED_MFA_ENFORCE;
+    process.env.PRIVILEGED_MFA_ENFORCE = "1";
+    try {
+      const mkSession = (userId: string, o: { mfa?: boolean; expired?: boolean; revoked?: boolean }) => db.session.create({ data: {
+        id: randomUUID(), userId, token: randomUUID(), expiresAt: new Date(Date.now() + (o.expired ? -60_000 : 3_600_000)),
+        revokedAt: o.revoked ? new Date() : null, mfaVerifiedAt: o.mfa ? new Date() : null, mfaMethod: o.mfa ? "totp" : null } as never });
+      const decide = async (sessionId?: string) => { const a = await f.mkApproval(); const r = await makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED", sessionId }).then(() => "ok", (e: Error) => e.message); return { r, status: (await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).status }; };
+      // The delegated supervisor (a non owner-role member holding an approval grant) is elevated by authority, not by role name.
+      expect((await decide(undefined)).status).toBe("PENDING"); // no factor enrolled: enrolment required, and omitting the session cannot skip it
+      await db.userMfaFactor.create({ data: { id: randomUUID(), userId: f.sup, secretCipher: "x", status: "ACTIVE", confirmedAt: new Date() } });
+      for (const [label, sid] of [
+        ["omitted", undefined], ["unknown", randomUUID()],
+        ["expired", (await mkSession(f.sup, { mfa: true, expired: true })).id], ["revoked", (await mkSession(f.sup, { mfa: true, revoked: true })).id],
+        ["unassured", (await mkSession(f.sup, {})).id], ["another user's assured session", (await mkSession(f.owner, { mfa: true })).id],
+      ] as const) {
+        const o = await decide(sid);
+        expect(o.status, label).toBe("PENDING");
+        expect(o.r, label).toMatch(/Additional verification/);
+      }
+      expect((await decide((await mkSession(f.sup, { mfa: true })).id))).toMatchObject({ r: "ok", status: "APPROVED" });
+    } finally { if (prev === undefined) delete process.env.PRIVILEGED_MFA_ENFORCE; else process.env.PRIVILEGED_MFA_ENFORCE = prev; }
+  }, 60_000);
 });

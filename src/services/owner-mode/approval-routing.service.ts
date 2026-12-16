@@ -66,7 +66,7 @@ export async function resolveApproverEligibility(
 
 /** Owner-only: issue or revoke (null) a bounded approval grant. Preserves the member's other authority limits. */
 export async function setApprovalGrant(workspaceId: string, actorId: string, userId: string, grant: { domains: string[]; businessId?: string | null; expiresAt: Date; maxAmountCents?: number } | null, sessionId?: string) {
-  if (sessionId) { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId }); }
+  { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId: sessionId ?? null }); }
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
     const owner = await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId, role: "owner", isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
     if (!owner) throw new BadRequestError("Only the workspace owner can grant approval authority.");
