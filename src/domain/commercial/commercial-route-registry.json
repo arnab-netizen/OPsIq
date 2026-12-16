@@ -4461,6 +4461,12 @@
  },
  {
   "method": "GET",
+  "route": "/api/owner/sheet-preview",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/owner/read-tokens",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
