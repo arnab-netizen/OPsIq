@@ -87,7 +87,14 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
     expect(await db.auditEvent.count({ where: { workspaceId: f.ws, entityId: a.id, eventName: "approval.evidence_submitted" } })).toBe(1);
   });
 
-  it("a grant revoked while a decision is in flight cannot be outrun: the revoke waits for the decision, never overtakes it", async () => {
+  const AUTHORITY_CHANGES: ReadonlyArray<[string, string]> = [
+    ["grant revoked", "UPDATE workspace_memberships SET authority_limits = NULL WHERE workspace_id = $1::uuid AND user_id = $2::uuid"],
+    ["grant expired", "UPDATE workspace_memberships SET authority_limits = jsonb_set(authority_limits, '{approvalGrant,expiresAt}', to_jsonb((now() - interval '1 minute')::text)) WHERE workspace_id = $1::uuid AND user_id = $2::uuid"],
+    ["approver suspended", "UPDATE workspace_memberships SET suspended_at = now() WHERE workspace_id = $1::uuid AND user_id = $2::uuid"],
+    ["approver offboarded", "UPDATE workspace_memberships SET offboarded_at = now(), is_active = false WHERE workspace_id = $1::uuid AND user_id = $2::uuid"],
+  ];
+  for (const [label, changeSql] of AUTHORITY_CHANGES)
+  it(`${label} while a decision is in flight cannot be outrun: the change waits for the decision, never overtakes it`, async () => {
     // The app pool is a single connection, so true concurrency needs separate raw connections for the lock holder and the revoker.
     const { Client } = await import("pg");
     const url = process.env.DATABASE_URL!;
@@ -105,7 +112,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
       let revokedAt = 0;
       const revoke = (async () => {
         await revoker.query("BEGIN");
-        await revoker.query("UPDATE workspace_memberships SET authority_limits = NULL WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [f.ws, f.sup]);
+        await revoker.query(changeSql, [f.ws, f.sup]);
         await revoker.query("COMMIT");
         revokedAt = Date.now();
       })();
@@ -120,8 +127,34 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
       await holder.end().catch(() => undefined);
       await revoker.end().catch(() => undefined);
     }
-    // after the revoke has committed, a new decision is refused
+    // after the change has committed, a new decision is refused
     const b = await f.mkApproval();
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: b.id, decision: "APPROVED" })).rejects.toThrow();
+  }, 60_000);
+
+  it("a reporting-line change while a decision is in flight cannot be outrun", async () => {
+    const { Client } = await import("pg");
+    const url = process.env.DATABASE_URL!;
+    expect(new URL(url).hostname).toMatch(/^(127\.0\.0\.1|localhost)$/);
+    const f = await fixture();
+    const a = await f.mkApproval();
+    const holder = new Client({ connectionString: url });
+    const mover = new Client({ connectionString: url });
+    await Promise.all([holder.connect(), mover.connect()]);
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT id FROM owner_approval_requests WHERE id = $1::uuid FOR UPDATE", [a.id]);
+      const decision = makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED" });
+      await sleep(700);
+      let movedAt = 0;
+      const move = (async () => { await mover.query("UPDATE workspace_memberships SET manager_id = NULL WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [f.ws, f.worker]); movedAt = Date.now(); })();
+      await sleep(700);
+      expect(movedAt).toBe(0); // the requester's reporting line cannot change under an in-flight decision
+      await holder.query("COMMIT");
+      await Promise.all([decision, move]);
+      expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).status).toBe("APPROVED");
+    } finally { await holder.end().catch(() => undefined); await mover.end().catch(() => undefined); }
+    const b = await f.mkApproval(); // line now broken: the former supervisor can no longer decide
     await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: b.id, decision: "APPROVED" })).rejects.toThrow();
   }, 60_000);
 
