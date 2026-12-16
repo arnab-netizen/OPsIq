@@ -2688,6 +2688,12 @@
  },
  {
   "method": "GET",
+  "route": "/api/owner/memory-export",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/owner/now-view",
   "classification": "FREE_READ",
   "enforcement": "none"
