@@ -740,5 +740,54 @@
     },
     "bounded_int_param": "8a45ceee2 LOCAL_PROVEN",
     "next_action": "owner: confirm PR747 preview DB, decide wording-branch env, authorise one CI run of batch; then push once"
+  },
+  "frozen_candidate_2026-12-16b": {
+    "utc": "2026-12-16T09:58Z",
+    "branch": "claude/r6-integration-candidate",
+    "base_remote_head": "b810eadf5969835131cb2c458b2ea5626403df7b",
+    "commits_ahead": 24,
+    "material_changes_since_last_verified_remote": [
+      "G7 critical-risk floor",
+      "G3 overdue-outcome alerts (+starvation fix)",
+      "G2 daily brief (+prepared migration 20261216000000)",
+      "G13 read tokens (+prepared migration 20261216010000)",
+      "G11 simulated transfer gate",
+      "G6 sheet preview (simulated read)",
+      "migration fold c27cf21df (PR746 release-signal fix)",
+      "boundedIntParam on 7 routes",
+      "approval-pending starvation fix",
+      "supervisor finalize scope enforcement",
+      "governance-hook UI fixes"
+    ],
+    "local_verification": {
+      "tsc": "clean",
+      "lint_ratchet": "0 changed-file errors (1744 errors vs 2344 baseline)",
+      "governance_scan_strict": "0 new",
+      "governance_scan_auth": "clean",
+      "build": "passed at supervisor-fix commit (UI-only edits after; tsc clean)",
+      "release_signal_vs_PR746_base_e3b8d5da": "exit 0",
+      "db_tests": "approval-pending 4/4, overdue-outcome 13/13, supervisor-finalize-scope 1/1, delegation suites 6/6, sso+delegate-authority 11/11, route suites 167+45",
+      "fresh_db_migrate_deploy": "214 migrations ok (loopback)"
+    },
+    "migration_fold_verification": {
+      "folded_migrations_present_on_main": false,
+      "applied_to_production_neon_OPSIQ_NEW": "0 of 4 affected names; production has 193 migrations, latest 20261119140000",
+      "migrate_workflows_ran_only_from_main": true,
+      "only_applied_to": "throwaway CI Postgres + local loopback"
+    },
+    "ci_plan": {
+      "push_triggers": "ci.yml pull_request only (db-verification.yml and merge-candidate-validation.yml are workflow_dispatch only; ci.yml includes a throwaway-Postgres DB Verification job)",
+      "do_not_dispatch": [
+        "db-verification.yml",
+        "merge-candidate-validation.yml",
+        "LANE_B"
+      ],
+      "historic_ci_wall_clock_minutes_per_run": "21-35 (code changes)",
+      "actions_billing": "UNKNOWN (public repo; billing API 403)"
+    },
+    "recovery_bundle": "scratchpad/recovery/opsiq-local-2026-12-16.bundle (credential-free, includes firsttry wording branch 240ddbd7)",
+    "wording_branch": "240ddbd783696fd27d2353e443006076b53fa949 kept local per owner; no push/preview/db request",
+    "pr747": "preview dpl_D8pRy19u7BYcZEbXCrYXuewkcrzU preserved; no further hosted interaction until DB/external isolation established",
+    "stop_hook_conflict": "stop hook demands CI; owner directive forbids discretionary CI; recorded once, not triggering"
   }
 }
