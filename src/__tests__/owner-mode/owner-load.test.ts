@@ -70,6 +70,17 @@ describe("evaluateStandingInstruction", () => {
   it("needs approval when there is no instruction", () => {
     expect(evaluateStandingInstruction(null, base)).toBe("needs_approval");
   });
+  it("never auto-allows a critical-risk request, even when the instruction allows the action within the ceiling", () => {
+    expect(evaluateStandingInstruction(instr(), { ...base, riskClass: "critical" })).toBe("needs_approval");
+  });
+  it("still auto-allows low/medium/high risk and requests with no risk class (routine automation unaffected)", () => {
+    for (const riskClass of ["low", "medium", "high", null, undefined]) {
+      expect(evaluateStandingInstruction(instr(), { ...base, riskClass })).toBe("auto_allow");
+    }
+  });
+  it("a forbidden action type stays forbidden at critical risk (the floor only removes auto-allow)", () => {
+    expect(evaluateStandingInstruction(instr(), { ...base, actionType: "refund", riskClass: "critical" })).toBe("forbidden");
+  });
 });
 
 describe("classifyAttention + summarizeOwnerAttention", () => {

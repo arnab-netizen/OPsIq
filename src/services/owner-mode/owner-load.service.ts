@@ -166,7 +166,7 @@ export async function revokeStandingInstruction(
  *  (null when none applied) so the authority basis can be recorded and later revalidated. A businessId narrows to that
  *  business's instructions only. */
 export async function evaluateStandingAuthority(
-  input: { workspaceId: string; businessId?: string | null; scope: string; actionType: string; amount?: number | null },
+  input: { workspaceId: string; businessId?: string | null; scope: string; actionType: string; amount?: number | null; riskClass?: string | null },
   injected?: OwnerLoadDeps
 ): Promise<{ outcome: StandingInstructionOutcome; instructionId: string | null }> {
   const deps = injected ?? (await resolveDefaultDeps());
@@ -179,7 +179,7 @@ export async function evaluateStandingAuthority(
     orderBy: { createdAt: "desc" },
   });
   return {
-    outcome: evaluateStandingInstruction(instr, { scope: input.scope, actionType: input.actionType, amount: input.amount ?? null, now }),
+    outcome: evaluateStandingInstruction(instr, { scope: input.scope, actionType: input.actionType, amount: input.amount ?? null, riskClass: input.riskClass ?? null, now }),
     instructionId: instr?.id ?? null,
   };
 }

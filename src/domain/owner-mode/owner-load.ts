@@ -23,13 +23,16 @@ export interface StandingInstructionRequest {
   scope: string;
   actionType: string;
   amount?: number | null;
+  /** Risk class of the request when known. A critical-risk request is never auto-allowed by a general standing instruction. */
+  riskClass?: string | null;
   now: Date;
 }
 
 /**
  * Decide how a request is handled by a standing instruction. Fail-closed: a scope/
  * status/expiry mismatch, an over-ceiling amount, or no allow match → needs_approval.
- * Forbidden always wins.
+ * Forbidden always wins. A critical-risk request never auto-allows (mandatory owner approval floor): a general
+ * standing instruction cannot pre-authorise critical actions.
  */
 export function evaluateStandingInstruction(
   instr: StandingInstructionRecord | null,
@@ -42,6 +45,7 @@ export function evaluateStandingInstruction(
   if (instr.forbiddenActionTypes.includes(req.actionType)) return "forbidden";
   if (!instr.allowedActionTypes.includes(req.actionType)) return "needs_approval";
   if (instr.maxAmount != null && (req.amount ?? 0) > instr.maxAmount) return "needs_approval";
+  if (req.riskClass === "critical") return "needs_approval";
   return "auto_allow";
 }
 

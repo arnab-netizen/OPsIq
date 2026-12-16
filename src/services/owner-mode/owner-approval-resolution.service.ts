@@ -149,7 +149,7 @@ export async function resolveOwnerApproval(
 
   // 1. Standing instruction for this scope.
   const { outcome: standing, instructionId } = await evaluateStandingAuthority(
-    { workspaceId: input.workspaceId, businessId: input.businessId ?? null, scope: input.scope, actionType: input.actionType, amount: input.amount ?? null },
+    { workspaceId: input.workspaceId, businessId: input.businessId ?? null, scope: input.scope, actionType: input.actionType, amount: input.amount ?? null, riskClass: input.riskClass },
     deps.load
   );
   if (standing === "forbidden") {

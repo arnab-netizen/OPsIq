@@ -120,6 +120,18 @@ describe("resolveOwnerApproval", () => {
     expect(attentionCreate.mock.calls[0][0].data.handledByOpsIQ).toBe(true);
   });
 
+  it("critical-risk request is NOT auto-handled by a matching standing instruction: the owner must decide", async () => {
+    const { deps, attentionCreate } = makeDeps({
+      instruction: { scope: "pricing.discount", allowedActionTypes: ["apply_discount"], forbiddenActionTypes: [], maxAmount: 1000, status: "active", validUntil: null },
+      memoryReusable: false,
+    });
+    const r = await resolveOwnerApproval({ ...baseInput, amount: 500, riskClass: "critical" }, deps);
+    expect(r.outcome).toBe("needs_owner_approval");
+    expect(r.ownerActionRequired).toBe(true);
+    expect(r.handledByOpsIQ).toBe(false);
+    expect(attentionCreate.mock.calls[0][0].data.ownerDecisionRequired).toBe(true);
+  });
+
   it("blocks (forbidden) without asking the owner when a standing instruction forbids", async () => {
     const { deps } = makeDeps({
       instruction: { scope: "pricing.discount", allowedActionTypes: [], forbiddenActionTypes: ["apply_discount"], maxAmount: null, status: "active", validUntil: null },
