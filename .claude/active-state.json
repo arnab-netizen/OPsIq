@@ -678,5 +678,31 @@
       "merge_candidate": "49726352198 success",
       "db_verification": "49726352193 success"
     }
+  },
+  "ci_cost_review_2026-12-16": {
+    "automatic_triggers": "ci.yml on pull_request to main (opened/synchronize/reopened/ready_for_review; concurrency ci-pr-<ref> cancel-in-progress; no path filters) fires on every push to PR #746 branch; legacy push triggers apply only to obsolete branch names; schedules: restore-rehearsal monthly, scheduled-backup daily, scheduled-gsc-ingestion daily; all other workflows workflow_dispatch only.",
+    "recent_usage_wall_clock_minutes_since_2026-12-14": {
+      "CI - Build & Test": {
+        "runs": 60,
+        "min": 827
+      },
+      "DB Verification": {
+        "runs": 17,
+        "min": 479
+      },
+      "Merge Candidate Validation": {
+        "runs": 23,
+        "min": 587
+      }
+    },
+    "billing": "UNKNOWN: billing API not reachable from this session (repo-scoped endpoints only). Repository is public (standard-runner minutes are not metered for public repos, to be confirmed by owner).",
+    "policy": "No remote CI dispatched or pushes to PR-linked branch until a frozen candidate is justified; local commits 3d9f0a2f4, f1b141e30, 33346500e are unpushed with local evidence only."
+  },
+  "local_unpushed_batch_2026-12-16": {
+    "G7": "3d9f0a2f4 fail-closed risk floor (authorisation + execution revalidation) + CLAUDE.md CI-cost paragraph",
+    "G3": "f1b141e30 overdue-outcome alerts (AlertType overdue, scheduler outcome-overdue-scan, keys outcome_overdue_<id>/_esc_<id>)",
+    "G2": "33346500e opt-in in-app daily briefing (OwnerDailyBriefPreference + additive migration 20261216000000 PREPARED not applied to production; AlertType briefing; daily-brief task; /api/owner/daily-brief-preference)",
+    "verification": "tsc clean, prisma validate, targeted vitest incl. db tests on loopback, lint:ratchet 0 changed-file errors",
+    "next": "G13 read-only agent access, G6 Sheets read-only (simulated), G11 Level3/4 simulated execution consumers; then one consolidated frozen candidate and CI-necessity record"
   }
 }
