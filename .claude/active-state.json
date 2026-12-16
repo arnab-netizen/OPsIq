@@ -789,5 +789,22 @@
     "wording_branch": "240ddbd783696fd27d2353e443006076b53fa949 kept local per owner; no push/preview/db request",
     "pr747": "preview dpl_D8pRy19u7BYcZEbXCrYXuewkcrzU preserved; no further hosted interaction until DB/external isolation established",
     "stop_hook_conflict": "stop hook demands CI; owner directive forbids discretionary CI; recorded once, not triggering"
+  },
+  "checkpoint_2026-12-16_approval_hardening": {
+    "utc": "2026-12-16T12:45Z",
+    "head": "426cc0f41d2f79aeaab31a65e1b78fc28f3162ea",
+    "tree": "9a48b280186a32f678239292c0829b89fee7382c",
+    "remote_head": "2ed7ef1a8983e3923ec7ca0be3f3d49eca8bdddb",
+    "pushed": false,
+    "commits_unpushed": [
+      "624aff049 A7.7 DC-19/DC-20",
+      "74d66a146 owner list GET capability pin test",
+      "0e9955d78 approval lifecycle hardening",
+      "80b1ae38d approval route matrix",
+      "e5d80c61d mfa audit-outage test",
+      "lint prefer-const fix"
+    ],
+    "owner_decision": "5 additive GETs conditionally approved; APPROVAL_REQUEST narrowing accepted; approval GET/PATCH gate removal WITHHELD pending hostile review; baseline NOT regenerated; no push/CI authorised",
+    "next_action": "issue one consolidated decision package; await owner decision on approval GET/PATCH gate removal and baseline regeneration"
   }
 }
