@@ -47,7 +47,7 @@ export async function scanPendingApprovalAlertsForWorkspace(workspaceId: string,
   // already-alerted requests in SQL makes every scan advance, so any backlog is fully alerted in
   // ceil(backlog / MAX_PER_SCAN) scans while each scan stays bounded. QA-blueprint (fixture) businesses never
   // raise a real owner-visible alert.
-  const pending = await db.$queryRaw<Array<{ id: string; actionDomain: string | null }>>(Prisma.sql`
+  const pending = await (db as unknown as Pick<Prisma.TransactionClient, "$queryRaw">).$queryRaw<Array<{ id: string; actionDomain: string | null }>>(Prisma.sql`
     SELECT ar.id AS "id", ar.action_domain AS "actionDomain"
     FROM owner_approval_requests ar
     WHERE ar.workspace_id = ${workspaceId}::uuid
@@ -81,7 +81,7 @@ export async function scanPendingApprovalAlertsForWorkspace(workspaceId: string,
   // Resolve the open alerts of requests that are no longer pending (decided, withdrawn). Selected in SQL as
   // "open alert whose request is not PENDING" so a bounded list can neither leave a stale alert behind forever
   // (the oldest still-valid alerts cannot crowd it out) nor grow unbounded: at most MAX_PER_SCAN per scan.
-  const staleRows = await db.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+  const staleRows = await (db as unknown as Pick<Prisma.TransactionClient, "$queryRaw">).$queryRaw<Array<{ id: string }>>(Prisma.sql`
     SELECT substring(a.idempotency_key FROM ${APPROVAL_PENDING_ALERT_PREFIX.length + 1}::int) AS "id"
     FROM alerts a
     WHERE a.workspace_id = ${workspaceId}::uuid AND a.resolved_at IS NULL

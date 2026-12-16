@@ -24,7 +24,7 @@
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
-import { assignDelegatedTask, type AssignedTask } from "@/services/execution/task-assignment.service";
+import { assignDelegatedTask, reportingScopeUserIds, type AssignedTask } from "@/services/execution/task-assignment.service";
 import { claimProcessTaskForDelegation, completeProcessTask, type CompleteTaskResult } from "@/services/owner-mode/process-execution-bridge.service";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
@@ -228,7 +228,7 @@ export async function delegateProcessTask(input: DelegateProcessTaskInput): Prom
   return r.packages[0];
 }
 
-export type FinalizeResult = CompleteTaskResult | { ok: false; reason: string; code: "INVALID_TRANSITION" | "NOT_FOUND_OR_FORBIDDEN" | "EVIDENCE_REQUIRED" | "SEPARATION_OF_DUTY" };
+export type FinalizeResult = CompleteTaskResult | { ok: false; reason: string; code: "INVALID_TRANSITION" | "NOT_FOUND_OR_FORBIDDEN" | "EVIDENCE_REQUIRED" | "SEPARATION_OF_DUTY" | "OUT_OF_SCOPE" };
 const REALLY_COMPLETED = new Set(["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"]);
 
 /**
@@ -241,7 +241,7 @@ const REALLY_COMPLETED = new Set(["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISP
  * `requireIndependentFinalizer` is set for delegated (supervisor) closure: the finaliser may not be an assignee of any
  * package being closed. Owner closure leaves it off, so a solo operator can still close their own work.
  */
-export async function finalizeDelegatedProcessTask(input: { workspaceId: string; delegatedTaskId: string; actorId: string; actorRole: string; requireIndependentFinalizer?: boolean }): Promise<FinalizeResult & { alreadyCompleted?: boolean }> {
+export async function finalizeDelegatedProcessTask(input: { workspaceId: string; delegatedTaskId: string; actorId: string; actorRole: string; requireIndependentFinalizer?: boolean; enforceActorScope?: boolean }): Promise<FinalizeResult & { alreadyCompleted?: boolean }> {
   const dt = (await db.delegatedTask.findFirst({ where: { id: input.delegatedTaskId, workspaceId: input.workspaceId }, select: { processExecutionTaskKey: true } })) as { processExecutionTaskKey: string | null } | null;
   if (!dt || !dt.processExecutionTaskKey) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
   const taskKey = dt.processExecutionTaskKey;
@@ -250,6 +250,23 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   if (REALLY_COMPLETED.has(src.status)) return { ok: true, taskId: src.id, reassessmentId: null, alreadyCompleted: true };
   if (src.status !== "IN_PROGRESS") return { ok: false, reason: `The task is ${src.status.toLowerCase()} and cannot be completed from delegated work.`, code: "INVALID_TRANSITION" };
   const rows = (await db.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];
+  if (input.enforceActorScope) {
+    // A supervisor may close only work inside their authorised scope: the reporting-line subtree of every assignee and,
+    // where a package is tied to a location, a location they are scoped to (owner/admin are unscoped by the location
+    // rule; the owner is unrestricted by the reporting rule). Reuses the assignment-time policies unchanged; the reason is
+    // deliberately generic so an out-of-scope task's state is never disclosed. Checked before any plan/proof detail.
+    const outOfScope: FinalizeResult = { ok: false, reason: "This work is outside your authorised scope.", code: "OUT_OF_SCOPE" };
+    const me = (await db.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true } })) as { role: string } | null;
+    if (!me) return outOfScope;
+    const reporting = await reportingScopeUserIds(db as never, input.workspaceId, { id: input.actorId, role: me.role });
+    if (reporting !== null && rows.some((r) => r.assignedUserId !== null && !reporting.has(r.assignedUserId))) return outOfScope;
+    if (me.role !== "owner" && me.role !== "admin") {
+      for (const locId of new Set(rows.map((r) => r.locationId).filter((l): l is string => !!l))) {
+        const scoped = await db.membershipLocationScope.findUnique({ where: { userId_locationId: { userId: input.actorId, locationId: locId } }, select: { id: true } });
+        if (!scoped) return outOfScope;
+      }
+    }
+  }
   const incomplete = (reason: string): FinalizeResult => ({ ok: false, reason, code: "INVALID_TRANSITION" });
   let plan: Plan | null = null;
   const woId = rows.find((r) => r.workOrderId)?.workOrderId ?? null;

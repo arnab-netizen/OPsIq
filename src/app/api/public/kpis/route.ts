@@ -21,6 +21,8 @@ const querySchema = z.object({
   offset: z.string().optional().default("0"),
 });
 
+interface KpiRow { id: string; engagementId: string; name: string; currentValue: number | null; target: number | null; direction: string; updatedAt: Date }
+
 function computeTrend(currentValue: number | null, target: number | null): "improving" | "stable" | "deteriorating" {
   if (currentValue === null || target === null || target === 0) return "stable";
   const ratio = currentValue / target;
@@ -69,7 +71,7 @@ export const GET = withCanonicalEnforcement(
         },
       });
 
-      const mapped = kpis.map((kpi: any) => {
+      const mapped = kpis.map((kpi: KpiRow) => {
         const trend = computeTrend(kpi.currentValue, kpi.target);
         const percentOfTarget =
           kpi.currentValue !== null && kpi.target !== null && kpi.target !== 0
@@ -89,11 +91,11 @@ export const GET = withCanonicalEnforcement(
       });
 
       const filtered = queryParams.trend
-        ? mapped.filter((k: any) => k.trend === queryParams.trend)
+        ? mapped.filter((k: Parameters<typeof toPublicKPIDTO>[0]) => k.trend === queryParams.trend)
         : mapped;
 
       const paginated = filtered.slice(offset, offset + limit);
-      const publicDTOs = paginated.map((k: any) => toPublicKPIDTO(k));
+      const publicDTOs = paginated.map((k: Parameters<typeof toPublicKPIDTO>[0]) => toPublicKPIDTO(k));
 
       await emitAuditEvent({
         eventName: AUDIT_EVENTS.KPI_SNAPSHOT_RECORDED,

@@ -94,7 +94,7 @@ export async function scanOverdueOutcomeAlertsForWorkspace(workspaceId: string, 
   // needs an alert makes each scan advance and a backlog drain in ceil(n / MAX_PER_SCAN) bounded scans. The same
   // pure overdueDays() is still applied in code below, so the rule has one definition.
   const nowIso = now.toISOString();
-  const rows: Row[] = await db.$queryRaw<Row[]>(Prisma.sql`
+  const rows: Row[] = await (db as unknown as Pick<Prisma.TransactionClient, "$queryRaw">).$queryRaw<Row[]>(Prisma.sql`
     SELECT t.id AS "id", t.task_key AS "taskKey", t.completed_at AS "completedAt",
            t.verification_window_days AS "verificationWindowDays", t.outcome_id AS "outcomeId",
            t.status AS "status", t.owner_visible_summary AS "ownerVisibleSummary"
@@ -159,7 +159,7 @@ export async function scanOverdueOutcomeAlertsForWorkspace(workspaceId: string, 
   // Resolve open alerts whose task no longer qualifies (outcome recorded, extended past the deadline, status moved
   // on, or no longer past the escalation threshold). Selected in SQL from the open alerts themselves, bounded per
   // scan, so a long list of still-valid alerts can never crowd a cleared one out.
-  const staleRows = await db.$queryRaw<Array<{ key: string }>>(Prisma.sql`
+  const staleRows = await (db as unknown as Pick<Prisma.TransactionClient, "$queryRaw">).$queryRaw<Array<{ key: string }>>(Prisma.sql`
     SELECT a.idempotency_key AS "key"
     FROM alerts a
     WHERE a.workspace_id = ${workspaceId}::uuid AND a.resolved_at IS NULL

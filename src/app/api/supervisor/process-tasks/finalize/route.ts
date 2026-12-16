@@ -20,8 +20,8 @@ const bodySchema = z.object({ delegatedTaskId: z.string().uuid() });
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const input = await parseRequestBody(ctx.request!, bodySchema);
-    const r = await finalizeDelegatedProcessTask({ workspaceId: ctx.verifiedWorkspaceId, delegatedTaskId: input.delegatedTaskId, actorId: ctx.verifiedActorId, actorRole: "manager", requireIndependentFinalizer: true });
-    return canonicalJson(r, { status: r.ok ? 200 : r.code === "SEPARATION_OF_DUTY" ? 403 : 409 });
+    const r = await finalizeDelegatedProcessTask({ workspaceId: ctx.verifiedWorkspaceId, delegatedTaskId: input.delegatedTaskId, actorId: ctx.verifiedActorId, actorRole: "manager", requireIndependentFinalizer: true, enforceActorScope: true });
+    return canonicalJson(r, { status: r.ok ? 200 : r.code === "SEPARATION_OF_DUTY" || r.code === "OUT_OF_SCOPE" ? 403 : 409 });
   },
   { requireCommercial: "governed_execution", requireCapabilities: [CAPABILITIES.TASK_FINALIZE], requireWorkspace: true }
 );
