@@ -363,6 +363,9 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
     // not have been modified since the request was made (reassignment, scope or domain change => the owner decides). The domain used
     // is the assignment's own server-held value, never the requester's.
     if (verdict.eligible && verdict.basis === "granted_supervisor") {
+      // Share-lock the action's assignment rows so a concurrent reassignment / domain change / removal cannot commit between this
+      // read and the decision committing (writers wait for the decision; a later change simply makes the next decision owner-only).
+      if (current.actionId) await tx.$queryRaw`SELECT id FROM owner_action_assignments WHERE workspace_id = ${workspaceId}::uuid AND business_id = ${current.businessId} AND action_id = ${current.actionId} FOR SHARE`;
       const bound = current.actionId
         ? await tx.ownerActionAssignment.findFirst({ where: { workspaceId, businessId: current.businessId, actionId: current.actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true, updatedAt: true } })
         : null;

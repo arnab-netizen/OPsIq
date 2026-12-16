@@ -289,4 +289,61 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
     expect(updates.length).toBeGreaterThan(0);
     for (const u of updates) expect(u).not.toMatch(/amountCents|actionId|actionDomain|businessId:\s*[a-z]+\s*[,}]\s*\}|requestedBy/);
   });
+
+  it("an assignment change while a delegated decision is in flight cannot be outrun; afterwards the next decision is owner-only", async () => {
+    const { Client } = await import("pg");
+    const url = process.env.DATABASE_URL!;
+    expect(new URL(url).hostname).toMatch(/^(127\.0\.0\.1|localhost)$/);
+    const f = await fixture();
+    const a = await f.mkApproval();
+    const holder = new Client({ connectionString: url });
+    const changer = new Client({ connectionString: url });
+    await Promise.all([holder.connect(), changer.connect()]);
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT id FROM owner_approval_requests WHERE id = $1::uuid FOR UPDATE", [a.id]);
+      const decision = makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED" });
+      await sleep(700);
+      let changedAt = 0;
+      const change = (async () => { await changer.query("UPDATE owner_action_assignments SET action_domain = 'FINANCE' WHERE id = $1::uuid", [f.assignA.id]); changedAt = Date.now(); })();
+      await sleep(700);
+      expect(changedAt).toBe(0); // the assignment change waits for the in-flight decision
+      await holder.query("COMMIT");
+      await Promise.all([decision, change]);
+      expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).status).toBe("APPROVED");
+    } finally { await holder.end().catch(() => undefined); await changer.end().catch(() => undefined); }
+    const b = await f.mkApproval();
+    await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: b.id, decision: "APPROVED" })).rejects.toThrow(/not found/i);
+  }, 60_000);
+
+  it("evidence submission and a terminal decision racing: exactly one consistent ordering, never evidence on a decided approval", async () => {
+    const { Client } = await import("pg");
+    const url = process.env.DATABASE_URL!;
+    expect(new URL(url).hostname).toMatch(/^(127\.0\.0\.1|localhost)$/);
+    const f = await fixture();
+    // ordering 1: the decision committed first -> evidence is refused
+    const first = await f.mkApproval();
+    await makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: first.id, decision: "APPROVED" });
+    await expect(submitEvidence({ workspaceId: f.ws, actorId: f.worker, approvalId: first.id, evidenceType: "data", description: "late" })).rejects.toThrow();
+    expect(await db.ownerApprovalEvidence.count({ where: { approvalId: first.id } })).toBe(0);
+    // ordering 2: evidence and decision contend for the same row; whichever wins, the end state is consistent
+    const second = await f.mkApproval();
+    const holder = new Client({ connectionString: url });
+    await holder.connect();
+    try {
+      await holder.query("BEGIN");
+      await holder.query("SELECT id FROM owner_approval_requests WHERE id = $1::uuid FOR UPDATE", [second.id]);
+      const ev = submitEvidence({ workspaceId: f.ws, actorId: f.worker, approvalId: second.id, evidenceType: "data", description: "racing" }).then(() => "ok", () => "refused");
+      const dec = makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: second.id, decision: "REJECTED" }).then(() => "ok", () => "refused");
+      await sleep(800);
+      await holder.query("COMMIT");
+      const [e, d] = await Promise.all([ev, dec]);
+      expect(d).toBe("ok");
+      const row = await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: second.id } });
+      expect(row.status).toBe("REJECTED");
+      const evidence = await db.ownerApprovalEvidence.findMany({ where: { approvalId: second.id } });
+      expect(evidence.length).toBe(e === "ok" ? 1 : 0);
+      if (evidence.length === 1) expect(evidence[0].createdAt.getTime()).toBeLessThanOrEqual(row.decidedAt!.getTime() + 1); // evidence only ever precedes the decision
+    } finally { await holder.end().catch(() => undefined); }
+  }, 60_000);
 });
