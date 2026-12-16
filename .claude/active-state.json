@@ -703,6 +703,7 @@
     "G3": "f1b141e30 overdue-outcome alerts (AlertType overdue, scheduler outcome-overdue-scan, keys outcome_overdue_<id>/_esc_<id>)",
     "G2": "33346500e opt-in in-app daily briefing (OwnerDailyBriefPreference + additive migration 20261216000000 PREPARED not applied to production; AlertType briefing; daily-brief task; /api/owner/daily-brief-preference)",
     "verification": "tsc clean, prisma validate, targeted vitest incl. db tests on loopback, lint:ratchet 0 changed-file errors",
-    "next": "G13 read-only agent access, G6 Sheets read-only (simulated), G11 Level3/4 simulated execution consumers; then one consolidated frozen candidate and CI-necessity record"
+    "next": "G6 Google Sheets read-only (simulated provider), G11 Level 3/4 simulated execution consumers; then ONE consolidated frozen candidate + CI-necessity record (est. runner minutes from history: CI-Build&Test ~14 min/run, Merge Candidate ~26, DB Verification ~28); prepared migrations pending owner Gate 2: 20261216000000_owner_daily_brief_preference, 20261216010000_owner_read_tokens",
+    "G13": "62686d260 read-only agent access: OwnerReadToken + additive migration 20261216010000 PREPARED not applied; /api/owner/read-tokens (OWNER_MANAGE), GET-only /api/agent/owner/[resource] allowlist priorities+alerts; public-route exemption added with reason; governance:scan:auth clean"
   }
 }
