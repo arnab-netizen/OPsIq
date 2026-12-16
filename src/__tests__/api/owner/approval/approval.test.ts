@@ -410,7 +410,8 @@ describe("submitEvidence", () => {
     });
 
     expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.evidence_submitted" })
+      expect.objectContaining({ eventName: "approval.evidence_submitted" }),
+      expect.anything() // the audit event is written on the same transaction client as the evidence
     );
   });
 
@@ -689,7 +690,7 @@ describe("listApprovals", () => {
     const rows = [makeApprovalRow(), makeApprovalRow({ id: "appr0002-0000-0000-0000-000000000001" })];
     mockFindMany.mockResolvedValueOnce(rows);
 
-    const result = await listApprovals({ workspaceId: WS_A });
+    const result = await listApprovals({ viewerId: ACTOR, workspaceId: WS_A });
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ workspaceId: WS_A }) })
@@ -700,7 +701,7 @@ describe("listApprovals", () => {
   it("filters by businessId", async () => {
     mockFindMany.mockResolvedValueOnce([makeApprovalRow()]);
 
-    await listApprovals({ workspaceId: WS_A, businessId: BIZ_ID });
+    await listApprovals({ viewerId: ACTOR, workspaceId: WS_A, businessId: BIZ_ID });
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ businessId: BIZ_ID }) })
@@ -710,7 +711,7 @@ describe("listApprovals", () => {
   it("filters by status", async () => {
     mockFindMany.mockResolvedValueOnce([makeApprovalRow({ status: "APPROVED" })]);
 
-    await listApprovals({ workspaceId: WS_A, status: "APPROVED" });
+    await listApprovals({ viewerId: ACTOR, workspaceId: WS_A, status: "APPROVED" });
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ status: "APPROVED" }) })
@@ -720,7 +721,7 @@ describe("listApprovals", () => {
   it("filters by actionId", async () => {
     mockFindMany.mockResolvedValueOnce([makeApprovalRow()]);
 
-    await listApprovals({ workspaceId: WS_A, actionId: "act-99" });
+    await listApprovals({ viewerId: ACTOR, workspaceId: WS_A, actionId: "act-99" });
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ actionId: "act-99" }) })
@@ -730,7 +731,7 @@ describe("listApprovals", () => {
   it("returns empty array when no approvals", async () => {
     mockFindMany.mockResolvedValueOnce([]);
 
-    const result = await listApprovals({ workspaceId: WS_A });
+    const result = await listApprovals({ viewerId: ACTOR, workspaceId: WS_A });
     expect(result).toEqual([]);
   });
 });
@@ -835,7 +836,7 @@ describe("Workspace isolation", () => {
   it("listApprovals always scopes to provided workspaceId", async () => {
     mockFindMany.mockResolvedValueOnce([]);
 
-    await listApprovals({ workspaceId: WS_B });
+    await listApprovals({ viewerId: ACTOR, workspaceId: WS_B });
 
     const where = mockFindMany.mock.calls[0][0].where;
     expect(where.workspaceId).toBe(WS_B);
@@ -922,7 +923,8 @@ describe("Audit events", () => {
     });
 
     expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.evidence_submitted" })
+      expect.objectContaining({ eventName: "approval.evidence_submitted" }),
+      expect.anything() // the audit event is written on the same transaction client as the evidence
     );
   });
 

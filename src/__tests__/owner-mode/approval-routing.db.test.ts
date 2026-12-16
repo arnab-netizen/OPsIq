@@ -69,10 +69,10 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: owner } });
     const mk = (domain: string) => db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionDomain: domain, amountCents: BigInt(0), requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
     const routine = await mk("OPERATIONS"), reserved = await mk("FINANCE");
-    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/granted/); // reporting line alone grants nothing
+    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/not found/); // reporting line alone grants nothing; an unauthorised caller gets the unknown-id answer
     await setApprovalGrant(ws, owner, sup, { domains: ["OPERATIONS"], businessId: biz.id, expiresAt: new Date(Date.now() + 86_400_000) });
-    await expect(makeDecision({ workspaceId: ws, actorId: stranger, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/active member/);
-    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: reserved.id, decision: "APPROVED" })).rejects.toThrow(/reserved/);
+    await expect(makeDecision({ workspaceId: ws, actorId: stranger, approvalId: routine.id, decision: "APPROVED" })).rejects.toThrow(/not found/); // a non-eligible caller learns nothing about the request
+    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: reserved.id, decision: "APPROVED" })).rejects.toThrow(/not found/); // owner-reserved: indistinguishable from unknown
     // visibility: owner sees all; granted supervisor sees only what they may decide; requester sees own; stranger sees nothing
     const ids = async (viewerId: string) => (await listApprovals({ workspaceId: ws, viewerId })).map((d) => d.id).sort();
     expect(await ids(owner)).toEqual([routine.id, reserved.id].sort());
@@ -81,7 +81,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     expect(await ids(stranger)).toEqual([]);
     // amount ceiling through the real decision path: money above the grant stays owner-reserved
     const big = await db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionDomain: "OPERATIONS", amountCents: BigInt(1), requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
-    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: big.id, decision: "APPROVED" })).rejects.toThrow(/amount/);
+    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: big.id, decision: "APPROVED" })).rejects.toThrow(/not found/); // above the grant ceiling: owner-only, not disclosed
     const results = await Promise.allSettled([
       makeDecision({ workspaceId: ws, actorId: sup, approvalId: routine.id, decision: "APPROVED" }),
       makeDecision({ workspaceId: ws, actorId: owner, approvalId: routine.id, decision: "REJECTED" }),
@@ -93,6 +93,6 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     // revoked authority is evaluated against the LIVE membership: after revocation the supervisor can no longer decide a new request.
     await setApprovalGrant(ws, owner, sup, null);
     const later = await mk("OPERATIONS");
-    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: later.id, decision: "APPROVED" })).rejects.toThrow(/granted/);
+    await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: later.id, decision: "APPROVED" })).rejects.toThrow(/not found/); // a revoked supervisor is an outsider: the unknown-id answer
   });
 });

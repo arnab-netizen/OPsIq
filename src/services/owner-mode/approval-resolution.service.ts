@@ -17,6 +17,7 @@ import { resolveApproverEligibility } from "@/services/owner-mode/approval-routi
 import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
+import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
 
 // ─── Status machine ──────────────────────────────────────────────────────────
 
@@ -26,6 +27,7 @@ type EvidenceType = "document" | "photo" | "data" | "testimony";
 
 const DECISION_STATUSES: DecisionStatus[] = ["APPROVED", "REJECTED", "DEFERRED"];
 const EVIDENCE_TYPES: EvidenceType[] = ["document", "photo", "data", "testimony"];
+
 const TERMINAL_STATUSES: ApprovalStatus[] = ["APPROVED", "REJECTED"];
 const MUTABLE_STATUSES: ApprovalStatus[] = ["PENDING", "DEFERRED"];
 
@@ -220,7 +222,7 @@ export async function createApproval(input: CreateApprovalInput): Promise<Public
 
   // The decision class is NOT caller-controlled. It comes from the owner-created assignment of this action (authoritative
   // fact); a non-owner may request only for an action assigned to them, and an action with no assignment is owner-reserved.
-  const member = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId }, select: { role: true, isActive: true, suspendedAt: true, offboardedAt: true } });
+  const member = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId }, select: { role: true, isActive: true, suspendedAt: true, offboardedAt: true, authorityLimits: true } });
   if (!member || !member.isActive || member.suspendedAt || member.offboardedAt) throw new ForbiddenError("Not an active member of this workspace.");
   let actionDomain: string | null = null;
   if (actionId) {
@@ -237,6 +239,10 @@ export async function createApproval(input: CreateApprovalInput): Promise<Public
   if (input.actionDomain && actionDomain && input.actionDomain.toUpperCase() !== actionDomain.toUpperCase()) {
     throw new ValidationError("The decision class is set by the assigned action and cannot be overridden.");
   }
+
+  // The declared exposure is bound to an authoritative fact: a requester can never declare money beyond their OWN delegated
+  // authority (no recorded cap = no money). Task-type limits are irrelevant here, so the type list is passed empty.
+  assertWithinDelegatedAuthority({ role: member.role, allowedTaskTypes: [], authorityLimits: member.authorityLimits }, null, input.amountCents ?? null);
 
   try {
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
@@ -274,15 +280,18 @@ export interface SubmitEvidenceInput {
   credibilityScore?: number;
 }
 
-/** The requester, the owner, or an authorised supervisor may add evidence or appeal; nobody else (fail closed). */
-async function assertApprovalParticipant(workspaceId: string, actorId: string, approval: { requestedBy: string; actionDomain: string | null; businessId: string; amountCents?: bigint | null }): Promise<void> {
+/**
+ * The requester, the owner, or an authorised supervisor may add evidence or appeal. Everyone else gets exactly the answer an
+ * unknown approval id gets (NotFound), so existence, state, evidence and amounts are never disclosed to outsiders.
+ */
+async function assertApprovalParticipant(workspaceId: string, actorId: string, approval: { id: string; requestedBy: string; actionDomain: string | null; businessId: string; amountCents?: bigint | null }, client: Prisma.TransactionClient | typeof db = db): Promise<void> {
   if (approval.requestedBy === actorId) {
-    const m = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
+    const m = await client.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
     if (m) return;
     throw new ForbiddenError("Not an active member of this workspace.");
   }
-  const v = await resolveApproverEligibility({ workspaceId, actorId, requesterId: approval.requestedBy, actionDomain: approval.actionDomain ?? null, businessId: approval.businessId, amountCents: approval.amountCents ?? null });
-  if (!v.eligible) throw new ForbiddenError(v.reason);
+  const v = await resolveApproverEligibility({ workspaceId, actorId, requesterId: approval.requestedBy, actionDomain: approval.actionDomain ?? null, businessId: approval.businessId, amountCents: approval.amountCents ?? null, lockMemberships: client !== db }, client as never);
+  if (!v.eligible) throw new NotFoundError("OwnerApprovalRequest", approval.id);
 }
 
 export async function submitEvidence(input: SubmitEvidenceInput): Promise<PublicApprovalDTO> {
@@ -290,38 +299,29 @@ export async function submitEvidence(input: SubmitEvidenceInput): Promise<Public
 
   assertEvidenceType(input.evidenceType);
 
-  const approval = await loadApproval(approvalId, workspaceId);
-  await assertApprovalParticipant(workspaceId, actorId, approval);
-
-  if (TERMINAL_STATUSES.includes(approval.status as ApprovalStatus)) {
-    throw new ValidationError(
-      `Cannot submit evidence on a ${approval.status} approval. Only PENDING or DEFERRED approvals accept evidence.`
-    );
-  }
-
-  await db.ownerApprovalEvidence.create({
-    data: {
-      workspaceId,
-      approvalId,
-      evidenceType: input.evidenceType,
-      description,
-      sourceUrl: sourceUrl ?? null,
-      credibilityScore: credibilityScore ?? null,
-      submittedBy: actorId,
-    },
+  // One transaction: participant check, state guard, evidence row and audit event commit together or not at all.
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const approval = await tx.ownerApprovalRequest.findFirst({ where: { id: approvalId, workspaceId }, select: approvalSelect });
+    if (!approval) throw new NotFoundError("OwnerApprovalRequest", approvalId);
+    await assertApprovalParticipant(workspaceId, actorId, approval as ApprovalRow, tx);
+    if (TERMINAL_STATUSES.includes(approval.status as ApprovalStatus)) {
+      throw new ValidationError(`Cannot submit evidence on a ${approval.status} approval. Only PENDING or DEFERRED approvals accept evidence.`);
+    }
+    // Guarded touch: serialises with a concurrent decision and refuses evidence on a decided approval.
+    const guard = await tx.ownerApprovalRequest.updateMany({ where: { id: approvalId, workspaceId, status: { in: MUTABLE_STATUSES } }, data: { updatedBy: actorId } });
+    if (guard.count !== 1) {
+      throw new ValidationError(`Cannot submit evidence on a ${approval.status} approval. Only PENDING or DEFERRED approvals accept evidence.`);
+    }
+    await tx.ownerApprovalEvidence.create({
+      data: { workspaceId, approvalId, evidenceType: input.evidenceType, description, sourceUrl: sourceUrl ?? null, credibilityScore: credibilityScore ?? null, submittedBy: actorId },
+    });
+    await emitAuditEvent({
+      workspaceId, actorId, eventName: AUDIT_EVENTS.APPROVAL_EVIDENCE_SUBMITTED, entityType: "OwnerApprovalRequest", entityId: approvalId,
+      payload: { evidenceType: input.evidenceType, approvalId },
+    }, tx as never);
   });
 
-  await emitAuditEvent({
-    workspaceId,
-    actorId,
-    eventName: AUDIT_EVENTS.APPROVAL_EVIDENCE_SUBMITTED,
-    entityType: "OwnerApprovalRequest",
-    entityId: approvalId,
-    payload: { evidenceType: input.evidenceType, approvalId },
-  });
-
-  const updated = await loadApproval(approvalId, workspaceId);
-  return toPublicDTO(updated);
+  return toPublicDTO(await loadApproval(approvalId, workspaceId));
 }
 
 // ─── Make Decision ───────────────────────────────────────────────────────────
@@ -348,13 +348,19 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
   const approval = await db.$transaction(async (tx: Prisma.TransactionClient) => {
     const current = await tx.ownerApprovalRequest.findFirst({ where: { id: approvalId, workspaceId }, select: approvalSelect });
     if (!current) throw new NotFoundError("OwnerApprovalRequest", approvalId);
+    // Authority is decided BEFORE anything about the approval's state is revealed. Memberships are share-locked first so a
+    // concurrent revoke / suspension / reporting-line change cannot commit between this check and the decision committing.
+    const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null, amountCents: (current as { amountCents?: bigint | null }).amountCents ?? null, lockMemberships: true }, tx);
+    if (!verdict.eligible) {
+      // The requester knows their own request exists and may be told why; any other refused caller gets the unknown-id answer.
+      if (current.requestedBy === actorId) throw new ForbiddenError(verdict.reason);
+      throw new NotFoundError("OwnerApprovalRequest", approvalId);
+    }
     if (!MUTABLE_STATUSES.includes(current.status as ApprovalStatus)) {
       throw new ValidationError(
         `Cannot decide on approval in status ${current.status}. Only PENDING or DEFERRED approvals can be decided.`
       );
     }
-    const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null, amountCents: (current as { amountCents?: bigint | null }).amountCents ?? null }, tx);
-    if (!verdict.eligible) throw new ForbiddenError(verdict.reason);
     const upd = await tx.ownerApprovalRequest.updateMany({
       where: { id: approvalId, workspaceId, status: current.status },
       data: { status: decision, rationale: rationale ?? null, decidedById: actorId, decidedAt: new Date(), updatedBy: actorId },
@@ -375,7 +381,7 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
   // the rescope signal has actually been delivered, so a REJECTED row with rescopeTriggered=false is re-driven by
   // recoverPendingApprovalSignals(). A failed signal never un-decides the committed decision.
   if (decision === "REJECTED") await deliverRescope(workspaceId, actorId, approvalId, approval.businessId, approval.actionId, approval.actionDomain);
-  if (decision === "APPROVED" && approval.actionId) await fireApprovalGrantedTrigger(workspaceId, actorId, approvalId, approval.actionId);
+  if (decision === "APPROVED" && approval.actionId) await fireApprovalGrantedTrigger(workspaceId, actorId, approvalId, approval.businessId, approval.actionId);
 
   const reloaded = await loadApproval(approvalId, workspaceId);
   return toPublicDTO(reloaded);
@@ -417,12 +423,14 @@ async function fireApprovalGrantedTrigger(
   workspaceId: string,
   actorId: string,
   approvalId: string,
+  businessId: string,
   actionId: string,
 ): Promise<void> {
   try {
     // Find the linked OwnerActionAssignment to record the approval event.
     const assignment = await db.ownerActionAssignment.findFirst({
-      where: { workspaceId, actionId },
+      where: { workspaceId, businessId, actionId },
+      orderBy: { createdAt: "desc" },
       select: { id: true },
     });
     if (!assignment) return;
@@ -513,10 +521,12 @@ export async function listApprovals(input: {
   businessId?: string;
   status?: string;
   actionId?: string;
-  /** When set, results are limited to what this member may see: owners see all; others only requests they raised or may decide (fail closed). */
-  viewerId?: string;
+  /** Required. Results are limited to what this member may see: owners see all; others only requests they raised or may decide (fail closed). */
+  viewerId: string;
 }): Promise<PublicApprovalDTO[]> {
   const { workspaceId, businessId, status, actionId, viewerId } = input;
+  // Fail closed: an omitted viewer must never become an unrestricted listing.
+  if (!viewerId) return [];
 
   const rows = await db.ownerApprovalRequest.findMany({
     where: {
@@ -529,7 +539,6 @@ export async function listApprovals(input: {
     select: approvalSelect,
   });
 
-  if (!viewerId) return (rows as ApprovalRow[]).map(toPublicDTO);
   const viewer = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: viewerId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true } });
   if (!viewer) return [];
   if (viewer.role === "owner") return (rows as ApprovalRow[]).map(toPublicDTO);

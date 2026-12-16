@@ -23,7 +23,7 @@ export const DELEGABLE_APPROVAL_DOMAINS: ReadonlySet<string> = new Set(["OPERATI
 
 export interface ApprovalGrant { domains: string[]; businessId: string | null; expiresAt: string; maxAmountCents: number }
 export type ApproverVerdict = { eligible: true; basis: "owner" | "granted_supervisor" } | { eligible: false; reason: string };
-type Client = Pick<Prisma.TransactionClient, "workspaceMembership">;
+type Client = Pick<Prisma.TransactionClient, "workspaceMembership"> & Partial<Pick<Prisma.TransactionClient, "$queryRaw">>;
 
 export function readApprovalGrant(limits: unknown): ApprovalGrant | null {
   const g = (limits as { approvalGrant?: unknown } | null)?.approvalGrant as Partial<ApprovalGrant> | undefined;
@@ -32,9 +32,10 @@ export function readApprovalGrant(limits: unknown): ApprovalGrant | null {
 }
 
 export async function resolveApproverEligibility(
-  input: { workspaceId: string; actorId: string; requesterId: string; actionDomain: string | null; businessId: string | null; amountCents?: bigint | number | null; now?: Date },
+  input: { workspaceId: string; actorId: string; requesterId: string; actionDomain: string | null; businessId: string | null; amountCents?: bigint | number | null; now?: Date; /** Inside a transaction: share-lock the workspace memberships first so a concurrent revoke/suspension/reporting-line change cannot commit between this check and the caller's commit. */ lockMemberships?: boolean },
   client: Client = db,
 ): Promise<ApproverVerdict> {
+  if (input.lockMemberships && client.$queryRaw) await client.$queryRaw(Prisma.sql`SELECT id FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid FOR SHARE`);
   const members = (await client.workspaceMembership.findMany({ where: { workspaceId: input.workspaceId }, select: { userId: true, role: true, isActive: true, suspendedAt: true, offboardedAt: true, managerId: true, authorityLimits: true } })) as Array<{ userId: string; role: string; isActive: boolean; suspendedAt: Date | null; offboardedAt: Date | null; managerId: string | null; authorityLimits: unknown }>;
   const live = (m: { isActive: boolean; suspendedAt: Date | null; offboardedAt: Date | null }) => m.isActive && !m.suspendedAt && !m.offboardedAt;
   const actor = members.find((m) => m.userId === input.actorId);
