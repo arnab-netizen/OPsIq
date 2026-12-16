@@ -6,6 +6,7 @@
  */
 import { useState } from "react";
 import { Button, PageHeader, PageContainer } from "@/ui/primitives";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 
 interface Preview { spreadsheetId: string; headers: string[]; totalRows: number; truncated: boolean; preview: { parsedRows: Array<{ original: Record<string, unknown> }> } }
 
@@ -14,21 +15,26 @@ export function SheetPreview() {
   const [spreadsheetId, setSpreadsheetId] = useState("");
   const [range, setRange] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [data, setData] = useState<Preview | null>(null);
 
   async function load(e: React.FormEvent) {
     e.preventDefault();
-    setBusy(true); setError(null); setData(null);
+    setBusy(true); setNotice(null); setData(null);
     const p = new URLSearchParams({ connectionId, spreadsheetId });
     if (range.trim()) p.set("range", range.trim());
     try {
       const res = await fetch(`/api/owner/sheet-preview?${p.toString()}`);
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body?.error?.message || (typeof body?.error === "string" ? body.error : "") || `Request failed (${res.status})`);
+      if (!res.ok) {
+        // The route returns an operator-safe message for allowlist/connection refusals; anything else is generic.
+        const msg = body?.error?.message || (typeof body?.error === "string" ? body.error : "");
+        setNotice(msg || toOperatorSafeError(new Error(`status ${res.status}`), "load").error);
+        return;
+      }
       setData(body as Preview);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not read the sheet.");
+      setNotice(toOperatorSafeError(err, "network").error);
     } finally {
       setBusy(false);
     }
@@ -45,7 +51,7 @@ export function SheetPreview() {
         <label className="block text-sm">Range (optional, e.g. Sheet1!A:Z)<input className={input} value={range} onChange={(e) => setRange(e.target.value)} /></label>
         <Button type="submit" disabled={busy} className="min-h-[44px] px-3 text-sm">{busy ? "Reading…" : "Preview"}</Button>
       </form>
-      {error && <p role="alert" className="mt-3 text-sm text-[var(--destructive-text)]">{error}</p>}
+      {notice && <p role="alert" className="mt-3 text-sm text-[var(--destructive-text)]">{notice}</p>}
       {data && (
         <div className="mt-4" role="status">
           <p className="text-sm">{data.totalRows} row(s){data.truncated ? " (preview shows the first rows only)" : ""}</p>

@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, TableListSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
+import { useOperatorMutation } from "@/hooks/useOperatorMutation";
 
 type AlertSeverity = "low" | "medium" | "high" | "critical";
 type AlertType = "blocked" | "threshold_breach" | "execution_failure" | "overdue" | "briefing";
@@ -155,16 +156,18 @@ export default function OwnerAlertsPage() {
   useEffect(() => {
     void apiFetch("/api/owner/daily-brief-preference").then((d) => setBriefOptIn(d?.enabled === true)).catch(() => setBriefOptIn(null));
   }, []);
+  const briefMutation = useOperatorMutation<unknown, { enabled: boolean }>({
+    url: "/api/owner/daily-brief-preference",
+    method: "PUT",
+    operationName: "daily-brief-preference",
+    maxRetries: 0,
+    onError: (g) => { setBriefOptIn((cur) => (cur === null ? cur : !cur)); setMessage(g.operatorMessage); },
+  });
   const toggleBrief = useCallback(async (enabled: boolean) => {
     setBriefOptIn(enabled);
-    const res = await fetch("/api/owner/daily-brief-preference", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
-    if (!res.ok) {
-      setBriefOptIn(!enabled);
-      setMessage("Could not update your daily briefing preference.");
-    } else {
-      setMessage(enabled ? "Daily briefing on: one in-app summary per day." : "Daily briefing off.");
-    }
-  }, []);
+    const r = await briefMutation.mutate({ enabled });
+    if (r !== null && r !== undefined) setMessage(enabled ? "Daily briefing on: one in-app summary per day." : "Daily briefing off.");
+  }, [briefMutation]);
 
   const load = useCallback(async () => {
     setLoading(true);
