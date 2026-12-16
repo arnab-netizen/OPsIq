@@ -9,6 +9,7 @@ import { evaluateGuardrails } from "@/services/control/guardrails";
 import { enforceControlLayer } from "@/services/control/enforcement";
 import { createEventLogger } from "@/lib/observability/log";
 import { db } from "@/lib/db";
+import { boundedIntParam } from "@/lib/bounded-int-param";
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -20,7 +21,7 @@ export const GET = withCanonicalEnforcement(
     // Extract query parameters
     const decisionId = ctx.request?.nextUrl.searchParams.get("decisionId");
     const limitParam = ctx.request?.nextUrl.searchParams.get("limit");
-    const limit = limitParam ? Math.min(parseInt(limitParam), 50) : 50;
+    const limit = boundedIntParam(limitParam, { fallback: 50, min: 25, max: 50 });
 
     // Fetch last 100 items from workspace for analysis
     const items = await db.operatorItem.findMany({

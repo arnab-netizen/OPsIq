@@ -14,6 +14,7 @@ import { parseRequestBody } from "@/lib/validation";
 import { ProofType, ProofRiskLevel } from "@/domain/execution/proof";
 import { assignDelegatedTask } from "@/services/execution/task-assignment.service";
 import { getTaskList } from "@/services/execution/task-query.service";
+import { boundedIntParam } from "@/lib/bounded-int-param";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -23,7 +24,7 @@ export const GET = withCanonicalEnforcement(
     const url = new URL(ctx.request!.url);
     const status = url.searchParams.get("status") ?? undefined;
     const assignedUserId = url.searchParams.get("assignedUserId") ?? undefined;
-    const limit = Math.min(parseInt(url.searchParams.get("limit") ?? "50", 10) || 50, 100);
+    const limit = boundedIntParam(url.searchParams.get("limit"), { fallback: 50, min: 1, max: 100 });
     const offset = Math.max(parseInt(url.searchParams.get("offset") ?? "0", 10) || 0, 0);
 
     const tasks = await getTaskList(ctx.verifiedWorkspaceId, { status, assignedUserId, limit, offset });

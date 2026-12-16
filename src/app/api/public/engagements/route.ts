@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { z } from "zod/v4";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
+import { boundedIntParam } from "@/lib/bounded-int-param";
 
 const querySchema = z.object({
   status: z.enum(["active", "completed", "cancelled"]).optional(),
@@ -57,8 +58,8 @@ export const GET = withCanonicalEnforcement(
         offset: url?.searchParams.get("offset"),
       });
 
-      const limit = Math.min(parseInt(queryParams.limit), 1000);
-      const offset = parseInt(queryParams.offset);
+      const limit = boundedIntParam(queryParams.limit, { fallback: 100, min: 1, max: 1000 });
+      const offset = boundedIntParam(queryParams.offset, { fallback: 0, min: 0, max: 1_000_000 });
 
       const dbStatusFilter = queryParams.status
         ? { status: { in: PUBLIC_STATUS_TO_DB[queryParams.status] } }

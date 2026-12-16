@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { withCanonicalEnforcement } from "@/lib/canonical-route-enforcement";
 import type { CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
+import { boundedIntParam } from "@/lib/bounded-int-param";
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -9,7 +10,7 @@ export const GET = withCanonicalEnforcement(
 
     // Get filter from query params
     const status = ctx.request?.nextUrl.searchParams.get("status");
-    const limit = Math.min(parseInt(ctx.request?.nextUrl.searchParams.get("limit") || "100"), 1000);
+    const limit = boundedIntParam(ctx.request?.nextUrl.searchParams.get("limit"), { fallback: 100, min: 1, max: 1000 });
     const offset = Math.max(parseInt(ctx.request?.nextUrl.searchParams.get("offset") || "0"), 0);
 
     // Build filter
