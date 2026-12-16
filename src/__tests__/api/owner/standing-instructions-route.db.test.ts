@@ -32,7 +32,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] standing-instructions route", () => 
     actorId = randomUUID(); wsA = randomUUID(); wsB = randomUUID(); mockActorId = actorId; mockWs = wsA;
     await db.user.create({ data: { id: actorId, email: `si-${actorId}@example.com`, isActive: true, updatedAt: new Date() } });
     for (const [id, tag] of [[wsA, "a"], [wsB, "b"]] as const) await db.workspace.create({ data: { id, name: `SI ${tag}`, slug: `si-${tag}-${id.substring(0, 8)}` } });
-    await db.workspaceMembership.create({ data: { userId: actorId, workspaceId: wsA, role: "admin", isActive: true } });
+    await db.workspaceMembership.create({ data: { userId: actorId, workspaceId: wsA, role: "owner", isActive: true } });
     await db.ownerStandingInstruction.create({ data: { workspaceId: wsB, scope: "other-tenant", allowedActionTypes: [], forbiddenActionTypes: [], riskClass: "low", createdByUserId: actorId, updatedAt: new Date() } });
   });
   afterEach(async () => {
