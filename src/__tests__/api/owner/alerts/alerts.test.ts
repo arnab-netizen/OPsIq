@@ -291,6 +291,21 @@ describe("Owner Alerts Routes — non-DB mock tests", () => {
       );
     });
 
+    it.each([
+      ["abc", 50],
+      ["1.5", 50],
+      ["", 50],
+      ["-5", 1],
+      ["0", 1],
+      ["100000", 100],
+      ["25", 25],
+    ])("clamps limit=%s to %i (never NaN or negative into the query)", async (raw, expected) => {
+      mockGetAlerts.mockResolvedValueOnce([]);
+      mockGetUnreadAlertCount.mockResolvedValueOnce(0);
+      await alertsGet(makeGetCtx({ limit: raw }));
+      expect(mockGetAlerts).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.objectContaining({ limit: expected }));
+    });
+
     it("uses default limit 50 when no limit param", async () => {
       mockGetAlerts.mockResolvedValueOnce([]);
       mockGetUnreadAlertCount.mockResolvedValueOnce(0);
