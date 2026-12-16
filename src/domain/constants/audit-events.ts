@@ -530,6 +530,7 @@ export const AUDIT_EVENTS = {
   // Phase 6: Google Sheets Spreadsheet Allowlist
   SPREADSHEET_ALLOWLIST_ADDED: "external.spreadsheet_allowlist_added",
   SPREADSHEET_ALLOWLIST_REVOKED: "external.spreadsheet_allowlist_revoked",
+  SPREADSHEET_READ: "external.spreadsheet_read",
 
   // Business condition profile (historical wire names kept: existing rows and readers use these exact strings)
   BUSINESS_CONDITION_PROFILE_CREATED: "BUSINESS_CONDITION_PROFILE_CREATED",
