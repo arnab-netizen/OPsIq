@@ -1,0 +1,829 @@
+{
+ "schemaVersion": 2,
+ "batchId": "2026-12-17-complete-pending-chain-23",
+ "description": "Brings production from the 193-migration ledger (through 20261119140000_subscription_stripe_subscription_created_at) to main's complete 216-migration chain in one reviewed, ordered, checksum-pinned run: the 23 pending migrations 20261206000000 .. 20261217010000. Sixteen are purely additive; seven carry explicit statement-pinned exceptions or the reviewed trigger-guard form. See docs/opsiq/status/GATE2_COMPLETE_MIGRATION_PACKAGE_2026-12-17.md.",
+ "ledgerAnchor": {
+  "count": 193,
+  "sha256": "633630d1ea76f700f26ec986ba14a98b09b8f1135bde695381478d045411305d"
+ },
+ "migrations": [
+  {
+   "name": "20261206000000_finance_verification_separation_of_duty",
+   "sha256": "78a4516a3510cc3d2726e9283758d5bbd3b2f812d0f93e8d5f8f912b17e3cc91",
+   "creates": {
+    "columns": [
+     {
+      "table": "owner_finance_actions",
+      "column": "completed_by_actor_id",
+      "nullable": true
+     },
+     {
+      "table": "owner_finance_verifications",
+      "column": "recorded_by_actor_id",
+      "nullable": true
+     },
+     {
+      "table": "owner_finance_verifications",
+      "column": "independence",
+      "nullable": true
+     },
+     {
+      "table": "owner_finance_verifications",
+      "column": "self_attest_reason",
+      "nullable": true
+     }
+    ],
+    "constraints": [
+     {
+      "table": "owner_finance_verifications",
+      "name": "owner_finance_verifications_independence_check"
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"owner_finance_verifications\" DROP CONSTRAINT IF EXISTS \"owner_finance_verifications_independence_check\"; ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"completed_by_actor_id\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"recorded_by_actor_id\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"independence\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"self_attest_reason\";"
+  },
+  {
+   "name": "20261206010000_engagement_experiments",
+   "sha256": "0ab6bbb953cd0cf0c06d75774785e485645a033dae431c66f48ed619e7deb7c2",
+   "creates": {
+    "tables": [
+     "engagement_experiments"
+    ],
+    "indexes": [
+     {
+      "table": "engagement_experiments",
+      "name": "engagement_experiments_workspace_id_engagement_id_idx",
+      "unique": false
+     },
+     {
+      "table": "engagement_experiments",
+      "name": "engagement_experiments_workspace_id_status_idx",
+      "unique": false
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "DROP INDEX IF EXISTS \"engagement_experiments_workspace_id_engagement_id_idx\"; DROP INDEX IF EXISTS \"engagement_experiments_workspace_id_status_idx\"; DROP TABLE IF EXISTS \"engagement_experiments\";"
+  },
+  {
+   "name": "20261206020000_proof_process_task_link",
+   "sha256": "f71acd848bb0b6da80053b1c1ad14adaf3f5ac7c9f38081f604fb53c1389c8b5",
+   "creates": {
+    "columns": [
+     {
+      "table": "proofs",
+      "column": "process_execution_task_id",
+      "nullable": true
+     }
+    ],
+    "indexes": [
+     {
+      "table": "proofs",
+      "name": "proofs_workspace_id_process_execution_task_id_idx",
+      "unique": false
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "DROP INDEX IF EXISTS \"proofs_workspace_id_process_execution_task_id_idx\"; ALTER TABLE \"proofs\" DROP COLUMN IF EXISTS \"process_execution_task_id\";"
+  },
+  {
+   "name": "20261207010000_outcome_learning_facts",
+   "sha256": "ab3a3487a14629f1bab23bb0e84983c804b2742783a3564af4549a0f0b729bbe",
+   "creates": {
+    "tables": [
+     "outcome_learning_facts"
+    ],
+    "indexes": [
+     {
+      "table": "outcome_learning_facts",
+      "name": "outcome_learning_facts_supersedes_id_key",
+      "unique": true
+     },
+     {
+      "table": "outcome_learning_facts",
+      "name": "outcome_learning_facts_workspace_id_outcome_id_fact_key_idx",
+      "unique": false
+     },
+     {
+      "table": "outcome_learning_facts",
+      "name": "outcome_learning_facts_workspace_id_business_id_idx",
+      "unique": false
+     },
+     {
+      "table": "outcome_learning_facts",
+      "name": "outcome_learning_facts_chain_root_key",
+      "unique": true
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "DROP INDEX IF EXISTS \"outcome_learning_facts_supersedes_id_key\"; DROP INDEX IF EXISTS \"outcome_learning_facts_workspace_id_outcome_id_fact_key_idx\"; DROP INDEX IF EXISTS \"outcome_learning_facts_workspace_id_business_id_idx\"; DROP INDEX IF EXISTS \"outcome_learning_facts_chain_root_key\"; DROP TABLE IF EXISTS \"outcome_learning_facts\";"
+  },
+  {
+   "name": "20261207010001_outcome_learning_facts_guards",
+   "sha256": "b9bdc45dacaa980b578fd392802753a942f2bfad2840d7c93ee7b7f59fab8002",
+   "creates": {
+    "functions": [
+     "outcome_learning_fact_chain_check"
+    ],
+    "triggers": [
+     {
+      "table": "outcome_learning_facts",
+      "name": "outcome_learning_facts_chain"
+     },
+     {
+      "table": "outcome_learning_facts",
+      "name": "outcome_learning_facts_append_only"
+     }
+    ]
+   },
+   "exceptions": [
+    {
+     "kind": "PLPGSQL_TRIGGER_GUARD",
+     "requiresFunctions": [
+      "owner_outcome_persistence_append_only"
+     ],
+     "justification": "Trigger guards on outcome_learning_facts, a table created earlier in this chain and empty until the application writes to it. CREATE FUNCTION/TRIGGER executes none of the body at migration time; the pre-existing append-only function is verified present in production before the batch."
+    }
+   ],
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "DROP TRIGGER IF EXISTS \"outcome_learning_facts_chain\" ON \"outcome_learning_facts\"; DROP TRIGGER IF EXISTS \"outcome_learning_facts_append_only\" ON \"outcome_learning_facts\"; DROP FUNCTION IF EXISTS outcome_learning_fact_chain_check();"
+  },
+  {
+   "name": "20261212010000_workspace_invitations",
+   "sha256": "7c6a2056a7496e9328b1dbd3692a9d08c049c8a893938a4905d16b55011a6dac",
+   "creates": {
+    "tables": [
+     "workspace_invitations"
+    ],
+    "indexes": [
+     {
+      "table": "workspace_invitations",
+      "name": "workspace_invitations_token_hash_key",
+      "unique": true
+     },
+     {
+      "table": "workspace_invitations",
+      "name": "workspace_invitations_workspace_id_status_idx",
+      "unique": false
+     },
+     {
+      "table": "workspace_invitations",
+      "name": "workspace_invitations_workspace_id_email_idx",
+      "unique": false
+     },
+     {
+      "table": "workspace_invitations",
+      "name": "workspace_invitations_expires_at_idx",
+      "unique": false
+     },
+     {
+      "table": "workspace_invitations",
+      "name": "workspace_invitations_one_pending_per_email",
+      "unique": true
+     }
+    ],
+    "constraints": [
+     {
+      "table": "workspace_invitations",
+      "name": "workspace_invitations_workspace_id_fkey"
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"workspace_invitations\" DROP CONSTRAINT IF EXISTS \"workspace_invitations_workspace_id_fkey\"; DROP INDEX IF EXISTS \"workspace_invitations_token_hash_key\"; DROP INDEX IF EXISTS \"workspace_invitations_workspace_id_status_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_workspace_id_email_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_expires_at_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_one_pending_per_email\"; DROP TABLE IF EXISTS \"workspace_invitations\";"
+  },
+  {
+   "name": "20261212020000_user_mfa",
+   "sha256": "82721d4c65ec5d4aa15d320f2775d54558429cbdbce261a4b9cacc08e3d8c109",
+   "creates": {
+    "tables": [
+     "user_mfa_factors",
+     "user_recovery_codes",
+     "mfa_login_challenges"
+    ],
+    "columns": [
+     {
+      "table": "sessions",
+      "column": "mfa_verified_at",
+      "nullable": true
+     }
+    ],
+    "indexes": [
+     {
+      "table": "user_mfa_factors",
+      "name": "user_mfa_factors_user_id_key",
+      "unique": true
+     },
+     {
+      "table": "user_recovery_codes",
+      "name": "user_recovery_codes_user_id_code_hash_key",
+      "unique": true
+     },
+     {
+      "table": "mfa_login_challenges",
+      "name": "mfa_login_challenges_token_hash_key",
+      "unique": true
+     },
+     {
+      "table": "mfa_login_challenges",
+      "name": "mfa_login_challenges_user_id_idx",
+      "unique": false
+     },
+     {
+      "table": "mfa_login_challenges",
+      "name": "mfa_login_challenges_expires_at_idx",
+      "unique": false
+     }
+    ],
+    "constraints": [
+     {
+      "table": "user_mfa_factors",
+      "name": "user_mfa_factors_user_id_fkey"
+     },
+     {
+      "table": "user_recovery_codes",
+      "name": "user_recovery_codes_user_id_fkey"
+     },
+     {
+      "table": "mfa_login_challenges",
+      "name": "mfa_login_challenges_user_id_fkey"
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"user_mfa_factors\" DROP CONSTRAINT IF EXISTS \"user_mfa_factors_user_id_fkey\"; ALTER TABLE \"user_recovery_codes\" DROP CONSTRAINT IF EXISTS \"user_recovery_codes_user_id_fkey\"; ALTER TABLE \"mfa_login_challenges\" DROP CONSTRAINT IF EXISTS \"mfa_login_challenges_user_id_fkey\"; DROP INDEX IF EXISTS \"user_mfa_factors_user_id_key\"; DROP INDEX IF EXISTS \"user_recovery_codes_user_id_code_hash_key\"; DROP INDEX IF EXISTS \"mfa_login_challenges_token_hash_key\"; DROP INDEX IF EXISTS \"mfa_login_challenges_user_id_idx\"; DROP INDEX IF EXISTS \"mfa_login_challenges_expires_at_idx\"; ALTER TABLE \"sessions\" DROP COLUMN IF EXISTS \"mfa_verified_at\"; DROP TABLE IF EXISTS \"mfa_login_challenges\"; DROP TABLE IF EXISTS \"user_recovery_codes\"; DROP TABLE IF EXISTS \"user_mfa_factors\";"
+  },
+  {
+   "name": "20261212030000_workspace_locations",
+   "sha256": "3918c76c1f8be0fb7a0d1c1daf7b73f782b1eecfecc84f9d9fe5507afcf35eea",
+   "creates": {
+    "tables": [
+     "workspace_locations",
+     "membership_location_scopes"
+    ],
+    "columns": [
+     {
+      "table": "delegated_tasks",
+      "column": "location_id",
+      "nullable": true
+     }
+    ],
+    "indexes": [
+     {
+      "table": "workspace_locations",
+      "name": "workspace_locations_workspace_id_name_key",
+      "unique": true
+     },
+     {
+      "table": "workspace_locations",
+      "name": "workspace_locations_workspace_id_status_idx",
+      "unique": false
+     },
+     {
+      "table": "membership_location_scopes",
+      "name": "membership_location_scopes_user_id_location_id_key",
+      "unique": true
+     },
+     {
+      "table": "membership_location_scopes",
+      "name": "membership_location_scopes_workspace_id_location_id_idx",
+      "unique": false
+     }
+    ],
+    "constraints": [
+     {
+      "table": "workspace_locations",
+      "name": "workspace_locations_workspace_id_fkey"
+     },
+     {
+      "table": "membership_location_scopes",
+      "name": "membership_location_scopes_location_id_fkey"
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"workspace_locations\" DROP CONSTRAINT IF EXISTS \"workspace_locations_workspace_id_fkey\"; ALTER TABLE \"membership_location_scopes\" DROP CONSTRAINT IF EXISTS \"membership_location_scopes_location_id_fkey\"; DROP INDEX IF EXISTS \"workspace_locations_workspace_id_name_key\"; DROP INDEX IF EXISTS \"workspace_locations_workspace_id_status_idx\"; DROP INDEX IF EXISTS \"membership_location_scopes_user_id_location_id_key\"; DROP INDEX IF EXISTS \"membership_location_scopes_workspace_id_location_id_idx\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"location_id\"; DROP TABLE IF EXISTS \"membership_location_scopes\"; DROP TABLE IF EXISTS \"workspace_locations\";"
+  },
+  {
+   "name": "20261212040000_delegated_task_authority_inputs",
+   "sha256": "6184fbc11e43d3527b4c42dac579842349544fe2fed4a88aa9c5f2442d4f3e0e",
+   "creates": {
+    "columns": [
+     {
+      "table": "delegated_tasks",
+      "column": "task_type",
+      "nullable": true
+     },
+     {
+      "table": "delegated_tasks",
+      "column": "amount_cents",
+      "nullable": true
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"task_type\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"amount_cents\";"
+  },
+  {
+   "name": "20261212050000_user_passkeys",
+   "sha256": "eba53c09f0ffa4f65eb7914ac790713d3436fcff2bf180ed4a1bff979dd53755",
+   "creates": {
+    "tables": [
+     "user_passkeys",
+     "passkey_challenges"
+    ],
+    "indexes": [
+     {
+      "table": "user_passkeys",
+      "name": "user_passkeys_credential_id_key",
+      "unique": true
+     },
+     {
+      "table": "user_passkeys",
+      "name": "user_passkeys_user_id_idx",
+      "unique": false
+     },
+     {
+      "table": "passkey_challenges",
+      "name": "passkey_challenges_user_id_purpose_idx",
+      "unique": false
+     },
+     {
+      "table": "passkey_challenges",
+      "name": "passkey_challenges_expires_at_idx",
+      "unique": false
+     }
+    ],
+    "constraints": [
+     {
+      "table": "user_passkeys",
+      "name": "user_passkeys_user_id_fkey"
+     },
+     {
+      "table": "passkey_challenges",
+      "name": "passkey_challenges_user_id_fkey"
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"user_passkeys\" DROP CONSTRAINT IF EXISTS \"user_passkeys_user_id_fkey\"; ALTER TABLE \"passkey_challenges\" DROP CONSTRAINT IF EXISTS \"passkey_challenges_user_id_fkey\"; DROP INDEX IF EXISTS \"user_passkeys_credential_id_key\"; DROP INDEX IF EXISTS \"user_passkeys_user_id_idx\"; DROP INDEX IF EXISTS \"passkey_challenges_user_id_purpose_idx\"; DROP INDEX IF EXISTS \"passkey_challenges_expires_at_idx\"; DROP TABLE IF EXISTS \"passkey_challenges\"; DROP TABLE IF EXISTS \"user_passkeys\";"
+  },
+  {
+   "name": "20261212060000_scim_tokens",
+   "sha256": "d28e797e6095756c593ad57559c5971f42bed6fcb3583e156d8c688c671e6eb7",
+   "creates": {
+    "tables": [
+     "scim_tokens"
+    ],
+    "indexes": [
+     {
+      "table": "scim_tokens",
+      "name": "scim_tokens_token_hash_key",
+      "unique": true
+     },
+     {
+      "table": "scim_tokens",
+      "name": "scim_tokens_workspace_id_idx",
+      "unique": false
+     }
+    ],
+    "constraints": [
+     {
+      "table": "scim_tokens",
+      "name": "scim_tokens_workspace_id_fkey"
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"scim_tokens\" DROP CONSTRAINT IF EXISTS \"scim_tokens_workspace_id_fkey\"; DROP INDEX IF EXISTS \"scim_tokens_token_hash_key\"; DROP INDEX IF EXISTS \"scim_tokens_workspace_id_idx\"; DROP TABLE IF EXISTS \"scim_tokens\";"
+  },
+  {
+   "name": "20261212080000_passkey_challenge_binding",
+   "sha256": "283218c3d880da89af2a3130200ec8aeb4854f9a96d8d670e4c5e7dcd86f62e7",
+   "creates": {
+    "columns": [
+     {
+      "table": "passkey_challenges",
+      "column": "binding_hash",
+      "nullable": true
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"passkey_challenges\" DROP COLUMN IF EXISTS \"binding_hash\";"
+  },
+  {
+   "name": "20261212090000_location_business_link",
+   "sha256": "614a16e8fb41611c072ac9fe57c4f997e5e32bc57832babeea344140a92e04c1",
+   "creates": {
+    "columns": [
+     {
+      "table": "workspace_locations",
+      "column": "business_id",
+      "nullable": true
+     }
+    ],
+    "indexes": [
+     {
+      "table": "workspace_locations",
+      "name": "workspace_locations_business_id_idx",
+      "unique": false
+     }
+    ],
+    "constraints": [
+     {
+      "table": "workspace_locations",
+      "name": "workspace_locations_business_id_fkey"
+     }
+    ]
+   },
+   "exceptions": [
+    {
+     "kind": "VALIDATED_CONSTRAINT",
+     "statementSha256": "72986f52e29482899667f90cdcfef698e5e2e5e8abde88689196b33e4660e47d",
+     "table": "workspace_locations",
+     "maxRows": 0,
+     "justification": "workspace_locations is created by 20261212030000 earlier in this same chain and holds no row; the FK is validated against an empty table (and the new nullable column) so no scan cost or failure is possible."
+    }
+   ],
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"workspace_locations\" DROP CONSTRAINT IF EXISTS \"workspace_locations_business_id_fkey\"; DROP INDEX IF EXISTS \"workspace_locations_business_id_idx\"; ALTER TABLE \"workspace_locations\" DROP COLUMN IF EXISTS \"business_id\";"
+  },
+  {
+   "name": "20261212100000_workspace_sso",
+   "sha256": "11ffe1491a19255cdac5d55937591b229cb4202eba20e5628bcc84b0f9de0fc4",
+   "creates": {
+    "tables": [
+     "workspace_sso_configs",
+     "sso_login_states",
+     "user_sso_identities"
+    ],
+    "indexes": [
+     {
+      "table": "workspace_sso_configs",
+      "name": "workspace_sso_configs_workspace_id_key",
+      "unique": true
+     },
+     {
+      "table": "sso_login_states",
+      "name": "sso_login_states_state_hash_key",
+      "unique": true
+     },
+     {
+      "table": "sso_login_states",
+      "name": "sso_login_states_expires_at_idx",
+      "unique": false
+     },
+     {
+      "table": "user_sso_identities",
+      "name": "user_sso_identities_workspace_id_issuer_subject_key",
+      "unique": true
+     },
+     {
+      "table": "user_sso_identities",
+      "name": "user_sso_identities_workspace_id_user_id_issuer_key",
+      "unique": true
+     }
+    ],
+    "constraints": [
+     {
+      "table": "workspace_sso_configs",
+      "name": "workspace_sso_configs_workspace_id_fkey"
+     },
+     {
+      "table": "sso_login_states",
+      "name": "sso_login_states_workspace_id_fkey"
+     },
+     {
+      "table": "user_sso_identities",
+      "name": "user_sso_identities_workspace_id_fkey"
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"workspace_sso_configs\" DROP CONSTRAINT IF EXISTS \"workspace_sso_configs_workspace_id_fkey\"; ALTER TABLE \"sso_login_states\" DROP CONSTRAINT IF EXISTS \"sso_login_states_workspace_id_fkey\"; ALTER TABLE \"user_sso_identities\" DROP CONSTRAINT IF EXISTS \"user_sso_identities_workspace_id_fkey\"; DROP INDEX IF EXISTS \"workspace_sso_configs_workspace_id_key\"; DROP INDEX IF EXISTS \"sso_login_states_state_hash_key\"; DROP INDEX IF EXISTS \"sso_login_states_expires_at_idx\"; DROP INDEX IF EXISTS \"user_sso_identities_workspace_id_issuer_subject_key\"; DROP INDEX IF EXISTS \"user_sso_identities_workspace_id_user_id_issuer_key\"; DROP TABLE IF EXISTS \"user_sso_identities\"; DROP TABLE IF EXISTS \"sso_login_states\"; DROP TABLE IF EXISTS \"workspace_sso_configs\";"
+  },
+  {
+   "name": "20261212120000_delegated_task_process_link",
+   "sha256": "c0bc25e064617871dfa8351ee961796cc383d76dd67121658b27a0a2871501bb",
+   "creates": {
+    "columns": [
+     {
+      "table": "delegated_tasks",
+      "column": "process_execution_task_key",
+      "nullable": true
+     }
+    ],
+    "indexes": [
+     {
+      "table": "delegated_tasks",
+      "name": "delegated_tasks_workspace_id_process_execution_task_key_key",
+      "unique": true
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "DROP INDEX IF EXISTS \"delegated_tasks_workspace_id_process_execution_task_key_key\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"process_execution_task_key\";"
+  },
+  {
+   "name": "20261212130000_delegated_task_work_packages",
+   "sha256": "7f5050ce54396a0cd97369209241ed8d89fa6fbb875dd247e2838f437c32ca5a",
+   "creates": {
+    "columns": [
+     {
+      "table": "delegated_tasks",
+      "column": "work_package_key",
+      "nullable": false
+     },
+     {
+      "table": "delegated_tasks",
+      "column": "depends_on_package_keys",
+      "nullable": false
+     },
+     {
+      "table": "work_orders",
+      "column": "plan",
+      "nullable": true
+     },
+     {
+      "table": "work_orders",
+      "column": "plan_hash",
+      "nullable": true
+     }
+    ],
+    "indexes": [
+     {
+      "table": "delegated_tasks",
+      "name": "delegated_tasks_workspace_id_process_execution_task_key_work_pa",
+      "unique": true
+     }
+    ]
+   },
+   "exceptions": [
+    {
+     "kind": "LITERAL_DEFAULT_EXPR",
+     "statementSha256": "ec28069775ee4ebb463a7388e8d7b5a6c59b1b58b76245dd1c900174d8ce2c62",
+     "expr": "ARRAY[]::TEXT[]",
+     "justification": "The new column's default is the empty typed array constant ARRAY[]::TEXT[]: immutable, stored as a constant (no table rewrite, no per-row evaluation); the table holds at most one row in production."
+    },
+    {
+     "kind": "DROP_CHAIN_INDEX",
+     "statementSha256": "78df81f4a5f6bd64cd4140c86b2c7370df0b6529f9068b5e72f038866b6e8876",
+     "index": "delegated_tasks_workspace_id_process_execution_task_key_key",
+     "justification": "Drops the narrower unique index created by 20261212120000 earlier in this same chain (it never exists in production before the chain) and the next statement recreates the unique constraint with work_package_key added; no production object or data is removed."
+    }
+   ],
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "DROP INDEX IF EXISTS \"delegated_tasks_workspace_id_process_execution_task_key_work_pa\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"work_package_key\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"depends_on_package_keys\"; ALTER TABLE \"work_orders\" DROP COLUMN IF EXISTS \"plan\"; ALTER TABLE \"work_orders\" DROP COLUMN IF EXISTS \"plan_hash\"; -- also: CREATE UNIQUE INDEX \"delegated_tasks_workspace_id_process_execution_task_key_key\" ON \"delegated_tasks\"(\"workspace_id\",\"process_execution_task_key\") (restores the dropped narrower index) after removing the new one."
+  },
+  {
+   "name": "20261212140000_org_units",
+   "sha256": "30b45077a841784db8f3e3a5ad67e61d2b80a4ece77d2f184dc43f2250a46c20",
+   "creates": {
+    "tables": [
+     "org_units",
+     "org_unit_members"
+    ],
+    "indexes": [
+     {
+      "table": "org_units",
+      "name": "org_units_workspace_id_kind_name_key",
+      "unique": true
+     },
+     {
+      "table": "org_units",
+      "name": "org_units_workspace_id_status_idx",
+      "unique": false
+     },
+     {
+      "table": "org_unit_members",
+      "name": "org_unit_members_unit_id_user_id_key",
+      "unique": true
+     },
+     {
+      "table": "org_unit_members",
+      "name": "org_unit_members_workspace_id_user_id_idx",
+      "unique": false
+     }
+    ],
+    "constraints": [
+     {
+      "table": "org_units",
+      "name": "org_units_workspace_id_fkey"
+     },
+     {
+      "table": "org_units",
+      "name": "org_units_parent_id_fkey"
+     },
+     {
+      "table": "org_unit_members",
+      "name": "org_unit_members_unit_id_fkey"
+     }
+    ]
+   },
+   "exceptions": [
+    {
+     "kind": "LITERAL_DEFAULT_EXPR",
+     "statementSha256": "db4196ed5466e41c1e744572c59b03398ee63b9fdd4c3f2b7782ef89ef087bb9",
+     "expr": "ARRAY[]::TEXT[]",
+     "justification": "serves_business_ids defaults to the empty typed array constant ARRAY[]::TEXT[] on a table this statement creates; no existing row exists to rewrite."
+    }
+   ],
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"org_units\" DROP CONSTRAINT IF EXISTS \"org_units_workspace_id_fkey\"; ALTER TABLE \"org_units\" DROP CONSTRAINT IF EXISTS \"org_units_parent_id_fkey\"; ALTER TABLE \"org_unit_members\" DROP CONSTRAINT IF EXISTS \"org_unit_members_unit_id_fkey\"; DROP INDEX IF EXISTS \"org_units_workspace_id_kind_name_key\"; DROP INDEX IF EXISTS \"org_units_workspace_id_status_idx\"; DROP INDEX IF EXISTS \"org_unit_members_unit_id_user_id_key\"; DROP INDEX IF EXISTS \"org_unit_members_workspace_id_user_id_idx\"; DROP TABLE IF EXISTS \"org_unit_members\"; DROP TABLE IF EXISTS \"org_units\";"
+  },
+  {
+   "name": "20261213150000_approval_amount",
+   "sha256": "634e28a925cc1b61aa17c7e21f9faa81310884c1fdbe6748794c344d888fae1a",
+   "creates": {
+    "columns": [
+     {
+      "table": "owner_approval_requests",
+      "column": "amount_cents",
+      "nullable": true
+     }
+    ],
+    "constraints": [
+     {
+      "table": "owner_approval_requests",
+      "name": "owner_approval_requests_amount_nonneg"
+     }
+    ]
+   },
+   "exceptions": [
+    {
+     "kind": "VALIDATED_CONSTRAINT",
+     "statementSha256": "188f2bb72ba43d73338b35298f9307f0adca313409ebdc969e7de19bd4f04424",
+     "table": "owner_approval_requests",
+     "maxRows": 1000,
+     "justification": "CHECK on the nullable column added by the previous statement of this file, so every existing row is NULL and satisfies it; owner_approval_requests holds 0 rows in production, and the preflight refuses the batch above 1000 rows."
+    }
+   ],
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"owner_approval_requests\" DROP CONSTRAINT IF EXISTS \"owner_approval_requests_amount_nonneg\"; ALTER TABLE \"owner_approval_requests\" DROP COLUMN IF EXISTS \"amount_cents\";"
+  },
+  {
+   "name": "20261213160000_session_mfa_method",
+   "sha256": "a4fb7cf5e69c306297b1da028ca76f95a4ad030f504c16b88e48f0b39a29235a",
+   "creates": {
+    "columns": [
+     {
+      "table": "sessions",
+      "column": "mfa_method",
+      "nullable": true
+     }
+    ],
+    "constraints": [
+     {
+      "table": "sessions",
+      "name": "sessions_mfa_method_check"
+     }
+    ]
+   },
+   "exceptions": [
+    {
+     "kind": "VALIDATED_CONSTRAINT",
+     "statementSha256": "98cfd4c2dbdec28ab95f8bb2aa9569937622adfb6fcf662d849cc98fcea01f2d",
+     "table": "sessions",
+     "maxRows": 5000,
+     "justification": "CHECK on the nullable column added by the previous statement of this file, so every existing session row is NULL and satisfies it; sessions holds 210 rows in production and the preflight refuses the batch above 5000 rows so the scan under lock stays brief."
+    }
+   ],
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"sessions\" DROP CONSTRAINT IF EXISTS \"sessions_mfa_method_check\"; ALTER TABLE \"sessions\" DROP COLUMN IF EXISTS \"mfa_method\";"
+  },
+  {
+   "name": "20261216000000_owner_daily_brief_preference",
+   "sha256": "70bdedcde853b995de293fe2fac49ddb505cec3dd09055050f4da01f6f363f48",
+   "creates": {
+    "tables": [
+     "owner_daily_brief_preferences"
+    ],
+    "indexes": [
+     {
+      "table": "owner_daily_brief_preferences",
+      "name": "owner_daily_brief_preferences_workspace_id_user_id_key",
+      "unique": true
+     },
+     {
+      "table": "owner_daily_brief_preferences",
+      "name": "owner_daily_brief_preferences_enabled_idx",
+      "unique": false
+     }
+    ]
+   },
+   "exceptions": [
+    {
+     "kind": "LITERAL_DEFAULT_EXPR",
+     "statementSha256": "4595c5ef468fa96a636245b63a1bbbfe9ed2b2d23870efed09ee4faf98a318da",
+     "expr": "gen_random_uuid()",
+     "justification": "gen_random_uuid() is the built-in pg_catalog generator used as the primary-key default of a table this very statement creates; it never touches existing rows."
+    }
+   ],
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "DROP INDEX IF EXISTS \"owner_daily_brief_preferences_workspace_id_user_id_key\"; DROP INDEX IF EXISTS \"owner_daily_brief_preferences_enabled_idx\"; DROP TABLE IF EXISTS \"owner_daily_brief_preferences\";"
+  },
+  {
+   "name": "20261216010000_owner_read_tokens",
+   "sha256": "7545fb3e0e91af8f96725b9dac56f7b8c7969979299c6d71e528ed37d38af137",
+   "creates": {
+    "tables": [
+     "owner_read_tokens"
+    ],
+    "indexes": [
+     {
+      "table": "owner_read_tokens",
+      "name": "owner_read_tokens_token_hash_key",
+      "unique": true
+     },
+     {
+      "table": "owner_read_tokens",
+      "name": "owner_read_tokens_workspace_id_idx",
+      "unique": false
+     }
+    ],
+    "constraints": [
+     {
+      "table": "owner_read_tokens",
+      "name": "owner_read_tokens_workspace_id_fkey"
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"owner_read_tokens\" DROP CONSTRAINT IF EXISTS \"owner_read_tokens_workspace_id_fkey\"; DROP INDEX IF EXISTS \"owner_read_tokens_token_hash_key\"; DROP INDEX IF EXISTS \"owner_read_tokens_workspace_id_idx\"; DROP TABLE IF EXISTS \"owner_read_tokens\";"
+  },
+  {
+   "name": "20261217000000_process_task_approval_binding",
+   "sha256": "d924659bf15c58b23c6a93836872c527bc40853d600726616c29ba24585c60fe",
+   "creates": {
+    "columns": [
+     {
+      "table": "process_execution_tasks",
+      "column": "approved_exposure_cents",
+      "nullable": true
+     },
+     {
+      "table": "process_execution_tasks",
+      "column": "approved_at",
+      "nullable": true
+     },
+     {
+      "table": "process_execution_tasks",
+      "column": "approved_by_user_id",
+      "nullable": true
+     },
+     {
+      "table": "process_execution_tasks",
+      "column": "approval_binding_hash",
+      "nullable": true
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"process_execution_tasks\" DROP COLUMN IF EXISTS \"approved_exposure_cents\"; ALTER TABLE \"process_execution_tasks\" DROP COLUMN IF EXISTS \"approved_at\"; ALTER TABLE \"process_execution_tasks\" DROP COLUMN IF EXISTS \"approved_by_user_id\"; ALTER TABLE \"process_execution_tasks\" DROP COLUMN IF EXISTS \"approval_binding_hash\";"
+  },
+  {
+   "name": "20261217010000_governed_action_exposure",
+   "sha256": "a7cc5509d9dcc334d686951178e9e33a461da060a475d916a6736b3a0d9635e2",
+   "creates": {
+    "columns": [
+     {
+      "table": "owner_finance_actions",
+      "column": "exposure_cents",
+      "nullable": true
+     },
+     {
+      "table": "owner_finance_actions",
+      "column": "exposure_recorded_by",
+      "nullable": true
+     },
+     {
+      "table": "owner_finance_actions",
+      "column": "exposure_recorded_at",
+      "nullable": true
+     },
+     {
+      "table": "owner_budget_actions",
+      "column": "exposure_cents",
+      "nullable": true
+     },
+     {
+      "table": "owner_budget_actions",
+      "column": "exposure_recorded_by",
+      "nullable": true
+     },
+     {
+      "table": "owner_budget_actions",
+      "column": "exposure_recorded_at",
+      "nullable": true
+     }
+    ]
+   },
+   "recoveryClass": "FORWARD_REPAIR_SAFE",
+   "rollbackSql": "ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"exposure_cents\"; ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"exposure_recorded_by\"; ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"exposure_recorded_at\"; ALTER TABLE \"owner_budget_actions\" DROP COLUMN IF EXISTS \"exposure_cents\"; ALTER TABLE \"owner_budget_actions\" DROP COLUMN IF EXISTS \"exposure_recorded_by\"; ALTER TABLE \"owner_budget_actions\" DROP COLUMN IF EXISTS \"exposure_recorded_at\";"
+  }
+ ]
+}

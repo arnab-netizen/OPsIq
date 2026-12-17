@@ -80,7 +80,7 @@ describe("manifest schema is strict (fail closed)", () => {
     return batch.validateManifestShape(m, BATCH_ID).errors.join(" | ");
   };
   it("rejects a wrong schemaVersion, unknown fields, a mismatched batchId and a short description", () => {
-    expect(bad((m) => { m.schemaVersion = 2; })).toMatch(/schemaVersion/);
+    expect(bad((m) => { m.schemaVersion = 3; })).toMatch(/schemaVersion/);
     expect(bad((m) => { (m as unknown as Record<string, unknown>).extra = 1; })).toMatch(/unexpected top-level field/);
     expect(bad((m) => { m.batchId = "another-batch"; })).toMatch(/batchId does not equal/);
     expect(bad((m) => { m.description = "x"; })).toMatch(/description/);

@@ -74,6 +74,15 @@ Then approve the `production-operator` environment gate. That is the one human a
 | `prisma migrate status` (unchanged) | up to date |
 | Runtime-role reconcile gate and redeploy hook (unchanged, run for MAIN and MAIN_BATCH) | `opsiq_app` conforms to the schema; the release is promoted only after it passes |
 
+## Complete-chain manifests (schemaVersion 2) and reviewed exceptions
+
+Prepared 2026-12-17, not authorized to run. Manifest `.claude/production-migration-batches/2026-12-17-complete-pending-chain-23.json` brings the 193-row production ledger to main's 216 in one run. Full review, evidence and sequence: `docs/opsiq/status/GATE2_COMPLETE_MIGRATION_PACKAGE_2026-12-17.md`.
+
+* `schemaVersion: 2` lifts only the size cap (25) and allows per-migration `exceptions`; every other gate above is unchanged, and v1 manifests keep the cap of 10 and accept no exception.
+* An exception is bound to one migration (name + sha256) and, except the whole-file trigger-guard form, to ONE normalized statement by sha256 (`node -e "import('./scripts/release/migration-additive-scan.mjs').then(m=>console.log(m.normalizedStatements(require('fs').readFileSync(process.argv[1],'utf8'))))" <migration.sql>` prints the hashes for review). Kinds: `LITERAL_DEFAULT_EXPR` (`ARRAY[]::TEXT[]`, `gen_random_uuid()` only), `VALIDATED_CONSTRAINT` (table + row ceiling, count checked read-only at preflight), `DROP_CHAIN_INDEX` (index created by an earlier migration of the same manifest), `PLPGSQL_TRIGGER_GUARD` (only CREATE FUNCTION ... RETURNS TRIGGER and CREATE TRIGGER ... FOR EACH ROW; `requiresFunctions` must already exist). A stale, unused, duplicated or unmatched exception fails the gate.
+* Preflight additionally fails closed with `EXCEPTION_PRECONDITION_FAILED` (row ceiling exceeded, missing table, missing required function). Post-verification additionally checks that dropped chain indexes are gone, functions/triggers exist, and constraints under a `VALIDATED_CONSTRAINT` exception are validated.
+* A migration with an exception is never reversible by the gate: classify recovery as forward repair (manifest `rollbackSql` + resolve + resume), transactional (only the privilege reconcile), or snapshot restore.
+
 ## Static additive-only scan
 
 `scripts/release/migration-additive-scan.mjs`. `CREATE TABLE` is strictly structural: exactly `CREATE TABLE <name> ( <columns and table constraints> )` with
