@@ -55,6 +55,10 @@ export async function establishDelegableNonFinancialAction(
   if (client.$queryRaw) await client.$queryRaw(Prisma.sql`SELECT id FROM owner_action_assignments WHERE workspace_id = ${i.workspaceId}::uuid AND business_id = ${i.businessId}::uuid AND action_id = ${i.actionId} FOR SHARE`);
   const a = await client.ownerActionAssignment.findFirst({ where: { workspaceId: i.workspaceId, businessId: i.businessId, actionId: i.actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true, updatedAt: true } });
   if (!a || a.actionDomain.toUpperCase() !== domain || new Date(a.updatedAt).getTime() > new Date(i.requestCreatedAt).getTime()) return false;
+  // Share-lock the task row the exposure facts come from: a concurrent cost/approval-level change waits for this decision to commit
+  // (row-level only; no table lock). Finance/budget records need no lock: their ids are server-generated UUIDs, so a record can never
+  // later appear under an id an existing request already carries, and governed records are never deleted.
+  if (client.$queryRaw) await client.$queryRaw(Prisma.sql`SELECT id FROM process_execution_tasks WHERE workspace_id = ${i.workspaceId}::uuid AND business_id = ${i.businessId}::uuid AND task_key = ${i.actionId} FOR SHARE`);
   const t = await client.processExecutionTask.findFirst({ where: { workspaceId: i.workspaceId, businessId: i.businessId, taskKey: i.actionId }, select: { costEstimate: true, approvalLevel: true } });
   if (!t || t.costEstimate == null || Number(t.costEstimate.toString()) !== 0 || t.approvalLevel === "OWNER_APPROVAL_REQUIRED" || t.approvalLevel === "NEVER_AUTO") return false;
   if (UUID_RE.test(i.actionId)) {

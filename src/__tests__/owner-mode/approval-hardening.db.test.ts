@@ -318,6 +318,35 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval hardening", () => {
     await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: b.id, decision: "APPROVED" })).rejects.toThrow(/not found/i);
   }, 60_000);
 
+  it("a task-fact change (cost or approval level) while a delegated decision is in flight cannot be outrun; afterwards the next decision is owner-only", async () => {
+    const { Client } = await import("pg");
+    const url = process.env.DATABASE_URL!;
+    expect(new URL(url).hostname).toMatch(/^(127\.0\.0\.1|localhost)$/);
+    for (const change of ["approval_level = 'OWNER_APPROVAL_REQUIRED'", "cost_estimate = 250"]) {
+      const f = await fixture();
+      const a = await f.mkApproval();
+      const holder = new Client({ connectionString: url });
+      const changer = new Client({ connectionString: url });
+      await Promise.all([holder.connect(), changer.connect()]);
+      try {
+        await holder.query("BEGIN");
+        await holder.query("SELECT id FROM owner_approval_requests WHERE id = $1::uuid FOR UPDATE", [a.id]);
+        const decision = makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: a.id, decision: "APPROVED" });
+        await sleep(700);
+        let changedAt = 0;
+        const run = (async () => { await changer.query(`UPDATE process_execution_tasks SET ${change} WHERE workspace_id = $1::uuid AND task_key = 'act-1'`, [f.ws]); changedAt = Date.now(); })();
+        await sleep(700);
+        expect(changedAt, change).toBe(0); // the fact change waits for the in-flight decision that relied on it
+        await holder.query("COMMIT");
+        await Promise.all([decision, run]);
+        expect((await db.ownerApprovalRequest.findFirstOrThrow({ where: { id: a.id } })).status).toBe("APPROVED");
+      } finally { await holder.end().catch(() => undefined); await changer.end().catch(() => undefined); }
+      const b = await f.mkApproval(); // raised after the change: the delegated approver no longer qualifies
+      await expect(makeDecision({ workspaceId: f.ws, actorId: f.sup, approvalId: b.id, decision: "APPROVED" })).rejects.toThrow(/not found/i);
+      expect((await makeDecision({ workspaceId: f.ws, actorId: f.owner, approvalId: b.id, decision: "APPROVED" })).status).toBe("APPROVED"); // the owner is unaffected
+    }
+  }, 90_000);
+
   it("evidence submission and a terminal decision racing: exactly one consistent ordering, never evidence on a decided approval", async () => {
     const { Client } = await import("pg");
     const url = process.env.DATABASE_URL!;
