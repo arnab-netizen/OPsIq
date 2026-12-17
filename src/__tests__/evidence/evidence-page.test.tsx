@@ -348,7 +348,7 @@ describe("URL architecture, SEO and analytics", () => {
   });
 
   it("page views for the new path are counted by the analytics allowlist; the legacy path is not", () => {
-    expect(filterPublicPageView({ url: "https://opsiq.solutions/firsttry-evidence?x=1&utm_source=a" })?.url).toBe("https://opsiq.solutions/firsttry-evidence?utm_source=a");
+    expect(filterPublicPageView({ url: "https://opsiq.solutions/firsttry-evidence?x=1&utm_source=google" })?.url).toBe("https://opsiq.solutions/firsttry-evidence?utm_source=google");
     expect(filterPublicPageView({ url: "https://opsiq.solutions/evidence" })).toBeNull();
   });
 
