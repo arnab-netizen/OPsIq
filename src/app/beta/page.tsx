@@ -116,7 +116,7 @@ export default async function BetaNoticePage() {
           <p className="mt-1">
             Use the &ldquo;Send beta feedback / Report a problem&rdquo; link inside the product, or
             email{" "}
-            <a href="mailto:support@opsiq.solutions" className="text-[var(--primary-text)] hover:underline">
+            <a href="mailto:support@opsiq.solutions" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]">
               support@opsiq.solutions
             </a>
             . Beta feedback directly shapes what we build next.

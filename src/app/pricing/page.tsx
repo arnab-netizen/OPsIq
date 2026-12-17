@@ -4,10 +4,10 @@ import { PUBLIC_GRACE_DAYS_COPY, PUBLIC_PLAN_NAME, PUBLIC_PRICE_DISPLAY } from "
 
 export const metadata = {
   title: "Pricing | OpsIQ",
-  description: "OpsIQ pricing: one plan, free first diagnosis, monthly subscription billed by Paddle.",
+  description: "OpsIQ is currently a free beta with no credit card required. One paid plan is planned; paid plans have not opened and no price has been announced.",
 };
 
-const LINK = "text-[var(--primary-text)] hover:underline";
+const LINK = "text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]";
 
 export default function PricingPage() {
   return (
@@ -18,6 +18,9 @@ export default function PricingPage() {
       <h1 className="mt-6 text-3xl font-bold tracking-tight">Pricing</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         OpsIQ is a governed business decision-support service for owner-run businesses. There is one plan.
+      </p>
+      <p className="mt-3 text-sm font-medium text-foreground" data-testid="pricing-current-status">
+        Today OpsIQ is a free beta and no payment is taken. The paid plan below is planned and is not yet available to buy.
       </p>
 
       <div className="mt-8 space-y-5 text-sm leading-relaxed text-muted-foreground">

@@ -31,6 +31,26 @@ const primaryCta =
 const secondaryCta =
   "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-border bg-background text-foreground hover:bg-muted h-12 px-6 text-base rounded-lg";
 
+/**
+ * The full product direction with its availability stated per item. "Available today" lists only what the sections
+ * above already claim (diagnosis, ranking, recommended action, recorded outcome); everything else is labelled
+ * in development and carries no date, price or promise. Moving an item to "available" needs production evidence.
+ */
+const AVAILABLE_TODAY = [
+  "A structured diagnosis of Money, Sales or Operations from the numbers you enter",
+  "Findings ranked by severity and urgency, each with the evidence and reason behind it",
+  "A recommended action with an owner role and a timeframe",
+  "A record of what actually happened, kept separate from what was predicted",
+];
+const IN_DEVELOPMENT = [
+  "Financial governance and cash-protection controls",
+  "Delegated work with staff execution, evidence and accountability",
+  "Procurement, inventory, equipment, compliance and risk",
+  "Remote and multi-location ownership",
+  "Governed automation within limits you set",
+  "Measured reduction in owner workload",
+];
+
 /** "How OpsIQ works" — the real loop: every domain diagnosis follows this order today. */
 const HOW_IT_WORKS = [
   {
@@ -323,6 +343,41 @@ export default function LandingPage({
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* Product direction with explicit availability. Informational only: no buttons, so CTA counts are unaffected. */}
+      <section className="mx-auto w-full max-w-4xl px-6 py-10" data-testid="landing-direction">
+        <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
+          One owner-controlled system, built step by step
+        </h2>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-muted-foreground">
+          OpsIQ is being built to connect business intelligence, financial governance, work execution, evidence,
+          accountability and continuous improvement in one system. Owner-controlled does not mean owner-executed:
+          material decisions stay with you, and routine authorised work is meant to be delegated safely. What you can
+          use today and what is not available yet are listed separately.
+        </p>
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="rounded-lg border border-border bg-background p-5" data-testid="landing-available-today">
+            <h3 className="text-sm font-semibold">Available in the free beta today</h3>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-foreground">
+              {AVAILABLE_TODAY.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded-lg border border-border bg-background p-5" data-testid="landing-in-development">
+            <h3 className="text-sm font-semibold">In development &mdash; not available to use yet</h3>
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-foreground">
+              {IN_DEVELOPMENT.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-muted-foreground">
+              No dates, prices or outcomes are promised for these. They are listed so you know the direction, not to
+              suggest they are available.
+            </p>
+          </div>
+        </div>
       </section>
 
       {/* Getting started — the real first-run sequence, not the ongoing diagnosis loop below. Purely

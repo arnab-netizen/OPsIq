@@ -137,7 +137,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background">
+    <div className="flex min-h-screen items-start justify-center bg-background px-4 py-10 sm:py-16">
       <div className="w-full max-w-sm space-y-6 rounded-lg border border-border bg-background p-8 shadow-sm">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-primary">
@@ -147,7 +147,7 @@ export default function SignupPage() {
         </div>
 
         {betaEnabled === false && (
-          <div className="rounded bg-muted p-3 text-sm text-muted-foreground">
+          <div className="rounded bg-muted p-3 text-sm text-foreground">
             Beta registration isn&rsquo;t open right now. Please check back soon.
           </div>
         )}

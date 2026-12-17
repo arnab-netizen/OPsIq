@@ -88,7 +88,7 @@ export function AgencyCalculator({ id }: { id: AgencyToolId }) {
   return (
     <section aria-labelledby={`calc-${id}-heading`} className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
       <form className="min-w-0 rounded-lg border border-border bg-background p-5" onSubmit={(e) => e.preventDefault()} autoComplete="off" noValidate>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id={`calc-${id}-heading`} className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             {config.basis}
           </h2>

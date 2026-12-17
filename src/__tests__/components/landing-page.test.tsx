@@ -336,3 +336,20 @@ describe("LandingPage — inline text links are distinguishable without colour a
     expect(link.className.split(/\s+/)).toContain("underline");
   });
 });
+
+
+describe("LandingPage — product direction states availability per item", () => {
+  it("separates what is available today from what is in development, with no dates, prices or guarantees", () => {
+    const { getByTestId } = render(<LandingPage />);
+    const today = getByTestId("landing-available-today").textContent ?? "";
+    const later = getByTestId("landing-in-development").textContent ?? "";
+    expect(today).toMatch(/diagnosis/i);
+    expect(later).toMatch(/not available to use yet/i);
+    expect(later).toMatch(/Financial governance/);
+    // Nothing in development may appear in the "available today" list.
+    expect(today).not.toMatch(/financial governance|delegat|multi-location|automation|workload/i);
+    const all = getByTestId("landing-direction").textContent ?? "";
+    expect(all).not.toMatch(/[$€£]\s?\d|guarantee|\b20\d\d\b|coming (soon|in)|launch(es|ing)? (in|on)/i);
+    expect(all).toMatch(/owner-controlled does not mean owner-executed/i);
+  });
+});
