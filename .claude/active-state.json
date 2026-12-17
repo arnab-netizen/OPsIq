@@ -528,8 +528,28 @@
     "authority": "owner directive EXACT-SHA INTEGRATION AND COMPLETION DIRECTIVE 2026-12-17",
     "main_integration_run": null,
     "db_verification_run": null,
-    "post_merge_blocker": "workflow_dispatch via integration token returned 403 (Resource not accessible by integration); main-integration.yml and db-verification.yml are dispatch-only, so owner must dispatch or grant actions:write",
+    "post_merge_blocker": "RESOLVED: owner dispatched both runs manually; verify both complete/success against exact merge SHA before recording any closure",
     "bundle_status": "NOT CLOSED (two of four evidence fields null)",
-    "successor_local_branch": "claude/r6-successor-local (5 unpushed commits preserved; bundle opsiq-local-2026-12-17c.bundle)"
+    "successor_local_branch": "claude/r6-successor-local (5 unpushed commits preserved; bundle opsiq-local-2026-12-17c.bundle)",
+    "owner_dispatched_runs": {
+      "main_integration": "50017656231",
+      "db_verification": "50017722026",
+      "sha": "8e9ad2956221a230cb82e14745568dd87fdab98f",
+      "status_at_checkpoint": "in_progress"
+    }
+  },
+  "successor_work_2026-12-17": {
+    "branch": "claude/r6-successor-local (local only, unpushed)",
+    "commits": [
+      "079846798 approval binding (additive migration 20261217000000, Gate 2 dependency)",
+      "1317a0f8f ceilings vs authoritative exposure",
+      "approval-request ledger consumer at START/DELEGATE"
+    ],
+    "remaining": [
+      "execution-time ceiling revalidation for delegate-approved non-owner-approval work",
+      "standing-instruction ceilings on process-task execution",
+      "exposure for finance/budget actions",
+      "Gate 2 decision for migration"
+    ]
   }
 }
