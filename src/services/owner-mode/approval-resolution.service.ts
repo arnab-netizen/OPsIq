@@ -15,7 +15,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { toAuditActor } from "@/domain/owner-budget/system-actor";
 import { randomUUID } from "crypto";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { resolveApproverEligibility, DELEGABLE_APPROVAL_DOMAINS } from "@/services/owner-mode/approval-routing.service";
+import { resolveApproverEligibility } from "@/services/owner-mode/approval-routing.service";
 import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
@@ -293,13 +293,13 @@ export interface SubmitEvidenceInput {
  * The requester, the owner, or an authorised supervisor may add evidence or appeal. Everyone else gets exactly the answer an
  * unknown approval id gets (NotFound), so existence, state, evidence and amounts are never disclosed to outsiders.
  */
-async function assertApprovalParticipant(workspaceId: string, actorId: string, approval: { id: string; requestedBy: string; actionDomain: string | null; businessId: string; amountCents?: bigint | null }, client: Prisma.TransactionClient | typeof db = db): Promise<void> {
+async function assertApprovalParticipant(workspaceId: string, actorId: string, approval: { id: string; requestedBy: string; actionDomain: string | null; businessId: string; amountCents?: bigint | null; actionId?: string | null; createdAt?: Date | string | null }, client: Prisma.TransactionClient | typeof db = db): Promise<void> {
   if (approval.requestedBy === actorId) {
     const m = await client.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
     if (m) return;
     throw new ForbiddenError("Not an active member of this workspace.");
   }
-  const v = await resolveApproverEligibility({ workspaceId, actorId, requesterId: approval.requestedBy, actionDomain: approval.actionDomain ?? null, businessId: approval.businessId, amountCents: approval.amountCents ?? null, lockMemberships: client !== db }, client as never);
+  const v = await resolveApproverEligibility({ workspaceId, actorId, requesterId: approval.requestedBy, actionDomain: approval.actionDomain ?? null, businessId: approval.businessId, amountCents: approval.amountCents ?? null, actionId: approval.actionId ?? null, requestCreatedAt: approval.createdAt ?? null, lockMemberships: client !== db }, client as never);
   if (!v.eligible) throw new NotFoundError("OwnerApprovalRequest", approval.id);
 }
 
@@ -359,23 +359,7 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
     if (!current) throw new NotFoundError("OwnerApprovalRequest", approvalId);
     // Authority is decided BEFORE anything about the approval's state is revealed. Memberships are share-locked first so a
     // concurrent revoke / suspension / reporting-line change cannot commit between this check and the decision committing.
-    const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null, amountCents: (current as { amountCents?: bigint | null }).amountCents ?? null, lockMemberships: true }, tx);
-    // A delegated (non-owner) approver may decide only a request still bound to its live, UNCHANGED action: the latest assignment for
-    // (workspace, business, actionId) must exist, carry a delegable domain equal to the domain the request was judged against, and
-    // not have been modified since the request was made (reassignment, scope or domain change => the owner decides). The domain used
-    // is the assignment's own server-held value, never the requester's.
-    if (verdict.eligible && verdict.basis === "granted_supervisor") {
-      // Share-lock the action's assignment rows so a concurrent reassignment / domain change / removal cannot commit between this
-      // read and the decision committing (writers wait for the decision; a later change simply makes the next decision owner-only).
-      if (current.actionId) await tx.$queryRaw`SELECT id FROM owner_action_assignments WHERE workspace_id = ${workspaceId}::uuid AND business_id = ${current.businessId} AND action_id = ${current.actionId} FOR SHARE`;
-      const bound = current.actionId
-        ? await tx.ownerActionAssignment.findFirst({ where: { workspaceId, businessId: current.businessId, actionId: current.actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true, updatedAt: true } })
-        : null;
-      const boundDomain = (bound?.actionDomain ?? "").toUpperCase();
-      if (!bound || boundDomain !== (current.actionDomain ?? "").toUpperCase() || !DELEGABLE_APPROVAL_DOMAINS.has(boundDomain) || new Date(bound.updatedAt).getTime() > new Date(current.createdAt).getTime()) {
-        throw new NotFoundError("OwnerApprovalRequest", approvalId);
-      }
-    }
+    const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null, amountCents: (current as { amountCents?: bigint | null }).amountCents ?? null, actionId: current.actionId ?? null, requestCreatedAt: current.createdAt, lockMemberships: true }, tx);
     if (!verdict.eligible) {
       // The requester knows their own request exists and may be told why; any other refused caller gets the unknown-id answer.
       if (current.requestedBy === actorId) throw new ForbiddenError(verdict.reason);
@@ -540,7 +524,7 @@ export async function listApprovals(input: {
   const visible: ApprovalRow[] = [];
   for (const r of rows as ApprovalRow[]) {
     if (r.requestedBy === viewerId) { visible.push(r); continue; }
-    const v = await resolveApproverEligibility({ workspaceId, actorId: viewerId, requesterId: r.requestedBy, actionDomain: r.actionDomain ?? null, businessId: r.businessId ?? null, amountCents: (r as { amountCents?: bigint | null }).amountCents ?? null });
+    const v = await resolveApproverEligibility({ workspaceId, actorId: viewerId, requesterId: r.requestedBy, actionDomain: r.actionDomain ?? null, businessId: r.businessId ?? null, amountCents: (r as { amountCents?: bigint | null }).amountCents ?? null, actionId: r.actionId ?? null, requestCreatedAt: r.createdAt });
     if (v.eligible) visible.push(r);
   }
   return visible.map(toPublicDTO);

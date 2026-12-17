@@ -1,5 +1,6 @@
 // @vitest-environment node
 /** Hierarchical approval routing: supervisors decide routine requests of their reports; owner-reserved, self, sideways and inactive paths are refused. */
+import { seedProcessTask } from "../test-helpers/process-task-seed";
 import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
@@ -20,7 +21,11 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
       { userId: peer, workspaceId: ws, role: "admin" },
     ] });
     const future = new Date(Date.now() + 86_400_000);
-    const q = (actorId: string, actionDomain: string | null = "OPERATIONS", businessId: string | null = null) => resolveApproverEligibility({ workspaceId: ws, actorId, requesterId: worker, actionDomain, businessId, amountCents: 0 });
+    const biz0 = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B0", businessType: "generic_local_service", createdBy: owner } });
+    await db.ownerActionAssignment.create({ data: { id: randomUUID(), workspaceId: ws, businessId: biz0.id, idempotencyKey: randomUUID(), actionId: "act-unit", actionDomain: "OPERATIONS", assignedTo: worker, assignedById: owner, createdBy: owner, updatedAt: new Date() } as never });
+    await seedProcessTask({ workspaceId: ws, businessId: biz0.id, taskKey: "act-unit" });
+    const facts = { businessId: biz0.id, actionId: "act-unit", requestCreatedAt: new Date(Date.now() + 60_000) };
+    const q = (actorId: string, actionDomain: string | null = "OPERATIONS") => resolveApproverEligibility({ workspaceId: ws, actorId, requesterId: worker, actionDomain, amountCents: 0, ...facts });
     expect(await q(owner, "FINANCE")).toMatchObject({ eligible: true, basis: "owner" });
     expect(await q(randomUUID())).toMatchObject({ eligible: false }); // non-member fails closed
     expect(await q(mid)).toMatchObject({ eligible: false }); // reporting line alone grants nothing
@@ -37,7 +42,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     await expect(setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: new Date("invalid") })).rejects.toThrow(/future expiry/);
     expect(await q(peer)).toMatchObject({ eligible: false }); // sideways, no grant
     expect(await q(worker)).toMatchObject({ eligible: false }); // self
-    const amt = (n: number | null, actor = mid) => resolveApproverEligibility({ workspaceId: ws, actorId: actor, requesterId: worker, actionDomain: "OPERATIONS", businessId: null, amountCents: n });
+    const amt = (n: number | null, actor = mid) => resolveApproverEligibility({ workspaceId: ws, actorId: actor, requesterId: worker, actionDomain: "OPERATIONS", amountCents: n, ...facts });
     expect(await amt(null)).toMatchObject({ eligible: false }); // no declared exposure is owner-reserved (fail closed)
     expect(await amt(0)).toMatchObject({ eligible: true }); // declared zero exposure
     expect(await amt(1)).toMatchObject({ eligible: false }); // default ceiling is 0: any money is owner-reserved
@@ -49,7 +54,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     await expect(setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future, maxAmountCents: -1 })).rejects.toThrow(/ceiling/);
     expect(await q(mid, "FINANCE")).toMatchObject({ eligible: false }); // owner-reserved
     expect(await q(mid, null)).toMatchObject({ eligible: false });
-    expect(await resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: null, amountCents: 0, now: new Date(Date.now() + 2 * 86_400_000) })).toMatchObject({ eligible: false }); // expired
+    expect(await resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", amountCents: 0, ...facts, now: new Date(Date.now() + 2 * 86_400_000) })).toMatchObject({ eligible: false }); // expired
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: mid }, data: { suspendedAt: new Date() } }); // absence
     expect(await q(mid)).toMatchObject({ eligible: false });
     expect(await q(top)).toMatchObject({ eligible: true }); // escalates past the absent manager
@@ -71,6 +76,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: owner } });
     // Delegated approval is bound to a live assignment for the same action (server-held domain); it must predate the request.
     await db.ownerActionAssignment.create({ data: { id: randomUUID(), workspaceId: ws, businessId: biz.id, idempotencyKey: randomUUID(), actionId: "act-routine", actionDomain: "OPERATIONS", assignedTo: worker, assignedById: owner, createdBy: owner, updatedAt: new Date() } as never });
+    await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-routine" });
     await new Promise((r) => setTimeout(r, 20));
     const mk = (domain: string) => db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz.id, actionId: domain === "OPERATIONS" ? "act-routine" : null, actionDomain: domain, amountCents: BigInt(0), requestedBy: worker, createdBy: worker, updatedAt: new Date() } as never });
     const routine = await mk("OPERATIONS"), reserved = await mk("FINANCE");
@@ -99,5 +105,44 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     await setApprovalGrant(ws, owner, sup, null);
     const later = await mk("OPERATIONS");
     await expect(makeDecision({ workspaceId: ws, actorId: sup, approvalId: later.id, decision: "APPROVED" })).rejects.toThrow(/not found/); // a revoked supervisor is an outsider: the unknown-id answer
+  });
+  it("delegated eligibility needs trusted server facts: a declared zero alone, unknown/non-zero cost, owner-required levels, missing task or a finance/budget record keep the decision with the owner", async () => {
+    const ws = randomUUID(), owner = randomUUID(), worker = randomUUID(), mid = randomUUID();
+    for (const [u, n] of [[owner, "o"], [worker, "w"], [mid, "m"]] as const)
+      await db.user.create({ data: { id: u, email: `ar2-${n}-${u}@test.local`, name: n, isActive: true, hashedPassword: "x", updatedAt: new Date() } });
+    await db.workspace.create({ data: { id: ws, name: "AR2", slug: `ar2-${ws.slice(0, 8)}` } });
+    await db.workspaceMembership.createMany({ data: [
+      { userId: owner, workspaceId: ws, role: "owner" }, { userId: mid, workspaceId: ws, role: "admin" }, { userId: worker, workspaceId: ws, role: "submitter", managerId: mid },
+    ] });
+    const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: owner } });
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: new Date(Date.now() + 86_400_000) });
+    const assign = (actionId: string) => db.ownerActionAssignment.create({ data: { id: randomUUID(), workspaceId: ws, businessId: biz.id, idempotencyKey: randomUUID(), actionId, actionDomain: "OPERATIONS", assignedTo: worker, assignedById: owner, createdBy: owner, updatedAt: new Date() } as never });
+    const at = new Date(Date.now() + 60_000);
+    const elig = (actionId: string | undefined) => resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: biz.id, amountCents: 0, actionId, requestCreatedAt: at });
+    // missing process task: declared zero confers nothing
+    await assign("act-none");
+    expect(await elig("act-none")).toMatchObject({ eligible: false });
+    expect(await elig(undefined)).toMatchObject({ eligible: false });
+    // unknown (null) and non-zero recorded cost
+    await assign("act-null"); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-null", costEstimate: null });
+    await assign("act-cost"); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-cost", costEstimate: 500 });
+    expect(await elig("act-null")).toMatchObject({ eligible: false });
+    expect(await elig("act-cost")).toMatchObject({ eligible: false });
+    // owner-required / never-auto approval levels
+    await assign("act-own"); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-own", approvalLevel: "OWNER_APPROVAL_REQUIRED" });
+    await assign("act-never"); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-never", approvalLevel: "NEVER_AUTO" });
+    expect(await elig("act-own")).toMatchObject({ eligible: false });
+    expect(await elig("act-never")).toMatchObject({ eligible: false });
+    // a finance record under the same id makes the action financial
+    const fid = randomUUID();
+    await assign(fid); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: fid });
+    expect(await elig(fid)).toMatchObject({ eligible: true });
+    await db.ownerBudgetAction.create({ data: { id: fid, workspaceId: ws, businessId: biz.id, sourceKey: "k", title: "t", decisionType: "spend", accountableRole: "owner", reviewInDays: 7, requiredProof: "p", expectedFinancialImpact: "x", verificationMethod: "m", escalationPath: "e", updatedAt: new Date() } as never });
+    expect(await elig(fid)).toMatchObject({ eligible: false });
+    // assignment changed after the request was raised: not bound
+    await assign("act-late"); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-late" });
+    expect(await resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: biz.id, amountCents: 0, actionId: "act-late", requestCreatedAt: new Date(Date.now() - 3_600_000) })).toMatchObject({ eligible: false });
+    // the owner is unaffected
+    expect(await resolveApproverEligibility({ workspaceId: ws, actorId: owner, requesterId: worker, actionDomain: "OPERATIONS", businessId: biz.id, amountCents: 500, actionId: "act-cost", requestCreatedAt: at })).toMatchObject({ eligible: true, basis: "owner" });
   });
 });

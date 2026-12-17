@@ -9,6 +9,7 @@ import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
+import { seedProcessTask } from "@/__tests__/test-helpers/process-task-seed";
 import { seedPlanEntitlement } from "@/__tests__/test-helpers/plan-entitlement";
 import { setApprovalGrant } from "@/services/owner-mode/approval-routing.service";
 
@@ -68,6 +69,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] /api/owner/approval authorisation ma
     bizA = (await db.ownerBusiness.create({ data: { id: id(), workspaceId: ws, name: "A", businessType: "generic_local_service", createdBy: u.owner } })).id;
     bizB = (await db.ownerBusiness.create({ data: { id: id(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: u.owner } })).id;
     await db.ownerActionAssignment.create({ data: { id: id(), workspaceId: ws, businessId: bizA, idempotencyKey: id(), actionId: "act-1", actionDomain: "OPERATIONS", assignedTo: u.worker, assignedById: u.owner, createdBy: u.owner, updatedAt: new Date() } as never });
+    await seedProcessTask({ workspaceId: ws, businessId: bizA, taskKey: "act-1" });
     // reporting chain: worker -> sup -> {expired, otherBiz, lowCeiling, suspended, offboarded} (all above the worker through sup)
     for (const k of ["expired", "otherBiz", "suspended", "offboarded"] as const) await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: u.sup }, data: { managerId: u[k] } }); // last write wins; chain rebuilt below
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: u.sup }, data: { managerId: u.expired } });

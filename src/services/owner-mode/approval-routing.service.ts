@@ -23,7 +23,7 @@ export const DELEGABLE_APPROVAL_DOMAINS: ReadonlySet<string> = new Set(["OPERATI
 
 export interface ApprovalGrant { domains: string[]; businessId: string | null; expiresAt: string; maxAmountCents: number }
 export type ApproverVerdict = { eligible: true; basis: "owner" | "granted_supervisor" } | { eligible: false; reason: string };
-type Client = Pick<Prisma.TransactionClient, "workspaceMembership"> & Partial<Pick<Prisma.TransactionClient, "$queryRaw">>;
+type Client = Pick<Prisma.TransactionClient, "workspaceMembership" | "ownerActionAssignment" | "processExecutionTask" | "ownerFinanceAction" | "ownerBudgetAction"> & Partial<Pick<Prisma.TransactionClient, "$queryRaw">>;
 
 export function readApprovalGrant(limits: unknown): ApprovalGrant | null {
   const g = (limits as { approvalGrant?: unknown } | null)?.approvalGrant as Partial<ApprovalGrant> | undefined;
@@ -31,8 +31,44 @@ export function readApprovalGrant(limits: unknown): ApprovalGrant | null {
   return { domains: g.domains.map(String), businessId: typeof g.businessId === "string" ? g.businessId : null, expiresAt: g.expiresAt, maxAmountCents: Number.isSafeInteger(g.maxAmountCents) && (g.maxAmountCents as number) > 0 ? (g.maxAmountCents as number) : 0 };
 }
 
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Trusted server-side facts that establish a request is a ROUTINE, NON-FINANCIAL, UNCHANGED action a delegated approver may decide.
+ * Nothing here comes from the requester: the caller-declared amount (even zero) and the assignment's domain label alone never
+ * suffice, because a live assignment in a delegable domain may still involve money. All of these must hold, else the owner decides:
+ *  - the latest assignment for (workspace, business, actionId) exists, carries the delegable domain the request names, and was not
+ *    modified after the request was made (reassignment / domain / scope change => owner);
+ *  - the canonical execution backbone holds a ProcessExecutionTask with that taskKey for the same business whose recorded
+ *    costEstimate is exactly 0 (an unknown/null estimate is NOT zero) and whose approvalLevel is neither owner-required nor never-auto;
+ *  - no finance or budget action record exists under the same id.
+ * Closure: authoritative per-action exposure and approval-to-execution binding (restrictions register, objective section 7).
+ */
+export async function establishDelegableNonFinancialAction(
+  client: Client,
+  i: { workspaceId: string; businessId: string | null; actionId: string | null; actionDomain: string | null; requestCreatedAt: Date | string | null },
+): Promise<boolean> {
+  if (!i.actionId || !i.businessId || !i.actionDomain || !i.requestCreatedAt) return false;
+  const domain = i.actionDomain.toUpperCase();
+  if (!DELEGABLE_APPROVAL_DOMAINS.has(domain)) return false;
+  if (client.$queryRaw) await client.$queryRaw(Prisma.sql`SELECT id FROM owner_action_assignments WHERE workspace_id = ${i.workspaceId}::uuid AND business_id = ${i.businessId}::uuid AND action_id = ${i.actionId} FOR SHARE`);
+  const a = await client.ownerActionAssignment.findFirst({ where: { workspaceId: i.workspaceId, businessId: i.businessId, actionId: i.actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true, updatedAt: true } });
+  if (!a || a.actionDomain.toUpperCase() !== domain || new Date(a.updatedAt).getTime() > new Date(i.requestCreatedAt).getTime()) return false;
+  const t = await client.processExecutionTask.findFirst({ where: { workspaceId: i.workspaceId, businessId: i.businessId, taskKey: i.actionId }, select: { costEstimate: true, approvalLevel: true } });
+  if (!t || t.costEstimate == null || Number(t.costEstimate.toString()) !== 0 || t.approvalLevel === "OWNER_APPROVAL_REQUIRED" || t.approvalLevel === "NEVER_AUTO") return false;
+  if (UUID_RE.test(i.actionId)) {
+    const [fin, bud] = await Promise.all([
+      client.ownerFinanceAction.findFirst({ where: { id: i.actionId, workspaceId: i.workspaceId }, select: { id: true } }),
+      client.ownerBudgetAction.findFirst({ where: { id: i.actionId, workspaceId: i.workspaceId }, select: { id: true } }),
+    ]);
+    if (fin || bud) return false;
+  }
+  return true;
+}
+
 export async function resolveApproverEligibility(
-  input: { workspaceId: string; actorId: string; requesterId: string; actionDomain: string | null; businessId: string | null; amountCents?: bigint | number | null; now?: Date; /** Inside a transaction: share-lock the workspace memberships first so a concurrent revoke/suspension/reporting-line change cannot commit between this check and the caller's commit. */ lockMemberships?: boolean },
+  input: { workspaceId: string; actorId: string; requesterId: string; actionDomain: string | null; businessId: string | null; amountCents?: bigint | number | null; actionId?: string | null; requestCreatedAt?: Date | string | null; now?: Date; /** Inside a transaction: share-lock the workspace memberships first so a concurrent revoke/suspension/reporting-line change cannot commit between this check and the caller's commit. */ lockMemberships?: boolean },
   client: Client = db,
 ): Promise<ApproverVerdict> {
   if (input.lockMemberships && client.$queryRaw) await client.$queryRaw(Prisma.sql`SELECT id FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid FOR SHARE`);
@@ -57,6 +93,9 @@ export async function resolveApproverEligibility(
   // time). Closure: an authoritative exposure source on the canonical execution backbone (see restrictions register, section 7).
   if (input.amountCents == null) return { eligible: false, reason: "The financial exposure was not declared; the owner must decide." };
   if (Number(input.amountCents) !== 0) return { eligible: false, reason: "Requests that declare financial exposure are decided by the owner." };
+  if (!(await establishDelegableNonFinancialAction(client, { workspaceId: input.workspaceId, businessId: input.businessId, actionId: input.actionId ?? null, actionDomain: input.actionDomain, requestCreatedAt: input.requestCreatedAt ?? null }))) {
+    return { eligible: false, reason: "The financial exposure of this action cannot be established; the owner must decide." };
+  }
   const byId = new Map(members.map((m) => [m.userId, m]));
   const seen = new Set<string>();
   let cur = byId.get(input.requesterId)?.managerId ?? null;

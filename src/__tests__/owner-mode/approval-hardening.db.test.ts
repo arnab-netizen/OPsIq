@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
 import { createApproval, makeDecision, submitEvidence, initiateAppeal, listApprovals, recoverPendingApprovalSignals } from "@/services/owner-mode/approval-resolution.service";
+import { seedProcessTask } from "@/__tests__/test-helpers/process-task-seed";
 import { setApprovalGrant } from "@/services/owner-mode/approval-routing.service";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -26,6 +27,7 @@ async function fixture() {
   const bizA = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "A", businessType: "generic_local_service", createdBy: owner } });
   const bizB = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B", businessType: "generic_local_service", createdBy: owner } });
   const assign = (businessId: string) => db.ownerActionAssignment.create({ data: { id: randomUUID(), workspaceId: ws, businessId, idempotencyKey: randomUUID(), actionId: "act-1", actionDomain: "OPERATIONS", assignedTo: worker, assignedById: owner, createdBy: owner, updatedAt: new Date() } as never });
+  await seedProcessTask({ workspaceId: ws, businessId: bizA.id, taskKey: "act-1" });
   const assignB = await assign(bizB.id); // created first so an unscoped lookup would hit the wrong business
   const assignA = await assign(bizA.id);
   await setApprovalGrant(ws, owner, sup, { domains: ["OPERATIONS"], businessId: null, expiresAt: new Date(Date.now() + 86_400_000) });
