@@ -111,6 +111,9 @@ vi.mock("@/lib/db", () => ({
   getDbInstance: vi.fn().mockResolvedValue({}),
 }));
 
+const { mockCreateReassessmentEvent } = vi.hoisted(() => ({ mockCreateReassessmentEvent: vi.fn() }));
+vi.mock("@/services/owner-mode/reassessment-event.service", () => ({ createReassessmentEvent: mockCreateReassessmentEvent }));
+
 vi.mock("@/infra/audit", () => ({
   emitAuditEvent: mockEmitAuditEvent,
 }));
@@ -616,7 +619,7 @@ describe("business condition re-evaluation chain", () => {
     expect(result.rescopeTriggered).toBe(true);
   });
 
-  it("REJECTED approval emits APPROVAL_ACTION_RESCOPED event", async () => {
+  it("REJECTED approval delivers the reassessment event and the rescope audit in the SAME transaction as the marker", async () => {
     const pending = {
       id: "ap1", workspaceId: WS_A, idempotencyKey: "ik1", businessId: BIZ_ID,
       actionId: null, actionDomain: null, requestedBy: ACTOR_A, status: "PENDING",
@@ -624,14 +627,39 @@ describe("business condition re-evaluation chain", () => {
       rescopeTriggered: false, createdBy: ACTOR_A, updatedBy: null,
       createdAt: new Date(), updatedAt: new Date(), evidences: [],
     };
+    mockCreateReassessmentEvent.mockReset(); mockEmitAuditEvent.mockClear();
+    mockCreateReassessmentEvent.mockResolvedValue({ id: "ev1" });
     mockApprovalFindFirst
       .mockResolvedValueOnce(pending)
       .mockResolvedValueOnce({ ...pending, status: "REJECTED", rescopeTriggered: true });
     mockApprovalUpdate.mockResolvedValue({ ...pending, status: "REJECTED" });
     await makeDecision({ workspaceId: WS_A, actorId: ACTOR_A, approvalId: "ap1", decision: "REJECTED" });
-    expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.action_rescoped" })
-    );
+    // the reassessment event is required and carries the rejection trigger
+    expect(mockCreateReassessmentEvent).toHaveBeenCalledTimes(1);
+    expect(mockCreateReassessmentEvent.mock.calls[0][0]).toMatchObject({ workspaceId: WS_A, businessId: BIZ_ID, trigger: "external_event_invalidation" });
+    // the audit is written on the transaction client (second argument), not on the global one: it commits or rolls back with the marker and event
+    const rescope = mockEmitAuditEvent.mock.calls.find((c) => (c[0] as { eventName: string }).eventName === "approval.action_rescoped");
+    expect(rescope).toBeDefined();
+    expect(rescope![1]).toBeDefined();
+  });
+
+  it("a failed reassessment event leaves NO rescope audit behind (the unit rolls back and recovery re-drives it)", async () => {
+    const pending = {
+      id: "ap2", workspaceId: WS_A, idempotencyKey: "ik2", businessId: BIZ_ID,
+      actionId: null, actionDomain: null, requestedBy: ACTOR_A, status: "PENDING",
+      rationale: null, decidedById: null, decidedAt: null, appealOfId: null,
+      rescopeTriggered: false, createdBy: ACTOR_A, updatedBy: null,
+      createdAt: new Date(), updatedAt: new Date(), evidences: [],
+    };
+    mockCreateReassessmentEvent.mockReset(); mockEmitAuditEvent.mockClear();
+    mockCreateReassessmentEvent.mockRejectedValue(new Error("event store down"));
+    mockApprovalFindFirst
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce({ ...pending, status: "REJECTED", rescopeTriggered: false });
+    mockApprovalUpdate.mockResolvedValue({ ...pending, status: "REJECTED" });
+    await makeDecision({ workspaceId: WS_A, actorId: ACTOR_A, approvalId: "ap2", decision: "REJECTED" });
+    expect(mockCreateReassessmentEvent).toHaveBeenCalledTimes(1);
+    expect(mockEmitAuditEvent.mock.calls.some((c) => (c[0] as { eventName: string }).eventName === "approval.action_rescoped")).toBe(false);
   });
 
   it("classifyArchetype is deterministic — no randomness", () => {
