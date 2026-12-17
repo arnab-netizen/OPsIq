@@ -46,9 +46,9 @@ export function AgencyDiagnosticClient() {
 
   return (
     <div className="mt-8">
-      <form onSubmit={onSubmit} className="grid gap-4 sm:grid-cols-2" aria-label="Agency decision diagnostic inputs">
+      <form onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2" aria-label="Agency decision diagnostic inputs">
         {AGENCY_INPUT_FIELDS.map((f) => (
-          <label key={f.key} className="flex flex-col gap-1 text-sm font-medium">
+          <label key={f.key} className="flex min-w-0 flex-col gap-1 text-sm font-medium">
             {f.label}
             <input
               type="number"
@@ -61,7 +61,7 @@ export function AgencyDiagnosticClient() {
                 const typedValue = e.target.value;
                 setDraft((d) => ({ ...d, [f.key]: typedValue }));
               }}
-              className="rounded-md border border-border bg-background px-3 py-2 text-base"
+              className="w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-base"
               aria-describedby={`${f.key}-hint`}
             />
             <span id={`${f.key}-hint`} className="text-xs font-normal text-muted-foreground">
