@@ -8,7 +8,7 @@ export const metadata = {
   description: "OpsIQ is currently a free beta with no credit card required. One paid plan is planned; paid plans have not opened and no price has been announced.",
 };
 
-const LINK = "text-[var(--primary-text)] underline underline-offset-2 hover:no-underline";
+const LINK = "text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]";
 
 export default function PricingPage() {
   return (
