@@ -501,8 +501,9 @@
     "push": "608ae9811 pushed 2026-12-17 under owner authorisation; awaiting ci.yml run"
   },
   "open_findings_2026-12-17": [
-    "diagnosis-cash-lock T3 (src/__tests__/owner-finance/diagnosis-cash-lock.db.test.ts:194) failed once under 972-file parallel load, passes 5/5 isolated: UNRESOLVED test-stability finding; not closed by isolated passes; never skip/quarantine",
+    "diagnosis-cash-lock T3: ROOT CAUSE found and fixed locally (probe matched any advisory waiter; scoped to the business lock key; reproduced deterministically); CI 49982174923 on 608ae9811 green incl. all DB proofs; fix not yet pushed",
     "Finance/budget record absence safety must be supported by verified identity and creation invariants (not UUID uniqueness assumptions alone)",
     "Mandatory: authoritative per-action financial exposure, owner-defined monetary ceilings, approval-to-execution binding, execution-time revalidation"
-  ]
+  ],
+  "ci_49982174923": "success on 608ae9811 incl. runtime-proof, restore, portability, QBO erasure, least-privilege, GSC, PgBouncer"
 }
