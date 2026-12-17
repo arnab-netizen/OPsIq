@@ -112,11 +112,19 @@ const amendProc = (t: T, updatedAt: Date, bankBalance: number, extra: Record<str
   writerProcess({ op: "amend", workspaceId: t.workspaceId, actorId: t.userId, snapshotId: t.cash.id, input: { expectedUpdatedAt: updatedAt.toISOString(), bankBalance }, ...extra });
 
 /** Wait (bounded, polled — not a fixed sleep) until some session is WAITING for an advisory lock. */
-async function waitForAdvisoryWaiter(timeoutMs = 60_000): Promise<void> {
+/**
+ * Waits until a session is queued for THIS business's cash-position advisory lock. The wait is scoped to the lock key: an
+ * unscoped "any ungranted advisory lock" probe is satisfied by unrelated tests running in parallel against the same database,
+ * which released the writer before the diagnosis had reached the lock (root cause of the load-only T3 failure).
+ */
+async function waitForAdvisoryWaiter(businessId: string, timeoutMs = 60_000): Promise<void> {
   const c = await obs();
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
-    const r = await c.query("SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted");
+    const r = await c.query(
+      "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1 AND classid = ((hashtext($1)::bigint >> 32) & 4294967295)::oid AND objid = (hashtext($1)::bigint & 4294967295)::oid",
+      [lockKey(businessId)],
+    );
     if (r.rowCount && r.rowCount > 0) return;
     await sleep(50);
   }
@@ -144,7 +152,7 @@ describe("[db] diagnosis holds the cash-position lock shared from the balance re
     await b.atBarrier; // A has read the balance (none) inside its lock span and is paused
 
     const writer = amendProc(t, t.cash.updatedAt, 90000);
-    await waitForAdvisoryWaiter(); // B is queued behind A's shared lock
+    await waitForAdvisoryWaiter(t.businessId); // B is queued behind A's shared lock
     expect(writer.state.done).toBe(false);
 
     b.open();
@@ -187,7 +195,7 @@ describe("[db] diagnosis holds the cash-position lock shared from the balance re
     await w.query("UPDATE owner_cashflow_snapshots SET bank_balance = 90000, updated_at = (clock_timestamp() AT TIME ZONE 'UTC') WHERE id = $1", [t.cash.id]);
     const a = diagnose(t);
     const aState = settled(a);
-    await waitForAdvisoryWaiter();
+    await waitForAdvisoryWaiter(t.businessId);
     expect(aState.done).toBe(false);
     await w.query("COMMIT");
     await a;
@@ -203,7 +211,7 @@ describe("[db] diagnosis holds the cash-position lock shared from the balance re
     const a = diagnose(t);
     await b.atBarrier;
     const writer = amendProc(t, t.cash.updatedAt, 90000, { skewMs: 5000 });
-    await waitForAdvisoryWaiter();
+    await waitForAdvisoryWaiter(t.businessId);
     b.open();
     await a;
     expect(await writer.done).toEqual({ ok: true });
