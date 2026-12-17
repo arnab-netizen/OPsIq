@@ -6,23 +6,23 @@
  * Enforces: workspace scoping, auth (ENGAGEMENT_UPDATE capability), validation
  */
 
+import { assertEngagementAccess } from "@/lib/visibility";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { parseOrThrow } from "@/lib/validation";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import {
   createExperiment,
 } from "@/services/experiment/experiment-lifecycle.service";
+import { assertEngagementInWorkspace, assertExperimentLinksInEngagement, insertExperiment, listExperiments } from "@/services/experiment/experiment.repository";
 import { assertCapability } from "@/services/entitlement.service";
-import { PlanLimitError } from "@/infra/errors";
+import { PlanLimitError, ValidationError } from "@/infra/errors";
 import { z } from "zod/v4";
-import type {
-  Experiment,
-} from "@/domain/experiment/experiment";
+import { HYPOTHESIS_TYPES, RISK_LEVELS, RIGOR_LEVELS, type Experiment } from "@/domain/experiment/experiment";
 
 // Zod schemas for request validation
 const hypothesisSchema = z.object({
   statement: z.string().min(20),
-  type: z.enum(["revenue_growth", "retention_improvement", "cost_reduction", "market_expansion", "product_pivot", "operational_efficiency", "risk_mitigation"]),
+  type: z.enum(HYPOTHESIS_TYPES),
   successCriterion: z.string().min(10),
   successThreshold: z.number().positive(),
   successMetric: z.string(),
@@ -45,8 +45,8 @@ const experimentPlanSchema = z.object({
   requiredCapabilities: z.array(z.string()),
   dependencies: z.array(z.string()).default([]),
   requiredApprovals: z.array(z.string()).default([]),
-  riskLevel: z.enum(["low", "medium", "high", "critical"]),
-  rigorLevel: z.enum(["exploratory", "standard", "strict", "controlled"]),
+  riskLevel: z.enum(RISK_LEVELS),
+  rigorLevel: z.enum(RIGOR_LEVELS),
 });
 
 const createExperimentSchema = z.object({
@@ -85,8 +85,9 @@ function toExperimentDTO(exp: Experiment) {
  * Create a new experiment in draft status
  */
 export const POST = withCanonicalEnforcement(
-  async (ctx: CanonicalAuthContext) => {
+  async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, workspaceId); // active engagement member required
     const actorId = ctx.verifiedActorId;
 
     // Check entitlement: experiment_create (plan-based quota enforcement)
@@ -97,7 +98,16 @@ export const POST = withCanonicalEnforcement(
 
     const body = ctx.request ? await ctx.request.json() : {};
     const validated = parseOrThrow(createExperimentSchema, body);
+    if (validated.engagementId !== params.engagementId) {
+      throw new ValidationError("engagementId in body must match the route engagement");
+    }
 
+    await assertEngagementInWorkspace(workspaceId, validated.engagementId);
+    await assertExperimentLinksInEngagement(workspaceId, validated.engagementId, {
+      decisionId: validated.linkedDecisionId,
+      actionId: validated.linkedActionId,
+      recommendationId: validated.linkedRecommendationId,
+    });
     const experiment = await createExperiment(
       workspaceId,
       validated.engagementId,
@@ -110,6 +120,8 @@ export const POST = withCanonicalEnforcement(
       actorId
     );
 
+    await insertExperiment(experiment);
+
     return toExperimentDTO(experiment);
   },
   { requireCommercial: "continuation_action", requireWorkspace: true, requireCapabilities: [CAPABILITIES.ENGAGEMENT_UPDATE] }
@@ -120,14 +132,12 @@ export const POST = withCanonicalEnforcement(
  * List experiments for engagement
  */
 export const GET = withCanonicalEnforcement(
-  async (ctx: CanonicalAuthContext) => {
+  async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, workspaceId); // active engagement member required
+    const experiments = (await listExperiments(workspaceId, params.engagementId)).map(toExperimentDTO);
 
-    return {
-      workspaceId,
-      experiments: [],
-      count: 0,
-    };
+    return { workspaceId, experiments, count: experiments.length };
   },
   { requireWorkspace: true, requireCapabilities: [CAPABILITIES.ENGAGEMENT_UPDATE] }
 );

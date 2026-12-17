@@ -139,7 +139,7 @@ export default function DiagnosisClient({ canAddClients }: { canAddClients: bool
       <DiagnosisBetaNotice />
 
       {error && (
-        <div role="alert" data-testid="diagnosis-error" className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+        <div role="alert" data-testid="diagnosis-error" className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}

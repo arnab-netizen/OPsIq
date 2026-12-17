@@ -8,7 +8,19 @@
 
 import type { PrismaClient, BusinessConditionProfile } from "@/generated/prisma/client";
 import { randomUUID } from "crypto";
+import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { emitAuditEvent, type AuditClient } from "@/infra/audit";
 import type { BusinessConditionProfileAssessment, ConditionTransition } from "../../domain/business-facts/business-condition-profile";
+
+/**
+ * Runs a profile state change and its audit evidence in ONE transaction (they roll back together; the audit
+ * event joins the workspace hash chain via emitAuditEvent). A caller that already passes a transaction client
+ * (no $transaction) has the work join its own transaction.
+ */
+async function atomically<T>(prisma: PrismaClient, fn: (tx: PrismaClient) => Promise<T>): Promise<T> {
+  const p = prisma as unknown as { $transaction?: (f: (tx: PrismaClient) => Promise<T>) => Promise<T> };
+  return typeof p.$transaction === "function" ? p.$transaction((tx) => fn(tx)) : fn(prisma);
+}
 
 interface CreateProfileInput {
   engagement_id: string;
@@ -49,80 +61,76 @@ export async function createBusinessConditionProfile(
     throw new Error(`Unauthorized: engagement not found in workspace`);
   }
 
-  // Mark previous profiles as not current (soft replace)
-  await prisma.businessConditionProfile.updateMany({
-    where: {
-      engagementId: engagement_id,
-      isCurrent: true,
-    },
-    data: {
-      isCurrent: false,
-    },
-  });
-
-  // Create new profile
-  const now = new Date();
-  const profile = await prisma.businessConditionProfile.create({
-    data: {
-      id: randomUUID(),
-      engagementId: engagement_id,
-      workspaceId: workspace_id,
-      businessStatus: assessment.condition_status,
-      severityScore: assessment.condition_score,
-      urgencyLevel: assessment.urgency_level,
-      cashPressureLevel: "unknown",
-      marginPressureLevel: "unknown",
-      clientConcentrationRisk: "unknown",
-      ownerDependencyRisk: "unknown",
-      keyPersonDependencyRisk: "unknown",
-      processMaturityLevel: "unknown",
-      managementMaturityLevel: "unknown",
-      executionCapacityLevel: "unknown",
-      moralFragilityLevel: "unknown",
-      resilienceLevel: "unknown",
-      growthReadinessLevel: "unknown",
-      conditionScore: assessment.condition_score,
-      ownerHealthScore: assessment.health_scores.owner_health_score,
-      teamHealthScore: assessment.health_scores.team_health_score,
-      customerHealthScore: assessment.health_scores.customer_health_score,
-      financialHealthScore: assessment.health_scores.financial_health_score,
-      riskFactors: assessment.risk_factors,
-      strengths: assessment.strengths,
-      diagnosisId: diagnosis_id || null,
-      assessedBy: assessed_by_user_id || null,
-      version: 1,
-      isCurrent: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-  });
-
-  // Emit audit event (S4)
-  try {
-    await prisma.auditEvent.create({
+  return atomically(prisma, async (prisma) => {
+    // Mark previous profiles as not current (soft replace)
+    await prisma.businessConditionProfile.updateMany({
+      where: {
+        engagementId: engagement_id,
+        isCurrent: true,
+      },
       data: {
-        id: randomUUID(),
-        eventName: "BUSINESS_CONDITION_PROFILE_CREATED",
-        actorId: userId || undefined,
-        entityType: "BusinessConditionProfile",
-        entityId: profile.id,
-        workspaceId: workspace_id,
-        payload: {
-          engagement_id,
-          condition_status: assessment.condition_status,
-          condition_score: assessment.condition_score,
-          previous_version: 0,
-          new_version: 1,
-        },
-        occurredAt: new Date(),
+        isCurrent: false,
       },
     });
-  } catch (e) {
-    // Audit event emission failure should not block profile creation
-    console.error("Failed to emit audit event", e);
-  }
 
-  return profile;
+    // Create new profile
+    const now = new Date();
+    const profile = await prisma.businessConditionProfile.create({
+      data: {
+        id: randomUUID(),
+        engagementId: engagement_id,
+        workspaceId: workspace_id,
+        businessStatus: assessment.condition_status,
+        severityScore: assessment.condition_score,
+        urgencyLevel: assessment.urgency_level,
+        cashPressureLevel: "unknown",
+        marginPressureLevel: "unknown",
+        clientConcentrationRisk: "unknown",
+        ownerDependencyRisk: "unknown",
+        keyPersonDependencyRisk: "unknown",
+        processMaturityLevel: "unknown",
+        managementMaturityLevel: "unknown",
+        executionCapacityLevel: "unknown",
+        moralFragilityLevel: "unknown",
+        resilienceLevel: "unknown",
+        growthReadinessLevel: "unknown",
+        conditionScore: assessment.condition_score,
+        ownerHealthScore: assessment.health_scores.owner_health_score,
+        teamHealthScore: assessment.health_scores.team_health_score,
+        customerHealthScore: assessment.health_scores.customer_health_score,
+        financialHealthScore: assessment.health_scores.financial_health_score,
+        riskFactors: assessment.risk_factors,
+        strengths: assessment.strengths,
+        diagnosisId: diagnosis_id || null,
+        assessedBy: assessed_by_user_id || null,
+        version: 1,
+        isCurrent: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+
+    // Audit evidence (S4): same transaction + workspace hash chain as the state change
+    await emitAuditEvent(
+      {
+          eventName: AUDIT_EVENTS.BUSINESS_CONDITION_PROFILE_CREATED,
+          actorId: userId,
+          entityType: "BusinessConditionProfile",
+          entityId: profile.id,
+          workspaceId: workspace_id,
+          payload: {
+            engagement_id,
+            condition_status: assessment.condition_status,
+            condition_score: assessment.condition_score,
+            previous_version: 0,
+            new_version: 1,
+          },
+      },
+      prisma as unknown as AuditClient,
+    );
+
+    return profile;
+  });
 }
 
 /**
@@ -157,53 +165,52 @@ export async function createUnassessedBusinessConditionProfile(
     throw new Error(`Unauthorized: engagement not found in workspace`);
   }
 
-  await prisma.businessConditionProfile.updateMany({
-    where: { engagementId: engagement_id, isCurrent: true },
-    data: { isCurrent: false },
-  });
+  return atomically(prisma, async (prisma) => {
+    await prisma.businessConditionProfile.updateMany({
+      where: { engagementId: engagement_id, isCurrent: true },
+      data: { isCurrent: false },
+    });
 
-  const now = new Date();
-  const profile = await prisma.businessConditionProfile.create({
-    data: {
-      id: randomUUID(),
-      engagementId: engagement_id,
-      workspaceId: workspace_id,
-      businessStatus: "unknown",
-      severityScore: 50,
-      urgencyLevel: "unknown",
-      cashPressureLevel: "unknown",
-      marginPressureLevel: "unknown",
-      clientConcentrationRisk: "unknown",
-      ownerDependencyRisk: "unknown",
-      keyPersonDependencyRisk: "unknown",
-      processMaturityLevel: "unknown",
-      managementMaturityLevel: "unknown",
-      executionCapacityLevel: "unknown",
-      moralFragilityLevel: "unknown",
-      resilienceLevel: "unknown",
-      growthReadinessLevel: "unknown",
-      conditionScore: 50,
-      ownerHealthScore: 50,
-      teamHealthScore: 50,
-      customerHealthScore: 50,
-      financialHealthScore: 50,
-      riskFactors: [],
-      strengths: [],
-      diagnosisId: null,
-      assessedBy: null,
-      version: 1,
-      isCurrent: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-  });
-
-  try {
-    await prisma.auditEvent.create({
+    const now = new Date();
+    const profile = await prisma.businessConditionProfile.create({
       data: {
         id: randomUUID(),
-        eventName: "BUSINESS_CONDITION_PROFILE_CREATED",
-        actorId: userId || undefined,
+        engagementId: engagement_id,
+        workspaceId: workspace_id,
+        businessStatus: "unknown",
+        severityScore: 50,
+        urgencyLevel: "unknown",
+        cashPressureLevel: "unknown",
+        marginPressureLevel: "unknown",
+        clientConcentrationRisk: "unknown",
+        ownerDependencyRisk: "unknown",
+        keyPersonDependencyRisk: "unknown",
+        processMaturityLevel: "unknown",
+        managementMaturityLevel: "unknown",
+        executionCapacityLevel: "unknown",
+        moralFragilityLevel: "unknown",
+        resilienceLevel: "unknown",
+        growthReadinessLevel: "unknown",
+        conditionScore: 50,
+        ownerHealthScore: 50,
+        teamHealthScore: 50,
+        customerHealthScore: 50,
+        financialHealthScore: 50,
+        riskFactors: [],
+        strengths: [],
+        diagnosisId: null,
+        assessedBy: null,
+        version: 1,
+        isCurrent: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
+
+    await emitAuditEvent(
+      {
+        eventName: AUDIT_EVENTS.BUSINESS_CONDITION_PROFILE_CREATED,
+        actorId: userId,
         entityType: "BusinessConditionProfile",
         entityId: profile.id,
         workspaceId: workspace_id,
@@ -215,14 +222,12 @@ export async function createUnassessedBusinessConditionProfile(
           previous_version: 0,
           new_version: 1,
         },
-        occurredAt: new Date(),
       },
-    });
-  } catch (e) {
-    console.error("Failed to emit audit event", e);
-  }
+      prisma as unknown as AuditClient,
+    );
 
-  return profile;
+    return profile;
+  });
 }
 
 /**
@@ -257,81 +262,78 @@ export async function updateBusinessConditionProfile(
     return profile;
   }
 
-  // Create new version
-  const newVersion = profile.version + 1;
-  const now = new Date();
-  const newProfile = await prisma.businessConditionProfile.create({
-    data: {
-      id: randomUUID(),
-      engagementId: profile.engagementId,
-      workspaceId: workspace_id,
-      businessStatus: assessment.condition_status,
-      severityScore: assessment.condition_score,
-      urgencyLevel: assessment.urgency_level,
-      cashPressureLevel: profile.cashPressureLevel,
-      marginPressureLevel: profile.marginPressureLevel,
-      clientConcentrationRisk: profile.clientConcentrationRisk,
-      ownerDependencyRisk: profile.ownerDependencyRisk,
-      keyPersonDependencyRisk: profile.keyPersonDependencyRisk,
-      processMaturityLevel: profile.processMaturityLevel,
-      managementMaturityLevel: profile.managementMaturityLevel,
-      executionCapacityLevel: profile.executionCapacityLevel,
-      moralFragilityLevel: profile.moralFragilityLevel,
-      resilienceLevel: profile.resilienceLevel,
-      growthReadinessLevel: profile.growthReadinessLevel,
-      conditionScore: assessment.condition_score,
-      ownerHealthScore: assessment.health_scores.owner_health_score,
-      teamHealthScore: assessment.health_scores.team_health_score,
-      customerHealthScore: assessment.health_scores.customer_health_score,
-      financialHealthScore: assessment.health_scores.financial_health_score,
-      riskFactors: assessment.risk_factors,
-      strengths: assessment.strengths,
-      diagnosisId: diagnosis_id || null,
-      assessedBy: userId || null,
-      version: newVersion,
-      isCurrent: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-  });
+  return atomically(prisma, async (prisma) => {
+    // Create new version
+    const newVersion = profile.version + 1;
+    const now = new Date();
+    const newProfile = await prisma.businessConditionProfile.create({
+      data: {
+        id: randomUUID(),
+        engagementId: profile.engagementId,
+        workspaceId: workspace_id,
+        businessStatus: assessment.condition_status,
+        severityScore: assessment.condition_score,
+        urgencyLevel: assessment.urgency_level,
+        cashPressureLevel: profile.cashPressureLevel,
+        marginPressureLevel: profile.marginPressureLevel,
+        clientConcentrationRisk: profile.clientConcentrationRisk,
+        ownerDependencyRisk: profile.ownerDependencyRisk,
+        keyPersonDependencyRisk: profile.keyPersonDependencyRisk,
+        processMaturityLevel: profile.processMaturityLevel,
+        managementMaturityLevel: profile.managementMaturityLevel,
+        executionCapacityLevel: profile.executionCapacityLevel,
+        moralFragilityLevel: profile.moralFragilityLevel,
+        resilienceLevel: profile.resilienceLevel,
+        growthReadinessLevel: profile.growthReadinessLevel,
+        conditionScore: assessment.condition_score,
+        ownerHealthScore: assessment.health_scores.owner_health_score,
+        teamHealthScore: assessment.health_scores.team_health_score,
+        customerHealthScore: assessment.health_scores.customer_health_score,
+        financialHealthScore: assessment.health_scores.financial_health_score,
+        riskFactors: assessment.risk_factors,
+        strengths: assessment.strengths,
+        diagnosisId: diagnosis_id || null,
+        assessedBy: userId || null,
+        version: newVersion,
+        isCurrent: true,
+        createdAt: now,
+        updatedAt: now,
+      },
+    });
 
-  // Mark old version as not current
-  await prisma.businessConditionProfile.update({
-    where: { id: profile_id },
-    data: { isCurrent: false },
-  });
+    // Mark old version as not current
+    await prisma.businessConditionProfile.update({
+      where: { id: profile_id },
+      data: { isCurrent: false },
+    });
 
-  // Emit transition audit event if transition detected (S4)
-  if (transition && transition.changed) {
-    try {
-      await prisma.auditEvent.create({
-        data: {
-          id: randomUUID(),
-          eventName: "BUSINESS_CONDITION_PROFILE_TRANSITIONED",
-          actorId: userId || undefined,
-          entityType: "BusinessConditionProfile",
-          entityId: newProfile.id,
-          workspaceId: workspace_id,
-          payload: {
-            engagement_id: profile.engagementId,
-            previous_status: transition.previous_status,
-            new_status: transition.new_status,
-            previous_score: transition.previous_status ? 50 : null,
-            new_score: assessment.condition_score,
-            requires_adaptive_reevaluation: transition.requires_adaptive_reevaluation,
-            transition_reason: transition.transition_reason,
-            previous_version: profile.version,
-            new_version: newVersion,
-          },
-          occurredAt: new Date(),
+    // Emit transition audit event if transition detected (S4)
+    if (transition && transition.changed) {
+      await emitAuditEvent(
+        {
+            eventName: AUDIT_EVENTS.BUSINESS_CONDITION_PROFILE_TRANSITIONED,
+            actorId: userId,
+            entityType: "BusinessConditionProfile",
+            entityId: newProfile.id,
+            workspaceId: workspace_id,
+            payload: {
+              engagement_id: profile.engagementId,
+              previous_status: transition.previous_status,
+              new_status: transition.new_status,
+              previous_score: transition.previous_status ? 50 : null,
+              new_score: assessment.condition_score,
+              requires_adaptive_reevaluation: transition.requires_adaptive_reevaluation,
+              transition_reason: transition.transition_reason,
+              previous_version: profile.version,
+              new_version: newVersion,
+            },
         },
-      });
-    } catch (e) {
-      console.error("Failed to emit transition audit event", e);
+        prisma as unknown as AuditClient,
+      );
     }
-  }
 
-  return newProfile;
+    return newProfile;
+  });
 }
 
 /**

@@ -418,7 +418,7 @@ export default function OwnerExecutionPage() {
         <div
           role="alert"
           data-testid="execution-page-error"
-          className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+          className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]"
         >
           {error}
         </div>

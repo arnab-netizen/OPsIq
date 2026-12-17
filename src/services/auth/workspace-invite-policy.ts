@@ -11,7 +11,7 @@ export interface WorkspaceMembershipForInvite {
 }
 
 /**
- * Centralized policy: only an ACTIVE workspace `admin` may invite members or assign workspace roles.
+ * Centralized policy: only an ACTIVE workspace `owner` or `admin` may invite members or assign workspace roles.
  *
  * Fails closed — every one of the following is denied with a governed ForbiddenError (403), never a
  * raw 500 and never a silent allow:
@@ -27,7 +27,8 @@ export interface WorkspaceMembershipForInvite {
 export function assertCanInviteMembers(
   membership: WorkspaceMembershipForInvite | null | undefined
 ): void {
-  if (!membership || membership.isActive !== true || membership.role !== "admin") {
+  // The workspace `owner` (self-serve signup role) is the accountable party and may invite; `admin` retains the right.
+  if (!membership || membership.isActive !== true || (membership.role !== "admin" && membership.role !== "owner")) {
     throw new ForbiddenError("Not authorized to invite members");
   }
 }

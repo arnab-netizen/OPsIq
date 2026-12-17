@@ -60,7 +60,8 @@ export function canReuseApproval(memory: ApprovalMemoryRecord | null, q: Approva
   if (memory.scope !== q.scope) return false;
   if (memory.contentHash !== q.contentHash) return false; // material change → re-approve
   if (memory.validUntil && memory.validUntil.getTime() <= q.now.getTime()) return false;
+  if (q.riskClass === "critical" || memory.riskClass === "critical") return false; // G7 floor: critical is never auto-authorised by memory
   const approvedRank = RISK_RANK[memory.riskClass as ApprovalRiskClass];
-  if (approvedRank === undefined) return false;
+  if (approvedRank === undefined || RISK_RANK[q.riskClass] === undefined) return false;
   return RISK_RANK[q.riskClass] <= approvedRank; // higher requested risk cannot reuse
 }

@@ -279,7 +279,7 @@ describe("Owner Execution — stale business-switch response race (UX-05C Candid
 
     // The already-successful, current (B) render must survive untouched — no error banner.
     expect(screen.getByText("BUSINESS_B_EXECUTION_ACTION")).toBeInTheDocument();
-    expect(document.querySelector(".text-destructive")).toBeNull();
+    expect(document.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("reload (remount) starts a fresh generation sequence with no leakage from the previous mount's unresolved requests", async () => {
@@ -359,7 +359,7 @@ describe("Owner Execution — stale business-switch response race (UX-05C Candid
       // B must remain displayed with no A-specific error surfacing on it, and no context
       // re-anchor to A.
       expect(screen.getByText("BUSINESS_B_EXECUTION_ACTION")).toBeInTheDocument();
-      expect(document.querySelector(".text-destructive")).toBeNull();
+      expect(document.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
     });
   });
 

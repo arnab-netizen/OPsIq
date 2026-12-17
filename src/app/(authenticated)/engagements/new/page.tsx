@@ -1,5 +1,6 @@
 "use client";
 
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Input, Textarea, Select } from "@/ui/primitives";
@@ -43,7 +44,7 @@ export default function NewEngagementPage() {
     }
 
     try {
-      const res = await fetch("/api/engagements", {
+      const res = await idempotentFetch("engagements", "/api/engagements", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -71,7 +72,7 @@ export default function NewEngagementPage() {
       </p>
 
       {error && (
-        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}

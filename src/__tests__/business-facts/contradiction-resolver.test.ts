@@ -329,8 +329,8 @@ describe("B06 contradiction resolver — resolution logic", () => {
     const resolved = detectAndResolveContradictions(conflictingContract);
     const conflict = resolved.contradictions[0];
 
-    // Both CSV exports (equal evidence) → unresolved
-    expect(conflict?.status).toBe("unresolved");
+    // Both CSV exports (equal evidence) → awaiting the owner, carried at its severity (95000 vs another value >50% apart)
+    expect(conflict?.status).toBe("critical_conflict");
   });
 });
 
@@ -495,7 +495,8 @@ describe("B06 contradiction resolver — acceptance gates", () => {
     const resolved = detectAndResolveContradictions(conflictingContract);
     const materialConflict = resolved.contradictions.find((c) => c.description.includes("material_conflict"));
     expect(materialConflict).toBeTruthy();
-    expect(materialConflict?.status).toBe("unresolved"); // Equal evidence → unresolved
+    expect(materialConflict?.status).toBe("material_conflict"); // Equal evidence → awaits owner at its severity, and blocks high confidence
+    expect(hasBlockingContradiction(resolved)).toBe(true);
   });
 
   it("gate 4: resolved conflict respects evidence hierarchy", () => {
@@ -636,5 +637,13 @@ describe("B06 contradiction resolver — blocking and severity", () => {
       const updated = overridden.contradictions.find((c) => c.contradiction_id === contradictionId);
       expect(updated?.status).toBe("resolved_by_owner");
     }
+  });
+});
+
+describe("B06 contradiction resolver — agreement is not a contradiction", () => {
+  it("identical values from different sources produce no contradiction", () => {
+    const mk = (id: string, src: string) => ({ fact_id: id, metric: "leads", value: 100, unit: "count", period_start: "2026-04-01", period_end: "2026-04-30", source_document_id: src, source_location: "csv", extraction_method: "csv_import", confidence_score: 0.8, validation_status: "draft" as const, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+    const base = { sales: [mk("a", "s1"), mk("b", "s2")], source_documents: [{ source_document_id: "s1", kind: "csv_export" }, { source_document_id: "s2", kind: "csv_export" }], contradictions: [] } as never;
+    expect(detectAndResolveContradictions(base).contradictions).toHaveLength(0);
   });
 });

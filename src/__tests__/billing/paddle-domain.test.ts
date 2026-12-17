@@ -12,6 +12,15 @@ const END = new Date("2026-10-31T00:00:00Z");
 const at = (days: number) => new Date(END.getTime() + days * 24 * 60 * 60 * 1000);
 
 describe("access policy (resolveAccess) fails closed", () => {
+  it("active whose period lapsed beyond the grace (webhook lost) is denied; inside the grace stays paid", () => {
+    const week = 7 * 24 * 60 * 60 * 1000;
+    expect(resolveAccess({ status: "active", currentPeriodEnd: END }, new Date(END.getTime() + week - 1000)).entitled).toBe(true);
+    expect(resolveAccess({ status: "active", currentPeriodEnd: END }, new Date(END.getTime() + week + 1000))).toEqual({
+      access: "denied", entitled: false, paymentProblem: true, graceEndsAt: null,
+    });
+    expect(resolveAccess({ status: "active", currentPeriodEnd: null }, new Date(END.getTime() + 10 * week)).entitled).toBe(true);
+  });
+
   it("active is paid access", () => {
     expect(resolveAccess({ status: "active", currentPeriodEnd: END }, at(-3))).toEqual({
       access: "paid", entitled: true, paymentProblem: false, graceEndsAt: null,

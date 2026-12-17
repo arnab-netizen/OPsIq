@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, statSync } from "fs";
 import { join, resolve } from "path";
 import {
   RUNTIME_DENIED_TABLES,
+  RUNTIME_APPEND_ONLY_TABLES,
   RUNTIME_READONLY_TABLES,
   SECURITY_DEFINER_FUNCTIONS,
   parseModeledTables,
@@ -55,7 +56,10 @@ describe("role topology plan", () => {
     const writable = runtimeWritableTables(modeled);
     expect(writable).not.toContain("privacy_erasure_requests");
     expect(writable).not.toContain("_prisma_migrations");
-    expect(writable).toEqual(expect.arrayContaining(["scheduled_tasks", "qbo_connections", "audit_events", "owner_financial_snapshots", "sessions", "users"]));
+    // the audit ledger is append-only for the runtime (SELECT + INSERT); it is not in the full-DML set
+    expect(RUNTIME_APPEND_ONLY_TABLES).toEqual(["audit_events"]);
+    expect(writable).not.toContain("audit_events");
+    expect(writable).toEqual(expect.arrayContaining(["scheduled_tasks", "qbo_connections", "owner_financial_snapshots", "sessions", "users"]));
     expect(modeled.length).toBeGreaterThan(100);
   });
   it("every Prisma model resolves to a table that a committed migration creates (no phantom grant)", () => {

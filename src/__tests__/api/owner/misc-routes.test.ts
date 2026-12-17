@@ -89,6 +89,7 @@ const mocks = vi.hoisted(() => {
 
 // ─── Module mocks ─────────────────────────────────────────────────────────────
 
+vi.mock("@/policies/workspace-owner", () => ({ isActiveWorkspaceOwner: async () => true })); // the verified-owner lookup is exercised against real PG in owner-only-actor-authority.db.test.ts
 vi.mock("@/lib/canonical-route-enforcement", () => ({
   withCanonicalEnforcement: (
     handler: (ctx: unknown, params?: unknown) => unknown,

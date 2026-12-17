@@ -12,3 +12,8 @@ export function trustedClientAddress(headers: Pick<Headers, "get">, env: string 
   const first = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return first ? first.slice(0, 64) : null;
 }
+
+/** Rate-limit bucket key: the trusted client address, or the shared "unknown" bucket when none can be trusted. */
+export function rateLimitClientKey(headers: Pick<Headers, "get">): string {
+  return trustedClientAddress(headers) ?? "unknown";
+}

@@ -200,6 +200,7 @@ async function applyTransition(
   else if (plan.removedAt === "clear") membershipData.removedAt = null;
   // Slice 3B lifecycle timestamps (additive columns).
   if (action === EmployeeLifecycleAction.SUSPEND) membershipData.suspendedAt = now;
+  if (action === EmployeeLifecycleAction.REACTIVATE) membershipData.suspendedAt = null;
   if (action === EmployeeLifecycleAction.OFFBOARD) membershipData.offboardedAt = now;
 
   // Server-side, fail-closed sole-active-owner guard (Administration V1

@@ -87,6 +87,28 @@ export async function routeActionFailureSignal(
 }
 
 /**
+ * Route a stalled assignment (overdue, never executed) to the reassessment system.
+ * Trigger: "execution_invalidation" — the plan's execution assumption no longer holds.
+ */
+export async function routeActionStallSignal(
+  workspaceId: string,
+  actorId: string,
+  actionId: string,
+  businessId: string | null | undefined,
+  assignmentId: string,
+): Promise<void> {
+  if (!businessId) return;
+  await emitReassessmentSignal(
+    workspaceId,
+    businessId,
+    actorId,
+    "execution_invalidation",
+    `Assignment ${assignmentId} stalled past its due date — execution re-evaluation triggered`,
+    { actionId },
+  );
+}
+
+/**
  * Route a rejected approval (rescope triggered) to the reassessment system.
  * Trigger: "external_event_invalidation" — rejected approval invalidates the
  * planned action's assumptions. businessId is always present for approvals.

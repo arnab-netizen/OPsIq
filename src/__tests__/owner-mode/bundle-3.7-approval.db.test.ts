@@ -54,6 +54,13 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
           updatedAt: new Date(),
         },
       });
+      // Approval decisions fail closed: the actor must be a live member (here the workspace owner) of the workspace.
+      for (const w of [workspaceId, otherWorkspace]) {
+        await db.workspace.create({ data: { id: w, name: `Approval WS ${w.slice(0, 6)}`, slug: `ap-${w.slice(0, 8)}` } });
+        await db.workspaceMembership.create({ data: { userId: actor, workspaceId: w, role: "owner" } });
+        // The rescope reassessment event references the workspace's client account (platform-wide convention); delivery is now real, not swallowed.
+        await db.clientAccount.create({ data: { id: w, name: `Approval CA ${w.slice(0, 6)}`, status: "active", visibility: "internal", updatedAt: new Date() } });
+      }
       // createApproval() now enforces that businessId belongs to the
       // caller's own workspace -- every test below needs a REAL
       // OwnerBusiness row, not a bare randomUUID() standing in for one.
@@ -77,6 +84,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
       await db.auditEvent.deleteMany({ where: { actorId: actor } });
       await teardownOwnerBusiness(businessId);
       await teardownOwnerBusiness(otherWorkspaceBusinessId);
+      await db.workspaceMembership.deleteMany({ where: { userId: actor } });
       await db.user.delete({ where: { id: actor } });
     });
 
@@ -110,10 +118,13 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)(
         workspaceId,
         actorId: actor,
         idempotencyKey: "approval-idempotency-001",
-        businessId: randomUUID(),
+        businessId,
       });
       expect(second.id).toBe(first.id);
       expect(second.businessId).toBe(businessId);
+      // Intended contract change (H01, no re-presenting a record for another business): the same key carrying a DIFFERENT business is a
+      // conflict and never answered with the earlier record.
+      await expect(createApproval({ workspaceId, actorId: actor, idempotencyKey: "approval-idempotency-001", businessId: randomUUID() })).rejects.toThrow(/idempotency key/);
     });
 
     it("createApproval: rejects a businessId belonging to a different workspace", async () => {

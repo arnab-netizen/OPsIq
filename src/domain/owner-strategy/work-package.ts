@@ -36,6 +36,22 @@ export function determineMaxTransferLevel(input: WorkPackageInput): { level: Wor
     return { level: "LEVEL_5_BLOCKED", reason: "Financial governor blocked this action — not executed." };
   }
   const assignee = input.assigneeRole ?? "owner";
+  // Levels 3/4: OpsIQ performs the action under an authority basis. Only when an executor other than the owner exists.
+  if (input.authorityBasis && ASSIGNABLE_ROLES.has(assignee)) {
+    const critical = input.riskLevel === "critical";
+    if (input.authorityBasis === "standing_instruction" && !critical && input.independentVerification === true) {
+      return {
+        level: "LEVEL_4_APPROVED_AUTONOMOUS_ROUTINE_EXECUTION",
+        reason: `An active standing instruction authorises this routine action; OpsIQ executes it via ${assignee} and the outcome is independently verified.`,
+      };
+    }
+    return {
+      level: "LEVEL_3_SEMI_AUTOMATED_EXECUTION",
+      reason: critical
+        ? `Critical risk always needs the owner's approval for each instance (a standing instruction cannot pre-authorise it); once approved OpsIQ executes via ${assignee}.`
+        : `The owner approves each instance; once approved OpsIQ executes via ${assignee} with proof and verification.`,
+    };
+  }
   if (ASSIGNABLE_ROLES.has(assignee)) {
     return {
       level: "LEVEL_2_STRUCTURED_TASK_EXECUTION",
@@ -210,6 +226,16 @@ function ownerWorkload(kind: WorkPackageActionKind, level: WorkloadTransferLevel
     burdenChange = "decreased";
     ownerTaskAvoided = "Pursuing an unsafe/blocked action.";
     decisionStillRequired = "Owner decides whether to pursue an alternative.";
+  } else if (level === "LEVEL_4_APPROVED_AUTONOMOUS_ROUTINE_EXECUTION") {
+    after = 3; // within a standing instruction: owner only reviews the independently verified outcome
+    burdenChange = "decreased";
+    ownerTaskAvoided = "Doing, assigning and approving a routine action already covered by a standing instruction.";
+    decisionStillRequired = "None per instance; owner reviews the independently verified outcome and can revoke the instruction.";
+  } else if (level === "LEVEL_3_SEMI_AUTOMATED_EXECUTION") {
+    after = 10; // owner approves each instance; OpsIQ prepares and executes it
+    burdenChange = "decreased";
+    ownerTaskAvoided = "Preparing and executing the action — OpsIQ does both once the owner approves.";
+    decisionStillRequired = "Owner approves each instance before execution.";
   } else if (level === "LEVEL_2_STRUCTURED_TASK_EXECUTION") {
     after = ownerApprovalRequired ? 10 : 5; // owner only approves / spot-checks proof
     burdenChange = "decreased";

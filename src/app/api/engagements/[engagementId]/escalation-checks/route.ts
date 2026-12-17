@@ -1,3 +1,4 @@
+import { assertEngagementAccess } from "@/lib/visibility";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
@@ -21,6 +22,7 @@ const detectEscalationSchema = z.object({
  * Triggers: High-priority action overdue, KPI deterioration pattern detection
  */
 export const POST = withCanonicalEnforcement(async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, ctx.verifiedWorkspaceId); // active engagement member required
   try {
     const validated = detectEscalationSchema.parse({ engagementId: params.engagementId });
 
@@ -83,6 +85,7 @@ export const POST = withCanonicalEnforcement(async (ctx: CanonicalAuthContext, p
  * Retrieve last escalation check status
  */
 export const GET = withCanonicalEnforcement(async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, ctx.verifiedWorkspaceId); // active engagement member required
   // TODO: Implement persistent escalation check history when schema is available
   // For now, return current status indicating no history available
   return {

@@ -118,10 +118,14 @@ export function scrubEvent(event: Record<string, unknown>): Record<string, unkno
   if (req) {
     delete req.cookies;
     delete req.data;
+    // One-time links (invitation, reset, verification) carry their credential in the URL: never report query or fragment.
+    delete req.query_string;
+    if (typeof req.url === "string") req.url = req.url.split(/[?#]/)[0];
     const headers = req.headers as Record<string, unknown> | undefined;
     if (headers) {
       delete headers.cookie;
       delete headers.authorization;
+      for (const k of ["referer", "Referer"]) if (typeof headers[k] === "string") headers[k] = (headers[k] as string).split(/[?#]/)[0];
       delete headers["x-opsiq-diagnostic-key"];
     }
   }

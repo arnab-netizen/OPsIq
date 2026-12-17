@@ -15,7 +15,7 @@
  * and a scoped/governed error render.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, cleanup, fireEvent, waitFor, screen } from "@testing-library/react";
+import { render, cleanup, fireEvent, waitFor, screen, within } from "@testing-library/react";
 import OwnerFinancePage from "@/app/(authenticated)/owner/finance/page";
 import { ActiveBusinessProvider } from "@/context/active-business-context";
 
@@ -82,6 +82,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The page also renders the service-economics form, which has fields with the same labels (Revenue, ...): scope to the snapshot form. */
+const snap = () => within(screen.getByLabelText("These numbers cover: from").closest("form") as HTMLElement);
+
 async function openSnapshotForm() {
   await waitFor(() => expect(screen.getByText("+ Add financial snapshot").closest("button")).not.toBeDisabled());
   fireEvent.click(screen.getByText("+ Add financial snapshot"));
@@ -99,50 +102,50 @@ describe("Money 'Add financial snapshot' draft persistence (P0-D)", () => {
     const { unmount } = renderPage();
     await openSnapshotForm();
 
-    fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "15000" } });
+    fireEvent.change(snap().getByLabelText("Revenue"), { target: { value: "15000" } });
     await flushDebounce();
     unmount();
 
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    expect((screen.getByLabelText("Revenue") as HTMLInputElement).value).toBe("15000");
+    expect((snap().getByLabelText("Revenue") as HTMLInputElement).value).toBe("15000");
   });
 
   it("business isolation: a draft typed for one business does not appear when viewing another business", async () => {
     installFetchMock([BIZ_A, BIZ_B], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "999" } });
+    fireEvent.change(snap().getByLabelText("Revenue"), { target: { value: "999" } });
     await flushDebounce();
 
     fireEvent.change(screen.getByRole("combobox", { name: "Business" }), { target: { value: BIZ_B.id } });
     await waitFor(() => expect(screen.getByText(`Financial snapshot (${BIZ_B.currency})`)).toBeInTheDocument());
-    expect((screen.getByLabelText("Revenue") as HTMLInputElement).value).toBe("");
+    expect((snap().getByLabelText("Revenue") as HTMLInputElement).value).toBe("");
   });
 
   it("business isolation: switching back to the original business restores its own draft", async () => {
     installFetchMock([BIZ_A, BIZ_B], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "777" } });
+    fireEvent.change(snap().getByLabelText("Revenue"), { target: { value: "777" } });
     await flushDebounce();
 
     fireEvent.change(screen.getByRole("combobox", { name: "Business" }), { target: { value: BIZ_B.id } });
     await waitFor(() => expect(screen.getByText(`Financial snapshot (${BIZ_B.currency})`)).toBeInTheDocument());
 
     fireEvent.change(screen.getByRole("combobox", { name: "Business" }), { target: { value: BIZ_A.id } });
-    await waitFor(() => expect((screen.getByLabelText("Revenue") as HTMLInputElement).value).toBe("777"));
+    await waitFor(() => expect((snap().getByLabelText("Revenue") as HTMLInputElement).value).toBe("777"));
   });
 
   it("successful-save clear: the draft is removed only after a confirmed successful save", async () => {
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    fireEvent.change(screen.getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
-    fireEvent.change(screen.getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
-    fireEvent.change(screen.getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
-    fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "42" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
+    fireEvent.change(snap().getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
+    fireEvent.change(snap().getByLabelText("Revenue"), { target: { value: "42" } });
     await flushDebounce();
     expect(window.localStorage.getItem(`opsiq:finance-draft:${BIZ_A.id}`)).not.toBeNull();
 
@@ -156,16 +159,16 @@ describe("Money 'Add financial snapshot' draft persistence (P0-D)", () => {
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    fireEvent.change(screen.getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
-    fireEvent.change(screen.getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
-    fireEvent.change(screen.getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
-    fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "42" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
+    fireEvent.change(snap().getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
+    fireEvent.change(snap().getByLabelText("Revenue"), { target: { value: "42" } });
     await flushDebounce();
 
     fireEvent.click(screen.getByText("Save snapshot"));
     await waitFor(() => expect(screen.getByTestId("snapshot-save-error")).toBeInTheDocument());
 
-    expect((screen.getByLabelText("Revenue") as HTMLInputElement).value).toBe("42");
+    expect((snap().getByLabelText("Revenue") as HTMLInputElement).value).toBe("42");
     expect(window.localStorage.getItem(`opsiq:finance-draft:${BIZ_A.id}`)).not.toBeNull();
   });
 
@@ -174,7 +177,7 @@ describe("Money 'Add financial snapshot' draft persistence (P0-D)", () => {
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    expect((screen.getByLabelText("Revenue") as HTMLInputElement).value).toBe("");
+    expect((snap().getByLabelText("Revenue") as HTMLInputElement).value).toBe("");
   });
 
   it("malformed local draft: a non-object stored value (e.g. a bare string) also fails closed", async () => {
@@ -182,7 +185,7 @@ describe("Money 'Add financial snapshot' draft persistence (P0-D)", () => {
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    expect((screen.getByLabelText("Revenue") as HTMLInputElement).value).toBe("");
+    expect((snap().getByLabelText("Revenue") as HTMLInputElement).value).toBe("");
   });
 });
 
@@ -192,9 +195,9 @@ describe("Money 'Add financial snapshot' save-failure UX (P0-E)", () => {
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    fireEvent.change(screen.getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
-    fireEvent.change(screen.getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
-    fireEvent.change(screen.getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
+    fireEvent.change(snap().getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
     fireEvent.click(screen.getByText("Save snapshot"));
 
     const banner = await waitFor(() => screen.getByTestId("snapshot-save-error"));
@@ -207,9 +210,9 @@ describe("Money 'Add financial snapshot' save-failure UX (P0-E)", () => {
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    fireEvent.change(screen.getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
-    fireEvent.change(screen.getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
-    fireEvent.change(screen.getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
+    fireEvent.change(snap().getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
     fireEvent.click(screen.getByText("Save snapshot"));
 
     const banner = await waitFor(() => screen.getByTestId("snapshot-save-error"));
@@ -225,18 +228,18 @@ describe("Money 'Add financial snapshot' save-failure UX (P0-E)", () => {
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    fireEvent.change(screen.getByLabelText("These numbers cover: from"), { target: { value: "2026-02-01" } });
-    fireEvent.change(screen.getByLabelText("These numbers cover: to"), { target: { value: "2026-02-28" } });
-    fireEvent.change(screen.getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
-    fireEvent.change(screen.getByLabelText("Revenue"), { target: { value: "5000" } });
-    fireEvent.change(screen.getByLabelText("Fixed costs"), { target: { value: "1200" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: from"), { target: { value: "2026-02-01" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: to"), { target: { value: "2026-02-28" } });
+    fireEvent.change(snap().getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
+    fireEvent.change(snap().getByLabelText("Revenue"), { target: { value: "5000" } });
+    fireEvent.change(snap().getByLabelText("Fixed costs"), { target: { value: "1200" } });
     fireEvent.click(screen.getByText("Save snapshot"));
     await waitFor(() => expect(screen.getByTestId("snapshot-save-error")).toBeInTheDocument());
 
-    expect((screen.getByLabelText("These numbers cover: from") as HTMLInputElement).value).toBe("2026-02-01");
-    expect((screen.getByLabelText("These numbers cover: to") as HTMLInputElement).value).toBe("2026-02-28");
-    expect((screen.getByLabelText("Revenue") as HTMLInputElement).value).toBe("5000");
-    expect((screen.getByLabelText("Fixed costs") as HTMLInputElement).value).toBe("1200");
+    expect((snap().getByLabelText("These numbers cover: from") as HTMLInputElement).value).toBe("2026-02-01");
+    expect((snap().getByLabelText("These numbers cover: to") as HTMLInputElement).value).toBe("2026-02-28");
+    expect((snap().getByLabelText("Revenue") as HTMLInputElement).value).toBe("5000");
+    expect((snap().getByLabelText("Fixed costs") as HTMLInputElement).value).toBe("1200");
   });
 
   it("retry succeeds: clicking Save again after fixing connectivity saves normally and clears the error", async () => {
@@ -244,9 +247,9 @@ describe("Money 'Add financial snapshot' save-failure UX (P0-E)", () => {
     installFetchMock([BIZ_A], BIZ_A.id);
     renderPage();
     await openSnapshotForm();
-    fireEvent.change(screen.getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
-    fireEvent.change(screen.getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
-    fireEvent.change(screen.getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: from"), { target: { value: "2026-01-01" } });
+    fireEvent.change(snap().getByLabelText("These numbers cover: to"), { target: { value: "2026-01-31" } });
+    fireEvent.change(snap().getByLabelText("How reliable are these numbers?"), { target: { value: "ACTUAL" } });
     fireEvent.click(screen.getByText("Save snapshot"));
     await waitFor(() => expect(screen.getByTestId("snapshot-save-error")).toBeInTheDocument());
 

@@ -1,5 +1,8 @@
 "use client";
 
+import { AutomationContextCard } from "@/components/owner/AutomationContextCard";
+import { StandingInstructionsPanel } from "@/components/owner/StandingInstructionsPanel";
+import { useActiveBusiness } from "@/context/active-business-context";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
@@ -48,6 +51,7 @@ function toLoadErrorMessage(e: unknown): string {
 }
 
 export default function OwnerAutomationPage() {
+  const { activeBusinessId } = useActiveBusiness();
   const [status, setStatus] = useState<SchedulerStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -102,8 +106,10 @@ export default function OwnerAutomationPage() {
         />
       </div>
 
+      <AutomationContextCard />
+
       {error && (
-        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}
@@ -201,6 +207,7 @@ export default function OwnerAutomationPage() {
           </div>
         </>
       )}
+      <StandingInstructionsPanel businessId={activeBusinessId} />
     </PageContainer>
   );
 }

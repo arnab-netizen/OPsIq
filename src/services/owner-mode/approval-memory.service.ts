@@ -7,6 +7,7 @@
  * Reuses the pure approval-memory rules (no duplicate approval engine).
  */
 
+import { ForbiddenError } from "@/infra/errors";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import {
@@ -44,10 +45,11 @@ async function resolveDefaultDeps(): Promise<ApprovalMemoryDeps> {
   return { db: db as unknown as ApprovalMemoryDb };
 }
 
-export class ApprovalMemoryUnauthorizedError extends Error {
-  readonly code = "APPROVAL_MEMORY_UNAUTHORIZED";
+export class ApprovalMemoryUnauthorizedError extends ForbiddenError {
+  /** Domain-specific machine-readable code, preserved from the original contract (the HTTP `code` is the platform WORKSPACE_DENIED). */
+  readonly domainCode = "APPROVAL_MEMORY_UNAUTHORIZED";
   constructor() {
-    super("Only an owner may record a reusable approval.");
+    super("WORKSPACE_DENIED", "Only an owner may record a reusable approval.");
     this.name = "ApprovalMemoryUnauthorizedError";
   }
 }

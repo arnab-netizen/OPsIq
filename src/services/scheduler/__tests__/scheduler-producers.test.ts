@@ -14,7 +14,9 @@ const alertFindMany = vi.fn();
 const verificationFindMany = vi.fn();
 const schedule = vi.fn();
 
-vi.mock("@/lib/db", () => ({
+vi.mock("@/lib/db", async (importOriginal) => ({
+  // Keep the module's real constants (the import chain reads e.g. ACQUISITION_QUEUE_WAIT_MS); only the db handle is faked.
+  ...(await importOriginal<typeof import("@/lib/db")>()),
   db: {
     alert: { findMany: (...args: unknown[]) => alertFindMany(...args) },
     ownerFinanceVerification: { findMany: (...args: unknown[]) => verificationFindMany(...args) },

@@ -145,7 +145,7 @@ export function FirstResultCorrection({
       {error && (
         <p
           role="alert"
-          className="mt-3 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+          className="mt-3 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]"
           data-testid="first-result-correction-error"
         >
           {error}

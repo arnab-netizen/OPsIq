@@ -158,7 +158,7 @@ export default function SignupPage() {
               <div className="rounded border border-border bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
                 OpsIQ is invite-only right now. If you&rsquo;ve been invited, enter your details
                 below to finish creating your account. If you don&rsquo;t have an invite, you can{" "}
-                <Link href="/" className="text-[var(--primary-text)] hover:underline">
+                <Link href="/" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
                   request beta access from the homepage
                 </Link>{" "}
                 instead.
@@ -170,7 +170,7 @@ export default function SignupPage() {
               IDs, health data, sensitive employee/customer personal data, or other regulated
               secrets. OpsIQ is for business operations, business metrics, and financial/business
               performance data. See{" "}
-              <Link href="/beta" className="text-[var(--primary-text)] hover:underline">
+              <Link href="/beta" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
                 the Beta notice
               </Link>
               .

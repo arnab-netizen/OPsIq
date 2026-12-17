@@ -10,7 +10,7 @@
 import type { WealthPathInput, WealthPathResult } from "./wealth-path.types";
 import type { RiskAdjustedWealthInput, OpportunityCostResult } from "./risk-adjusted-wealth.types";
 import type { KnowledgeItem, HighRiskDomain, AdviceAdmission } from "./business-wisdom.types";
-import type { WorkPackage, WorkPackageActionKind, AssigneeRole, FinancialDecision } from "./work-package.types";
+import type { WorkPackage, WorkPackageInput, WorkPackageActionKind, AssigneeRole, FinancialDecision } from "./work-package.types";
 import type { StartupIntake, StartupIdea, StartupValidationResult } from "./startup-mode.types";
 import type { SpendGovernanceInput, SpendGovernanceResult, CapitalAllocationResult } from "@/domain/owner-budget/types";
 import type { CapitalAllocationInput } from "@/domain/owner-budget/capital-allocation";
@@ -27,6 +27,11 @@ export interface ProposedAction extends RiskAdjustedWealthInput {
   withinAuthority?: boolean | null;
   riskSensitivity?: RecommendationSensitivity | null; // for the cash-safety gate
   problem?: string | null;
+  /** Standing-instruction lookup for this action (scope + action type). When present, the service derives `authorityBasis`. */
+  standingAuthority?: { scope: string; actionType: string; amount?: number | null; riskClass?: "low" | "medium" | "high" | "critical" | null } | null;
+  /** Derived by the service from the live standing instruction / approval path; never set by the UI. */
+  authorityBasis?: WorkPackageInput["authorityBasis"];
+  independentVerification?: boolean | null;
 }
 
 export interface WealthCommandCenterInput {

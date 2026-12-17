@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { z } from "zod/v4";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
+import { boundedIntParam } from "@/lib/bounded-int-param";
 
 const querySchema = z.object({
   status: z.enum(["draft", "assigned", "in_progress", "blocked", "completed", "verified"]).optional(),
@@ -28,6 +29,8 @@ const PUBLIC_STATUS_TO_DB: Record<string, string[]> = {
   completed: ["done", "outcome_recorded", "closed"],
   verified: ["verified"],
 };
+
+interface ActionRow { id: string; problem: string; action: string; status: string; priorityScore: number; dueAt: Date | null; ownerUserId: string | null; workspaceId: string; createdAt: Date; updatedAt: Date }
 
 function dbStatusToPublic(status: string): "draft" | "assigned" | "in_progress" | "blocked" | "completed" | "verified" {
   if (status === "pending") return "assigned";
@@ -58,8 +61,8 @@ export const GET = withCanonicalEnforcement(
         offset: url?.searchParams.get("offset"),
       });
 
-      const limit = Math.min(parseInt(queryParams.limit), 1000);
-      const offset = parseInt(queryParams.offset);
+      const limit = boundedIntParam(queryParams.limit, { fallback: 100, min: 1, max: 1000 });
+      const offset = boundedIntParam(queryParams.offset, { fallback: 0, min: 0, max: 1_000_000 });
 
       const dbStatusFilter = queryParams.status
         ? { status: { in: PUBLIC_STATUS_TO_DB[queryParams.status] } }
@@ -83,7 +86,7 @@ export const GET = withCanonicalEnforcement(
         },
       });
 
-      const mapped = items.map((item: any) => ({
+      const mapped = items.map((item: ActionRow) => ({
         id: item.id,
         name: item.problem,
         description: item.action,
@@ -97,11 +100,11 @@ export const GET = withCanonicalEnforcement(
       }));
 
       const filtered = queryParams.priority
-        ? mapped.filter((a: any) => a.priority === queryParams.priority)
+        ? mapped.filter((a: Parameters<typeof toPublicActionDTO>[0]) => a.priority === queryParams.priority)
         : mapped;
 
       const paginated = filtered.slice(offset, offset + limit);
-      const publicDTOs = paginated.map((a: any) => toPublicActionDTO(a));
+      const publicDTOs = paginated.map((a: Parameters<typeof toPublicActionDTO>[0]) => toPublicActionDTO(a));
 
       await emitAuditEvent({
         eventName: AUDIT_EVENTS.OPERATOR_QUEUE_VIEWED,

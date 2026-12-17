@@ -30,10 +30,15 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("presentation mapping (display only)", () => {
   it("only OPEN_BETA opens registration; everything else falls back to the stricter wording", () => {
-    for (const m of ["INVITE_ONLY", "CLOSED", "WAITLIST", null, undefined, "garbage"]) {
+    for (const m of ["INVITE_ONLY", "CLOSED", "WAITLIST", "garbage"]) {
       const p = presentationForAdmissionMode(m as never);
       expect(p.openRegistration).toBe(false);
       expect(p.primaryCtaLabel).toBe("Request beta access");
+    }
+    for (const m of [null, undefined]) {
+      const p = presentationForAdmissionMode(m as never);
+      expect(p.openRegistration).toBe(false);
+      expect(p.primaryCtaLabel).toBe("Get started");
     }
     const open = presentationForAdmissionMode("OPEN_BETA");
     expect(open.openRegistration).toBe(true);
@@ -79,21 +84,30 @@ describe("statically generated public pages resolve the mode after mount (server
   it("flips to Start free when the status endpoint says OPEN_BETA", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: () => Promise.resolve({ enabled: true, admissionMode: "OPEN_BETA" }) });
     render(<PublicBetaCta triggerClassName="x" />);
-    expect(screen.queryByTestId("start-free-cta")).toBeNull(); // first paint = stricter wording
+    expect(screen.queryByTestId("start-free-cta")).toBeNull(); // first paint = unresolved
+    expect(screen.getByTestId("get-started-cta").getAttribute("href")).toBe("/signup"); // works without JavaScript
     await waitFor(() => expect(screen.getByTestId("start-free-cta").getAttribute("href")).toBe("/signup"));
   });
-  it("stays on request-access when the lookup fails or mode is invite-only", async () => {
+  it("a failed lookup keeps the plain /signup link (server decides); a known invite-only mode switches to request-access", async () => {
     fetchMock.mockRejectedValue(new Error("offline"));
-    render(<PublicBetaCta triggerClassName="x" />);
+    const failed = render(<PublicBetaCta triggerClassName="x" />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(screen.queryByTestId("start-free-cta")).toBeNull();
-    expect(screen.getByRole("button", { name: /request beta access/i })).toBeTruthy();
+    expect(screen.getByTestId("get-started-cta").getAttribute("href")).toBe("/signup");
+    failed.unmount();
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue({ ok: true, json: () => Promise.resolve({ enabled: true, admissionMode: "INVITE_ONLY" }) });
+    render(<PublicBetaCta triggerClassName="x" />);
+    await waitFor(() => expect(screen.getByRole("button", { name: /request beta access/i })).toBeTruthy());
+    expect(screen.queryByTestId("get-started-cta")).toBeNull();
   });
   it("text switches the same way", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: () => Promise.resolve({ admissionMode: "OPEN_BETA" }) });
     render(<p data-testid="t"><PublicBetaText field="resourceLine" /></p>);
-    expect(screen.getByTestId("t").textContent).toMatch(/invite-only/);
-    await waitFor(() => expect(screen.getByTestId("t").textContent).not.toMatch(/invite/i));
+    // Unresolved first paint (and static server HTML) states only what is true in every mode.
+    expect(screen.getByTestId("t").textContent).not.toMatch(/invite/i);
+    expect(screen.getByTestId("t").textContent).toMatch(/free/i);
+    await waitFor(() => expect(screen.getByTestId("t").textContent).toBe("Free during the beta, no credit card required."));
   });
 });
 
@@ -167,5 +181,18 @@ describe("analytics contract", () => {
     expect(sanitiseProductEventProps({ timeToFirstValueSeconds: 1.5 })).toEqual({});
     expect(sanitiseProductEventProps({ timeToFirstValueSeconds: 10 ** 12 })).toEqual({});
     expect(sanitiseProductEventProps({ questionsAnswered: 3 })).toEqual({ questionsAnswered: 3 });
+  });
+});
+
+describe("unresolved vs explicit admission presentation", () => {
+  it("unresolved mode is neutral and keeps the fail-closed CTA; explicit non-open modes keep invite copy", async () => {
+    const { presentationForAdmissionMode } = await import("@/domain/beta/public-presentation");
+    for (const m of [null, undefined]) {
+      const p = presentationForAdmissionMode(m);
+      expect(p.openRegistration).toBe(false);
+      expect(p.primaryCtaLabel).toBe("Get started");
+      expect(JSON.stringify(p)).not.toMatch(/invite/i);
+    }
+    for (const m of ["INVITE_ONLY", "CLOSED", "WAITLIST"]) expect(presentationForAdmissionMode(m).aboutSentence).toMatch(/invite-only/);
   });
 });

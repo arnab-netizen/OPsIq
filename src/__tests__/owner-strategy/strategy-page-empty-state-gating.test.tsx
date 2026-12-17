@@ -35,7 +35,7 @@ function businessIdOf(url: string): string | null {
 }
 
 function getErrorBanner(container: HTMLElement): HTMLElement | null {
-  return container.querySelector(".text-destructive");
+  return container.querySelector(".text-destructive, [class*='destructive-text']");
 }
 
 let businesses: Array<{ id: string; name: string; currency: string; isActive: boolean }> = [BIZ_A];

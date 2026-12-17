@@ -327,13 +327,13 @@ export function QuickFinancialPicture({
             {feedback}
           </div>
           {phase.kind === "diagnosis_failed" && (
-            <div role="alert" className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" data-testid="quick-diagnosis-failed">
+            <div role="alert" className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]" data-testid="quick-diagnosis-failed">
               <p>{phase.message}</p>
               <Button type="button" onClick={retry} className="mt-2 min-h-11">Try the first read again</Button>
             </div>
           )}
           {phase.kind === "error" && (
-            <p role="alert" className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" data-testid="quick-error">
+            <p role="alert" className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]" data-testid="quick-error">
               {phase.message}
             </p>
           )}

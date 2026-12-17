@@ -12,9 +12,14 @@
 
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
+import { toAuditActor } from "@/domain/owner-budget/system-actor";
+import { randomUUID } from "crypto";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { NotFoundError, ValidationError } from "@/infra/errors";
+import { resolveApproverEligibility } from "@/services/owner-mode/approval-routing.service";
+import type { Prisma } from "@/generated/prisma/client";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
+import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
 
 // ─── Status machine ──────────────────────────────────────────────────────────
 
@@ -24,6 +29,7 @@ type EvidenceType = "document" | "photo" | "data" | "testimony";
 
 const DECISION_STATUSES: DecisionStatus[] = ["APPROVED", "REJECTED", "DEFERRED"];
 const EVIDENCE_TYPES: EvidenceType[] = ["document", "photo", "data", "testimony"];
+
 const TERMINAL_STATUSES: ApprovalStatus[] = ["APPROVED", "REJECTED"];
 const MUTABLE_STATUSES: ApprovalStatus[] = ["PENDING", "DEFERRED"];
 
@@ -62,6 +68,8 @@ export interface PublicApprovalDTO {
   businessId: string;
   actionId: string | null;
   actionDomain: string | null;
+  /** Declared financial exposure in minor units; null when the requester declared none (owner-reserved). */
+  amountCents: number | null;
   requestedBy: string;
   status: string;
   rationale: string | null;
@@ -127,6 +135,7 @@ const approvalSelect = {
   businessId: true,
   actionId: true,
   actionDomain: true,
+  amountCents: true,
   requestedBy: true,
   status: true,
   rationale: true,
@@ -161,6 +170,7 @@ function toPublicDTO(row: ApprovalRow): PublicApprovalDTO {
     businessId: row.businessId,
     actionId: row.actionId,
     actionDomain: row.actionDomain,
+    amountCents: (row as { amountCents?: bigint | null }).amountCents == null ? null : Number((row as { amountCents?: bigint | null }).amountCents),
     requestedBy: row.requestedBy,
     status: row.status,
     rationale: row.rationale,
@@ -191,53 +201,80 @@ export interface CreateApprovalInput {
   businessId: string;
   actionId?: string;
   actionDomain?: string;
+  /** Declared money exposure in minor units; bounds who may approve under a delegated grant. Omit when no money is involved. */
+  amountCents?: number;
 }
 
 export async function createApproval(input: CreateApprovalInput): Promise<PublicApprovalDTO> {
-  const { workspaceId, actorId, idempotencyKey, businessId, actionId, actionDomain } = input;
+  const { workspaceId, actorId, idempotencyKey, businessId, actionId } = input;
 
-  const existing = await db.ownerApprovalRequest.findFirst({
-    where: { workspaceId, idempotencyKey },
-    select: approvalSelect,
-  });
-  if (existing) return toPublicDTO(existing as ApprovalRow);
+  // Idempotency is requester-specific: a replay by the same requester returns their own request; a key already used by a
+  // different requester is a conflict and never reveals the other request.
+  const replay = async (): Promise<PublicApprovalDTO | null> => {
+    const existing = await db.ownerApprovalRequest.findFirst({ where: { workspaceId, idempotencyKey }, select: approvalSelect });
+    if (!existing) return null;
+    if ((existing as ApprovalRow).requestedBy !== actorId) throw new ConflictError("That idempotency key is already in use.");
+    // A replay must be the SAME request. A reused key carrying a different business, action or amount is never answered with the
+    // earlier (possibly already APPROVED) record: an approval cannot be re-presented for a different action or exposure.
+    const dto = toPublicDTO(existing as ApprovalRow);
+    // Fields the replay states must equal the stored ones; a field it omits is not a different request (it returns the same record).
+    const amountDiffers = input.amountCents != null && (dto.amountCents ?? null) !== Number(input.amountCents);
+    const actionDiffers = actionId != null && (dto.actionId ?? null) !== actionId;
+    if (dto.businessId !== businessId || actionDiffers || amountDiffers) throw new ConflictError("That idempotency key is already in use.");
+    return dto;
+  };
+  const first = await replay();
+  if (first) return first;
 
-  // Ownership check (workspace-boundary hardening): the UI's business
-  // selector is not authorization. Without this, a caller who knows
-  // another workspace's businessId could create an approval request
-  // attributed to a business they do not own, matching every other
-  // domain's create-flow convention (see founder-recovery/business.service's
-  // own getBusiness() docstring: "Ensure ownership before update"). Runs
-  // after the idempotency short-circuit above so a replayed create with
-  // the same idempotencyKey never re-validates a (possibly now-stale)
-  // businessId argument -- matching this function's own existing
-  // idempotent-replay contract.
+  // Ownership check (workspace-boundary hardening): the UI's business selector is not authorization.
   await getBusiness(businessId, workspaceId);
 
-  const row = await db.ownerApprovalRequest.create({
-    data: {
-      workspaceId,
-      idempotencyKey,
-      businessId,
-      actionId: actionId ?? null,
-      actionDomain: actionDomain ?? null,
-      requestedBy: actorId,
-      status: "PENDING",
-      createdBy: actorId,
-    },
-    select: approvalSelect,
-  });
+  // The decision class is NOT caller-controlled. It comes from the owner-created assignment of this action (authoritative
+  // fact); a non-owner may request only for an action assigned to them, and an action with no assignment is owner-reserved.
+  const member = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId }, select: { role: true, isActive: true, suspendedAt: true, offboardedAt: true, authorityLimits: true } });
+  if (!member || !member.isActive || member.suspendedAt || member.offboardedAt) throw new ForbiddenError("Not an active member of this workspace.");
+  let actionDomain: string | null = null;
+  if (actionId) {
+    const assignment = await db.ownerActionAssignment.findFirst({ where: { workspaceId, businessId, actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true, assignedTo: true } });
+    if (assignment) {
+      if (member.role !== "owner" && assignment.assignedTo !== actorId) throw new ForbiddenError("This action is not assigned to you.");
+      actionDomain = assignment.actionDomain;
+    } else if (member.role !== "owner") {
+      throw new ForbiddenError("This action is not assigned to you.");
+    }
+  } else if (member.role !== "owner") {
+    throw new ForbiddenError("An approval request must name the assigned action it concerns.");
+  }
+  if (input.actionDomain && actionDomain && input.actionDomain.toUpperCase() !== actionDomain.toUpperCase()) {
+    throw new ValidationError("The decision class is set by the assigned action and cannot be overridden.");
+  }
 
-  await emitAuditEvent({
-    workspaceId,
-    actorId,
-    eventName: AUDIT_EVENTS.APPROVAL_CREATED,
-    entityType: "OwnerApprovalRequest",
-    entityId: row.id,
-    payload: { businessId, actionId, actionDomain, idempotencyKey },
-  });
+  // The declared exposure is bound to an authoritative fact: a requester can never declare money beyond their OWN delegated
+  // authority (no recorded cap = no money). Task-type limits are irrelevant here, so the type list is passed empty.
+  assertWithinDelegatedAuthority({ role: member.role, allowedTaskTypes: [], authorityLimits: member.authorityLimits }, null, input.amountCents ?? null);
 
-  return toPublicDTO(row as ApprovalRow);
+  try {
+    return await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      const row = await tx.ownerApprovalRequest.create({
+        data: {
+          workspaceId, idempotencyKey, businessId,
+          actionId: actionId ?? null,
+          actionDomain,
+          amountCents: input.amountCents ?? null,
+          requestedBy: actorId, status: "PENDING", createdBy: actorId,
+        },
+        select: approvalSelect,
+      });
+      await emitAuditEvent({
+        workspaceId, actorId, eventName: AUDIT_EVENTS.APPROVAL_CREATED, entityType: "OwnerApprovalRequest", entityId: row.id,
+        payload: { businessId, actionId, actionDomain, idempotencyKey, amountDeclared: input.amountCents != null },
+      }, tx as never);
+      return toPublicDTO(row as ApprovalRow);
+    });
+  } catch (e) {
+    if ((e as { code?: string })?.code === "P2002") { const again = await replay(); if (again) return again; }
+    throw e;
+  }
 }
 
 // ─── Submit Evidence ──────────────────────────────────────────────────────────
@@ -252,42 +289,48 @@ export interface SubmitEvidenceInput {
   credibilityScore?: number;
 }
 
+/**
+ * The requester, the owner, or an authorised supervisor may add evidence or appeal. Everyone else gets exactly the answer an
+ * unknown approval id gets (NotFound), so existence, state, evidence and amounts are never disclosed to outsiders.
+ */
+async function assertApprovalParticipant(workspaceId: string, actorId: string, approval: { id: string; requestedBy: string; actionDomain: string | null; businessId: string; amountCents?: bigint | null; actionId?: string | null; createdAt?: Date | string | null }, client: Prisma.TransactionClient | typeof db = db): Promise<void> {
+  if (approval.requestedBy === actorId) {
+    const m = await client.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
+    if (m) return;
+    throw new ForbiddenError("Not an active member of this workspace.");
+  }
+  const v = await resolveApproverEligibility({ workspaceId, actorId, requesterId: approval.requestedBy, actionDomain: approval.actionDomain ?? null, businessId: approval.businessId, amountCents: approval.amountCents ?? null, actionId: approval.actionId ?? null, requestCreatedAt: approval.createdAt ?? null, lockMemberships: client !== db }, client as never);
+  if (!v.eligible) throw new NotFoundError("OwnerApprovalRequest", approval.id);
+}
+
 export async function submitEvidence(input: SubmitEvidenceInput): Promise<PublicApprovalDTO> {
   const { workspaceId, actorId, approvalId, description, sourceUrl, credibilityScore } = input;
 
   assertEvidenceType(input.evidenceType);
 
-  const approval = await loadApproval(approvalId, workspaceId);
-
-  if (TERMINAL_STATUSES.includes(approval.status as ApprovalStatus)) {
-    throw new ValidationError(
-      `Cannot submit evidence on a ${approval.status} approval. Only PENDING or DEFERRED approvals accept evidence.`
-    );
-  }
-
-  await db.ownerApprovalEvidence.create({
-    data: {
-      workspaceId,
-      approvalId,
-      evidenceType: input.evidenceType,
-      description,
-      sourceUrl: sourceUrl ?? null,
-      credibilityScore: credibilityScore ?? null,
-      submittedBy: actorId,
-    },
+  // One transaction: participant check, state guard, evidence row and audit event commit together or not at all.
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const approval = await tx.ownerApprovalRequest.findFirst({ where: { id: approvalId, workspaceId }, select: approvalSelect });
+    if (!approval) throw new NotFoundError("OwnerApprovalRequest", approvalId);
+    await assertApprovalParticipant(workspaceId, actorId, approval as ApprovalRow, tx);
+    if (TERMINAL_STATUSES.includes(approval.status as ApprovalStatus)) {
+      throw new ValidationError(`Cannot submit evidence on a ${approval.status} approval. Only PENDING or DEFERRED approvals accept evidence.`);
+    }
+    // Guarded touch: serialises with a concurrent decision and refuses evidence on a decided approval.
+    const guard = await tx.ownerApprovalRequest.updateMany({ where: { id: approvalId, workspaceId, status: { in: MUTABLE_STATUSES } }, data: { updatedBy: actorId } });
+    if (guard.count !== 1) {
+      throw new ValidationError(`Cannot submit evidence on a ${approval.status} approval. Only PENDING or DEFERRED approvals accept evidence.`);
+    }
+    await tx.ownerApprovalEvidence.create({
+      data: { workspaceId, approvalId, evidenceType: input.evidenceType, description, sourceUrl: sourceUrl ?? null, credibilityScore: credibilityScore ?? null, submittedBy: actorId },
+    });
+    await emitAuditEvent({
+      workspaceId, actorId, eventName: AUDIT_EVENTS.APPROVAL_EVIDENCE_SUBMITTED, entityType: "OwnerApprovalRequest", entityId: approvalId,
+      payload: { evidenceType: input.evidenceType, approvalId },
+    }, tx as never);
   });
 
-  await emitAuditEvent({
-    workspaceId,
-    actorId,
-    eventName: AUDIT_EVENTS.APPROVAL_EVIDENCE_SUBMITTED,
-    entityType: "OwnerApprovalRequest",
-    entityId: approvalId,
-    payload: { evidenceType: input.evidenceType, approvalId },
-  });
-
-  const updated = await loadApproval(approvalId, workspaceId);
-  return toPublicDTO(updated);
+  return toPublicDTO(await loadApproval(approvalId, workspaceId));
 }
 
 // ─── Make Decision ───────────────────────────────────────────────────────────
@@ -298,6 +341,8 @@ export interface MakeDecisionInput {
   approvalId: string;
   decision: string;
   rationale?: string;
+  /** The caller's current session; when supplied, privileged step-up assurance is enforced (owner-controlled setting). */
+  sessionId?: string;
 }
 
 export async function makeDecision(input: MakeDecisionInput): Promise<PublicApprovalDTO> {
@@ -305,106 +350,87 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
 
   assertDecisionStatus(input.decision);
   const decision = input.decision as DecisionStatus;
+  { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId, userId: actorId, sessionId: input.sessionId ?? null }); }
 
-  const approval = await loadApproval(approvalId, workspaceId);
-
-  if (!MUTABLE_STATUSES.includes(approval.status as ApprovalStatus)) {
-    throw new ValidationError(
-      `Cannot decide on approval in status ${approval.status}. Only PENDING or DEFERRED approvals can be decided.`
-    );
-  }
-
-  await db.ownerApprovalRequest.update({
-    where: { id: approvalId },
-    data: {
-      status: decision,
-      rationale: rationale ?? null,
-      decidedById: actorId,
-      decidedAt: new Date(),
-      updatedBy: actorId,
-    },
-    select: approvalSelect,
-  });
-
-  await emitAuditEvent({
-    workspaceId,
-    actorId,
-    eventName: AUDIT_EVENTS.APPROVAL_DECIDED,
-    entityType: "OwnerApprovalRequest",
-    entityId: approvalId,
-    payload: { decision, actionId: approval.actionId, actionDomain: approval.actionDomain },
-  });
-
-  if (decision === "REJECTED") {
-    await db.ownerApprovalRequest.update({
-      where: { id: approvalId },
-      data: { rescopeTriggered: true },
+  // One transaction: state read, authority check (against the live membership), guarded update and audit commit together,
+  // so a concurrent decision, a revoked grant or a failed audit write can never leave a half-recorded decision.
+  const approval = await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const current = await tx.ownerApprovalRequest.findFirst({ where: { id: approvalId, workspaceId }, select: approvalSelect });
+    if (!current) throw new NotFoundError("OwnerApprovalRequest", approvalId);
+    // Authority is decided BEFORE anything about the approval's state is revealed. Memberships are share-locked first so a
+    // concurrent revoke / suspension / reporting-line change cannot commit between this check and the decision committing.
+    const verdict = await resolveApproverEligibility({ workspaceId, actorId, requesterId: current.requestedBy, actionDomain: current.actionDomain ?? null, businessId: current.businessId ?? null, amountCents: (current as { amountCents?: bigint | null }).amountCents ?? null, actionId: current.actionId ?? null, requestCreatedAt: current.createdAt, lockMemberships: true }, tx);
+    if (!verdict.eligible) {
+      // The requester knows their own request exists and may be told why; any other refused caller gets the unknown-id answer.
+      if (current.requestedBy === actorId) throw new ForbiddenError(verdict.reason);
+      throw new NotFoundError("OwnerApprovalRequest", approvalId);
+    }
+    if (!MUTABLE_STATUSES.includes(current.status as ApprovalStatus)) {
+      throw new ValidationError(
+        `Cannot decide on approval in status ${current.status}. Only PENDING or DEFERRED approvals can be decided.`
+      );
+    }
+    const upd = await tx.ownerApprovalRequest.updateMany({
+      where: { id: approvalId, workspaceId, status: current.status },
+      data: { status: decision, rationale: rationale ?? null, decidedById: actorId, decidedAt: new Date(), updatedBy: actorId },
     });
-
+    if (upd.count !== 1) throw new ValidationError("This approval was decided by someone else; reload it.");
     await emitAuditEvent({
       workspaceId,
       actorId,
-      eventName: AUDIT_EVENTS.APPROVAL_ACTION_RESCOPED,
+      eventName: AUDIT_EVENTS.APPROVAL_DECIDED,
       entityType: "OwnerApprovalRequest",
       entityId: approvalId,
-      payload: { actionId: approval.actionId, actionDomain: approval.actionDomain },
-    });
+      payload: { decision, actionId: current.actionId, actionDomain: current.actionDomain, authority: verdict.basis },
+    }, tx as never);
+    if (decision === "APPROVED" && current.actionId) await recordApprovalGranted(tx, workspaceId, actorId, approvalId, current.businessId, current.actionId);
+    return current;
+  });
 
-    void fireRescopeSignal(workspaceId, actorId, approvalId, approval.businessId, approval.actionId);
-  }
-
-  if (decision === "APPROVED" && approval.actionId) {
-    void fireApprovalGrantedTrigger(workspaceId, actorId, approvalId, approval.actionId);
-  }
+  // Downstream signals run after the commit and are RECOVERABLE: rescopeTriggered is the durable marker and is set only once
+  // the rescope signal has actually been delivered, so a REJECTED row with rescopeTriggered=false is re-driven by
+  // recoverPendingApprovalSignals(). A failed signal never un-decides the committed decision.
+  if (decision === "REJECTED") await deliverRescope(workspaceId, actorId, approvalId, approval.businessId, approval.actionId, approval.actionDomain);
 
   const reloaded = await loadApproval(approvalId, workspaceId);
   return toPublicDTO(reloaded);
 }
 
-async function fireRescopeSignal(
-  workspaceId: string,
-  actorId: string,
-  approvalId: string,
-  businessId: string,
-  actionId: string | null,
-): Promise<void> {
-  const { routeApprovalRejectionSignal } = await import(
-    "@/services/owner-mode/stage3-signal-router.service"
-  );
-  await routeApprovalRejectionSignal(workspaceId, actorId, approvalId, businessId, actionId);
+async function deliverRescope(workspaceId: string, actorId: string, approvalId: string, businessId: string, actionId: string | null, actionDomain: string | null): Promise<boolean> {
+  try {
+    // ONE transaction: delivered-marker, the reassessment event it stands for, and the rescope audit commit together (exactly-once
+    // effect). Any failure rolls all three back, the marker stays false and recovery re-drives it; a concurrent recovery that
+    // finds the marker already set does nothing.
+    await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      const m = await tx.ownerApprovalRequest.updateMany({ where: { id: approvalId, workspaceId, rescopeTriggered: false }, data: { rescopeTriggered: true } });
+      if (m.count !== 1) return;
+      const { createReassessmentEvent } = await import("@/services/owner-mode/reassessment-event.service");
+      await createReassessmentEvent(
+        { workspaceId, businessId, trigger: "external_event_invalidation", triggerDescription: `Approval ${approvalId} rejected — action rescoped, domain re-evaluation triggered`, actorId, actionId: actionId ?? null },
+        { db: { ownerReassessmentEvent: tx.ownerReassessmentEvent, auditEvent: tx.auditEvent, $transaction: (fn: (t: never) => Promise<unknown>) => fn(tx as never) } as never, uuid: () => randomUUID(), now: () => new Date() },
+      );
+      await emitAuditEvent({ workspaceId, ...toAuditActor(actorId), eventName: AUDIT_EVENTS.APPROVAL_ACTION_RESCOPED, entityType: "OwnerApprovalRequest", entityId: approvalId, payload: { actionId, actionDomain } }, tx as never);
+    });
+    return true;
+  } catch {
+    return false; // marker stays false: recoverPendingApprovalSignals() re-drives it
+  }
 }
 
-async function fireApprovalGrantedTrigger(
-  workspaceId: string,
-  actorId: string,
-  approvalId: string,
-  actionId: string,
-): Promise<void> {
-  try {
-    // Find the linked OwnerActionAssignment to record the approval event.
-    const assignment = await db.ownerActionAssignment.findFirst({
-      where: { workspaceId, actionId },
-      select: { id: true },
-    });
-    if (!assignment) return;
+/** Re-drive rejection signals whose delivery did not complete (REJECTED, rescopeTriggered=false). Idempotent per approval. */
+export async function recoverPendingApprovalSignals(workspaceId: string, actorId: string, limit = 25): Promise<number> {
+  const rows = await db.ownerApprovalRequest.findMany({ where: { workspaceId, status: "REJECTED", rescopeTriggered: false }, select: { id: true, businessId: true, actionId: true, actionDomain: true }, take: limit });
+  let n = 0;
+  for (const r of rows) if (await deliverRescope(workspaceId, actorId, r.id, r.businessId, r.actionId, r.actionDomain)) n++;
+  return n;
+}
 
-    // Touch updatedBy to mark that an approval decision was recorded for this assignment.
-    await db.ownerActionAssignment.update({
-      where: { id: assignment.id },
-      data: { updatedBy: actorId },
-    });
-
-    await emitAuditEvent({
-      workspaceId,
-      actorId,
-      eventName: AUDIT_EVENTS.OWNER_ACTION_APPROVAL_GRANTED,
-      entityType: "OwnerActionAssignment",
-      entityId: assignment.id,
-      payload: { approvalId, actionId },
-    });
-  } catch {
-    // fire-and-forget — errors never propagate to caller
-  }
+/** Runs INSIDE the decision transaction: the assignment touch and its audit event commit with the decision or not at all. */
+async function recordApprovalGranted(tx: Prisma.TransactionClient, workspaceId: string, actorId: string, approvalId: string, businessId: string, actionId: string): Promise<void> {
+  const assignment = await tx.ownerActionAssignment.findFirst({ where: { workspaceId, businessId, actionId }, orderBy: { createdAt: "desc" }, select: { id: true } });
+  if (!assignment) return;
+  await tx.ownerActionAssignment.update({ where: { id: assignment.id }, data: { updatedBy: actorId } });
+  await emitAuditEvent({ workspaceId, actorId, eventName: AUDIT_EVENTS.OWNER_ACTION_APPROVAL_GRANTED, entityType: "OwnerActionAssignment", entityId: assignment.id, payload: { approvalId, actionId } }, tx as never);
 }
 
 // ─── Initiate Appeal ─────────────────────────────────────────────────────────
@@ -420,6 +446,7 @@ export async function initiateAppeal(input: InitiateAppealInput): Promise<Public
   const { workspaceId, actorId, idempotencyKey, priorApprovalId } = input;
 
   const prior = await loadApproval(priorApprovalId, workspaceId);
+  await assertApprovalParticipant(workspaceId, actorId, prior);
 
   if (prior.status !== "REJECTED") {
     throw new ValidationError(
@@ -427,37 +454,35 @@ export async function initiateAppeal(input: InitiateAppealInput): Promise<Public
     );
   }
 
-  const existing = await db.ownerApprovalRequest.findFirst({
-    where: { workspaceId, idempotencyKey },
-    select: approvalSelect,
-  });
-  if (existing) return toPublicDTO(existing as ApprovalRow);
+  const replay = async (): Promise<PublicApprovalDTO | null> => {
+    const existing = await db.ownerApprovalRequest.findFirst({ where: { workspaceId, idempotencyKey }, select: approvalSelect });
+    if (!existing) return null;
+    if ((existing as ApprovalRow).requestedBy !== actorId) throw new ConflictError("That idempotency key is already in use.");
+    return toPublicDTO(existing as ApprovalRow);
+  };
+  const first = await replay();
+  if (first) return first;
 
-  const row = await db.ownerApprovalRequest.create({
-    data: {
-      workspaceId,
-      idempotencyKey,
-      businessId: prior.businessId,
-      actionId: prior.actionId,
-      actionDomain: prior.actionDomain,
-      requestedBy: actorId,
-      status: "PENDING",
-      appealOfId: priorApprovalId,
-      createdBy: actorId,
-    },
-    select: approvalSelect,
-  });
-
-  await emitAuditEvent({
-    workspaceId,
-    actorId,
-    eventName: AUDIT_EVENTS.APPROVAL_APPEAL_INITIATED,
-    entityType: "OwnerApprovalRequest",
-    entityId: row.id,
-    payload: { priorApprovalId, businessId: prior.businessId, actionId: prior.actionId },
-  });
-
-  return toPublicDTO(row as ApprovalRow);
+  try {
+    return await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      const row = await tx.ownerApprovalRequest.create({
+        data: {
+          workspaceId, idempotencyKey, businessId: prior.businessId, actionId: prior.actionId, actionDomain: prior.actionDomain,
+          amountCents: (prior as { amountCents?: bigint | null }).amountCents ?? null,
+          requestedBy: actorId, status: "PENDING", appealOfId: priorApprovalId, createdBy: actorId,
+        },
+        select: approvalSelect,
+      });
+      await emitAuditEvent({
+        workspaceId, actorId, eventName: AUDIT_EVENTS.APPROVAL_APPEAL_INITIATED, entityType: "OwnerApprovalRequest", entityId: row.id,
+        payload: { priorApprovalId, businessId: prior.businessId, actionId: prior.actionId },
+      }, tx as never);
+      return toPublicDTO(row as ApprovalRow);
+    });
+  } catch (e) {
+    if ((e as { code?: string })?.code === "P2002") { const again = await replay(); if (again) return again; }
+    throw e;
+  }
 }
 
 // ─── List / Get ───────────────────────────────────────────────────────────────
@@ -475,8 +500,12 @@ export async function listApprovals(input: {
   businessId?: string;
   status?: string;
   actionId?: string;
+  /** Required. Results are limited to what this member may see: owners see all; others only requests they raised or may decide (fail closed). */
+  viewerId: string;
 }): Promise<PublicApprovalDTO[]> {
-  const { workspaceId, businessId, status, actionId } = input;
+  const { workspaceId, businessId, status, actionId, viewerId } = input;
+  // Fail closed: an omitted viewer must never become an unrestricted listing.
+  if (!viewerId) return [];
 
   const rows = await db.ownerApprovalRequest.findMany({
     where: {
@@ -489,5 +518,14 @@ export async function listApprovals(input: {
     select: approvalSelect,
   });
 
-  return (rows as ApprovalRow[]).map(toPublicDTO);
+  const viewer = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: viewerId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true } });
+  if (!viewer) return [];
+  if (viewer.role === "owner") return (rows as ApprovalRow[]).map(toPublicDTO);
+  const visible: ApprovalRow[] = [];
+  for (const r of rows as ApprovalRow[]) {
+    if (r.requestedBy === viewerId) { visible.push(r); continue; }
+    const v = await resolveApproverEligibility({ workspaceId, actorId: viewerId, requesterId: r.requestedBy, actionDomain: r.actionDomain ?? null, businessId: r.businessId ?? null, amountCents: (r as { amountCents?: bigint | null }).amountCents ?? null, actionId: r.actionId ?? null, requestCreatedAt: r.createdAt });
+    if (v.eligible) visible.push(r);
+  }
+  return visible.map(toPublicDTO);
 }

@@ -98,9 +98,7 @@ export default function OwnerApprovalsPage() {
       businessId: activeBusinessId,
     };
     const actionId = fd.get("actionId");
-    const actionDomain = fd.get("actionDomain");
     if (actionId && typeof actionId === "string" && actionId.trim()) body.actionId = actionId.trim();
-    if (actionDomain && typeof actionDomain === "string" && actionDomain.trim()) body.actionDomain = actionDomain.trim();
     try {
       await api("/api/owner/approval", { method: "POST", body: JSON.stringify(body) });
       setShowCreateForm(false);
@@ -197,7 +195,7 @@ export default function OwnerApprovalsPage() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}
@@ -235,7 +233,6 @@ export default function OwnerApprovalsPage() {
             <form onSubmit={createApprovalRequest} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
               <h2 className="font-semibold">New approval request</h2>
               <div className="grid grid-cols-2 gap-3">
-                <Input name="actionDomain" label="Related domain (optional)" placeholder="e.g. finance" />
                 <Input name="actionId" label="Related action id (optional)" placeholder="—" />
               </div>
               <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create approval request"}</Button>

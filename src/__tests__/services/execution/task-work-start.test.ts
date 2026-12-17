@@ -31,7 +31,7 @@ function makeDeps(committedStatus: T) {
         return { count: match ? 1 : 0 };
       },
     },
-    auditEvent: { create: async () => ({}) },
+    auditEvent: { findFirst: async () => null, create: async () => ({}) },
   };
   const db: TaskDb = { delegatedTask: tx.delegatedTask, auditEvent: tx.auditEvent, $transaction: async (fn) => fn(tx) };
   return { deps: { db, now: () => NOW } as TaskDeps, captured };

@@ -486,7 +486,8 @@ describe("recordOutcome", () => {
         eventName: "owner.action_outcome_closed",
         entityType: "OwnerActionAssignment",
         payload: expect.objectContaining({ outcome: "COMPLETED" }),
-      })
+      }),
+      undefined // recordOutcome forwards its optional transaction client (absent here) to emitAuditEvent
     );
   });
 
@@ -506,7 +507,8 @@ describe("recordOutcome", () => {
       expect.objectContaining({
         eventName: "owner.action_outcome_closed",
         payload: expect.objectContaining({ outcome: "FAILED" }),
-      })
+      }),
+      undefined // optional transaction client forwarded by recordOutcome (absent here)
     );
   });
 });

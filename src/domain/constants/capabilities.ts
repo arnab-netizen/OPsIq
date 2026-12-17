@@ -116,6 +116,12 @@ export const CAPABILITIES = {
   // Owner Mode
   OWNER_VIEW: "owner:view",
   OWNER_MANAGE: "owner:manage",
+  /** Restricted staff/delegate: execute ONLY owner actions assigned to them (status, completion notes and evidence). No assignment, approval, verification or configuration. */
+  OWNER_EXECUTE_ASSIGNED: "owner:execute_assigned",
+  /** Supervisor: break approved process work into packages and assign them within the caller's own delegated authority limits. No owner configuration, approval, verification or completion authority. */
+  TASK_ASSIGN: "task:assign",
+  /** Supervisor: close a delegated process task whose work packages are all approved complete with accepted proof. Granted only by gep:approve_routine_completion; the finaliser must not have done the work, and owner-approval tasks stay owner-completed. No outcome verification. */
+  TASK_FINALIZE: "task:finalize",
 
   // Approval
   CONSULTING_APPROVE: "consulting:approve",
@@ -128,6 +134,10 @@ export const CAPABILITIES = {
 
   // Audit Trail
   AUDIT_VIEW: "audit:view",
+  /** Read-only, own-workspace hash-chain verification (counts and head only). Deliberately not audit:view. */
+  AUDIT_VERIFY_INTEGRITY: "audit:verify_integrity",
+  /** Narrow human attestation of positive outcome-learning facts (quality, attribution, profit confidence). */
+  LEARNING_ATTEST_OUTCOME_FACT: "learning:attest_outcome_fact",
   AUDIT_EXPORT: "audit:export",
 
   // Webhooks

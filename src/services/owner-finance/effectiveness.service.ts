@@ -52,6 +52,9 @@ export async function getFinanceEffectivenessMap(
         workspaceId,
         findingCode: { in: findingCodes },
         learningCandidateId: { not: null },
+        // Only independently verified outcomes move the Bayesian modifier. SELF_ATTESTED and unknown (NULL)
+        // independence are retained on the signal/candidate with their provenance but never counted here.
+        verification: { independence: "INDEPENDENT" },
       },
       select: {
         findingCode: true,
@@ -76,6 +79,9 @@ export async function getFinanceEffectivenessMap(
       where: {
         id: { in: candidateIds },
         promotionLocked: true,
+        // Admission is the observation-window gate (outcome window elapsed, approved review, no unmitigated critical harm);
+        // promotion is the human approval lock. Learning is consumed only when BOTH have happened.
+        admissions: { some: { workspaceId } },
       },
       select: { id: true },
     }) as Array<{ id: string }>;

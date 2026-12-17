@@ -21,6 +21,7 @@ import {
   CONTRADICTION_STATUSES,
 } from "./contract";
 import { sourceEvidenceLevel } from "./evidence-hierarchy";
+import type { SourceDocumentKind } from "./contract";
 
 // --- Conflict severity classification ----------------------------------------
 
@@ -53,7 +54,9 @@ function detectConflictingFactGroups(
     if (metricFacts.length < 2) continue;
 
     const sources = new Set(metricFacts.map((f) => f.source_document_id));
-    if (sources.size >= 2) {
+    // Identical values from different sources agree: not a contradiction.
+    const distinct = new Set(metricFacts.map((f) => String(f.value)));
+    if (sources.size >= 2 && distinct.size >= 2) {
       conflicts.set(metric, metricFacts);
     }
   }
@@ -106,14 +109,14 @@ function classifySeverity(
  */
 function determineResolution(
   conflictingFacts: BusinessFact[],
-  sourceDocuments: Map<string, { kind: string }>,
+  sourceDocuments: Map<string, { kind: SourceDocumentKind }>,
 ): (typeof CONTRADICTION_STATUSES)[number] {
   if (conflictingFacts.length < 2) return "no_conflict";
 
   // Get evidence levels for each fact by looking up its source document
   const evidenceLevels = conflictingFacts.map((f) => {
     const sourceDoc = sourceDocuments.get(f.source_document_id);
-    const kind = sourceDoc?.kind as any || "other";
+    const kind = sourceDoc?.kind ?? "other";
     return {
       fact: f,
       evidenceLevel: sourceEvidenceLevel(kind),
@@ -188,7 +191,10 @@ export function detectAndResolveContradictions(
   for (const [metric, conflictingFacts] of conflicts) {
     const values = conflictingFacts.map((f) => f.value).filter((v) => v !== null);
     const severity = classifySeverity(values);
-    const resolution = determineResolution(conflictingFacts, sourceDocMap);
+    // Equal-evidence conflicts await the owner, but must still carry their severity so material/critical ones block
+    // high confidence (hasBlockingContradiction reads the status; "unresolved" alone never blocked anything).
+    const baseResolution = determineResolution(conflictingFacts, sourceDocMap);
+    const resolution = baseResolution === "unresolved" ? severity : baseResolution;
     const description = buildConflictDescription(metric, conflictingFacts, severity);
 
     contradictions.push({

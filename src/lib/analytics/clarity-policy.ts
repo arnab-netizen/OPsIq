@@ -76,6 +76,7 @@ export const CLARITY_FORBIDDEN_PREFIXES: readonly string[] = [
   "/forgot-password",
   "/reset-password",
   "/verify-email",
+  "/accept-invite",
   "/resend-verification",
   "/auth",
   "/owner",

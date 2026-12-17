@@ -1,3 +1,4 @@
+import { rateLimitClientKey } from "@/lib/client-address";
 import type { NextRequest } from "next/server";
 import { randomBytes, createHash } from "crypto";
 import { randomUUID } from "crypto";
@@ -37,7 +38,7 @@ export const POST = async (request: NextRequest) => {
   try {
     const { email } = await parseRequestBody(request, forgotPasswordSchema);
 
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     await requirePgRateLimit(`password-reset:${ip}`, PASSWORD_RESET_RATE_LIMIT);
     await requirePgRateLimit(`password-reset:${email}`, PASSWORD_RESET_RATE_LIMIT);
 
@@ -98,7 +99,7 @@ export const POST = async (request: NextRequest) => {
           if (verificationBaseUrlProblem(getConfig().NEXT_PUBLIC_APP_URL)) {
             await recordPasswordEmailNotSent({ reason: `${kind}_BASE_URL_NOT_PUBLIC`, userId: user.id, workspaceId: membership?.workspaceId });
           }
-          const resetUrl = `${getConfig().NEXT_PUBLIC_APP_URL}/reset-password?token=${rawToken}${needsFirstSetup ? "&setup=1" : ""}`;
+          const resetUrl = `${getConfig().NEXT_PUBLIC_APP_URL}/reset-password#token=${rawToken}${needsFirstSetup ? "&setup=1" : ""}`;
           await provider.send({
             to: user.email,
             subject: needsFirstSetup ? "Choose your OpsIQ password" : "Reset your OpsIQ password",

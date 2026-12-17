@@ -20,7 +20,7 @@ function makeDeps(existing: Record<string, unknown> | null = null) {
       findFirst: async () => (existing as never),
       create: async (a) => { calls.created.push(a.data); return { ...(a.data as Record<string, unknown>) } as never; },
     },
-    auditEvent: { create: async (a) => { calls.audits.push(a.data); return {}; } },
+    auditEvent: { findFirst: async () => null, create: async (a) => { calls.audits.push(a.data); return {}; } },
   };
   const db: ReassessmentDb = {
     ...tx,

@@ -1,319 +1,502 @@
 {
   "_schema": "harness-active-state/1.0",
-  "_rule": "Keep this file small. One canonical truth per field. No history — history lives in execution_state.json and git.",
-  "last_updated": "2026-10-24",
-  "commercial_minimum": "IMPLEMENTED_PENDING_REVIEW 2026-10-17 — branch claude/epic-ride-0hyyq1 from main e5749ffb; Paddle MoR checkout (/pay + Paddle.js), verified webhooks, 7-day past_due grace + payment-method recovery, cancel; real-Postgres tests 17/17, migration 20261017180000 proven from zero (NOT applied to production); paywall OFF by default; real Paddle sandbox E2E BLOCKED_BY_EXECUTION_ENVIRONMENT (runbook: docs/opsiq/commercial/SANDBOX_E2E_RUNBOOK.md); live Paddle approval NOT_STARTED; PRICING_DECISION_REQUIRED; NOT merged, NOT deployed.",
-  "hostile_audit_remediation": "IN_PROGRESS 2026-10-16 — verdict OWNER_BETA_BLOCKED_BY_P1; CB1_OWNER_001_READY=NO; CB1_EXPANSION_GATE=CLOSED. Branch claude/cool-goldberg-78h8yp from main d641afc3: D1/D2/D3/D4/D9 fixed + P2 set on branch, NOT merged, NOT deployed, production re-audit NOT run. Record: docs/opsiq/status/HOSTILE_AUDIT_REMEDIATION_2026-10-16.md. No gate line may be claimed before the post-deploy re-audit; merge needs exact-SHA owner authorization.",
+  "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
+  "last_updated": "2026-12-16T12:52Z",
+  "permanent_objective": {
+    "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
+    "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
+    "previous_blob": "e5dfd4cbf51520718a2e10711952729c8d92fad9",
+    "amendment_2026_12_12": "Section 4a FirstTry read-only reuse + restrictions-register row; candidates live only in docs/opsiq-governance/FIRSTTRY_REUSE_REGISTER.md"
+  },
+  "continuation_directives": "CLAUDE.md sections \"Permanent resource protection and continuation\" and \"Permanent anti-stall and continuation enforcement\"",
   "factory_stage": "FACTORY_STAGE_7",
-  "factory_stage_status": "AUTHORIZED_CONTRACT_FROZEN_PARTIAL",
-  "factory_stage_scope": "LIVE_PRIVATE_OWNER_DEPLOYMENT_PILOT_AND_UNRESTRICTED_OWNER_READINESS",
-  "active_bundle": "factory-stage-7-closure",
-  "active_branch": "claude/owner-operational-completion",
-  "owner_minimum_effort_input": "IMPLEMENTED_PENDING_REVIEW — branch claude/owner-minimum-effort-input from main 6c6c8f33; canonical first-read sufficiency + one-screen quick path; no migration; doc: docs/opsiq/product/OWNER_MINIMUM_EFFORT_INPUT.md; not merged",
-  "owner_operational_completion_progress": {
-    "CAT2_atomicity_sweep_owner_mode": "COMPLETE — owner-action-outcome.service + owner-approval-resolution.service (both paths) wrapped in $transaction; AuditClient exported; OwnerLoadDeps.auditClient added for tx propagation; 5 DB atomicity tests pass, committed d89ee55e",
-    "S7_I11_failure_scenarios": "COMPLETE — 17-test consolidated evidence file covering all 9 S7-I11 scenarios (DB unavailable, provider unavailable, malformed input, duplicate request, stale approval, concurrent action, downstream timeout, invalid authorization, cross-tenant); committed f1d5a40b",
-    "S7_I14_field_mapping": "COMPLETE — docs/opsiq/evidence/stage-7/s7-i14-field-mapping.md exists with all 8 required fields mapped (5 dedicated columns, 3 conventions); owner-accepted via D-6",
-    "S7_I6_through_I9_and_I13_I14_I15_I16": "OWNER_PILOT_REQUIRED — LANE_F invariants; engineering is complete but owner must personally complete the pilot cycle; not blocked by engineering",
-    "S7_I10": "SIMULATION_EVIDENCE_PARTIAL — LANE_C+LANE_E; simulation evidence available (simulation tests pass); production audit inspection requires production environment",
-    "S7_I12_runbook": "RUNBOOK_EXISTS — docs/DEPLOYMENT_RUNBOOK.md, OPERATIONAL_RUNBOOK.md, ROLLBACK_RUNBOOK.md all exist; staged failure test not yet produced",
-    "production_config_classification": "COMPLETE — 71 vars in 6 classes (REQUIRED_OWNER_RUNTIME x8, OPTIONAL_RECOMMENDED x16, OPTIONAL_FEATURE x38, PRIVATE_DEPLOY_ONLY x2, TEST_ONLY x4, DEPRECATED x3); doc: docs/opsiq/evidence/stage-7/s7-i23-production-config-classification.md; committed b779cb13",
-    "master_gap_table": "COMPLETE — 36 items tracked (31 engineering complete, 12 owner-action, 8 LANE_F pilot); P0 engineering: 0 remaining; doc: docs/opsiq/status/master-gap-table.md; committed b779cb13",
-    "release_gate_counterfactual": "COMPLETE — adversarial walk through all 16 S7-I invariants; 4 hard blockers (I1/I2/I3/I4) require owner env provisioning; S7-I11 CLOSED; implementation safe; doc: docs/opsiq/status/release-gate-counterfactual.md; committed b779cb13",
-    "CAT2_atomicity_sweep": "COMPLETE — 6 post-tx audit gaps closed (goals, business-condition, blueprint, cycle, budget, re-evaluation), committed 37f16d20 + 3acc9eb5",
-    "operating_policy_gate": "COMPLETE — enforceOperatingPoliciesForPromotion wired as Slice 13 gate, 20 tests pass, committed fa313ba7",
-    "store_field_mapping": "COMPLETE — firstCompletedAt/firstPositiveOutcomeAt/firstWinAchieved now mapped in getItems(), committed 64106bdf",
-    "dispatch_token_cleanup": "COMPLETE — stale DISPATCH_TOKEN reference removed from .governance/stage7-signing-keys.yaml, committed 64106bdf",
-    "export_capability_gate": "COMPLETE — GET /api/export now requires ACTION_VIEW + requireWorkspace, committed 0b069982",
-    "capability_key_value_bug_fix": "COMPLETE — 17 routes had string key names instead of CAPABILITIES.* values, causing all users to get 403; all fixed, committed 3d83d6ee + 342ba8aa",
-    "decision_mutation_capability_gates": "COMPLETE — 7 decision routes (record-outcome, execute, fail, intake, evaluate, verify, PATCH) had missing requireCapabilities; all added, committed cf798321",
-    "system_routes_capability_gates": "COMPLETE — 4 system routes (run, calibration, scenario, verify) had missing requireCapabilities; all added, committed cf798321",
-    "env_example_documentation": "COMPLETE — 46 undocumented env vars documented in 9 new .env.example sections (14-22), committed f8201934",
-    "store_atomicity_test": "COMPLETE — 12 tests proving updateItem CAT2 atomicity (emitAuditEvent failure inside tx rolls back db write), committed cf798321",
-    "owner_routes_capability_audit": "COMPLETE — 3 owner routes (guided-choice, first-value, execution-plan) missing requireCapabilities; all fixed with OWNER_VIEW",
-    "bulk_capability_gate_sweep": "COMPLETE — 44 non-owner API routes using withCanonicalEnforcement but missing requireCapabilities; all fixed with domain-appropriate capabilities; tsc passes, build passes, prisma validates",
-    "DB_status": "DB_BLOCKED_ENVIRONMENT_NETWORK_UNREACHABLE — Neon endpoint unreachable from container; all DB-dependent items deferred",
-    "items_remaining_no_db": ["TOKEN/BYPASS DEBT scan (done — none found)", "IDEMPOTENCY audit (done — patterns correct)", "CAPABILITY AUDIT (COMPLETE — all routes audited)"]
-  },
-  "blocked_by": [],
-  "owner_outcome": "Owner has proof that Stages 3, 4, 5, and 6 are implemented and accepted. Factory Stage 7 proves that OpsIQ can be deployed securely for its owner, operated without developer assistance, produce correct and actionable guidance from real business data, govern approved execution, capture outcomes and feedback, recover safely from realistic failures, and be accepted for unrestricted private owner use.",
-  "current_gap": "Factory Stage 7 remains AUTHORIZED_CONTRACT_DEFINED; factory-stage-7-closure is PENDING with all four required evidence fields null. Stage 8 closure is NOT verified — no STAGE_8_PRIVATE_OWNER_PRODUCTION_CLOSED record exists in any commit on any ref, and there is no evidence for production migration verification, owner bootstrap, authenticated owner flow, a governed owner mutation with its audit event, production readiness, or scheduler execution.",
-  "next_target": "Owner decision. Either produce the missing Factory Stage 7 / Stage 8 production evidence, or explicitly re-scope. No stage may be closed without the four required evidence fields.",
-  "main_sha": "036c526940f349d7d06e05635f29c064c78ba71b",
-  "active_branch": "claude/stage7-d12-stable-subject",
-  "authorized_from_sha": "f93bd37a86ba83d36bdc45245bb648c45eb9817b",
-  "deployment_readiness": "FACTORY_STAGE_6_PROVEN — deployment and production readiness closure complete and accepted",
-  "factory_stage_6": "ACCEPTED",
-  "factory_stage_7": "AUTHORIZED_CONTRACT_DEFINED",
-  "prs_merged_to_main": [
-    {
-      "number": 251,
-      "title": "Bundle 3.5-3.10 Owner Mode — Stage 3 complete",
-      "merge_sha": "5bc1fc013cd52064afcffb65505d7359da872718",
-      "main_integration_run": "30152600373",
-      "result": "GREEN"
-    },
-    {
-      "number": 255,
-      "title": "feat(stage-3-proof-closure): bundles 3.5–3.10 proof closure",
-      "head_sha": "95138558ed4e37abffe7599aa3eee3514a9acbb5",
-      "merge_sha": "15a131ab7f0b7d703b459322f3c4db5951d1e825",
-      "main_integration_run": "30199084412",
-      "db_verification_run": "30196020202",
-      "result": "GREEN — Factory Stage 3 proven"
-    },
-    {
-      "number": 257,
-      "title": "feat(bundle-4.3): Stage 4 Cross-Domain Adversarial Closure — 60 adversarial tests",
-      "head_sha": "514978cb713a20e5f3ecaffe61d1bdcd3cca7431",
-      "merge_sha": "0de3463bc843f3771cdac153df9384bc10388630",
-      "main_integration_run": "30214645193",
-      "db_verification_run": "30213647265",
-      "result": "GREEN — Factory Stage 4 proven"
-    },
-    {
-      "number": 258,
-      "title": "chore(stage-4): record factual Factory Stage 4 closure evidence",
-      "head_sha": "88b98c99ea0cd8905de868c9500760f0149c7fe1",
-      "merge_sha": "ce9c74486d677a078e164311c2ee136ce05dfb09",
-      "main_integration_run": "30233229481",
-      "result": "GREEN — Factory Stage 4 ledger closure, post-merge integration confirmed"
-    },
-    {
-      "number": 259,
-      "title": "feat(stage-5): Factory Stage 5 — I6 BCP historical integrity and I12 representative integration chain DB proof",
-      "head_sha": "e6427151bcada44488f237e0c28de72f0f5d4d29",
-      "merge_sha": "5ec3e04ebaf36bc6a514250374a3786d5bd3c4bd",
-      "non_db_ci_run": "30264723381",
-      "db_verification_run": "30264723167",
-      "main_integration_run": "30268958848",
-      "result": "GREEN — Factory Stage 5 proven, all I1-I12 invariants have PostgreSQL-backed executable evidence"
-    },
-    {
-      "number": 260,
-      "title": "chore(stage-5): record factual Factory Stage 5 closure evidence",
-      "merge_sha": "fd843562389025eaf7c0f1b7d2ff76e771fea030",
-      "main_integration_run": "30285117464",
-      "result": "GREEN — Factory Stage 5 ledger closure, post-merge integration confirmed"
-    },
-    {
-      "number": 261,
-      "title": "feat(stage-6): Factory Stage 6 — Deployment and Production Readiness Closure",
-      "head_sha": "a6e867ee343557a9f6132a78405663b7e9ef799f",
-      "merge_sha": "b1c22d3179457ef1942b0aefee4b20c3508680a9",
-      "non_db_ci_run": "30303651105",
-      "db_verification_run": "30303650860",
-      "main_integration_run": "30306181683",
-      "result": "GREEN — Factory Stage 6 proven, all S6-I1 through S6-I12 have executable evidence (LANE_A and LANE_B)"
-    },
-    {
-      "number": 262,
-      "title": "chore(stage-6): Factory Stage 6 closure evidence record",
-      "head_sha": "066f9dda66ab52063e3036d1c39376d26b569ada",
-      "merge_sha": "f93bd37a86ba83d36bdc45245bb648c45eb9817b",
-      "result": "GREEN — Factory Stage 6 ledger closure merged; Factory Stage 7 authorized from this SHA"
-    },
-    {
-      "number": 272,
-      "title": "fix tooling: explicit Prisma datasource selection and portable Claude hooks",
-      "head_sha": "920ea838e5cd1f4513adbde29dead7d5b787020b",
-      "merge_sha": "a77bc58a6ba6751cb402d5bb3bc6186e0079cc55",
-      "main_integration_run": "30711696515",
-      "db_verification_run": "30710604668",
-      "vercel_production_deployment": "dpl_CRyBdLFFJML1hMGiqDgV1snksfQX",
-      "scope": "TOOLING_PREVENTION_CONTROLS_ONLY — no schema, no migration, no product or runtime change",
-      "result": "GREEN — Main Integration 30711696515 success on merge SHA a77bc58a; blocking suite 30374 passed / 17 skipped / 0 failed across 1247 files; postgres:16; PRISMA_TARGET=ci; 160 migrations applied. LANE_B 30710604668 success (1674 passed). Vercel production dpl_CRyBdLFFJML1hMGiqDgV1snksfQX READY on a77bc58a. Closes no stage.",
-      "closes_no_stage": true
-    },
-    {
-      "number": 281,
-      "title": "feat(owner): expose governed data intake and readiness path",
-      "head_sha": "067e333a81d48bb08ca3c6e1865083231b319cc0",
-      "merge_sha": "c318879435f150f880c67074c8c46020ee0a6280",
-      "merge_parent_1": "9942a52b2e9c27ec6325953449a5abbbd519bb91",
-      "merge_parent_2": "067e333a81d48bb08ca3c6e1865083231b319cc0",
-      "main_integration_run": "31073684985",
-      "main_integration_conclusion": "success",
-      "main_integration_steps": 43,
-      "vercel_production_deployment": "dpl_BkDd9NCS43tF2mcRsSNWyZC4rQ7v",
-      "vercel_production_state": "READY",
-      "scope": "OWNER_ACTIVATION_DATA_PATH_REPAIR — navigation, routing, owner data-intake path; no schema migration, no closure evidence",
-      "result": "GREEN — Main Integration 31073684985 success on merge SHA c318879435 (43 steps all green). Vercel production dpl_BkDd9NCS43tF2mcRsSNWyZC4rQ7v READY. Authorized merge SHA: c318879435f150f880c67074c8c46020ee0a6280. Closes no stage. Triggered Stage 7 closure_subject_sha update from ef44972882 to c318879435 (D-10).",
-      "closes_no_stage": true,
-      "stage7_subject_sha_consequence": "D-10: closure_subject_sha updated from ef44972882 to c318879435"
-    },
-    {
-      "number": 283,
-      "title": "fix(deploy): skip governance-only Vercel deployments safely",
-      "head_sha": "fd4f2b9b14370f75f61a1467e77e1395a5310d83",
-      "merge_sha": "b8bace4fe13b5140ea03f86fc571888f52481b75",
-      "merge_parent_1": "5d0f88e29ca8b9f127ebc0563d97703349adceff",
-      "merge_parent_2": "fd4f2b9b14370f75f61a1467e77e1395a5310d83",
-      "main_integration_run": "31113081687",
-      "main_integration_conclusion": "success",
-      "vercel_production_deployment": "dpl_4wtSfudSQwVcbH2c5r39Vh1U739s",
-      "vercel_production_state": "READY",
-      "scope": "GOVERNANCE_ONLY_DEPLOYMENT_CONTROL — scripts/vercel-ignore-build.mjs, vercel.json ignoreCommand, 3 test/governance files; no schema, migration, runtime or product change",
-      "result": "GREEN — Main Integration 31113081687 success on merge SHA b8bace4f. Vercel production dpl_4wtSfudSQwVcbH2c5r39Vh1U739s READY. Governance-only deployment suppression merged and production verified. Triggered Stage 7 closure_subject_sha update from c318879435 to b8bace4f (D-11).",
-      "closes_no_stage": true,
-      "stage7_subject_sha_consequence": "D-11: closure_subject_sha updated from c318879435f150f880c67074c8c46020ee0a6280 to b8bace4fe13b5140ea03f86fc571888f52481b75"
-    },
-    {
-      "number": 285,
-      "title": "fix(ci): add ready_for_review trigger and workflow_dispatch recovery gate",
-      "branch": "claude/fix-ci-recovery-controls",
-      "head_sha": "a1bcaeeabe22e216abdc15a7dd8041043bb5d6f9",
-      "merge_sha": "036c526940f349d7d06e05635f29c064c78ba71b",
-      "merge_parent_1": "9691b3b314f42e7526137ea6ed2d590262d32ab0",
-      "merge_parent_2": "a1bcaeeabe22e216abdc15a7dd8041043bb5d6f9",
-      "main_integration_run": "31152964750",
-      "main_integration_conclusion": "success",
-      "vercel_production_deployment": "dpl_14RgWwfdbpp6RWgzY3ncVqE25VQf",
-      "vercel_production_state": "READY",
-      "scope": "CI_RECOVERY_CONTROLS — .github/workflows/ci.yml, .github/workflows/main-integration.yml, scripts/ci-governance-check.mjs, src/__tests__/ci-cd/ci-trigger-governance.test.ts; no schema, migration, runtime or product change",
-      "result": "GREEN — Main Integration 31152964750 success on merge SHA 036c526940f349d7d06e05635f29c064c78ba71b. Vercel production dpl_14RgWwfdbpp6RWgzY3ncVqE25VQf READY. CI_TRIGGER_GAP_PR284 and CI_RECOVERY_DISPATCH_ABSENT permanently closed.",
-      "closes_no_stage": true,
-      "stage7_subject_sha_consequence": "D-12: closure_subject_sha updated from b8bace4fe13b5140ea03f86fc571888f52481b75 to 036c526940f349d7d06e05635f29c064c78ba71b"
-    }
-  ],
-  "factory_stage_acceptance": {
-    "factory_stage_3": {
-      "status": "ACCEPTED",
-      "accepted_date": "2026-07-26",
-      "merge_sha": "15a131ab7f0b7d703b459322f3c4db5951d1e825"
-    },
-    "factory_stage_4": {
-      "status": "ACCEPTED",
-      "accepted_date": "2026-07-27",
-      "pr_implementation_head": "514978cb713a20e5f3ecaffe61d1bdcd3cca7431",
-      "pr_implementation_merge_sha": "0de3463bc843f3771cdac153df9384bc10388630",
-      "pr_closure_head": "88b98c99ea0cd8905de868c9500760f0149c7fe1",
-      "closure_merge_sha": "ce9c74486d677a078e164311c2ee136ce05dfb09",
-      "post_merge_run": "30233229481",
-      "note": "Explicitly accepted by owner: FACTORY_STAGE_4_ACCEPTED"
-    },
-    "factory_stage_5": {
-      "status": "ACCEPTED",
-      "accepted_date": "2026-07-27",
-      "authorized_from_sha": "ce9c74486d677a078e164311c2ee136ce05dfb09",
-      "branch": "claude/opsiq-stage-5-loop-main",
-      "contract_file": "docs/opsiq/bundles/factory-stage-5-closure.yaml",
-      "scope": "INTEGRATION_FABRIC_AND_CONSULTING_OPERATIONS_CLOSURE",
-      "pr_number": 259,
-      "pr_head_sha": "e6427151bcada44488f237e0c28de72f0f5d4d29",
-      "pr_merge_sha": "5ec3e04ebaf36bc6a514250374a3786d5bd3c4bd",
-      "closure_merge_sha": "fd843562389025eaf7c0f1b7d2ff76e771fea030",
-      "closure_main_integration_run": "30285117464",
-      "note": "Explicitly accepted by owner: FACTORY_STAGE_5_ACCEPTED"
-    },
-    "factory_stage_6": {
-      "status": "ACCEPTED",
-      "accepted_date": "2026-07-28",
-      "authorized_from_sha": "fd843562389025eaf7c0f1b7d2ff76e771fea030",
-      "authorized_branch": "claude/opsiq-stage-6-loop-main",
-      "contract_file": "docs/opsiq/bundles/factory-stage-6-closure.yaml",
-      "scope": "DEPLOYMENT_AND_PRODUCTION_READINESS_CLOSURE",
-      "pr_number": 261,
-      "pr_head_sha": "a6e867ee343557a9f6132a78405663b7e9ef799f",
-      "pr_merge_sha": "b1c22d3179457ef1942b0aefee4b20c3508680a9",
-      "closure_pr_number": 262,
-      "closure_pr_head_sha": "066f9dda66ab52063e3036d1c39376d26b569ada",
-      "closure_merge_sha": "f93bd37a86ba83d36bdc45245bb648c45eb9817b",
-      "non_db_ci_run": "30303651105",
-      "db_verification_run": "30303650860",
-      "main_integration_run": "30306181683",
-      "main_integration_conclusion": "success_all_steps_green",
-      "note": "Explicitly accepted by owner: FACTORY_STAGE_6_ACCEPTED (2026-07-28)"
-    },
-    "factory_stage_7": {
-      "status": "AUTHORIZED_CONTRACT_DEFINED",
-      "authorized_date": "2026-07-28",
-      "authorized_from_sha": "f93bd37a86ba83d36bdc45245bb648c45eb9817b",
-      "branch": "claude/opsiq-stage-7-loop-main",
-      "contract_file": "docs/opsiq/bundles/factory-stage-7-closure.yaml",
-      "scope": "LIVE_PRIVATE_OWNER_DEPLOYMENT_PILOT_AND_UNRESTRICTED_OWNER_READINESS"
-    }
-  },
-  "bundle_status": {
-    "bundle-3.4": "CLOSED",
-    "bundle-3.5": "CLOSED",
-    "bundle-3.6": "CLOSED",
-    "bundle-3.7": "CLOSED",
-    "bundle-3.8": "CLOSED",
-    "bundle-3.9": "CLOSED",
-    "bundle-3.10": "CLOSED",
-    "bundle-4": "CLOSED",
-    "bundle-4.1": "CLOSED",
-    "bundle-4.2": "CLOSED",
-    "bundle-4.3": "CLOSED",
-    "bundle-5": "CLOSED",
-    "bundle-5.1": "CLOSED",
-    "bundle-5.2": "CLOSED",
-    "bundle-5.3": "CLOSED",
-    "bundle-6": "CLOSED",
-    "bundle-7": "CLOSED",
-    "factory-stage-5-closure": "CLOSED",
-    "factory-stage-6-closure": "CLOSED",
-    "factory-stage-7-closure": "PENDING",
-    "_note": "Bundles 5.x, 6, 7 are internal delivery bundles, NOT Factory Stage milestones. factory-stage-N-closure files are Factory Stage authoritative closure contracts (factory_stage_closure artifact type). Billing excluded from Stage 7."
-  },
+  "factory_stage_status": "AUTHORIZED_CONTRACT_FROZEN_PARTIAL (not accepted; owner acceptance outstanding)",
+  "stage_8": "Functionality preserved; original contract text unrecoverable; no authority invented",
   "ledger": "docs/opsiq/status/REMAINING_STAGE_ACCEPTANCE.yaml",
-  "ledger_status": "FACTORY_STAGE_7_AUTHORIZED_CONTRACT_DEFINED",
-  "scope_drift": "NO",
-  "stage_4_begun": true,
-  "stage_5_begun": true,
-  "stage_6_begun": true,
-  "stage_7_begun": true,
-  "operating_loop": [
-    "main-truth",
-    "owner-outcome",
-    "parallel-specialist-agents",
-    "structured-gap-synthesis",
-    "plan-mode",
-    "checkpoint",
-    "one-write-owner-implementation",
-    "hook-driven-fast-validation",
-    "adversarial-agent",
-    "dependency-aware-tests",
-    "postgres-provider-browser-proof",
-    "exact-sha-merge-candidate-ci",
-    "readonly-acceptance-agent",
-    "owner-merge-authorization",
-    "main-integration",
-    "deployment-telemetry-proof",
-    "evidence-artifact",
-    "capability-closed",
-    "next-highest-dependency-operational-gap"
-  ],
-  "stage_8_closure_status": "STAGE_8_CLOSURE_NOT_VERIFIED — audited 2026-08-01 against origin/main. No governed Stage 8 artifact exists (no ledger entry, no bundle, no closure record in git history).",
-  "factory_stage_7_closure_status": "PENDING — pr_sha, merge_sha, main_integration_run and db_verification_run are all null in docs/opsiq/status/REMAINING_STAGE_ACCEPTANCE.yaml. All 16 invariants S7-I1..S7-I16 remain PENDING with empty proof_artifacts.",
-  "factory_stage_7_contract_freeze": {
-    "applied_in": "PR-1A",
-    "date": "2026-08-02",
-    "base_sha": "4fe42fa8fcd536d44d97ccb3c6e46a23dcffe068",
-    "owner_decisions_applied": ["D-5 (option b)", "D-6 (option a)"],
-    "amendments_applied": ["A3", "A5", "A6", "A7", "A8"],
-    "amendments_deferred": {
-      "A1": "blocked by owner decision D-1 (deployment candidate SHA)",
-      "A2": "blocked by owner decisions D-2, D-3 (migration status authorization, REQUIRED config set)",
-      "A4": "blocked by owner decision D-4 (isolated environment for S7-I11)"
+  "ledger_status": "PENDING - four evidence fields null for factory-stage-7-closure; an integrity validator passing against a PENDING ledger is not completion",
+  "main_sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
+  "main_sha_note": "PR #745 merged (exact-SHA conditional authorisation, head e6775db7, base 2be0d3c2); main tree 7c94d503ad66fd35d0b1b68048ec173c076e3b00. Prior Main Integration 48528920337 FAILED at 2be0d3c2 (PG18 client vs PG16 server; admin pagination test isolation) - repaired by #745. Main Integration 48773448354 PASSED at e3b8d5da. Gate 2 request prepared in approval package 20g.",
+  "production": {
+    "deployment": "dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 built from c807a485 (release/* commit, not on main)",
+    "migration_ledger": "193 rows, newest 20261119140000_subscription_stripe_subscription_created_at, 0 unfinished (re-read 2026-12-09 after M1)"
+  },
+  "release_hold": "ACTIVE",
+  "gate_2": "NOT EXECUTED",
+  "branches": {
+    "pr_b_candidate": {
+      "name": "claude/r6-integration-candidate",
+      "role": "R6 / PR-B preparation; PR #746 open; deployment suppressed; HEAD see branch_heads.local_integration_head"
     },
-    "enforcement_status": "DECLARATIVE_ONLY — PR-1A changed no validator. The closure gate still reads only the four evidence fields. PR-1B implements invariant and waiver enforcement.",
-    "scope": "GOVERNANCE_ARTIFACTS_ONLY — no runtime, production, Prisma, CI-workflow, or validator change",
-    "warning": "Do NOT mark factory-stage-7-closure CLOSED before PR-1B lands. Until then the fifth closure condition is binding but not machine-enforced."
+    "main": {
+      "sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
+      "note": "unchanged; no merge authorised"
+    }
   },
-  "prs_merged_to_main_completeness": "NOT EXHAUSTIVE — PRs #263 through #271 are merged on main but were never recorded here. Treat git history, not this list, as the authoritative record of what is on main.",
-  "owned_resource_surface": {
-    "status": "IMPLEMENTED_ON_BRANCH_PENDING_PR_CI_MERGE",
-    "branch": "claude/eloquent-mayer-uil01a",
-    "base_origin_main": "634d49a78a44737035bbeee8586154fe99777f57",
-    "scope": "Defect I-1 from the owned-resource production gate: /resources + /resources/[slug] file-based resource surface, sitemap lastmod fix, footer discovery link, 404 links, beta-request acquisition attribution",
-    "merge_precondition": "Migration 20260924100000_add_beta_request_acquisition_attribution must be applied to production (migrate-production.yml PINNED_PREDEPLOY) BEFORE merge; BetaRequest reads/writes select the new columns",
-    "analytics": "Vercel Web Analytics page views (public paths only, production only) added; team is on Hobby; custom events NOT implemented (plan eligibility unverified from primary docs in-session); Web Analytics must be enabled in the Vercel dashboard BEFORE merge",
-    "migration_sha": "f39c2d397e2ea6e004bba84b7382bc53540739ab",
-    "migration_sha256": "ef597d7248cb1584b91937107042802ceff7d5edffc90408d097a1089be866c2",
-    "resource_1": "NOT PUBLISHED — structural dry run only (src/__tests__/resources/fixtures/resource-1-structure.md)",
-    "next_target": "PR -> CI green -> owner-run pre-deploy migration -> owner merge -> rerun production verification gate"
+  "active_requirement": "Owner hostile-audit directive 2026-12-16: P0 authorization/assurance/atomicity corrections (see checkpoint_2026-12-16_approval_hardening and checkpoint_2026-12-16_hostile_audit); preservation baseline dry-run only; no push/CI/merge/deploy authorised.",
+  "pending_ci": [],
+  "authority": {
+    "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
+    "owner_only": [
+      "exact-SHA merge",
+      "production migration / Gate 2",
+      "deployment / release-freeze change",
+      "grants",
+      "secrets",
+      "account reset/provisioning",
+      "expenditure / live billing",
+      "stage acceptance",
+      "protected-environment approvals (incl. DISCOVER run 48135953264)"
+    ]
   },
-  "qbo_v1": "IMPLEMENTED_PENDING_REVIEW 2026-10-24 — branch claude/qbo-v1-final-connected-evidence from main 9000043c: read-only QuickBooks Online V1 (4 reports -> versioned observations -> provenance -> source-precedence -> canonical Finance/Cashflow snapshots; scheduler producer+handler; status/disconnect/refresh/webhook; /owner/data card). Migration 20261024090000 proven from zero on disposable Postgres, NOT applied to production. Real Intuit Sandbox acceptance BLOCKED_EXTERNAL (Intuit hosts unreachable from the build environment, no app credentials; runbook docs/opsiq/product/QBO_V1_SANDBOX_ACCEPTANCE_RUNBOOK.md). Architecture: docs/opsiq/product/QBO_V1_ARCHITECTURE.md. NOT merged, NOT deployed."
+  "actual_blockers": [
+    "Exact-SHA merge approval for PR #744 (after green checks)",
+    "production-operator approval for DISCOVER run 48135953264 (read-only)",
+    "Preview DATABASE_URL host verification (owner)",
+    "Gate 2 execution approvals",
+    "stage7-evidence-signing environment hardening; AI_BOUNDARY_ATTESTED_SHA; I4/I5/I10 acceptance-account decision"
+  ],
+  "next_action": "See stop_control.next_action (single source for the next action)",
+  "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
+  "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
+  "stop_control": {
+    "state": "OWNER_BLOCKED",
+    "actionable_work": [],
+    "blockers": [
+      {
+        "kind": "OWNER",
+        "dependency": "Owner decisions: exact-SHA merge/release of PR746/Route A/PR747, production migrations (Gate 2), deployments and RELEASE_HOLD; G7 critical-risk floor; G2/G3 notification semantics and email-preference schema; G6 OAuth registration; G13 agent endpoint strategy; G11 executor scope",
+        "authority_source": "CLAUDE.md owner-only list and owner directive 2026-12-15 (no production migrations, restricted merges or deployments authorised)",
+        "evidence": {
+          "type": "file",
+          "ref": ".claude/active-state.json cross_session_directive_2026-12-15 + docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md sections I-L"
+        },
+        "blocks": [
+          "release of PR746 / Route A / PR747",
+          "G2",
+          "G6",
+          "G7",
+          "G11",
+          "G13"
+        ]
+      }
+    ],
+    "note": "All authorised engineering complete on branch evidence: PR747 ab79a7c99, Route A ff6bf9aa5, a11y 0b32e2789, integration f3a357b40 (G5 manifest, governance-scan fixes, G12) green; production ledger/schema fingerprints reconcile with repo 1-193; no hosted/real-user evidence."
+  },
+  "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
+  "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
+  "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied",
+  "active_ci": null,
+  "competitive_directive_2026-12-15": {
+    "deliverable": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md (section: Claude Duet competitive register)",
+    "status": "IMPLEMENTED_UNVERIFIED (documentation; Duet DOCUMENTED_ONLY, not hands-on tested)",
+    "gaps": [
+      "G1 release gap (owner)",
+      "G2 brief wiring (IX)",
+      "G3 notification producers",
+      "G4 cadence unverified",
+      "G5 PWA",
+      "G6 inbox/calendar missing",
+      "G7 approval parity test",
+      "G8 memory reset UX",
+      "G9 real users",
+      "G10 Duet hands-on needs owner expenditure"
+    ]
+  },
+  "cross_session_directive_2026-12-15": {
+    "pr747": {
+      "head": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
+      "policy": "cold-visitor policy retained: direct signup only when OPEN_BETA positively established; unknown/failed lookup keeps request-access with mode-neutral wording",
+      "runs": {
+        "merge_candidate": "49564999349 success",
+        "lane_b": "49564999469 success"
+      },
+      "a11y_link_in_text_block": "pre-existing on production c807a485 (/ and /signup, serious); recorded against existing accessibility requirement; separate root-cause fix (link underline) pending, not in PR 747"
+    },
+    "route_a": {
+      "branch": "claude/route-a-reconciliation",
+      "head": "ff6bf9aa59b0fccfd0c0570eb03197d96d7bf7f0",
+      "base": "main e3b8d5da + 9 cherry-picked production-only commits (no conflicts; 45 files byte-identical to c807a485)",
+      "runs": {
+        "merge_candidate": 49553752986,
+        "lane_b": 49553753330
+      },
+      "migrations": "4 pending verified additive; manifest offline checks 0 failures; ledger anchor over 193 committed baseline migrations matches manifest; 197 migrations apply in order on clean local PG; production-baseline code DB tests 7/7 on 197-schema (limited compat sample); production ledger checksum comparison UNVERIFIED (Neon MCP unavailable)",
+      "lane_b": "49553753330 success",
+      "merge_candidate_49562873974": "cancelled (superseded by concurrent dispatch, not failed); re-dispatched",
+      "next": "await re-dispatched merge-candidate; await Duet-session read-only production ledger/schema result; reconcile 4 pending vs PR746 17 migrations",
+      "merge_candidate": "49585412188 success (base main)",
+      "lane_b_earlier_head": "49553753330 success at 3b9d51887 (test-only delta since)",
+      "failed_run_49577693559": "1 failed test (vercel-release-hold-freeze exact-key guard) caused by my own vercel.json suppression key; fixed in ff6bf9aa5",
+      "production_ledger_reconciliation": {
+        "source": "read-only SELECT by the Duet session 2026-12-15 ~14:31Z, Neon project OPSIQ NEW (patient-lake-61323111) default branch neondb; production-DB-host identity UNCONFIRMED (needs DATABASE_URL host check by owner)",
+        "prod": "_prisma_migrations 193 applied, 0 unfinished, 0 rolled back, last 20261119140000_subscription_stripe_subscription_created_at; 262 base tables, 4082 columns",
+        "ledger_fingerprint_prod": "1dab18ef4e243a75d59985a466ae605f",
+        "ledger_fingerprint_repo_first193": "1dab18ef4e243a75d59985a466ae605f (md5 of name:sha256(migration.sql) joined by comma, C order, repo dirs 1-193) => EXACT MATCH",
+        "schema_fingerprint_prod": "ae9e8d6673e318cd500a8904f2649786",
+        "schema_fingerprint_local_193_plus__prisma_migrations": "ae9e8d6673e318cd500a8904f2649786 => EXACT MATCH (262 tables, 4082 columns; local DB opsiq_anchor193, loopback)",
+        "pending_exactly": "repo migrations 194-197 (20261206000000, 20261206010000, 20261206020000, 20261207010000) are all newer than prod last and absent from prod ledger",
+        "pr746_17_files": "all newer than the 4 pending; apply cleanly in order on top of the 193 + 4 (21 applied, 0 failures, local loopback)",
+        "non_additive_in_17": "20261212070000 amount_cents TYPE BIGINT and 20261212130000 DROP INDEX act only on tables created in the same series (absent from production); guards migration adds function/trigger",
+        "route_a_and_integration_shared_197": "0 checksum differences",
+        "evidence_level": "LOCAL_PROVEN against read-only production fingerprints; production application of any migration remains owner-only"
+      },
+      "lane_b_at_final_head": "49628148269 success at ff6bf9aa5 (exact head)"
+    },
+    "pr746": "not separable: +17 migrations incl. non-additive DDL (amount_cents TYPE BIGINT, DROP INDEX on same-series table) and function/trigger guards; Route B own batch; merges cleanly into main",
+    "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)",
+    "a11y_link_in_text_block": {
+      "branch": "claude/a11y-link-in-text-block",
+      "head": "0b32e27895bfdded22fea031e17adedc51e19a19",
+      "base": "production c807a485 (release/firsttry-3-0-0-page-status-2)",
+      "runs": {
+        "merge_candidate": "49593505721 success",
+        "lane_b": "49593506090 success"
+      },
+      "local": "axe wcag2a/aa 390px / and /signup clean; landing-page 47/47",
+      "scope_note": "only axe-reported instances fixed; other hover:underline links (57 files) not scanned; no PR opened; not merged/deployed"
+    }
+  },
+  "g5_pwa": {
+    "head": "2de557b64ad812af62d9ac16d6e89b3a8b06990f",
+    "note": "manifest + 192/512 icons on integration branch; CI dispatched (merge-candidate base main + LANE_B); installability metadata only",
+    "evidence_level": "CI_PROVEN (merge-candidate + LANE_B at f3a357b40, branch only)",
+    "lane_b": "49600060898 success at 2de557b64",
+    "merge_candidate_49602265523": "failed at Governance compliance scan (see governance_scan_finding), not at tests"
+  },
+  "governance_scan_finding": {
+    "discovered": "2026-12-15",
+    "head": "fa3949e5f783094aa28090b0f0bbd83f70f97c29",
+    "what": "npm run governance:scan:strict: 38 NEW findings not in .claude/governance-baseline.json (26 frozen matched) on the integration branch, reproduced locally on the stashed baseline, i.e. not caused by the G5 change; merge-candidate (and therefore the PR #746 CI gate) fails at this step. LANE_B does not run this scan, so candidates 5-22 never exercised it.",
+    "classes": "unsafe-mutation (fetch mutation without useOperatorMutation) 16; unsafe-error-render 20; raw-error-message 1 (owner-outcome-verification.service.ts:733); sso.service.ts:128; client-idempotency.ts:89; scim-http.ts:20-21",
+    "files": "MfaChallengeForm, MemberAuthority, LocationsManager, SsoSettings, ReassignTask, ScimTokens, TwoStepSettings, SessionList, PasskeySettings, accept-invite page + route, mfa/verify route, MandatoryVerificationControl, work, work-breakdown, verify, my-decisions pages, scim-http, client-idempotency, sso.service, owner-outcome-verification.service",
+    "required": "root-cause fix (route through useOperatorMutation / operator-error-governance / toOperatorSafeError), NOT baseline inflation; one commit per root-cause class; re-run governance:scan:strict + auth scan + affected vitest + lint:ratchet; then merge-candidate at the exact head",
+    "status": "FIXED: 38 findings fixed in 3 root-cause commits (6d02bbc0e, 74fab038d, 9a3519279); strict scan 26 frozen/26 matched/0 new; auth scan compliant; baseline/scanner/eslint untouched",
+    "ci": {
+      "head": "f3a357b405555a92097debd5099c7983714c5d84",
+      "merge_candidate_base_main": "49622788971 success",
+      "lane_b": "49622788817 success",
+      "earlier_failures": "49612321039 (2 test failures: cron test missing Paddle producer mock; service-economics test race) and 49617192640 (race fix incomplete) fixed in 645700bfe and f3a357b40; test-only"
+    }
+  },
+  "queue_exhaustion_check_2026-12-15": [
+    {
+      "item": "PR747 policy correction",
+      "status": "DONE",
+      "evidence": "ab79a7c99; runs 49564999349, 49564999469 success"
+    },
+    {
+      "item": "Route A",
+      "status": "DONE (branch CI)",
+      "evidence": "ff6bf9aa5; merge-candidate 49585412188, LANE_B 49553753330 (prior head, test-only delta)"
+    },
+    {
+      "item": "4 pending vs PR746 17 migrations vs production",
+      "status": "DONE (local proof vs read-only prod fingerprints)",
+      "evidence": "commit 244defa79; ledger md5 1dab18ef.. and schema md5 ae9e8d66.. match; 21 migrations apply cleanly"
+    },
+    {
+      "item": "link-in-text-block",
+      "status": "DONE (branch CI)",
+      "evidence": "0b32e2789; runs 49593505721, 49593506090"
+    },
+    {
+      "item": "governance scan (PR746 CI gate)",
+      "status": "DONE",
+      "evidence": "6d02bbc0e,74fab038d,9a3519279; integration f3a357b40 runs 49622788971, 49622788817 success"
+    },
+    {
+      "item": "G12 stale comments",
+      "status": "DONE",
+      "evidence": "f4294f378"
+    },
+    {
+      "item": "G5 manifest",
+      "status": "DONE (branch CI)",
+      "evidence": "2de557b64; LANE_B + merge-candidate green at f3a357b40"
+    },
+    {
+      "item": "G11",
+      "status": "DESIGN DONE; code blocked",
+      "blocker": "depends on G7 policy decision and a governed outbound executor that does not exist; owner authority needed for external actions"
+    },
+    {
+      "item": "G2",
+      "status": "BLOCKED owner",
+      "blocker": "closed AlertType union has no fitting type; unsolicited owner notifications = customer-facing communication; email digest needs owner-gated schema"
+    },
+    {
+      "item": "G3",
+      "status": "PARTIAL: approvals-pending DONE (5f7222e54, CI green); overdue-outcome notices need index migration (owner-gated); email needs preference schema (owner-gated)",
+      "evidence": "design: ledger section M (501193b18); uses Alert path, no new AlertType needed; owner gate = unsolicited notices",
+      "finding_overdue_outcomes": "grep of owner-outcome services shows no canonical \"outcome overdue\" state (only verificationStatus values such as observation_window_open); defining overdue (e.g. period ended and unverified) would invent product semantics, so it needs the owner to define the rule before code; then index migration if volume warrants"
+    },
+    {
+      "item": "G6",
+      "status": "BLOCKED owner/external",
+      "blocker": "Google/Microsoft OAuth app registration and credentials are owner-only",
+      "evidence": "design: ledger section M"
+    },
+    {
+      "item": "G7",
+      "status": "BLOCKED owner",
+      "blocker": "approval-policy change is owner-only"
+    },
+    {
+      "item": "G13",
+      "status": "BLOCKED owner",
+      "blocker": "ledger records it as an owner strategic choice; no work until chosen",
+      "evidence": "design: ledger section M"
+    },
+    {
+      "item": "release/merge/deploy/Gate 2/RELEASE_HOLD",
+      "status": "BLOCKED owner",
+      "blocker": "owner exact-SHA authorisation required"
+    }
+  ],
+  "g3_approval_alerts": {
+    "head": "5f7222e546a1b8e54cbe2c629158213c120e0b0e",
+    "what": "approval-waiting in-app alerts via scheduled scan (service, handler approval-pending-scan, producer, cron wiring, DB test 3/3)",
+    "ci": {
+      "merge_candidate": "49636280547 success",
+      "lane_b": "49636280633 success"
+    },
+    "evidence_level": "CI_PROVEN (branch only; unreleased)",
+    "correction": "Earlier blocker text treated in-app alerts to owners as a customer-facing communication; the overdue-risk scan already raises in-app owner alerts, so approvals-pending alerts follow that precedent and were implemented. Still owner-gated: email delivery, G2 daily-brief alert semantics, and overdue-outcome notices needing an index migration."
+  },
+  "a11y_link_in_text_block_sweep_2026-12-15": {
+    "status": "DONE_BRANCH_EVIDENCE",
+    "root_cause": "in-paragraph links colour + hover-only underline (axe link-in-text-block) and notice text-muted-foreground on bg-muted (color-contrast)",
+    "instances_before": {
+      "/": 1,
+      "/terms": 4,
+      "/privacy": 6,
+      "/refund-policy": 2,
+      "/beta": 4,
+      "/signup": 2,
+      "color-contrast pages": 4
+    },
+    "after": "axe wcag2a/aa none on 13 public routes at 390px (rebuilt integration branch)",
+    "guard": "src/__tests__/a11y/inline-link-underline.test.ts (10 tests)",
+    "not_done": "authenticated/app pages with hover:underline links not axe-scanned",
+    "evidence_level": "CI_PROVEN (branch only)",
+    "final_code_head": "0dd86f77c72547f356a96667b2dd99a2e45321db",
+    "ci": {
+      "merge_candidate": "49660419093 success",
+      "db_verification": "49660418959 success"
+    },
+    "extra": "firsttry-evidence/resources prose links fixed (static triage, not axe-rendered)",
+    "authenticated_scan": {
+      "routes": 25,
+      "login": "seeded owner via scripts/seed-e2e-owner.ts on loopback opsiq_gate_clean2",
+      "rules": "link-in-text-block,color-contrast",
+      "link_in_text_block": "0 instances",
+      "color_contrast_finding": "FIXED: text-destructive on bg-destructive/5 (52 sites, 40 files) -> --destructive-text; ErrorState message -> --muted-foreground-accessible. Rebuilt + re-axe on the 9 affected routes: none.",
+      "note": "error banners appeared because local run lacked full data; design token decision (error banner contrast) left for follow-up"
+    }
+  },
+  "pr747_release_gates_2026-12-16": {
+    "owner_review": "code correction confirmed satisfactory at ab79a7c9 (owner relay 2026-12-15T15:06Z); not reopened",
+    "head": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
+    "pr_state": "open, draft, mergeable",
+    "hosted_preview": "none exists: branch deployment suppressed in vercel.json (standing rule); enabling it would change the reviewed SHA",
+    "owner_action": "ONE: authorise hosted acceptance of PR #747 (preview deployment at an exact SHA, then Gate 2/merge at exact SHA). Agent cannot deploy or merge.",
+    "route_a_reconciliation": "DONE (production ledger/schema fingerprints match repo 1-193; pending 194-197; 17 PR#746 migrations apply cleanly)"
+  },
+  "owner_queue_2026-12-16": {
+    "g7": "DONE: critical-risk floor (c81c5f1ed), tests 69/69, lint ratchet pass",
+    "levels_3_4": "classifier branches + ProposedAction passthrough + withDerivedAuthorityBasis (reuses evaluateStandingAuthority); 33 + 6 tests; command-center service wires it (no-op without standingAuthority descriptor); no outbound executor added",
+    "convergence_path": "ledger section N",
+    "dry_run_conflicts": "route-a into integration: 2 conflicts only (vercel-release-hold-freeze test, firsttry-evidence/resources page)",
+    "ci": {
+      "at_54a75243b": "49712006525 + 49712006324 success",
+      "at_dad8144fa": "49716223578 + 49716223655 success"
+    },
+    "convergence_step_3": "DONE: Route A merged into integration at dad8144fa; CI merge-candidate 49716223578 + DB 49716223655 success",
+    "g8_export": "BUILT: a45592109 + 03bc6547a; CI 49726352198 + 49726352193 success; reset unbuilt (owner-gated)",
+    "ci_latest": {
+      "head": "03bc6547a8c62b5ceaceb0393a6ab662af42f456",
+      "merge_candidate": "49726352198 success",
+      "db_verification": "49726352193 success"
+    }
+  },
+  "ci_cost_review_2026-12-16": {
+    "automatic_triggers": "ci.yml on pull_request to main (opened/synchronize/reopened/ready_for_review; concurrency ci-pr-<ref> cancel-in-progress; no path filters) fires on every push to PR #746 branch; legacy push triggers apply only to obsolete branch names; schedules: restore-rehearsal monthly, scheduled-backup daily, scheduled-gsc-ingestion daily; all other workflows workflow_dispatch only.",
+    "recent_usage_wall_clock_minutes_since_2026-12-14": {
+      "CI - Build & Test": {
+        "runs": 60,
+        "min": 827
+      },
+      "DB Verification": {
+        "runs": 17,
+        "min": 479
+      },
+      "Merge Candidate Validation": {
+        "runs": 23,
+        "min": 587
+      }
+    },
+    "billing": "UNKNOWN: billing API not reachable from this session (repo-scoped endpoints only). Repository is public (standard-runner minutes are not metered for public repos, to be confirmed by owner).",
+    "policy": "No remote CI dispatched or pushes to PR-linked branch until a frozen candidate is justified; local commits 3d9f0a2f4, f1b141e30, 33346500e are unpushed with local evidence only."
+  },
+  "local_unpushed_batch_2026-12-16": {
+    "G7": "3d9f0a2f4 fail-closed risk floor (authorisation + execution revalidation) + CLAUDE.md CI-cost paragraph",
+    "G3": "f1b141e30 overdue-outcome alerts (AlertType overdue, scheduler outcome-overdue-scan, keys outcome_overdue_<id>/_esc_<id>)",
+    "G2": "33346500e opt-in in-app daily briefing (OwnerDailyBriefPreference + additive migration 20261216000000 PREPARED not applied to production; AlertType briefing; daily-brief task; /api/owner/daily-brief-preference)",
+    "verification": "tsc clean, prisma validate, targeted vitest incl. db tests on loopback, lint:ratchet 0 changed-file errors",
+    "next": "G6 Google Sheets read-only (simulated provider), G11 Level 3/4 simulated execution consumers; then ONE consolidated frozen candidate + CI-necessity record (est. runner minutes from history: CI-Build&Test ~14 min/run, Merge Candidate ~26, DB Verification ~28); prepared migrations pending owner Gate 2: 20261216000000_owner_daily_brief_preference, 20261216010000_owner_read_tokens",
+    "G13": "62686d260 read-only agent access: OwnerReadToken + additive migration 20261216010000 PREPARED not applied; /api/owner/read-tokens (OWNER_MANAGE), GET-only /api/agent/owner/[resource] allowlist priorities+alerts; public-route exemption added with reason; governance:scan:auth clean",
+    "G11_gate": "9d49c1ceb pure Level 3/4 execution gate (runtime consumer wiring still open)",
+    "G6": "governed-sheet-read service (simulated provider tests); live OAuth needs owner credentials",
+    "G11_consumer_open": null,
+    "convergence_package": "0ebaf0486 ledger section P",
+    "G11_consumer": "runSimulatedTransferExecution over ProcessExecutionTask (simulated only, idempotent, audited, fail-closed); db test 4/4"
+  },
+  "checkpoint_2026-12-16_hosted_and_migration": {
+    "utc": "2026-12-16T08:52Z",
+    "branch": "claude/r6-integration-candidate",
+    "head": "8a45ceee2",
+    "unpushed_commits": 18,
+    "remote_ci_dispatched": false,
+    "pr747_preview": {
+      "deployment": "dpl_D8pRy19u7BYcZEbXCrYXuewkcrzU",
+      "sha": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
+      "target": "preview",
+      "state": "READY",
+      "static_checks": "home+login+signup SSR ok; hydrated admission-mode not tested (needs Vercel bypass for browser)",
+      "db_url": "owner-created branch-scoped sensitive preview var; host unverifiable by agent"
+    },
+    "pr746_migration_signal": {
+      "run": "49726354515",
+      "root_cause": "destructive-pattern gate on 20261212070000 and 20261212110000",
+      "fix": "c27cf21df folded into 040000/100000; signal exit 0 locally; fresh DB deploy ok",
+      "status": "LOCAL_PROVEN"
+    },
+    "wording_branch": {
+      "branch": "claude/firsttry-evidence-wording-correction",
+      "commit": "240ddbd783696fd27d2353e443006076b53fa949",
+      "local_acceptance": "LOCAL_PROVEN (dev server HTML)",
+      "pushed": false,
+      "blocker": "no branch-scoped non-production preview DATABASE_URL; owner decision"
+    },
+    "bounded_int_param": "8a45ceee2 LOCAL_PROVEN",
+    "next_action": "owner: confirm PR747 preview DB, decide wording-branch env, authorise one CI run of batch; then push once"
+  },
+  "frozen_candidate_2026-12-16b": {
+    "utc": "2026-12-16T09:58Z",
+    "branch": "claude/r6-integration-candidate",
+    "base_remote_head": "b810eadf5969835131cb2c458b2ea5626403df7b",
+    "commits_ahead": 24,
+    "material_changes_since_last_verified_remote": [
+      "G7 critical-risk floor",
+      "G3 overdue-outcome alerts (+starvation fix)",
+      "G2 daily brief (+prepared migration 20261216000000)",
+      "G13 read tokens (+prepared migration 20261216010000)",
+      "G11 simulated transfer gate",
+      "G6 sheet preview (simulated read)",
+      "migration fold c27cf21df (PR746 release-signal fix)",
+      "boundedIntParam on 7 routes",
+      "approval-pending starvation fix",
+      "supervisor finalize scope enforcement",
+      "governance-hook UI fixes"
+    ],
+    "local_verification": {
+      "tsc": "clean",
+      "lint_ratchet": "0 changed-file errors (1744 errors vs 2344 baseline)",
+      "governance_scan_strict": "0 new",
+      "governance_scan_auth": "clean",
+      "build": "passed at supervisor-fix commit (UI-only edits after; tsc clean)",
+      "release_signal_vs_PR746_base_e3b8d5da": "exit 0",
+      "db_tests": "approval-pending 4/4, overdue-outcome 13/13, supervisor-finalize-scope 1/1, delegation suites 6/6, sso+delegate-authority 11/11, route suites 167+45",
+      "fresh_db_migrate_deploy": "214 migrations ok (loopback)"
+    },
+    "migration_fold_verification": {
+      "folded_migrations_present_on_main": false,
+      "applied_to_production_neon_OPSIQ_NEW": "0 of 4 affected names; production has 193 migrations, latest 20261119140000",
+      "migrate_workflows_ran_only_from_main": true,
+      "only_applied_to": "throwaway CI Postgres + local loopback"
+    },
+    "ci_plan": {
+      "push_triggers": "ci.yml pull_request only (db-verification.yml and merge-candidate-validation.yml are workflow_dispatch only; ci.yml includes a throwaway-Postgres DB Verification job)",
+      "do_not_dispatch": [
+        "db-verification.yml",
+        "merge-candidate-validation.yml",
+        "LANE_B"
+      ],
+      "historic_ci_wall_clock_minutes_per_run": "21-35 (code changes)",
+      "actions_billing": "UNKNOWN (public repo; billing API 403)"
+    },
+    "recovery_bundle": "scratchpad/recovery/opsiq-local-2026-12-16.bundle (credential-free, includes firsttry wording branch 240ddbd7)",
+    "wording_branch": "240ddbd783696fd27d2353e443006076b53fa949 kept local per owner; no push/preview/db request",
+    "pr747": "preview dpl_D8pRy19u7BYcZEbXCrYXuewkcrzU preserved; no further hosted interaction until DB/external isolation established",
+    "stop_hook_conflict": "stop hook demands CI; owner directive forbids discretionary CI; recorded once, not triggering"
+  },
+  "checkpoint_2026-12-16_approval_hardening": {
+    "utc": "2026-12-16T12:45Z",
+    "head": "426cc0f41d2f79aeaab31a65e1b78fc28f3162ea",
+    "tree": "9a48b280186a32f678239292c0829b89fee7382c",
+    "remote_head": "2ed7ef1a8983e3923ec7ca0be3f3d49eca8bdddb",
+    "pushed": false,
+    "commits_unpushed": [
+      "624aff049 A7.7 DC-19/DC-20",
+      "74d66a146 owner list GET capability pin test",
+      "0e9955d78 approval lifecycle hardening",
+      "80b1ae38d approval route matrix",
+      "e5d80c61d mfa audit-outage test",
+      "lint prefer-const fix"
+    ],
+    "owner_decision": "5 additive GETs conditionally approved; APPROVAL_REQUEST narrowing accepted; approval GET/PATCH gate removal WITHHELD pending hostile review; baseline NOT regenerated; no push/CI authorised",
+    "next_action": "issue one consolidated decision package; await owner decision on approval GET/PATCH gate removal and baseline regeneration"
+  },
+  "commercial_checkpoint_2026-12-14": null,
+  "branch_heads": {
+    "local_integration_head": "b1badb1a286802d15736cdf95626358431e688ea",
+    "remote_integration_head": "2ed7ef1a8983e3923ec7ca0be3f3d49eca8bdddb",
+    "remote_main": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
+    "pr746": "open, head 2ed7ef1a8 (remote); local branch is ahead by unpushed commits awaiting owner push authority",
+    "pr747": "open draft, head ab79a7c992070a7d64f63ceaeb723d690eaddb45",
+    "firsttry_wording": "240ddbd783696fd27d2353e443006076b53fa949 local only (claude/firsttry-evidence-wording-correction)"
+  },
+  "checkpoint_2026-12-16_hostile_audit": {
+    "utc": "2026-12-16T20:23Z",
+    "last_code_commit": "3bc5417bbf444d0b668d2a29173d044d856aa6f7",
+    "remote_head": "2ed7ef1a8983e3923ec7ca0be3f3d49eca8bdddb",
+    "pushed": false,
+    "commits_this_directive": [
+      "ed4e75355 owner-only actions require verified workspace owner (7 hardcoded actorIsOwner:true sites; 403 not 500)",
+      "53e14f187 route-test alignment",
+      "18360214e supervisor finalization scope-before-disclosure",
+      "6eab1ff22 privileged assurance by authority, omitted/expired session no longer skips gate",
+      "b1badb1a2 atomic recoverable approval signals + live action binding + scheduler recovery producer/handler",
+      "GET-handler runtime proof",
+      "concurrent authority-change variants"
+    ],
+    "local_gates": "tsc 0; build 0; lint:ratchet 0 changed-file errors (raw lint 1741 errors vs 2344 baseline, reported not hidden); governance:scan:strict 0 new; governance:scan:auth clean; governance:scan:a77 20/20; preservation verifier = same 9 intended violations, unit 33/33; stop-hook tests 13/13; approval-hardening.db 15/15; owner route+owner-mode+auth+stage8 suites pass after fixture updates",
+    "postgres_termination": "Local PG 'terminations' = sandbox VM restore (4 'not properly shut down' recoveries; no SIGTERM/PANIC/OOM; 16 GB RAM, 50 GB disk free). CI PG topology not affected; no production DB touched. Mitigation: pg_isready before each run.",
+    "not_authorised": "push, remote CI, baseline regeneration, merge, deploy, production migration, expenditure",
+    "next_action": "Owner decisions only (see stop_control blockers); then one corrective push + one automatic ci.yml run once authorised.",
+    "final_directive_2026-12-16": {
+      "frozen_code_head": "0c47e5eb84caecb57ece85963f4dd1506586b8e7",
+      "h01_financial": "Declared exposure never trusted; delegated approval = zero-declared + unchanged bound assignment in delegable domain, otherwise owner-only; replay cannot re-present an approval; amounts immutable; restriction registered in PERMANENT_PRODUCT_OBJECTIVE section 7",
+      "route_tests": "owner-only-route-matrix.db 5/5 (all 7 former actorIsOwner sites; admin/inactive/suspended refused; cross-workspace)",
+      "concurrency": "approval-hardening.db 18/18 incl. revoke/expire/suspend/offboard/reporting-line/assignment-change in flight and evidence-vs-decision race",
+      "local_gates": "tsc 0; prisma validate 0; build 0 (one transient Google Fonts fetch failure on first attempt, passed on retry); lint:ratchet 0 changed-file errors; strict/auth/a77 clean 20/20; preservation unit 33/33; wide owner/auth/stage8/supervisor suites pass after fixing 2 regression files",
+      "push": "NOT pushed; conditional approval requires explicit owner acceptance of the preservation contract changes first"
+    }
+  },
+  "checkpoint_2026-12-17_h01_trusted_facts": {
+    "utc": "2026-12-17",
+    "commit": "173336bd5",
+    "summary": "Delegated approval eligibility requires trusted server facts (process task recorded zero cost, non-owner approvalLevel, no finance/budget id, unchanged assignment, declared 0). Interim restriction recorded in PERMANENT_PRODUCT_OBJECTIVE section 7 with closure dependency (authoritative exposure, ceilings, approval-to-execution binding, execution-time revalidation; possible additive schema change under Gate 2 owner-only).",
+    "local_evidence": "owner-mode+api/owner+api/supervisor 313 files / 7554 tests pass; tsc 0",
+    "next": "single authorised push of claude/r6-integration-candidate; read ci.yml result on exact SHA",
+    "freeze_gates": "tsc 0; prisma validate ok; build 0; lint:ratchet 0 changed-file errors; governance strict/auth/a77 0; preservation verifier PASS + 33/33; owner-mode/api-owner/api-supervisor 313 files 7554 tests pass"
+  },
+  "checkpoint_2026-12-17_ci_49969422920_correction": {
+    "utc": "2026-12-17",
+    "failed_run": "49969422920 on 534a28d6b (consumed one-push authorisation)",
+    "corrected": "F01 raw-SQL read/write discrimination with negative controls; F02 OwnerDailyBriefPreference+OwnerReadToken registered; F03 stage3 rejection test follows atomic rescope contract; F04 owner fixture genuine owner + admin/delegate 403 control; H05 task-row FOR SHARE (race reproduced then closed)",
+    "local_evidence": "four exact tests pass; vitest related on 23 changed files 968/972 files pass (1 load-sensitive timing test passes isolated 5/5); governance dir 18 files/251 tests; runtime-proof manifest 33 files/474 tests; tsc 0; prisma validate; build 0; lint:ratchet 0; governance strict/auth/a77 0; preservation verifier PASS",
+    "not_delivered": "authoritative per-action exposure, monetary ceilings, approval-to-execution binding, execution-time revalidation",
+    "next": "await owner authorisation for one corrective push + ci.yml; no push/CI/dispatch now"
+  }
 }

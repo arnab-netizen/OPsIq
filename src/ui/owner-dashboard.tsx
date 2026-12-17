@@ -1,5 +1,6 @@
 "use client";
 
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/ui/primitives";
@@ -278,7 +279,7 @@ export function OwnerDashboard({ engagementId }: OwnerDashboardProps) {
         return;
       }
       try {
-        const response = await fetch(`/api/engagements/${data.engagementId}/outcomes`);
+        const response = await idempotentFetch("engagements", `/api/engagements/${data.engagementId}/outcomes`);
         if (!response.ok) {
           return; // Silently fail - outcomes are optional
         }
@@ -299,7 +300,7 @@ export function OwnerDashboard({ engagementId }: OwnerDashboardProps) {
     if (!data) return;
     try {
       setIsMutating(true);
-      const response = await fetch(
+      const response = await idempotentFetch("engagements", 
         `/api/engagements/${engagementId}/acknowledge`,
         { method: "POST" }
       );

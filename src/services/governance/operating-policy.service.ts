@@ -12,7 +12,9 @@
  * from high_cost_low_payback by default (category-level exemption in the caller).
  */
 
+import type { Prisma } from "@/generated/prisma/client";
 import { randomUUID } from "crypto";
+import { emitAuditEvent } from "@/infra/audit";
 import { db } from "@/lib/db";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError } from "@/infra/errors";
@@ -83,6 +85,9 @@ export interface UpdatePolicyInput {
 
 // ─── Default policy definitions ─────────────────────────────────────────────
 
+/** Opt-in: when active AND hardBlock, Owner Finance rejects any verification that is not independent. */
+export const FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY = "finance_independent_verification_required";
+
 const DEFAULT_POLICIES: ReadonlyArray<Omit<OperatingPolicyRecord, "id" | "createdAt" | "updatedAt" | "workspaceId" | "createdBy">> = [
   {
     policyKey: "high_cost_low_payback",
@@ -114,22 +119,60 @@ const DEFAULT_POLICIES: ReadonlyArray<Omit<OperatingPolicyRecord, "id" | "create
   },
 ];
 
+/** Opt-in policies: not seeded by default; provisioned only when the owner first configures them. */
+const OPT_IN_POLICIES: typeof DEFAULT_POLICIES = [
+  {
+    policyKey: FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY,
+    category: "CASH_PROTECTION",
+    description:
+      "When enforced (hard block), a Finance outcome can only be verified by an actor other than the one who " +
+      "completed the action. Self-attestation and unknown-completer verification are rejected; overrides do not apply.",
+    threshold: 1,
+    thresholdUnit: "COUNT",
+    hardBlock: false,
+    overrideAuthorityRole: "OWNER",
+    overrideReasonRequired: true,
+    expiryAfterOverrideMinutes: null,
+    isActive: true,
+  },
+];
+
+const KNOWN_POLICY_KEYS: readonly string[] = [...DEFAULT_POLICIES, ...OPT_IN_POLICIES].map((p) => p.policyKey);
+
+/**
+ * The workspace's provisioned policies plus the known policies it has not provisioned yet (with their default
+ * settings), so the owner can discover and configure them. Read-only: nothing is created or activated here.
+ */
+export async function listPolicyCatalog(workspaceId: string): Promise<{
+  policies: OperatingPolicyRecord[];
+  available: Array<Pick<OperatingPolicyRecord, "policyKey" | "category" | "description" | "threshold" | "thresholdUnit" | "hardBlock">>;
+}> {
+  const policies = await listPolicies(workspaceId);
+  const have = new Set(policies.map((p) => p.policyKey));
+  const available = [...DEFAULT_POLICIES, ...OPT_IN_POLICIES]
+    .filter((p) => !have.has(p.policyKey))
+    .map(({ policyKey, category, description, threshold, thresholdUnit, hardBlock }) => ({ policyKey, category, description, threshold, thresholdUnit, hardBlock }));
+  return { policies, available };
+}
+
 // ─── Seed / ensure defaults ───────────────────────────────────────────────
 
 /** Create default policies for a workspace if they don't already exist. Idempotent. */
 export async function ensureDefaultPolicies(
   workspaceId: string,
   createdBy: string,
+  onlyKeys?: readonly string[],
 ): Promise<void> {
-  for (const policy of DEFAULT_POLICIES) {
+  const candidates = onlyKeys ? [...DEFAULT_POLICIES, ...OPT_IN_POLICIES].filter((p) => onlyKeys.includes(p.policyKey)) : DEFAULT_POLICIES;
+  for (const policy of candidates) {
     const existing = await db.operatingPolicy.findFirst({
       where: { workspaceId, policyKey: policy.policyKey },
       select: { id: true },
     });
     if (!existing) {
       const id = randomUUID();
-      await db.$transaction([
-        db.operatingPolicy.create({
+      await db.$transaction(async (tx: Prisma.TransactionClient) => {
+        const result = await tx.operatingPolicy.create({
           data: {
             id,
             workspaceId,
@@ -146,19 +189,10 @@ export async function ensureDefaultPolicies(
             createdBy,
             updatedAt: new Date(),
           },
-        }),
-        db.auditEvent.create({
-          data: {
-            id: randomUUID(),
-            eventName: AUDIT_EVENTS.OPERATING_POLICY_CREATED,
-            actorId: createdBy,
-            workspaceId,
-            entityType: "OperatingPolicy",
-            entityId: id,
-            payload: { policyKey: policy.policyKey, threshold: policy.threshold, hardBlock: policy.hardBlock },
-          },
-        }),
-      ]);
+        });
+        await emitAuditEvent({ eventName: AUDIT_EVENTS.OPERATING_POLICY_CREATED, actorId: createdBy, workspaceId, entityType: "OperatingPolicy", entityId: id, payload: { policyKey: policy.policyKey, threshold: policy.threshold, hardBlock: policy.hardBlock } }, tx);
+        return result;
+      });
     }
   }
 }
@@ -189,6 +223,12 @@ export async function updatePolicy(
   updates: UpdatePolicyInput,
   updatedBy: string,
 ): Promise<OperatingPolicyRecord> {
+  // A known policy is provisioned on the owner's first explicit configuration of it (the registry is not seeded
+  // elsewhere, and silently activating a hard-block default would change owner decisions). Existing rows —
+  // including explicit owner settings — are never touched by provisioning.
+  if (KNOWN_POLICY_KEYS.includes(policyKey)) {
+    await ensureDefaultPolicies(workspaceId, updatedBy, [policyKey]);
+  }
   const existing = (await db.operatingPolicy.findFirst({
     where: { workspaceId, policyKey },
   })) as OperatingPolicyRecord | null;
@@ -202,23 +242,14 @@ export async function updatePolicy(
     updateData.expiryAfterOverrideMinutes = updates.expiryAfterOverrideMinutes ?? null;
   }
 
-  const [updated] = await db.$transaction([
-    db.operatingPolicy.update({
+  const updated = await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await tx.operatingPolicy.update({
       where: { id: existing.id },
       data: updateData,
-    }),
-    db.auditEvent.create({
-      data: {
-        id: randomUUID(),
-        eventName: AUDIT_EVENTS.OPERATING_POLICY_UPDATED,
-        actorId: updatedBy,
-        workspaceId,
-        entityType: "OperatingPolicy",
-        entityId: existing.id,
-        payload: { policyKey, ...updates },
-      },
-    }),
-  ]);
+    });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.OPERATING_POLICY_UPDATED, actorId: updatedBy, workspaceId, entityType: "OperatingPolicy", entityId: existing.id, payload: { policyKey, ...updates } }, tx);
+    return result;
+  });
 
   return updated as OperatingPolicyRecord;
 }
@@ -236,8 +267,8 @@ export async function createOverride(input: CreateOverrideInput): Promise<string
     ? new Date(Date.now() + policy.expiryAfterOverrideMinutes * 60_000)
     : null;
 
-  await db.$transaction([
-    db.operatingPolicyOverride.create({
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await tx.operatingPolicyOverride.create({
       data: {
         id,
         policyId: input.policyId,
@@ -247,19 +278,10 @@ export async function createOverride(input: CreateOverrideInput): Promise<string
         context: (input.context ?? {}) as object,
         expiresAt,
       },
-    }),
-    db.auditEvent.create({
-      data: {
-        id: randomUUID(),
-        eventName: AUDIT_EVENTS.OPERATING_POLICY_OVERRIDE_CREATED,
-        actorId: input.overriddenBy,
-        workspaceId: input.workspaceId,
-        entityType: "OperatingPolicyOverride",
-        entityId: id,
-        payload: { policyKey: policy.policyKey, reason: input.reason, expiresAt },
-      },
-    }),
-  ]);
+    });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.OPERATING_POLICY_OVERRIDE_CREATED, actorId: input.overriddenBy, workspaceId: input.workspaceId, entityType: "OperatingPolicyOverride", entityId: id, payload: { policyKey: policy.policyKey, reason: input.reason, expiresAt } }, tx);
+    return result;
+  });
 
   return id;
 }
@@ -276,23 +298,14 @@ export async function revokeOverride(
   if (!existing) throw new NotFoundError("OperatingPolicyOverride", overrideId);
   if (existing.revokedAt) return; // Idempotent — already revoked
 
-  await db.$transaction([
-    db.operatingPolicyOverride.update({
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const result = await tx.operatingPolicyOverride.update({
       where: { id: overrideId },
       data: { revokedAt: new Date(), revokedBy },
-    }),
-    db.auditEvent.create({
-      data: {
-        id: randomUUID(),
-        eventName: AUDIT_EVENTS.OPERATING_POLICY_OVERRIDE_REVOKED,
-        actorId: revokedBy,
-        workspaceId,
-        entityType: "OperatingPolicyOverride",
-        entityId: overrideId,
-        payload: { policyId: existing.policyId },
-      },
-    }),
-  ]);
+    });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.OPERATING_POLICY_OVERRIDE_REVOKED, actorId: revokedBy, workspaceId, entityType: "OperatingPolicyOverride", entityId: overrideId, payload: { policyId: existing.policyId } }, tx);
+    return result;
+  });
 }
 
 // ─── Policy evaluation ────────────────────────────────────────────────────

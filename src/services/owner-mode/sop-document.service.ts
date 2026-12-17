@@ -7,9 +7,9 @@
  * rules (no duplicate engine; the Module-7 SOP diagnosis is untouched).
  */
 
+import { ForbiddenError, NotFoundError } from "@/infra/errors";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { NotFoundError } from "@/infra/errors";
 import {
   planSopTransition,
   hashSopContent,
@@ -51,16 +51,17 @@ async function resolveDefaultDeps(): Promise<SopDeps> {
   return { db: db as unknown as SopDb };
 }
 
-export class SopUnauthorizedError extends Error {
-  readonly code = "SOP_UNAUTHORIZED";
+export class SopUnauthorizedError extends ForbiddenError {
+  /** Domain-specific machine-readable code, preserved from the original contract (the HTTP `code` is the platform WORKSPACE_DENIED). */
+  readonly domainCode = "SOP_UNAUTHORIZED";
   constructor(action: string) {
-    super(`Only an owner may ${action} an SOP.`);
+    super("WORKSPACE_DENIED", `Only an owner may ${action} an SOP.`);
     this.name = "SopUnauthorizedError";
   }
 }
-export class SopNotFoundError extends Error {
+export class SopNotFoundError extends NotFoundError {
   constructor(id: string) {
-    super(`SOP ${id} not found in workspace.`);
+    super("SopDocument", id); // 404, the same answer for an unknown id and another workspace's id
     this.name = "SopNotFoundError";
   }
 }
@@ -210,4 +211,23 @@ async function audit(
   payload: Record<string, unknown>
 ): Promise<void> {
   await emitAuditEvent({ workspaceId, eventName, actorId, actorType: "user", entityType: "owner_sop_document", entityId, payload });
+}
+
+type SopListRow = { id: string; businessId: string | null; process: string; role: string | null; steps: string[]; proofRequirements: string[]; version: number; status: string; contentHash: string; effectiveDate: Date | null; reviewDate: Date | null; supersedesId: string | null };
+
+/** Workspace-scoped read of SOP documents with the stale flag (approved and past review date) so owner review is visible. Retired versions are excluded unless asked for. */
+export async function listSopDocuments(workspaceId: string, opts: { process?: string; includeRetired?: boolean; now?: Date } = {}) {
+  const { db } = await import("@/lib/db");
+  const { isSopStale } = await import("@/domain/owner-mode/sop-document");
+  const now = opts.now ?? new Date();
+  const rows: SopListRow[] = await db.ownerSopDocument.findMany({
+    where: { workspaceId, ...(opts.process ? { process: opts.process } : {}), ...(opts.includeRetired ? {} : { status: { not: "retired" } }) },
+    orderBy: [{ process: "asc" }, { version: "desc" }],
+    take: 500,
+  });
+  return rows.map((r) => ({
+    id: r.id, businessId: r.businessId, process: r.process, role: r.role, steps: r.steps, proofRequirements: r.proofRequirements, version: r.version, status: r.status,
+    effectiveDate: r.effectiveDate ? r.effectiveDate.toISOString() : null, reviewDate: r.reviewDate ? r.reviewDate.toISOString() : null, supersedesId: r.supersedesId,
+    stale: isSopStale({ status: r.status as never, version: r.version, reviewDate: r.reviewDate, contentHash: r.contentHash }, now),
+  }));
 }

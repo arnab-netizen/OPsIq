@@ -1,5 +1,6 @@
 "use client";
 
+import { OwnerWorkloadCard } from "@/components/owner/OwnerWorkloadCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, Select, CardDashboardSkeleton, Disclosure, PageHeader, PageContainer } from "@/ui/primitives";
@@ -409,7 +410,7 @@ export default function OwnerCommandCenterPage() {
   );
   if (error && !data) return (
     <PageContainer>
-      <div className="rounded-md border border-destructive/20 bg-destructive/5 p-6 text-sm text-destructive">
+      <div className="rounded-md border border-destructive/20 bg-destructive/5 p-6 text-sm text-[var(--destructive-text)]">
         <p className="font-medium mb-2">Failed to load command center</p>
         <p className="mb-4">{error}</p>
         <Button onClick={() => activeBusinessId && void loadProfile(activeBusinessId)} className="min-h-[44px]">Retry</Button>
@@ -475,7 +476,7 @@ export default function OwnerCommandCenterPage() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">
+        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}
@@ -764,6 +765,8 @@ export default function OwnerCommandCenterPage() {
                   These are heuristic 0–100 readings, not probabilities. Health averages each area&apos;s own score; the risk figures show the highest single area in their group; growth opportunity is the highest single area. Scores from different areas are not directly comparable.
                 </div>
               </section>
+
+              <OwnerWorkloadCard />
 
               {control && (
                 <section className="border-2 border-foreground/20 rounded-lg p-4 bg-card" data-testid="owner-control-center">

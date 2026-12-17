@@ -98,7 +98,7 @@ export function FirstRunBusinessStep({
       )}
 
       {error && (
-        <p role="alert" className="mt-3 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" data-testid="first-run-business-error">
+        <p role="alert" className="mt-3 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]" data-testid="first-run-business-error">
           {error}
         </p>
       )}

@@ -91,7 +91,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] beta invitation email — resend", (
     const invitedAt = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
     const { id } = await seed({ status: "INVITED", invitedAt, invitedBy: ACTOR_ID });
     seeded.push(id);
-    const before = await db.betaRequest.count();
+    const before = await db.betaRequest.count({ where: { email: { startsWith: "resend-" } } }); // scoped: a global count flakes under parallel files
 
     const result = await resendBetaInvitationEmail({ betaRequestId: id, actorId: ACTOR_ID });
 
@@ -102,7 +102,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] beta invitation email — resend", (
     expect(after.status).toBe("INVITED");
     expect(after.invitedAt.toISOString()).toBe(invitedAt.toISOString());
     expect(after.invitedBy).toBe(ACTOR_ID);
-    expect(await db.betaRequest.count()).toBe(before);
+    expect(await db.betaRequest.count({ where: { email: { startsWith: "resend-" } } })).toBe(before);
     expect(await eventNames(id)).toEqual([
       "beta_request.invite_email_attempted",
       "beta_request.invite_email_accepted_by_provider",

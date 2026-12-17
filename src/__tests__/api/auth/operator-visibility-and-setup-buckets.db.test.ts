@@ -45,7 +45,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] operator visibility of the verified-
   const buckets: string[] = [];
   const newEmail = () => { const e = `opvis-${randomUUID()}@example.com`; emails.push(e); return e; };
   const token = (email: string, path: string) => {
-    const hits = hoisted.sent.filter((m) => String(m.to) === email).map((m) => new RegExp(`/${path}\\?token=([a-f0-9]+)`).exec(m.text ?? "")).filter(Boolean) as RegExpExecArray[];
+    const hits = hoisted.sent.filter((m) => String(m.to) === email).map((m) => new RegExp(`/${path}[?#]token=([a-f0-9]+)`).exec(m.text ?? "")).filter(Boolean) as RegExpExecArray[];
     expect(hits.length).toBeGreaterThan(0);
     return hits[hits.length - 1][1];
   };

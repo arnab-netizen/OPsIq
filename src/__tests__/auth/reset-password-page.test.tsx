@@ -20,10 +20,10 @@ vi.mock("next/link", () => ({
 
 const pushMock = vi.fn();
 const replaceMock = vi.fn();
-let searchParamsValue = "";
+/** The link credential lives in the URL fragment; the page reads it once from the browser location. */
+const setLink = (v: string) => window.history.replaceState(null, "", v ? `/reset-password#${v}` : "/reset-password");
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock, replace: replaceMock }),
-  useSearchParams: () => new URLSearchParams(searchParamsValue),
 }));
 
 import ResetPasswordPage from "@/app/reset-password/page";
@@ -34,7 +34,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   pushMock.mockReset();
   replaceMock.mockReset();
-  searchParamsValue = "";
+  setLink("");
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -53,7 +53,7 @@ describe("reset-password page", () => {
   });
 
   it("rejects a mismatched confirmation locally without calling the API", () => {
-    searchParamsValue = "token=abc123";
+    setLink("token=abc123");
     render(<ResetPasswordPage />);
 
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "password-one-123" } });
@@ -66,7 +66,7 @@ describe("reset-password page", () => {
 
   it("submits { token, password } and shows success without an automatic sign-in", async () => {
     vi.useFakeTimers();
-    searchParamsValue = "token=abc123";
+    setLink("token=abc123");
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
 
     render(<ResetPasswordPage />);
@@ -90,7 +90,7 @@ describe("reset-password page", () => {
   });
 
   it("surfaces the server's generic invalid-token error", async () => {
-    searchParamsValue = "token=expired-or-fake";
+    setLink("token=expired-or-fake");
     fetchMock.mockResolvedValue({
       ok: false,
       json: async () => ({ error: "This password reset link is invalid or has expired. Please request a new one." }),
@@ -109,7 +109,7 @@ describe("reset-password page", () => {
 // toggles, and revealing one never affects the other's visibility.
 describe("reset-password page — password visibility control (UX-06 Wave A1)", () => {
   it("New password and Confirm new password toggle independently", () => {
-    searchParamsValue = "token=abc123";
+    setLink("token=abc123");
     render(<ResetPasswordPage />);
 
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "a-fresh-new-password-9" } });
@@ -130,7 +130,7 @@ describe("reset-password page — password visibility control (UX-06 Wave A1)", 
 // mailbox was proven. It must collect the three policy consents; the plain reset page must not.
 describe("reset-password page — first-time setup mode", () => {
   it("setup=1 shows 'Choose your password' with the three consents; a plain reset shows none", () => {
-    searchParamsValue = "token=abc123&setup=1";
+    setLink("token=abc123&setup=1");
     const { unmount } = render(<ResetPasswordPage />);
     expect(screen.getByText("Choose your password")).toBeTruthy();
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
@@ -139,14 +139,14 @@ describe("reset-password page — first-time setup mode", () => {
     expect(screen.getByLabelText(/Beta notice/i)).toBeTruthy();
     unmount();
 
-    searchParamsValue = "token=abc123";
+    setLink("token=abc123");
     render(<ResetPasswordPage />);
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.getByText("Set a new password")).toBeTruthy();
   });
 
   it("setup mode will not submit without all consents, then POSTs them and follows the server's redirect", async () => {
-    searchParamsValue = "token=abc123&setup=1";
+    setLink("token=abc123&setup=1");
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ success: true, redirectTo: "/owner/first-run" }) });
 
     render(<ResetPasswordPage />);
@@ -172,7 +172,7 @@ describe("reset-password page — first-time setup mode", () => {
   });
 
   it("a plain reset URL whose account actually needs first-time setup switches into setup mode on the server's say-so", async () => {
-    searchParamsValue = "token=abc123";
+    setLink("token=abc123");
     fetchMock.mockResolvedValue({
       ok: false,
       json: async () => ({ error: "You must accept the Terms, the Privacy Notice and the Beta Notice to continue.", code: "consent_required" }),
@@ -188,7 +188,7 @@ describe("reset-password page — first-time setup mode", () => {
 // Lost / expired / reused setup link: the owner always gets a guided way forward (static copy, no new endpoint).
 describe("reset-password page — guided recovery for a link that no longer works", () => {
   async function submitSetup(status: number, body: Record<string, unknown>) {
-    searchParamsValue = "token=old-link&setup=1";
+    setLink("token=old-link&setup=1");
     fetchMock.mockResolvedValue({ ok: false, status, json: async () => body });
     render(<ResetPasswordPage />);
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "a-fresh-new-password-9" } });
@@ -210,7 +210,7 @@ describe("reset-password page — guided recovery for a link that no longer work
   });
 
   it("a network failure offers the same way forward", async () => {
-    searchParamsValue = "token=old-link";
+    setLink("token=old-link");
     fetchMock.mockRejectedValue(new Error("offline"));
     render(<ResetPasswordPage />);
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "a-fresh-new-password-9" } });
@@ -226,13 +226,13 @@ describe("reset-password page — guided recovery for a link that no longer work
   });
 
   it("the missing-token view uses the same action", () => {
-    searchParamsValue = "";
+    setLink("");
     render(<ResetPasswordPage />);
     expect(screen.getByRole("link", { name: "Send me a new link" }).getAttribute("href")).toBe("/forgot-password");
   });
 
   it("the disabled setup button explains itself until all three boxes are ticked", () => {
-    searchParamsValue = "token=abc123&setup=1";
+    setLink("token=abc123&setup=1");
     render(<ResetPasswordPage />);
     expect(screen.getByRole("button", { name: /set password and continue/i })).toBeDisabled();
     expect(screen.getByTestId("setup-consent-hint").textContent).toBe("Tick all three boxes to continue");

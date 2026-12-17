@@ -21,14 +21,18 @@ export type ExperimentStatus = "draft" | "approved" | "active" | "completed" | "
  * Experiment hypothesis type categorizes risk profile
  * Influences required rigor and success threshold
  */
-export type HypothesisType =
-  | "revenue_growth" // Revenue or volume increase
-  | "retention_improvement" // Reduce churn, increase loyalty
-  | "cost_reduction" // Lower COGS, opex, or burn
-  | "market_expansion" // New segment, geography, or channel
-  | "product_pivot" // Material product/service change
-  | "operational_efficiency" // Process, team, or tech improvement
-  | "risk_mitigation"; // De-risk existing business
+export const HYPOTHESIS_TYPES = [
+  "revenue_growth", // Revenue or volume increase
+  "retention_improvement", // Reduce churn, increase loyalty
+  "cost_reduction", // Lower COGS, opex, or burn
+  "market_expansion", // New segment, geography, or channel
+  "product_pivot", // Material product/service change
+  "operational_efficiency", // Process, team, or tech improvement
+  "risk_mitigation", // De-risk existing business
+] as const;
+export type HypothesisType = (typeof HYPOTHESIS_TYPES)[number];
+export const RISK_LEVELS = ["low", "medium", "high", "critical"] as const;
+export const RIGOR_LEVELS = ["exploratory", "standard", "strict", "controlled"] as const;
 
 /**
  * Experiment rigor level determines measurement standard

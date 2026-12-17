@@ -11,7 +11,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { v4 as uuid } from "uuid";
+import { emitAuditEvent, type AuditClient } from "@/infra/audit";
 import {
   ProofActor,
   ProofRequirement,
@@ -30,12 +30,9 @@ interface ProofDelegate {
   updateMany(args: QueryArgs): Promise<{ count: number }>;
   findFirst(args: { where: Record<string, unknown>; select?: Record<string, boolean> }): Promise<{ submittedByUserId: string | null; duplicateFlagged?: boolean } | null>;
 }
-interface AuditCreateDelegate {
-  create(args: { data: Record<string, unknown> }): Promise<unknown>;
-}
 export interface ProofTx {
   proof: ProofDelegate;
-  auditEvent: AuditCreateDelegate;
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface ProofDb extends ProofTx {
   $transaction<T>(fn: (tx: ProofTx) => Promise<T>): Promise<T>;
@@ -156,24 +153,11 @@ export async function submitProof(
         `Proof ${command.proofId} not in expected state ${command.fromStatus}; submission rejected.`
       );
     }
-    await tx.auditEvent.create({
-      data: {
-        id: uuid(),
-        workspaceId: command.workspaceId,
-        eventName: AUDIT_EVENTS.PROOF_SUBMITTED,
-        actorId: submission.submittedByUserId,
-        actorType: "user",
-        entityType: "proof",
-        entityId: command.taskId,
-        payload: {
+    await emitAuditEvent({ workspaceId: command.workspaceId, eventName: AUDIT_EVENTS.PROOF_SUBMITTED, actorId: submission.submittedByUserId, actorType: "user", entityType: "proof", entityId: command.taskId, payload: {
           proofId: command.proofId,
           proofType: submission.proofType,
           duplicateFlagged,
-        },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+        }, visibility: "internal" }, tx);
   });
 
   return { status: ProofStatus.SUBMITTED, duplicateFlagged };
@@ -241,25 +225,12 @@ export async function reviewProof(
     }
     // Audit INSIDE the tx: a failed proof-review audit write prevents the final
     // proof status update (Slice 8 rule).
-    await tx.auditEvent.create({
-      data: {
-        id: uuid(),
-        workspaceId: command.workspaceId,
-        eventName: AUDIT_EVENTS.PROOF_REVIEWED,
-        actorId: command.actorId,
-        actorType: "user",
-        entityType: "proof",
-        entityId: command.taskId,
-        payload: {
+    await emitAuditEvent({ workspaceId: command.workspaceId, eventName: AUDIT_EVENTS.PROOF_REVIEWED, actorId: command.actorId, actorType: "user", entityType: "proof", entityId: command.taskId, payload: {
           proofId: command.proofId,
           fromStatus: command.fromStatus,
           toStatus: command.to,
           reason: command.reason ?? null,
-        },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+        }, visibility: "internal" }, tx);
   });
 
   return command.to;

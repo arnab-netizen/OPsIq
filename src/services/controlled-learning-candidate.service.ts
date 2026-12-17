@@ -8,6 +8,7 @@
  * All mutations emit audit entries.
  */
 
+import { ConflictError } from "@/infra/errors";
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
   classifyLearningCandidate,
@@ -53,6 +54,11 @@ function computeAuditFingerprint(
   return [workspaceId, sourceOwnerDecisionId, sourceActionId, sourceOutcomeId].join("::");
 }
 
+/** Row lock serialising promotion against review decisions for one candidate (released at commit). */
+export async function lockCandidateRow(tx: { $queryRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> }, workspaceId: string, candidateId: string): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM controlled_learning_candidates WHERE id = ${candidateId} AND "workspaceId" = ${workspaceId}::uuid FOR UPDATE`;
+}
+
 // ─── createLearningCandidate ──────────────────────────────────────────────────
 
 export async function createLearningCandidate(
@@ -79,7 +85,7 @@ export async function createLearningCandidate(
 
   const now = new Date().toISOString();
 
-  const candidate = await (prisma as any).controlledLearningCandidate.create({
+  const candidate = await prisma.controlledLearningCandidate.create({
     data: {
       workspaceId: input.workspaceId,
       businessId: input.businessId,
@@ -104,7 +110,7 @@ export async function createLearningCandidate(
     ? `Candidate submitted with status ${classification.status}`
     : `Candidate rejected: ${classification.rejectionReasons.join(", ")}`;
 
-  await (prisma as any).controlledLearningCandidateAuditEntry.create({
+  await prisma.controlledLearningCandidateAuditEntry.create({
     data: {
       workspaceId: input.workspaceId,
       candidateId: candidate.id,
@@ -140,7 +146,7 @@ export async function getLearningCandidate(
 ): Promise<unknown | null> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  return (prisma as any).controlledLearningCandidate.findFirst({
+  return prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 }
@@ -153,7 +159,7 @@ export async function listLearningCandidatesForWorkspace(
 ): Promise<unknown[]> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  return (prisma as any).controlledLearningCandidate.findMany({
+  return prisma.controlledLearningCandidate.findMany({
     where: { workspaceId },
     orderBy: { createdAt: "desc" },
   });
@@ -169,7 +175,7 @@ export async function promoteLearningCandidate(
 ): Promise<{ promoted: boolean; violations: string[] }> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 
@@ -181,7 +187,21 @@ export async function promoteLearningCandidate(
     return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
   }
 
-  const eligibilityStatus = candidate.eligibilityStatus as ControlledLearningEligibilityStatus;
+  let eligibilityStatus = candidate.eligibilityStatus as ControlledLearningEligibilityStatus;
+  // The stored status must follow CURRENT review and evidence (a later rejection, withdrawn proof or changed verification demotes it)
+  // before it is read: re-run the governed reconciliation for the domains that have one.
+  if (typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata)) {
+    const { reconcileCandidateEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
+    try {
+      eligibilityStatus = (await reconcileCandidateEligibility(workspaceId, promotionInput.approvedBy, candidateId)).to as ControlledLearningEligibilityStatus;
+    } catch (err) {
+      // A concurrent reconciliation/promotion changed the row first: re-read the stored state and let the compare-and-set below decide.
+      if (!(err instanceof ConflictError)) throw err;
+      const fresh = await (prisma as unknown as { controlledLearningCandidate: { findFirst(a: unknown): Promise<{ eligibilityStatus: string; promotionLocked: boolean } | null> } }).controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { eligibilityStatus: true, promotionLocked: true } });
+      if (!fresh || fresh.promotionLocked) return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
+      eligibilityStatus = fresh.eligibilityStatus as ControlledLearningEligibilityStatus;
+    }
+  }
   const allowedStatuses: ControlledLearningEligibilityStatus[] = [
     "LEARNING_ELIGIBLE_VERIFIED_OUTCOME",
     "LEARNING_ELIGIBLE_HUMAN_REVIEWED",
@@ -205,28 +225,39 @@ export async function promoteLearningCandidate(
     return { promoted: false, violations: promotionResult.violations };
   }
 
-  await (prisma as any).controlledLearningCandidate.update({
-    where: { id: candidateId },
-    data: {
-      promotionLocked: true,
-      promotedAt: new Date(promotionInput.approvedAt),
-      humanReviewed: true,
-      reviewerId: promotionInput.approvedBy,
-    },
-  });
-
-  await (prisma as any).controlledLearningCandidateAuditEntry.create({
-    data: {
-      workspaceId,
-      candidateId,
-      action: "PROMOTED",
-      actorId: promotionInput.approvedBy,
-      detail: `Promoted by ${promotionInput.approvedBy} at ${promotionInput.approvedAt}`,
-      timestamp: new Date(promotionInput.approvedAt),
-    },
-  });
-
-  return { promoted: true, violations: [] };
+  // One transaction: candidate row lock -> latest review re-read -> compare-and-set -> PROMOTED audit entry.
+  // createReview takes the same lock, so a concurrent withdrawal (REJECTED/DEFERRED) is ordered strictly before or after promotion:
+  // promotion can never commit on a review that was already withdrawn, and the lock and its audit entry are atomic.
+  const governed = typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata);
+  const write = async (c: PrismaClient): Promise<{ promoted: boolean; violations: string[] }> => {
+    if (typeof c.$queryRaw === "function") await lockCandidateRow(c, workspaceId, candidateId);
+    if (governed) {
+      const latest = await c.controlledLearningReview.findFirst({
+        where: { candidateId, workspaceId }, orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }], select: { decision: true, reviewerId: true },
+      });
+      if (latest?.decision !== "APPROVED") return { promoted: false, violations: ["The latest review is no longer APPROVED; promotion refused"] };
+      // The reviewer's independence is part of the decision being committed: re-verify it on the review that is latest under the lock.
+      if (/"domain":"finance"/.test(candidate.metadata)) {
+        const { financeReviewerIsConflicted } = await import("@/services/owner-mode/outcome-learning-fact.service");
+        if (await financeReviewerIsConflicted(c, workspaceId, candidate.metadata, latest.reviewerId)) {
+          return { promoted: false, violations: ["The latest approving reviewer is not independent of the action and its verification (separation of duty); promotion refused"] };
+        }
+      }
+    }
+    const locked = await c.controlledLearningCandidate.updateMany({
+      where: { id: candidateId, workspaceId, promotionLocked: false },
+      data: {
+        promotionLocked: true, promotedAt: new Date(promotionInput.approvedAt), humanReviewed: true, reviewerId: promotionInput.approvedBy,
+      },
+    });
+    if (locked.count !== 1) return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
+    await c.controlledLearningCandidateAuditEntry.create({
+      data: { workspaceId, candidateId, action: "PROMOTED", actorId: promotionInput.approvedBy, detail: `Promoted by ${promotionInput.approvedBy} at ${promotionInput.approvedAt}`, timestamp: new Date(promotionInput.approvedAt) },
+    });
+    return { promoted: true, violations: [] };
+  };
+  // Unit-test doubles may omit $transaction; the real client always has it. A transaction client is a PrismaClient minus connection management.
+  return typeof prisma.$transaction === "function" ? prisma.$transaction((tx) => write(tx as unknown as PrismaClient)) : write(prisma);
 }
 
 // ─── rejectLearningCandidate ──────────────────────────────────────────────────
@@ -240,7 +271,7 @@ export async function rejectLearningCandidate(
 ): Promise<{ rejected: boolean; violations: string[] }> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 
@@ -252,7 +283,7 @@ export async function rejectLearningCandidate(
     return { rejected: false, violations: ["Cannot reject a promoted (locked) candidate"] };
   }
 
-  await (prisma as any).controlledLearningCandidateAuditEntry.create({
+  await prisma.controlledLearningCandidateAuditEntry.create({
     data: {
       workspaceId,
       candidateId,
@@ -276,7 +307,7 @@ export async function assertCandidateImmutableInDB(
 ): Promise<void> {
   assertWorkspaceScopedQuery({ workspaceId });
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 

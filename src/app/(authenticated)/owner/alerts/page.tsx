@@ -15,9 +15,10 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, TableListSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
+import { useOperatorMutation } from "@/hooks/useOperatorMutation";
 
 type AlertSeverity = "low" | "medium" | "high" | "critical";
-type AlertType = "blocked" | "threshold_breach" | "execution_failure";
+type AlertType = "blocked" | "threshold_breach" | "execution_failure" | "overdue" | "briefing";
 
 interface Alert {
   id: string;
@@ -43,6 +44,8 @@ const TYPE_LABEL: Record<AlertType, string> = {
   blocked: "Blocked",
   threshold_breach: "Threshold breach",
   execution_failure: "Execution failure",
+  overdue: "Overdue",
+  briefing: "Daily briefing",
 };
 
 const SEVERITY_LABEL: Record<AlertSeverity, string> = {
@@ -148,6 +151,24 @@ export default function OwnerAlertsPage() {
   const [severity, setSeverity] = useState<"" | AlertSeverity>("");
   const [limit] = useState(50);
 
+  // Opt-in in-app daily briefing (off by default); the server owns the preference and what the briefing contains.
+  const [briefOptIn, setBriefOptIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    void apiFetch("/api/owner/daily-brief-preference").then((d) => setBriefOptIn(d?.enabled === true)).catch(() => setBriefOptIn(null));
+  }, []);
+  const briefMutation = useOperatorMutation<unknown, { enabled: boolean }>({
+    url: "/api/owner/daily-brief-preference",
+    method: "PUT",
+    operationName: "daily-brief-preference",
+    maxRetries: 0,
+    onError: (g) => { setBriefOptIn((cur) => (cur === null ? cur : !cur)); setMessage(g.operatorMessage); },
+  });
+  const toggleBrief = useCallback(async (enabled: boolean) => {
+    setBriefOptIn(enabled);
+    const r = await briefMutation.mutate({ enabled });
+    if (r !== null && r !== undefined) setMessage(enabled ? "Daily briefing on: one in-app summary per day." : "Daily briefing off.");
+  }, [briefMutation]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -225,6 +246,12 @@ export default function OwnerAlertsPage() {
             />
             Unread only
           </label>
+          {briefOptIn !== null && (
+            <label className="flex items-center gap-1.5 text-sm cursor-pointer min-h-[44px]">
+              <input type="checkbox" checked={briefOptIn} onChange={(e) => void toggleBrief(e.target.checked)} className="h-4 w-4" />
+              Daily briefing (in-app)
+            </label>
+          )}
           <select
             value={severity}
             onChange={(e) => setSeverity(e.target.value as "" | AlertSeverity)}
@@ -253,7 +280,7 @@ export default function OwnerAlertsPage() {
       {loading ? (
         <TableListSkeleton label="Loading alerts" />
       ) : error ? (
-        <div className="rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive mb-4">
+        <div className="rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-[var(--destructive-text)] mb-4">
           {error}
           <Button onClick={() => void load()} className="ml-3 min-h-[44px] text-xs px-3">Retry</Button>
         </div>

@@ -93,7 +93,7 @@ function makeDeps(opts: { existing?: Record<string, unknown> | null; proofs?: { 
       create: async (a: { data: Record<string, unknown> }) => { calls.created.push(a.data); return { id: a.data.id as string }; },
       updateMany: async (a: { data: Record<string, unknown> }) => { calls.updated.push(a.data); return { count: 1 }; },
     },
-    auditEvent: { create: async (a: { data: Record<string, unknown> }) => { calls.audits.push(a.data); return {}; } },
+    auditEvent: { findFirst: async () => null, create: async (a: { data: Record<string, unknown> }) => { calls.audits.push(a.data); return {}; } },
   };
   const deps: AdjudicationDeps = {
     uuid: () => `id-${++n}`,

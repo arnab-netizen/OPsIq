@@ -50,8 +50,15 @@ import {
   enqueueDueFinanceLearningBridgeTasks,
   enqueueDueReassessmentScanTasks,
   enqueueDueRiskReviewScanTasks,
+  enqueueDueApprovalPendingScanTasks,
+  enqueueDueOutcomeOverdueScanTasks,
+  enqueueDueDailyBriefTasks,
   enqueueDueQuotaReservationSweepTasks,
+  enqueueDueAssignmentMonitorTasks,
+  enqueueDueOutcomeSideEffectRecoveryTasks,
+  enqueueDueApprovalSignalRecoveryTasks,
 } from "@/services/scheduler/scheduler-producers";
+import { enqueueDuePaddleReconcileTasks } from "@/services/billing/paddle-reconcile.service";
 import { enqueueDueQboSyncTasks } from "@/services/quickbooks/qbo-sync-scheduling";
 import { captureError } from "@/infra/observability";
 import { logger } from "@/infra/logger";
@@ -93,17 +100,19 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   // ─── 1. Producers: enqueue canonical ScheduledTask rows for outstanding work ──
   try {
-    const [emailScan, financeScan, reassessmentScan, riskReviewScan] = await Promise.all([
+    const [emailScan, financeScan, reassessmentScan, riskReviewScan, outcomeRecoveryScan] = await Promise.all([
       enqueueDueEmailRetryTasks(),
       enqueueDueFinanceLearningBridgeTasks(),
       enqueueDueReassessmentScanTasks(),
       enqueueDueRiskReviewScanTasks(),
+      enqueueDueOutcomeSideEffectRecoveryTasks(),
     ]);
     results.producers = {
       emailRetry: emailScan,
       financeLearningBridge: financeScan,
       reassessmentScan,
       riskReviewScan,
+      outcomeRecoveryScan,
     };
     logger.info("Cron: producer scans complete", results.producers as Record<string, unknown>);
   } catch (err) {
@@ -130,6 +139,60 @@ export async function GET(request: Request): Promise<NextResponse> {
     (results.producers as Record<string, unknown>).quotaReservationSweep = await enqueueDueQuotaReservationSweepTasks();
   } catch (err) {
     errors.push("producers.quotaReservationSweep: failed to enqueue plan-quota reservation sweep tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Rejected-approval rescope signals whose delivery did not complete are re-driven; independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).approvalSignalRecovery = await enqueueDueApprovalSignalRecoveryTasks();
+  } catch (err) {
+    errors.push("producers.approvalSignalRecovery: failed to enqueue approval signal recovery tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Delegated-work monitoring (stalled assignments → reassessment); independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).assignmentMonitor = await enqueueDueAssignmentMonitorTasks();
+  } catch (err) {
+    errors.push("producers.assignmentMonitor: failed to enqueue assignment monitoring tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Owner decisions waiting on the owner (pending approvals → in-app alerts); independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).approvalPending = await enqueueDueApprovalPendingScanTasks();
+  } catch (err) {
+    errors.push("producers.approvalPending: failed to enqueue approval-waiting alert tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Overdue outcomes (completed action, measurement deadline passed, no outcome → in-app alerts); independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).outcomeOverdue = await enqueueDueOutcomeOverdueScanTasks();
+  } catch (err) {
+    errors.push("producers.outcomeOverdue: failed to enqueue overdue-outcome alert tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Opt-in daily briefing (in-app only); independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).dailyBrief = await enqueueDueDailyBriefTasks();
+  } catch (err) {
+    errors.push("producers.dailyBrief: failed to enqueue daily briefing tasks");
+    captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
+  }
+
+  // Missed-webhook recovery for lapsed Paddle subscriptions; independent like the others.
+  try {
+    results.producers = results.producers ?? {};
+    (results.producers as Record<string, unknown>).paddleReconcile = await enqueueDuePaddleReconcileTasks();
+  } catch (err) {
+    errors.push("producers.paddleReconcile: failed to enqueue Paddle reconciliation tasks");
     captureError(err, { category: "UNEXPECTED_ERROR", route: "/api/internal/cron/scheduler" });
   }
 

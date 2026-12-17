@@ -50,6 +50,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR:-.}/scripts/hooks/stop-continuation-check.mjs\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

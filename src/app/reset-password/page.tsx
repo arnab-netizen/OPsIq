@@ -3,7 +3,8 @@
 import { Button } from "@/ui/primitives/button";
 import { PasswordInput } from "@/ui/primitives/password-input";
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useLinkToken } from "@/lib/use-link-token";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -36,11 +37,9 @@ export default function ResetPasswordPage() {
 // build error, not just a warning), even with dynamic = "force-dynamic".
 function ResetPasswordForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const token = searchParams.get("token");
+  const { token, setup: setupParam, checked: linkChecked } = useLinkToken();
   // `setup=1` only selects which copy/fields the page shows. It grants nothing: the server decides from the
   // account's real state whether this is a first-time password setup (and then demands the three consents).
-  const setupParam = searchParams.get("setup") === "1";
   const [serverRequiresSetup, setServerRequiresSetup] = useState(false);
   const isSetup = setupParam || serverRequiresSetup;
 
@@ -113,6 +112,7 @@ function ResetPasswordForm() {
     }
   }
 
+  if (!linkChecked) return null;
   if (!token) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
@@ -149,9 +149,9 @@ function ResetPasswordForm() {
               label={isSetup ? "Password" : "New password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="At least 8 characters"
+              placeholder="At least 15 characters"
               required
-              minLength={8}
+              minLength={10}
               autoComplete="new-password"
             />
             <PasswordInput
@@ -160,7 +160,7 @@ function ResetPasswordForm() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter your new password"
               required
-              minLength={8}
+              minLength={10}
               autoComplete="new-password"
             />
 

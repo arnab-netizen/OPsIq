@@ -6,7 +6,9 @@ import { assessScoreAvailability, presentScores, type ScoreAvailability } from "
 import { CurrencySelect } from "@/components/owner/CurrencySelect";
 import { DomainDataGapNotice, DomainMainTargetContext } from "@/components/owner/DomainMainTargetContext";
 import { InProgressPeriodNotice } from "@/components/owner/InProgressPeriodNotice";
+import { MandatoryVerificationControl } from "@/components/owner/finance/MandatoryVerificationControl";
 import { VerificationEvidenceText } from "@/components/owner/VerificationEvidenceText";
+import { classifyVerificationIndependence } from "@/domain/owner-finance/verification-independence";
 import { canRecordOutcome } from "@/domain/founder-recovery/verification-evidence";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
@@ -30,6 +32,7 @@ import { httpResponseErrorFromBody } from "@/lib/operator-safe-errors";
 import { presentDomainError } from "@/lib/owner-domain-error-presentation";
 import { QuickFinancialPicture } from "@/components/owner/QuickFinancialPicture";
 import { EVIDENCE_QUALITIES, EVIDENCE_QUALITY_LABEL } from "@/domain/owner-finance/evidence-quality";
+import { ServiceEconomicsPanel } from "@/components/owner/finance/ServiceEconomicsPanel";
 import { FinancePeriodEditor } from "@/components/owner/finance/FinancePeriodEditor";
 import { FinanceRecordedPeriods, periodTextOf } from "@/components/owner/finance/FinanceRecordedPeriods";
 import { presentSnapshotFormError, type SnapshotFormError } from "@/domain/owner-finance/snapshot-form-errors";
@@ -642,7 +645,7 @@ export default function OwnerFinancePage() {
         <div
           role="alert"
           data-testid="finance-page-error"
-          className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+          className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]"
         >
           {error}
         </div>
@@ -725,6 +728,7 @@ export default function OwnerFinancePage() {
               </div>
             ) : null;
           })()}
+          <ServiceEconomicsPanel businessId={currentBusiness?.id} currency={currentBusiness?.currency} />
           <div id="saved-periods">
             <FinanceRecordedPeriods
               rows={periods}
@@ -845,7 +849,7 @@ export default function OwnerFinancePage() {
                 <div
                   role="alert"
                   data-testid="snapshot-save-error"
-                  className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+                  className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]"
                 >
                   <p>{snapshotError.message}</p>
                   {snapshotError.kind === "PERIOD_EXISTS" && !(snapshotError.existingSnapshotId && periods.some((r) => String(r.id) === snapshotError.existingSnapshotId)) && (
@@ -1110,6 +1114,8 @@ function FinanceCycleView({
         to diff against here, and actions aren't linked back to the finding that raised them) --
         real limitations, not a design choice, so nothing is invented to fill those sections.
       */}
+      <MandatoryVerificationControl />
+
       <section className="border-t border-border pt-4">
         <h2 className="font-display text-[1.1rem] font-semibold text-foreground mb-4">Findings ({cycle.findings.length})</h2>
         {cycle.findings.length === 0 && <p className="text-sm text-muted-foreground">No findings generated — this may indicate missing input data rather than a healthy business. Check data confidence above.</p>}
@@ -1187,6 +1193,9 @@ function FinanceCycleView({
                   <div className="mt-2 text-xs">
                     <Badge variant={VERIFY_VARIANT[latestVerification.status] || "muted-accessible"}>
                       {VERIFY_LABEL[latestVerification.status] ?? latestVerification.status}
+                    </Badge>{" "}
+                    <Badge variant={classifyVerificationIndependence(latestVerification.independence).independent ? "success-accessible" : "warning-accessible"}>
+                      {classifyVerificationIndependence(latestVerification.independence).label}
                     </Badge>{" "}
                     <VerificationEvidenceText verification={latestVerification} />
                   </div>

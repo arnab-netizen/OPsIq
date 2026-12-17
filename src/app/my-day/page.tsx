@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { idempotentFetch } from '@/lib/client-idempotency';
 import { OperatorItem } from '@/domain/operator/types';
 import { classifyOperatorError } from '@/lib/operator-error-governance';
 import { httpResponseErrorFromBody } from '@/lib/operator-safe-errors';
@@ -58,6 +59,7 @@ export default function MyDayPage() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     fetchMyDay();
   }, []);
 
@@ -79,7 +81,7 @@ export default function MyDayPage() {
         payload.actualOutcome = outcome;
       }
 
-      const response = await fetch('/api/operator', {
+      const response = await idempotentFetch("operator", '/api/operator', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

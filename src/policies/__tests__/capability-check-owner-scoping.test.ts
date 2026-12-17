@@ -37,6 +37,9 @@ const OWNER_SAFE = [
   CAPABILITIES.OWNER_MANAGE,
   CAPABILITIES.OWNER_ONBOARD,
   CAPABILITIES.SOP_MANAGE,
+  // Added to the owner-scoped bundle by owner-approved commits (4078c95a2 read-only audit verification; 651b3a29d outcome-fact attestation); the exact-set assertion stays.
+  CAPABILITIES.AUDIT_VERIFY_INTEGRITY,
+  CAPABILITIES.LEARNING_ATTEST_OUTCOME_FACT,
 ] as const;
 
 const CONSULTANT_ONLY_SAMPLE = [

@@ -16,6 +16,7 @@
  * human, manual, out-of-band process.
  */
 
+import { rateLimitClientKey } from "@/lib/client-address";
 import type { NextRequest } from "next/server";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
@@ -54,7 +55,7 @@ export const POST = async (request: NextRequest) => {
   try {
     const { requestType, email, detail } = await parseRequestBody(request, privacyRequestSchema);
 
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     await requirePgRateLimit(`privacy-request:${ip}`, PRIVACY_REQUEST_RATE_LIMIT);
     await requirePgRateLimit(`privacy-request:${email}`, PRIVACY_REQUEST_RATE_LIMIT);
 

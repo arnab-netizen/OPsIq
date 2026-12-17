@@ -25,7 +25,7 @@ function makeDeps(proof: { status: string; submittedByUserId: string | null; bus
       proof: { findFirst: async () => (proof ? { id: PROOF, taskId: null, ...proof } : null) },
       $transaction: async (fn) => fn({
         proof: { updateMany: async (a) => { calls.updates.push(a.data); return { count: opts.updateCount ?? 1 }; } },
-        auditEvent: { create: async (a) => { calls.audits.push(a.data); return {}; } },
+        auditEvent: { findFirst: async () => null, create: async (a) => { calls.audits.push(a.data); return {}; } },
       }),
     },
     createReassessment: async (input) => {

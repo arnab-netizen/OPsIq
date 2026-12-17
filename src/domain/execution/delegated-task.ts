@@ -8,8 +8,8 @@
  * authority may. Each task is bound to the exact owner-approved boundary version
  * (Slice 6) it was created under; guidance is gated by re-validating that binding.
  *
- * Persistence (the Prisma Task/WorkOrder table) is MIGRATION_LANE_PENDING — this
- * module is the enforcement core the service + future table must use.
+ * Persistence is the Prisma `DelegatedTask`/`WorkOrder` models — this
+ * module is the enforcement core the service + table must use.
  */
 
 import {

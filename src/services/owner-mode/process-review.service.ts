@@ -151,3 +151,20 @@ export async function triggerProcessReviewOnRepeatedFailure(
 export function updateNeedsOwnerApproval(kind: ProcessUpdateKind): boolean {
   return processUpdateRequiresOwnerApproval(kind);
 }
+
+/** Workspace-scoped read of the process inventory with a review-due flag (next review date reached) so owners see which processes need review. */
+export async function listProcesses(workspaceId: string, opts: { now?: Date } = {}) {
+  const { db } = await import("@/lib/db");
+  const now = opts.now ?? new Date();
+  const rows = await db.ownerProcess.findMany({
+    where: { workspaceId },
+    orderBy: [{ nextReviewAt: "asc" }, { name: "asc" }],
+    take: 500,
+  });
+  return rows.map((r: { id: string; businessId: string | null; name: string; processType: string; ownerRole: string; sopId: string | null; metric: string; target: string | null; reviewFrequencyDays: number; lastReviewAt: Date | null; nextReviewAt: Date | null; status: string }) => ({
+    id: r.id, businessId: r.businessId, name: r.name, processType: r.processType, ownerRole: r.ownerRole, sopId: r.sopId, metric: r.metric, target: r.target,
+    reviewFrequencyDays: r.reviewFrequencyDays, status: r.status,
+    lastReviewAt: r.lastReviewAt ? r.lastReviewAt.toISOString() : null, nextReviewAt: r.nextReviewAt ? r.nextReviewAt.toISOString() : null,
+    reviewDue: r.nextReviewAt ? r.nextReviewAt.getTime() <= now.getTime() : false,
+  }));
+}

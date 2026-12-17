@@ -326,7 +326,7 @@ describe("Owner Finance page — initial-load empty-state gating", () => {
 
     expect(await screen.findByRole("status", { name: "Loading your money information" })).toBeInTheDocument();
     expect(screen.queryByText(/No businesses yet/)).not.toBeInTheDocument();
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("2. failed initial request with no dashboard payload: governed error only, no false no-business/no-snapshot guidance or data-dependent controls", async () => {
@@ -352,7 +352,7 @@ describe("Owner Finance page — initial-load empty-state gating", () => {
     const { container } = renderPage();
 
     await screen.findByText(/No businesses yet/);
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("4. successful response with an existing business but no snapshot: original no-snapshot guidance, no error", async () => {
@@ -365,7 +365,7 @@ describe("Owner Finance page — initial-load empty-state gating", () => {
     // resolves from a SECOND request (/api/owner/onboarding) after the dashboard has rendered the guidance
     // above — so wait for the action itself, not just the guidance text, before asserting on it.
     expect(await screen.findByText("+ Add financial snapshot")).toBeInTheDocument();
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("5. a successful populated load followed by a failed reload preserves the prior content and shows the governed error", async () => {
@@ -376,7 +376,7 @@ describe("Owner Finance page — initial-load empty-state gating", () => {
     const { container } = renderPage();
 
     await screen.findAllByText("FINANCE_A_ACTION");
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
 
     // A successful mutation (runDiagnosis, no diagnosisFailure configured) triggers this page's
     // own authoritative reload -- that reload's dashboard GET is the one that fails.
@@ -443,6 +443,6 @@ describe("Owner Finance page — initial-load empty-state gating", () => {
     fireEvent.click(screen.getByTestId("switch-to-b"));
 
     await screen.findByText(/Not enough financial information yet/);
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 });

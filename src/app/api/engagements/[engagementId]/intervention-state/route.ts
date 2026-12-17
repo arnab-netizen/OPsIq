@@ -1,3 +1,4 @@
+import { assertEngagementAccess } from "@/lib/visibility";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
@@ -13,6 +14,7 @@ const transitionPhaseSchema = z.object({
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, ctx.verifiedWorkspaceId); // active engagement member required
     const { engagementId } = params;
     parseOrThrow(uuidSchema, engagementId);
 
@@ -27,6 +29,7 @@ export const GET = withCanonicalEnforcement(
 
 export const PUT = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, ctx.verifiedWorkspaceId); // active engagement member required
     const { engagementId } = params;
     parseOrThrow(uuidSchema, engagementId);
 

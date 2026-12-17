@@ -80,6 +80,17 @@ export const identityEmailSchema = z
   .toLowerCase()
   .pipe(z.email("Invalid email address"));
 
+/**
+ * The ONE password policy for every credential-setting path (reset/first setup, invitation redemption, future MFA/SSO
+ * fallbacks). Length-based per NIST SP 800-63B and OWASP ASVS V6.2: no composition rules, long values allowed.
+ * Minimum 15 (NIST SP 800-63B-4 single-factor floor; MFA is optional, so every account is treated as single-factor).
+ * Compromised/contextual screening lives in src/infra/password-screening.ts.
+ */
+export const PASSWORD_MIN_LENGTH = 15;
+export const PASSWORD_MAX_LENGTH = 128;
+export const PASSWORD_POLICY_TEXT = `Password must be ${PASSWORD_MIN_LENGTH}–${PASSWORD_MAX_LENGTH} characters.`;
+export const passwordSchema = z.string().min(PASSWORD_MIN_LENGTH, PASSWORD_POLICY_TEXT).max(PASSWORD_MAX_LENGTH, PASSWORD_POLICY_TEXT);
+
 export const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
   offset: z.coerce.number().int().min(0).default(0),

@@ -59,6 +59,14 @@ describe("canReuseApproval", () => {
   it("reuses an identical, approved, same-risk memory", () => {
     expect(canReuseApproval(mem(), q)).toBe(true);
   });
+  it("never reuses a critical-risk approval, even for the identical critical request (G7 floor)", () => {
+    expect(canReuseApproval(mem({ riskClass: "critical" }), { ...q, riskClass: "critical" })).toBe(false);
+    expect(canReuseApproval(mem({ riskClass: "critical" }), q)).toBe(false);
+  });
+  it("an unrecognised stored or requested risk class fails closed", () => {
+    expect(canReuseApproval(mem({ riskClass: "extreme" }), q)).toBe(false);
+    expect(canReuseApproval(mem(), { ...q, riskClass: "extreme" as never })).toBe(false);
+  });
   it("does not reuse after a material change (different content hash)", () => {
     expect(canReuseApproval(mem({ contentHash: "h2" }), q)).toBe(false);
   });

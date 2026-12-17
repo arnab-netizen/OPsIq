@@ -3,12 +3,13 @@
  * Record experiment result and transition to analyzed
  */
 
+import { assertEngagementAccess } from "@/lib/visibility";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { parseOrThrow } from "@/lib/validation";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
-import { NotFoundError } from "@/infra/errors";
 import { recordResult, analyzeOutcome } from "@/services/experiment/experiment-lifecycle.service";
 import { z } from "zod/v4";
+import { transitionExperiment } from "@/services/experiment/experiment.repository";
 import type { Experiment } from "@/domain/experiment/experiment";
 
 const resultSchema = z.object({
@@ -27,8 +28,6 @@ const resultSchema = z.object({
   confidenceLevel: z.number().min(0).max(100).optional(),
   dataQuality: z.enum(["high", "medium", "low"]),
 });
-
-const experimentStore = new Map<string, Experiment>();
 
 function toExperimentDTO(exp: Experiment) {
   return {
@@ -49,19 +48,14 @@ function toExperimentDTO(exp: Experiment) {
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, workspaceId); // active engagement member required
     const actorId = ctx.verifiedActorId;
-    const { experimentId } = params;
+    const { experimentId, engagementId } = params;
 
     const body = ctx.request ? await ctx.request.json() : {};
     const validated = parseOrThrow(resultSchema, body);
 
-    const experiment = experimentStore.get(experimentId);
-    if (!experiment) {
-      throw new NotFoundError("Experiment", experimentId);
-    }
-
-    const analyzed = await recordResult(experiment, validated, workspaceId, actorId);
-    experimentStore.set(experimentId, analyzed);
+    const analyzed = await transitionExperiment(workspaceId, engagementId, experimentId, (e) => recordResult(e, validated, workspaceId, actorId));
 
     const analysis = analyzeOutcome(analyzed);
 

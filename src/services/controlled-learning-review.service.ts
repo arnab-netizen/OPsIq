@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { lockCandidateRow } from "@/services/controlled-learning-candidate.service";
 import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
 
 export type ReviewDecision = "APPROVED" | "REJECTED" | "DEFERRED";
@@ -51,7 +52,7 @@ export async function createReview(
     };
   }
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 
@@ -59,41 +60,28 @@ export async function createReview(
     return { violations: ["Candidate not found or wrong workspace"] };
   }
 
-  const review = await (prisma as any).controlledLearningReview.create({
-    data: {
-      workspaceId,
-      candidateId,
-      reviewerId,
-      decision,
-      reviewNotes,
-      reviewedAt,
-    },
-    select: {
-      id: true,
-      workspaceId: true,
-      candidateId: true,
-      reviewerId: true,
-      decision: true,
-      reviewNotes: true,
-      reviewedAt: true,
-      createdAt: true,
-    },
-  });
-
-  try {
-    await (prisma as any).controlledLearningCandidateAuditEntry.create({
-      data: {
-        workspaceId,
-        candidateId,
-        action: `REVIEW_${decision}`,
-        actorId: reviewerId,
-        detail: `Review recorded: decision=${decision} by reviewer=${reviewerId}`,
-        timestamp: reviewedAt,
-      },
+  type Tx = {
+    controlledLearningReview: { create(a: unknown): Promise<ReviewRecord> };
+    controlledLearningCandidateAuditEntry: { create(a: unknown): Promise<unknown> };
+    $queryRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown>;
+  };
+  const p = prisma as unknown as Tx & { $transaction?: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> };
+  const insert = async (c: Tx) => {
+    const created = await c.controlledLearningReview.create({
+      data: { workspaceId, candidateId, reviewerId, decision, reviewNotes, reviewedAt },
+      select: { id: true, workspaceId: true, candidateId: true, reviewerId: true, decision: true, reviewNotes: true, reviewedAt: true, createdAt: true },
     });
-  } catch (auditErr) {
-    console.error("[audit] Failed to write review audit entry", { candidateId, workspaceId, auditErr });
-  }
+    // The review and its audit entry commit together: a decision with no audit record cannot exist.
+    await c.controlledLearningCandidateAuditEntry.create({
+      data: { workspaceId, candidateId, action: `REVIEW_${decision}`, actorId: reviewerId, detail: `Review recorded: decision=${decision} by reviewer=${reviewerId}`, timestamp: reviewedAt },
+    });
+    return created;
+  };
+
+  // Same candidate row lock as promotion: a review decision and a promotion are strictly ordered.
+  const review = typeof p.$transaction === "function"
+    ? await p.$transaction(async (tx) => { await lockCandidateRow(tx, workspaceId, candidateId); return insert(tx); })
+    : await insert(p);
 
   return review;
 }
@@ -104,7 +92,7 @@ export async function listReviewsForCandidate(
   candidateId: string
 ): Promise<ReviewRecord[]> {
   assertWorkspaceScopedQuery({ workspaceId });
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: candidateId, workspaceId },
   });
 
@@ -112,7 +100,7 @@ export async function listReviewsForCandidate(
     return [];
   }
 
-  return (prisma as any).controlledLearningReview.findMany({
+  return prisma.controlledLearningReview.findMany({
     where: { workspaceId, candidateId },
     orderBy: { reviewedAt: "desc" },
   });
@@ -123,7 +111,7 @@ export async function listReviewsForWorkspace(
   workspaceId: string
 ): Promise<ReviewRecord[]> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningReview.findMany({
+  return prisma.controlledLearningReview.findMany({
     where: { workspaceId },
     orderBy: { reviewedAt: "desc" },
   });
@@ -135,7 +123,7 @@ export async function getReview(
   reviewId: string
 ): Promise<ReviewRecord | null> {
   assertWorkspaceScopedQuery({ workspaceId });
-  const review = await (prisma as any).controlledLearningReview.findFirst({
+  const review = await prisma.controlledLearningReview.findFirst({
     where: { id: reviewId, workspaceId },
   });
 

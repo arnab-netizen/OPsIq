@@ -10,6 +10,7 @@ import { parseOrThrow } from "@/lib/validation";
 import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { getAlerts, getUnreadAlertCount, createAlert } from "@/services/alerts/alert-service";
+import { boundedIntParam } from "@/lib/bounded-int-param";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ export const GET = withCanonicalEnforcement(
 
     const unreadOnly = url.searchParams.get("unreadOnly") === "true";
     const limitParam = url.searchParams.get("limit");
-    const limit = limitParam ? Math.min(parseInt(limitParam, 10), 100) : 50;
+    const limit = boundedIntParam(limitParam, { fallback: 50, min: 1, max: 100 });
     const severityParam = url.searchParams.get("severity") as
       | "low"
       | "medium"

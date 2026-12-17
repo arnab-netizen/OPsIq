@@ -1,5 +1,6 @@
 "use client";
 
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState, useEffect } from "react";
 import { Button, Input, Textarea, Select, LoadingState } from "@/ui/primitives";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
@@ -70,7 +71,7 @@ export function ManualEvidenceForm({
       return;
     }
 
-    const body: Record<string, any> = {
+    const body: Record<string, unknown> = {
       engagementId,
       category: formData.get("category"),
       evidenceType: "FREE_TEXT",
@@ -90,7 +91,7 @@ export function ManualEvidenceForm({
     }
 
     try {
-      const res = await fetch("/api/evidence", {
+      const res = await idempotentFetch("evidence", "/api/evidence", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -117,7 +118,7 @@ export function ManualEvidenceForm({
       </p>
 
       {error && (
-        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}

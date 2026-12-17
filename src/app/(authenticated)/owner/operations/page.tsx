@@ -5,6 +5,7 @@ import { CurrencySelect } from "@/components/owner/CurrencySelect";
 import { DomainDataGapNotice, DomainMainTargetContext } from "@/components/owner/DomainMainTargetContext";
 import { VerificationEvidenceText } from "@/components/owner/VerificationEvidenceText";
 import { canRecordOutcome } from "@/domain/founder-recovery/verification-evidence";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 import { BUSINESS_TYPE_OPTIONS } from "@/domain/owner-mode/owner-data-hub";
@@ -483,11 +484,22 @@ export default function OwnerOperationsPage() {
         />
       </div>
 
+      {process.env.NEXT_PUBLIC_OPSIQ_ACCEPTANCE_NAV === "1" && (
+        <details className="mb-4 text-sm" data-testid="operations-related-records">
+          <summary className="cursor-pointer text-muted-foreground">Related operating records</summary>
+          <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+            <Link href="/owner/equipment" className="underline">Equipment and maintenance</Link>
+            <Link href="/owner/sop" className="underline">SOP register</Link>
+            <Link href="/owner/staff-training" className="underline">Staff training</Link>
+          </p>
+        </details>
+      )}
+
       {error && (
         <div
           role="alert"
           data-testid="operations-page-error"
-          className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+          className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]"
         >
           {error}
         </div>

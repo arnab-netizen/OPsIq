@@ -143,7 +143,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] Password reset — real end-to-end j
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const email = `reset-e2e-${stamp}@example.com`;
     const oldPassword = "OldPassword123";
-    const newPassword = "NewPassword456";
+    const newPassword = "NewPassword456789";
     createdEmails.push(email);
 
     // 1. Real signup, so this is a genuine local test account (not manually

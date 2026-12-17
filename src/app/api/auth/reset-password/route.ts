@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
-import { randomUUID } from "crypto";
 import { db, withStatementTimeout } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { parseRequestBody } from "@/lib/validation";
+import { screenPassword, PASSWORD_SCREENING_TEXT } from "@/infra/password-screening";
+import { parseRequestBody, passwordSchema, PASSWORD_POLICY_TEXT } from "@/lib/validation";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { requirePgRateLimit, RateLimitError, PASSWORD_RESET_RATE_LIMIT, VERIFY_REDEEM_RATE_LIMIT } from "@/infra/rate-limit";
@@ -10,10 +10,10 @@ import { ValidationError, BadRequestError } from "@/infra/errors";
 import { z } from "zod/v4";
 import * as bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
-import { getSessionCookieName, getSessionDurationMs } from "@/services/auth";
+import { issueSession, revokeUserSessions, writeSessionCookie } from "@/services/auth/session-lifecycle.service";
 import { CURRENT_POLICY_VERSIONS } from "@/lib/beta";
 import { recordProductEvent } from "@/services/analytics/product-events.service";
-import { trustedClientAddress } from "@/lib/client-address";
+import { trustedClientAddress, rateLimitClientKey } from "@/lib/client-address";
 import {
   hashToken,
   isAwaitingEmailOwnership,
@@ -34,7 +34,7 @@ export const runtime = "nodejs";
  */
 const resetPasswordSchema = z.object({
   token: z.string().min(1),
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: passwordSchema,
   acceptTerms: z.boolean().optional(),
   acceptPrivacy: z.boolean().optional(),
   acceptBetaNotice: z.boolean().optional(),
@@ -64,7 +64,7 @@ export const POST = async (request: NextRequest) => {
     const { token, password, acceptTerms, acceptPrivacy, acceptBetaNotice } = await parseRequestBody(request, resetPasswordSchema);
     const consentsGiven = acceptTerms === true && acceptPrivacy === true && acceptBetaNotice === true;
 
-    const ip = request.headers.get("x-forwarded-for") ?? "unknown";
+    const ip = rateLimitClientKey(request.headers);
     // Mandatory first-time password setup (the body carries any consent field) is the normal onboarding step of every
     // new owner, so it must not share the 5/hour reset bucket: more than five owners behind one office/CGNAT address
     // would otherwise be unable to onboard within the hour. It gets its own bucket and the more generous redeem limit
@@ -92,11 +92,14 @@ export const POST = async (request: NextRequest) => {
     // token. The authoritative re-check runs again under the user row lock.
     const preUser = await db.user.findUnique({
       where: { id: resetToken.userId },
-      select: { hashedPassword: true },
+      select: { hashedPassword: true, email: true },
     });
     if (preUser && preUser.hashedPassword === null && !consentsGiven) {
       throw new ConsentRequiredError();
     }
+    // Compromised/contextual password screening (before the token is consumed, so a rejected password is retryable).
+    const screening = await screenPassword(password, { email: preUser?.email ?? null });
+    if (!screening.ok) return Response.json({ error: PASSWORD_SCREENING_TEXT, code: "password_rejected" }, { status: 400 });
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const clientAddress = trustedClientAddress(request.headers) ?? (ip !== "unknown" ? ip : null);
@@ -143,7 +146,6 @@ export const POST = async (request: NextRequest) => {
           throw new ConsentRequiredError();
         }
 
-        const revokedAt = new Date();
         await tx.user.update({
           where: { id: user.id },
           data: { hashedPassword },
@@ -154,10 +156,7 @@ export const POST = async (request: NextRequest) => {
         // Session has no workspaceId column and is keyed by userId, so revoking by
         // userId is the correct scope — a password reset invalidates every session
         // for this user, not just the one (if any) the requester currently holds.
-        await tx.session.updateMany({
-          where: { userId: user.id, revokedAt: null },
-          data: { revokedAt },
-        });
+        await revokeUserSessions(tx, user.id);
 
         if (!isFirstSetup) {
           return { userId: user.id, isFirstSetup, sessionToken: null as string | null };
@@ -166,17 +165,8 @@ export const POST = async (request: NextRequest) => {
         // First-time setup after ownership: the policy acceptances are recorded for the PROVEN owner, and the
         // account becomes immediately usable with a fresh session.
         await recordPolicyAcceptances(tx, user.id, clientAddress);
-        const sessionToken = randomUUID();
-        await tx.session.create({
-          data: {
-            id: randomUUID(),
-            userId: user.id,
-            token: sessionToken,
-            expiresAt: new Date(Date.now() + getSessionDurationMs()),
-            ipAddress: ip !== "unknown" ? ip : null,
-            userAgent: request.headers.get("user-agent") ?? null,
-          },
-        });
+        const issued = await issueSession(tx, { userId: user.id, ipAddress: ip !== "unknown" ? ip : null, userAgent: request.headers.get("user-agent") ?? null });
+        const sessionToken = issued.token;
         return { userId: user.id, isFirstSetup, sessionToken: sessionToken as string | null };
       },
       "reset-password-redemption"
@@ -186,13 +176,7 @@ export const POST = async (request: NextRequest) => {
       // Cookie mutation stays outside the DB transaction, matching signup and
       // login's established convention.
       const cookieStore = await cookies();
-      cookieStore.set(getSessionCookieName(), outcome.sessionToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: getSessionDurationMs() / 1000,
-        path: "/",
-      });
+      writeSessionCookie(cookieStore, outcome.sessionToken);
     }
 
     try {
@@ -243,7 +227,7 @@ export const POST = async (request: NextRequest) => {
       return Response.json({ error: CONSENT_REQUIRED_TEXT, code: "consent_required" }, { status: 400 });
     }
     if (error instanceof ValidationError) {
-      return Response.json({ error: "Password must be at least 8 characters." }, { status: 400 });
+      return Response.json({ error: PASSWORD_POLICY_TEXT }, { status: 400 });
     }
     if (error instanceof BadRequestError) {
       // BadRequestError is only ever thrown in this route as `new BadRequestError(INVALID_TOKEN_TEXT)`

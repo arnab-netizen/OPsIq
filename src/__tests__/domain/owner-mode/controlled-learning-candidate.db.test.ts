@@ -4,6 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   createLearningCandidate,
   classifyAndCreateLearningCandidate,
@@ -22,6 +23,7 @@ const mockCreate = vi.fn();
 const mockFindFirst = vi.fn();
 const mockFindMany = vi.fn();
 const mockUpdate = vi.fn();
+const mockUpdateMany = vi.fn();
 const mockAuditCreate = vi.fn();
 
 const mockPrisma = {
@@ -30,11 +32,12 @@ const mockPrisma = {
     findFirst: mockFindFirst,
     findMany: mockFindMany,
     update: mockUpdate,
+    updateMany: mockUpdateMany,
   },
   controlledLearningCandidateAuditEntry: {
     create: mockAuditCreate,
   },
-} as any;
+} as unknown as PrismaClient;
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
@@ -95,6 +98,7 @@ beforeEach(() => {
   mockFindFirst.mockResolvedValue(null);
   mockFindMany.mockResolvedValue([]);
   mockUpdate.mockResolvedValue(makeCandidateRecord({ promotionLocked: true }));
+  mockUpdateMany.mockResolvedValue({ count: 1 }); // promotion is a compare-and-set on promotionLocked=false
   mockAuditCreate.mockResolvedValue({ id: "audit-1" });
 });
 
@@ -323,7 +327,7 @@ describe("promoteLearningCandidate", () => {
     mockFindFirst.mockResolvedValue(makeCandidateRecord());
     const result = await promoteLearningCandidate(mockPrisma, WS, "cand-1", promotionInput);
     expect(result.promoted).toBe(true);
-    expect(mockUpdate).toHaveBeenCalledWith(
+    expect(mockUpdateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ promotionLocked: true }) })
     );
   });
@@ -382,13 +386,13 @@ describe("promoteLearningCandidate", () => {
   it("does not call update when candidate not found", async () => {
     mockFindFirst.mockResolvedValue(null);
     await promoteLearningCandidate(mockPrisma, WS, "missing", promotionInput);
-    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockUpdateMany).not.toHaveBeenCalled();
   });
 
   it("sets humanReviewed=true and reviewerId on promotion", async () => {
     mockFindFirst.mockResolvedValue(makeCandidateRecord());
     await promoteLearningCandidate(mockPrisma, WS, "cand-1", promotionInput);
-    const updateCall = mockUpdate.mock.calls[0][0];
+    const updateCall = mockUpdateMany.mock.calls[0][0];
     expect(updateCall.data.humanReviewed).toBe(true);
     expect(updateCall.data.reviewerId).toBe("alice");
   });

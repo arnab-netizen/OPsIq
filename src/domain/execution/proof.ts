@@ -7,8 +7,8 @@
  * (canReviewProof) — an AI/system actor can only precheck or route to human
  * review, so AI can never final-accept proof (Slice 11 builds on this).
  *
- * Persistence (the Prisma Proof table) is MIGRATION_LANE_PENDING; this is the
- * enforcement core the service + table must use.
+ * Persistence is the Prisma `Proof` model; this is the enforcement core the
+ * service + table must use.
  */
 
 import { TaskActorRole } from "@/domain/execution/delegated-task";

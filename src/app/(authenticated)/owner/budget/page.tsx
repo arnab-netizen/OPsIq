@@ -310,7 +310,7 @@ export default function OwnerBudgetPlanPage() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>
+        <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">{error}</div>
       )}
 
       {list.length === 0 ? (
@@ -528,7 +528,7 @@ export default function OwnerBudgetPlanPage() {
                 ) : (
                   <div className="mt-3 space-y-3">
                     {wcAgeing.collectionFirstRequired && (
-                      <div className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive">
+                      <div className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-[var(--destructive-text)]">
                         Collection-first: receivables 90+ days overdue — collect before new discretionary/growth spend.
                       </div>
                     )}

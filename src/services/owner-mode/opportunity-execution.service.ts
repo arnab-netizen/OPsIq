@@ -10,6 +10,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import {
   planTaskUpdate,
   type TaskUpdateSubmission,
@@ -28,7 +29,7 @@ interface TaskTx {
     create(a: { data: Record<string, unknown> }): Promise<{ id: string }>;
     updateMany(a: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }>;
   };
-  auditEvent: { create(a: { data: Record<string, unknown> }): Promise<unknown> };
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface ExecutionDb {
   opportunityExecutionTask: {
@@ -92,15 +93,7 @@ export async function recordExecutionTaskUpdate(input: RecordTaskInput, injected
     } else {
       await tx.opportunityExecutionTask.create({ data: { id, createdAt: now, ...data } });
     }
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_OPPORTUNITY_EXECUTION_TASK_UPDATED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-        entityType: "opportunity_execution_task", entityId: id,
-        payload: { taskKey, opportunityKey: input.submission.opportunityKey, taskType: input.submission.taskType, action: input.submission.action, status: plan.status, updatesOpportunity: plan.updatesOpportunity },
-        visibility: "internal", occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_OPPORTUNITY_EXECUTION_TASK_UPDATED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "opportunity_execution_task", entityId: id, payload: { taskKey, opportunityKey: input.submission.opportunityKey, taskType: input.submission.taskType, action: input.submission.action, status: plan.status, updatesOpportunity: plan.updatesOpportunity }, visibility: "internal" }, tx);
   });
 
   return { ok: true, taskId: id, status: plan.status, updatesOpportunity: plan.updatesOpportunity, deduped: false };

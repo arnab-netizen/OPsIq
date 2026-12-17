@@ -1,5 +1,6 @@
 /**
  * Jarvis 360 Slice 8 — process inventory + review surface.
+ * GET /api/owner/processes — list the process inventory with review-due flag (OWNER_VIEW).
  * POST /api/owner/processes — register a process (owner role + SOP + metric + cadence).
  * PATCH /api/owner/processes — trigger a review-if-due with failure signals.
  * OWNER_MANAGE, workspace-scoped.
@@ -9,7 +10,7 @@ import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canon
 import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
-import { registerProcess, triggerProcessReviewIfDue } from "@/services/owner-mode/process-review.service";
+import { listProcesses, registerProcess, triggerProcessReviewIfDue } from "@/services/owner-mode/process-review.service";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -39,6 +40,11 @@ const reviewSchema = z.object({
     })
     .default({}),
 });
+
+export const GET = withCanonicalEnforcement(
+  async (ctx: CanonicalAuthContext, _params?: unknown) => canonicalJson({ processes: await listProcesses(ctx.verifiedWorkspaceId) }, { status: 200 }),
+  { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
+);
 
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {

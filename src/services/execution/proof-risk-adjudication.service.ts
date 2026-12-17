@@ -14,6 +14,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import {
   planAdjudication,
 } from "@/domain/execution/proof-risk-adjudication";
@@ -31,7 +32,7 @@ interface AdjTx {
     create(a: { data: Record<string, unknown> }): Promise<{ id: string }>;
     updateMany(a: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }>;
   };
-  auditEvent: { create(a: { data: Record<string, unknown> }): Promise<unknown> };
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface AdjudicationDb {
   proofRiskAdjudication: {
@@ -128,18 +129,11 @@ export async function adjudicateProofRiskFinding(input: AdjudicateInput, injecte
         },
       });
     }
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: plan.workspaceId, eventName: AUDIT_EVENTS.PROOF_RISK_ADJUDICATED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system", entityType: "proof_risk_adjudication", entityId: id,
-        payload: {
+    await emitAuditEvent({ workspaceId: plan.workspaceId, eventName: AUDIT_EVENTS.PROOF_RISK_ADJUDICATED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "proof_risk_adjudication", entityId: id, payload: {
           sourceType: plan.sourceType, sourceRef: plan.sourceRef, idempotencyKey: plan.idempotencyKey,
           outcome: plan.outcome, status: plan.status, proofIds: plan.proofIds, actorIds: plan.actorIds,
           adjudicatedByRole: input.actorRole ?? null, ownerActionRequired: plan.ownerActionRequired, updated,
-        },
-        visibility: "internal", occurredAt: now,
-      },
-    });
+        }, visibility: "internal" }, tx);
   });
 
   // Maintain a governed reassessment for outcomes that keep/raise risk (idempotent, keyed to the proof).

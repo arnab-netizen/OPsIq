@@ -48,3 +48,7 @@ export const postOutcomeContract = (businessId: string, body: ContractRequest): 
 export interface AssessResponse { assessment: OwnerOutcomeAssessmentDto; created: boolean }
 /** References only: the client never submits a conclusion. */
 export const postAssessOutcome = (businessId: string, candidateId: string): Promise<AssessResponse> => post(`${base(businessId)}/outcome-chain`, { candidateId });
+
+/** Same-origin, cookie-authenticated download link for the signed evidence file of one chain. The server scopes and signs; the client only links. */
+export const outcomeEvidenceExportUrl = (businessId: string, candidateId: string): string =>
+  `${base(businessId)}/outcome-chain/export?candidateId=${encodeURIComponent(candidateId)}`;

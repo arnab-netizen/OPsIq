@@ -1,6 +1,7 @@
 import { withCanonicalEnforcement } from "@/lib/canonical-route-enforcement";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { db } from "@/lib/db";
+import { ForbiddenError } from "@/infra/errors";
 import { employeeTaskListHandler } from "@/services/routes/guided-execution-handlers";
 
 /**
@@ -9,6 +10,8 @@ import { employeeTaskListHandler } from "@/services/routes/guided-execution-hand
  * redaction. The query is workspace-scoped to the actor's own assignments.
  */
 export const GET = withCanonicalEnforcement(async (ctx) => {
+  // Either the long-standing consulting read capability or the delegated worker's own evidence-submit capability (the list is self-scoped to the actor's own assignments).
+  if (!ctx.verifiedCapabilities.has(CAPABILITIES.ACTION_VIEW) && !ctx.verifiedCapabilities.has(CAPABILITIES.EVIDENCE_SUBMIT)) throw new ForbiddenError("Missing required capability: action:view or evidence:submit");
   const actorId = ctx.verifiedSessionSnapshot.actorId;
   const workspaceId = ctx.verifiedWorkspaceId;
   const tasks = await db.delegatedTask.findMany({
@@ -24,4 +27,4 @@ export const GET = withCanonicalEnforcement(async (ctx) => {
     },
   });
   return employeeTaskListHandler({ workspaceId, actorId, tasks });
-}, { requireWorkspace: true, requireCapabilities: [CAPABILITIES.ACTION_VIEW] });
+}, { requireWorkspace: true });

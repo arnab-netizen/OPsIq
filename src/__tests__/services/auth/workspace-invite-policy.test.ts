@@ -50,6 +50,11 @@ describe("Phase 6E — assertCanInviteMembers (invite authorization, fail-closed
     expect(() => assertCanInviteMembers({ role: "admin", isActive: true })).not.toThrow();
   });
 
+  it("allows an ACTIVE workspace owner (the accountable self-serve role) but not an inactive one", () => {
+    expect(() => assertCanInviteMembers({ role: "owner", isActive: true })).not.toThrow();
+    expect(() => assertCanInviteMembers({ role: "owner", isActive: false })).toThrow(ForbiddenError);
+  });
+
   it("denies an ACTIVE non-admin (the escalation the old boolean allowed)", () => {
     for (const role of ["approver", "submitter", "viewer"]) {
       expect(() => assertCanInviteMembers({ role, isActive: true })).toThrow(ForbiddenError);

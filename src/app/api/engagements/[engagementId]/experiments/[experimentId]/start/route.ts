@@ -3,13 +3,12 @@
  * Transition experiment from approved to active status
  */
 
+import { assertEngagementAccess } from "@/lib/visibility";
 import { withCanonicalEnforcement, type CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
-import { NotFoundError } from "@/infra/errors";
 import { startExperiment } from "@/services/experiment/experiment-lifecycle.service";
+import { transitionExperiment } from "@/services/experiment/experiment.repository";
 import type { Experiment } from "@/domain/experiment/experiment";
-
-const experimentStore = new Map<string, Experiment>();
 
 function toExperimentDTO(exp: Experiment) {
   return {
@@ -30,16 +29,11 @@ function toExperimentDTO(exp: Experiment) {
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
     const workspaceId = ctx.verifiedWorkspaceId;
+    await assertEngagementAccess(ctx.verifiedActorId, params.engagementId, workspaceId); // active engagement member required
     const actorId = ctx.verifiedActorId;
-    const { experimentId } = params;
+    const { experimentId, engagementId } = params;
 
-    const experiment = experimentStore.get(experimentId);
-    if (!experiment) {
-      throw new NotFoundError("Experiment", experimentId);
-    }
-
-    const active = await startExperiment(experiment, workspaceId, actorId);
-    experimentStore.set(experimentId, active);
+    const active = await transitionExperiment(workspaceId, engagementId, experimentId, (e) => startExperiment(e, workspaceId, actorId));
 
     return toExperimentDTO(active);
   },

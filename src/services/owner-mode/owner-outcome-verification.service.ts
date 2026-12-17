@@ -18,10 +18,12 @@
 
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { determineLearningEligibility, isLearningEligible } from "@/domain/execution/learning-gate";
+import { determineLearningEligibility } from "@/domain/execution/learning-gate";
 import { buildProcessLearningGateInput, type ProcessLearningFacts } from "@/domain/execution/process-learning-gate-inputs";
+import { recoverProcessLearningFacts } from "@/services/owner-mode/process-learning-facts.service";
 import { createReassessmentEvent } from "@/services/owner-mode/reassessment-event.service";
 import { hasEligibleIndependentVerifier } from "@/services/workspace/verifier-eligibility.service";
 
@@ -90,8 +92,10 @@ export interface TaskRowForClassification {
   targetDirection?: "up" | "down" | null;
   verificationWindowDays: number | null;
   outcomeRecordedAt: Date | null;
-  // actorId of the outcome recorder — derived from completedByUserId
+  /** The person who finalised/approved completion of the work (NOT necessarily the worker or the outcome recorder). */
   completedByUserId: string | null;
+  /** Persisted plan baseline for the target metric; with targetValue it determines the intended direction. */
+  baselineValue?: number | null;
 }
 
 // ─── Custom errors ──────────────────────────────────────────────────────────
@@ -264,6 +268,32 @@ export function classifyOutcomeVerification(
  * If it's unset (e.g., recorded via API without task context), we skip the check
  * to avoid false blocks on outcomes created by non-task flows.
  */
+/**
+ * Identities that took part in the work or its record, from existing records only:
+ * the finaliser, delegated-task assignees and proof submitters for the task key, and the outcome's recording actor (audit event).
+ */
+export async function resolveOutcomeParticipants(
+  tx: Pick<typeof db, "delegatedTask" | "proof" | "auditEvent">,
+  workspaceId: string,
+  outcomeId: string,
+  taskKey: string | null,
+  completedByUserId: string | null,
+): Promise<string[]> {
+  const ids = new Set<string>();
+  if (completedByUserId) ids.add(completedByUserId);
+  if (taskKey) {
+    const delegated = (await tx.delegatedTask.findMany({ where: { workspaceId, processExecutionTaskKey: taskKey }, select: { id: true, assignedUserId: true } })) as Array<{ id: string; assignedUserId: string | null }>;
+    for (const d of delegated) if (d.assignedUserId) ids.add(d.assignedUserId);
+    if (delegated.length > 0) {
+      const proofs = (await tx.proof.findMany({ where: { workspaceId, taskId: { in: delegated.map((d) => d.id) } }, select: { submittedByUserId: true } })) as Array<{ submittedByUserId: string | null }>;
+      for (const p of proofs) if (p.submittedByUserId) ids.add(p.submittedByUserId);
+    }
+  }
+  const recorded = (await tx.auditEvent.findFirst({ where: { workspaceId, eventName: AUDIT_EVENTS.OWNER_ACTION_OUTCOME_RECORDED, entityId: outcomeId }, select: { actorId: true } })) as { actorId: string | null } | null;
+  if (recorded?.actorId) ids.add(recorded.actorId);
+  return [...ids];
+}
+
 export function assertVerificationSeparationOfDuty(
   recorderActorId: string | null | undefined,
   verificationActorId: string
@@ -300,6 +330,10 @@ export interface VerifyOutcomeResult {
    * verification, and never used to claim independence that didn't happen.
    */
   selfVerified?: boolean;
+  /** False when no participant identity could be established from existing records (independence is then unproven, not assumed). */
+  participantsKnown?: boolean;
+  /** MEASURED: judged on baseline/target/direction/actual/period numbers. REPORTED: qualitative owner report. */
+  basis?: "MEASURED" | "REPORTED";
   reason?: string;
   code?: string;
 }
@@ -351,8 +385,14 @@ export async function verifyOwnerActionOutcome(
           verificationWindowDays: true,
           outcomeRecordedAt: true,
           completedByUserId: true,
+          baselineValue: true,
         },
       }) as TaskRowForClassification | null;
+    }
+
+    // Intended direction is derived from the task's own persisted baseline and target (never defaulted).
+    if (task && task.targetDirection == null && task.baselineValue != null && task.targetValue != null && task.baselineValue !== task.targetValue) {
+      task.targetDirection = task.targetValue > task.baselineValue ? "up" : "down";
     }
 
     // 3. Observation window guard (task-level)
@@ -385,36 +425,27 @@ export async function verifyOwnerActionOutcome(
       throw new InsufficientEvidenceError();
     }
 
-    // 5. Separation-of-duty (use task's completedByUserId as the recorder)
-    const recorderActorId = task?.completedByUserId ?? null;
-
-    // Solo-operator exception (PR G): the pure assertVerificationSeparationOfDuty()
-    // guard above is intentionally unconditional (recorder === verifier always
-    // throws — see its own doc comment and unit tests). Before invoking it, check
-    // whether the strict rule's justification actually holds: is there another
-    // eligible independent verifier in this workspace at all? When one exists,
-    // fall through to the guard unchanged — separation of duty is preserved
-    // exactly as today. When none exists (a genuine single-operator workspace),
-    // permit the same actor to close their own loop, but the write below marks
-    // this outcome as self-verified — never as an independently verified one.
+    // 5. Separation of duty. Everyone who took part in the work or its record is excluded from independently verifying it:
+    // the finaliser (completedByUserId), the people the work was actually delegated to and who submitted its proofs, and the
+    // actor who recorded the outcome (from its audit event). Unknown identities cannot be excluded and are reported, never assumed.
+    const participants = await resolveOutcomeParticipants(tx, workspaceId, outcomeId, outcome.taskKey ?? null, task?.completedByUserId ?? null);
+    // Solo-operator exception (PR G), unchanged in meaning: when the verifier took part and no OTHER eligible verifier exists
+    // (excluding every participant), the loop may be closed by the same actor, but it is marked self-verified.
     let selfVerified = false;
-    if (recorderActorId && recorderActorId === verificationActorId) {
+    if (participants.includes(verificationActorId)) {
       const eligibleVerifierExists = await hasEligibleIndependentVerifier(
         tx as unknown as import("@/services/workspace/verifier-eligibility.service").VerifierEligibilityDb,
         workspaceId,
-        recorderActorId
+        participants
       );
-      if (!eligibleVerifierExists) {
-        selfVerified = true;
-      }
+      if (!eligibleVerifierExists) selfVerified = true;
+      else throw new SeparationOfDutyViolationError();
     }
-    if (!selfVerified) {
-      // Unchanged path for every case except the proven, eligibility-checked
-      // solo-operator exception above: different actors (no-op), unknown
-      // recorder (no-op, same as before PR G), or same actor with another
-      // eligible verifier available (throws, exactly as today).
-      assertVerificationSeparationOfDuty(recorderActorId, verificationActorId);
-    }
+    const participantsKnown = participants.length > 0;
+    const direction = task?.targetDirection === "up" || task?.targetDirection === "down" ? task.targetDirection : null;
+    const basis: "MEASURED" | "REPORTED" =
+      direction !== null && outcome.beforeValue != null && outcome.afterValue != null && task?.targetValue != null && outcome.measurementPeriodEnd != null
+        ? "MEASURED" : "REPORTED";
 
     // Determine status
     const verificationStatus: OutcomeVerificationStatus = TERMINAL_VERIFIED_CLASSES.has(
@@ -466,13 +497,15 @@ export async function verifyOwnerActionOutcome(
           // ordinary independent verification, and this event never claims
           // independent verification when selfVerified is true.
           selfVerified,
+          participantsKnown,
+          basis,
         },
         visibility: "internal",
       },
       tx
     );
 
-    return { ok: true, verificationClassification, verificationStatus, selfVerified };
+    return { ok: true, verificationClassification, verificationStatus, selfVerified, participantsKnown, basis };
   });
 }
 
@@ -554,10 +587,23 @@ export async function triggerPostVerificationSideEffects(
 
 // ─── 5. Learning candidate creation ─────────────────────────────────────────
 
+/** Classifications that record a verified result a candidate may describe. Everything else never becomes one. */
+const LEARNING_CANDIDATE_CLASSES: ReadonlySet<OwnerOutcomeVerificationClass> = new Set([
+  "SUCCESS", "PARTIAL_SUCCESS", "FAILURE", "NEGATIVE_IMPACT",
+] as OwnerOutcomeVerificationClass[]);
+
 /**
- * Map a verification classification to the learning gate's OutcomeStatus enum
- * and check eligibility. If eligible, update the outcome row with the candidateId.
- * Returns the candidateId string or null.
+ * Recover the owner-decision / action / outcome chain from persisted records and submit a ControlledLearningCandidate
+ * for human review (same contract as the Finance bridge). Returns a real candidate id, or null.
+ *
+ * Relationships are read, never supplied: owner decision = the task's bound OwnerApprovalMemory (must be an approved
+ * record in this workspace), action = the completed ProcessExecutionTask, outcome = the verified OwnerActionOutcome.
+ * If any link is missing the result is null. Evidence provenance is derived from the recorded actors only:
+ * INDEPENDENT (verifier differs from completer), SELF_ATTESTED (same actor) or null = unknown (an actor is missing).
+ *
+ * The six process-learning gate facts (proof, quality, attribution, profit, owner approval, AI-mutation) still have no
+ * governed source (PROCESS_LEARNING_GATE_FACT_SOURCES), so the gate verdict is recorded on the candidate as
+ * `processGate` with the unproven facts listed; a candidate is never promoted here — promotion needs a human reviewer.
  */
 export async function determineAndCreateLearningCandidate(
   workspaceId: string,
@@ -566,32 +612,129 @@ export async function determineAndCreateLearningCandidate(
   actorId: string,
   facts: Omit<ProcessLearningFacts, "classification"> = {}
 ): Promise<string | null> {
-  // Fail closed: every gate input must come from a real governed fact. None of proof status, implementation
-  // quality, attribution, profit impact, owner approval or AI-mutation status is persisted for process-execution
-  // outcomes today (see PROCESS_LEARNING_GATE_FACT_SOURCES), so no favourable default is ever supplied.
-  const built = buildProcessLearningGateInput({ ...facts, classification: verificationClassification });
-  if (!built.ok) return null;
+  if (!LEARNING_CANDIDATE_CLASSES.has(verificationClassification)) return null;
 
-  const eligibility = determineLearningEligibility(built.input);
-
-  if (!isLearningEligible(eligibility)) return null;
-
-  // Mark the outcome with the candidate reference (use outcomeId as the candidate reference)
-  const candidateId = outcomeId;
-  await db.ownerActionOutcome.updateMany({
-    where: { id: outcomeId, workspaceId, learningCandidateId: null },
-    data: { learningCandidateId: candidateId, updatedAt: new Date() },
+  const outcome = await db.ownerActionOutcome.findFirst({ where: { id: outcomeId, workspaceId } });
+  if (!outcome?.taskKey || !outcome.verifiedAt) return null;
+  const task = await db.processExecutionTask.findFirst({ where: { workspaceId, taskKey: outcome.taskKey } });
+  if (!task || task.outcomeId !== outcomeId || task.completedAt == null || !task.approvalMemoryId) return null;
+  const decision = await db.ownerApprovalMemory.findFirst({
+    where: { id: task.approvalMemoryId, workspaceId, approvalStatus: "approved" },
   });
+  if (!decision) return null;
 
-  await emitAuditEvent({
-    eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_LEARNING_CANDIDATE_CREATED,
-    actorId,
-    entityType: "owner_action_outcome",
-    entityId: outcomeId,
-    workspaceId,
-    payload: { eligibility, verificationClassification, candidateId },
-    visibility: "internal",
-  });
+  // Stored facts win over caller-supplied ones: a caller can never supply a more favourable proof/attribution than the record states.
+  const stored = await recoverProcessLearningFacts(workspaceId, task, { externalEventFlag: outcome.externalEventFlag });
+  const gate = buildProcessLearningGateInput({ ...facts, ...Object.fromEntries(Object.entries(stored).filter(([, v]) => v != null)), classification: verificationClassification });
+  const gateVerdict = gate.ok ? determineLearningEligibility(gate.input) : null;
+  const independence =
+    task.completedByUserId && outcome.verifiedByActorId
+      ? task.completedByUserId === outcome.verifiedByActorId ? "SELF_ATTESTED" : "INDEPENDENT"
+      : null;
+  const businessId = outcome.businessId;
 
-  return candidateId;
+  const { createLearningCandidate } = await import("@/services/controlled-learning-candidate.service");
+  try {
+    const candidate = await createLearningCandidate(db as Parameters<typeof createLearningCandidate>[0], {
+      workspaceId,
+      businessId,
+      evidenceSummary: [
+        `Process outcome ${outcomeId}:`,
+        `task=${outcome.taskKey}`,
+        `family=${task.sourceFamily}`,
+        `classification=${verificationClassification}`,
+        `metric=${outcome.actualMetricName ?? "null"}`,
+        `before=${outcome.beforeValue ?? "null"}`,
+        `after=${outcome.afterValue ?? "null"}`,
+        `independence=${independence ?? "UNKNOWN"}`,
+      ].join(" "),
+      metadata: {
+        domain: "process_execution",
+        outcomeId,
+        taskKey: outcome.taskKey,
+        sourceFamily: task.sourceFamily,
+        verificationClassification,
+        submittedByActorId: actorId,
+        evidenceProvenance: {
+          independence,
+          completedByUserId: task.completedByUserId ?? null,
+          verifiedByActorId: outcome.verifiedByActorId ?? null,
+        },
+        processGate: { ...(gate.ok ? { ok: true, verdict: gateVerdict } : { ok: false, unprovenFacts: gate.missing }), sourcedFacts: stored },
+      },
+      classificationInput: {
+        workspaceId,
+        sourceLabel: "SYNTHETIC_ONLY_CANDIDATE",
+        evidenceOrigin: "owner_manual_entry",
+        publicSourceFullTextVerified: false,
+        originatingWorkspaceId: workspaceId,
+        involvesSafetyRelatedFailure: false,
+        hasConflictingEvidence: false,
+        candidateRecord: {
+          ownerDecisionId: decision.id,
+          ownerDecisionVerdict: "approved",
+          ownerDecisionWorkspaceId: workspaceId,
+          actionId: task.id,
+          actionWasTaken: true,
+          actionWorkspaceId: workspaceId,
+          outcomeId,
+          outcomeWindowElapsed: true,
+          outcomeWorkspaceId: workspaceId,
+          humanApprovedBy: null,
+          humanApprovedAt: null,
+          humanReviewWorkspaceId: workspaceId,
+        },
+      },
+    } as Parameters<typeof createLearningCandidate>[1]);
+    await db.ownerActionOutcome.updateMany({ where: { id: outcomeId, workspaceId, learningCandidateId: null }, data: { learningCandidateId: candidate.id } });
+    return candidate.id;
+  } catch (err) {
+    // Repeat submission for the same decision/action/outcome hits the (workspace, fingerprint) unique key: return the existing one.
+    if ((err as { code?: string }).code === "P2002") {
+      const existing = await db.controlledLearningCandidate.findFirst({
+        where: { workspaceId, sourceOutcomeId: outcomeId }, select: { id: true },
+      }) as { id: string } | null;
+      return existing?.id ?? null;
+    }
+    throw err;
+  }
+}
+
+
+// ─── 6. Durable recovery of post-verification side effects ───────────────────
+
+/** Grace period so the in-process best-effort attempt is not raced by the scheduler. */
+const SIDE_EFFECT_GRACE_MS = 5 * 60 * 1000;
+
+/**
+ * Verified, task-linked outcomes whose reassessment never materialised (the best-effort post-verification attempt
+ * failed or the process died). State-driven, like the finance learning bridge: the gap is the work queue.
+ */
+export async function findOutcomesMissingReassessment(workspaceId: string | null, limit = 50): Promise<Array<{ id: string; workspaceId: string; businessId: string; taskKey: string | null; verificationClassification: string; verifiedByActorId: string | null }>> {
+  const verified = (await db.ownerActionOutcome.findMany({
+    where: { ...(workspaceId ? { workspaceId } : {}), verificationStatus: "verified", taskKey: { not: null }, verifiedAt: { lte: new Date(Date.now() - SIDE_EFFECT_GRACE_MS) } },
+    orderBy: { verifiedAt: "asc" }, take: 500,
+    select: { id: true, workspaceId: true, businessId: true, taskKey: true, verificationClassification: true, verifiedByActorId: true },
+  })) as Array<{ id: string; workspaceId: string; businessId: string; taskKey: string | null; verificationClassification: string | null; verifiedByActorId: string | null }>;
+  if (verified.length === 0) return [];
+  const have = (await db.ownerReassessmentEvent.findMany({ where: { outcomeId: { in: verified.map((o) => o.id) }, trigger: "verified_outcome" }, select: { outcomeId: true } })) as Array<{ outcomeId: string | null }>;
+  const done = new Set(have.map((h) => h.outcomeId));
+  return verified.filter((o) => !done.has(o.id) && o.verificationClassification).slice(0, limit).map((o) => ({ ...o, verificationClassification: o.verificationClassification as string }));
+}
+
+/** Re-run the (idempotent) post-verification side effects for outcomes that are missing their reassessment. Never throws. */
+export async function recoverVerifiedOutcomeSideEffects(workspaceId: string, systemActorId: string): Promise<{ gapsFound: number; recovered: number; errors: string[] }> {
+  const gaps = await findOutcomesMissingReassessment(workspaceId);
+  let recovered = 0;
+  const errors: string[] = [];
+  for (const o of gaps) {
+    try {
+      const r = await triggerPostVerificationSideEffects(o.workspaceId, o.businessId, o.id, o.taskKey, o.verificationClassification as OwnerOutcomeVerificationClass, o.verifiedByActorId ?? systemActorId);
+      if (r.reassessmentId) recovered++; else errors.push(`outcome ${o.id}: reassessment still not created`);
+    } catch (err) {
+      console.error("[OUTCOME_SIDE_EFFECT_RECOVERY_FAILED]", o.id, err instanceof Error ? err.constructor.name : "UnknownError");
+      errors.push(`outcome ${o.id}: ${toOperatorSafeError(err, "action").error}`);
+    }
+  }
+  return { gapsFound: gaps.length, recovered, errors };
 }

@@ -233,7 +233,7 @@ function assertNoLeak(text: string) {
 /** This page's error banner has no data-testid/role -- locate it structurally, matching the
  *  Sales/Operations precedent (Money's page is the only one with a data-testid). */
 function getErrorBanner(container: HTMLElement): HTMLElement {
-  const el = container.querySelector(".text-destructive");
+  const el = container.querySelector(".text-destructive, [class*='destructive-text']");
   if (!el) throw new Error("Expected an error banner (.text-destructive) to be rendered");
   return el as HTMLElement;
 }
@@ -263,7 +263,7 @@ describe("Owner Execution page — governed, owner-safe error rendering (load, a
     installFetchMock();
     const { container } = renderPage();
     await waitFor(() => expect(screen.getByText("+ New business")).toBeInTheDocument());
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("NotFoundError: a 404 carrying a raw '<Entity> not found: <uuid>' message never reaches the owner verbatim", async () => {
@@ -505,7 +505,7 @@ describe("Owner Execution page — initial-load empty-state gating", () => {
 
     expect(await screen.findByRole("status", { name: "Loading your execution information" })).toBeInTheDocument();
     expect(screen.queryByText(/No businesses yet/)).not.toBeInTheDocument();
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("2. failed initial request with no dashboard payload: governed error only, no false no-business/no-snapshot guidance or data-dependent controls", async () => {
@@ -535,7 +535,7 @@ describe("Owner Execution page — initial-load empty-state gating", () => {
     const { container } = renderPage();
 
     await screen.findByText(/No businesses yet/);
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("4. successful response with an existing business but no snapshot: original no-snapshot guidance, no error", async () => {
@@ -544,7 +544,7 @@ describe("Owner Execution page — initial-load empty-state gating", () => {
     const { container } = renderPage();
 
     await screen.findByText(/No execution snapshot yet/);
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
     // A confirmed business is loaded, so business-scoped controls are correctly present here
     // (in contrast to scenario 2, where they must be absent).
     expect(screen.getByText("+ Add execution snapshot")).toBeInTheDocument();
@@ -558,7 +558,7 @@ describe("Owner Execution page — initial-load empty-state gating", () => {
     const { container } = renderPage();
 
     await screen.findByText("Follow up with overdue accounts");
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
 
     // A successful mutation (diagnosisFailure is unset, so this POST succeeds) triggers this
     // page's own authoritative reload -- that reload's dashboard GET is the one that fails.
@@ -585,6 +585,6 @@ describe("Owner Execution page — initial-load empty-state gating", () => {
     fireEvent.click(screen.getByTestId("switch-to-b"));
 
     await screen.findByText(/No execution snapshot yet/);
-    expect(container.querySelector(".text-destructive")).toBeNull();
+    expect(container.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 });

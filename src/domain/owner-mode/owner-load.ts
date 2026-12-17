@@ -8,6 +8,8 @@
  * No DB/I-O here; services persist and audit.
  */
 
+import { isNeverAutoActionType } from "./approval-threshold-policy";
+
 export type StandingInstructionOutcome = "auto_allow" | "forbidden" | "needs_approval";
 
 export interface StandingInstructionRecord {
@@ -23,13 +25,17 @@ export interface StandingInstructionRequest {
   scope: string;
   actionType: string;
   amount?: number | null;
+  /** Risk class of the request. Only low/medium/high can ever auto-allow: critical, unknown or missing fails closed to the owner. */
+  riskClass?: string | null;
   now: Date;
 }
 
 /**
  * Decide how a request is handled by a standing instruction. Fail-closed: a scope/
  * status/expiry mismatch, an over-ceiling amount, or no allow match → needs_approval.
- * Forbidden always wins.
+ * Forbidden always wins. Owner-approved floor (G7): a critical-risk, unknown-risk, irreversible/reserved (NEVER_AUTO)
+ * request, or a request with an unknown amount against an amount-capped instruction, never auto-allows; a general
+ * standing instruction cannot pre-authorise these.
  */
 export function evaluateStandingInstruction(
   instr: StandingInstructionRecord | null,
@@ -41,7 +47,9 @@ export function evaluateStandingInstruction(
   if (instr.validUntil && instr.validUntil.getTime() <= req.now.getTime()) return "needs_approval";
   if (instr.forbiddenActionTypes.includes(req.actionType)) return "forbidden";
   if (!instr.allowedActionTypes.includes(req.actionType)) return "needs_approval";
-  if (instr.maxAmount != null && (req.amount ?? 0) > instr.maxAmount) return "needs_approval";
+  if (isNeverAutoActionType(req.actionType)) return "needs_approval";
+  if (req.riskClass !== "low" && req.riskClass !== "medium" && req.riskClass !== "high") return "needs_approval"; // critical/unknown/missing fails closed
+  if (instr.maxAmount != null && (req.amount == null || req.amount > instr.maxAmount)) return "needs_approval"; // unknown exposure is not zero
   return "auto_allow";
 }
 

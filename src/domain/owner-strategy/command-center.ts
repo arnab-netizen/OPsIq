@@ -276,6 +276,8 @@ function toWorkPackageInput(
     isSafe: a.isSafe ?? true,
     isLegal: a.isLegal ?? true,
     withinAuthority: a.withinAuthority ?? true,
+    authorityBasis: a.authorityBasis ?? null,
+    independentVerification: a.independentVerification ?? null,
     businessName,
   };
 }

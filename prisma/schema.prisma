@@ -969,15 +969,19 @@ model ScheduledTask {
 }
 
 model Session {
-  id        String    @id @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  token     String    @unique
-  expiresAt DateTime  @map("expires_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  revokedAt DateTime? @map("revoked_at")
-  ipAddress String?   @map("ip_address")
-  userAgent String?   @map("user_agent")
-  user      User      @relation(fields: [userId], references: [id])
+  id            String    @id @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  token         String    @unique
+  expiresAt     DateTime  @map("expires_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  revokedAt     DateTime? @map("revoked_at")
+  ipAddress     String?   @map("ip_address")
+  userAgent     String?   @map("user_agent")
+  /// Session assurance: set only when this session was issued after a verified second factor.
+  mfaVerifiedAt DateTime? @map("mfa_verified_at")
+  /// Which factor class satisfied that verification ("totp" | "passkey"); only "passkey" is phishing-resistant.
+  mfaMethod     String?   @map("mfa_method")
+  user          User      @relation(fields: [userId], references: [id])
 
   @@index([expiresAt])
   @@index([userId])
@@ -1384,6 +1388,11 @@ model User {
   recommendationsLegacyApprovedBy RecommendationLegacy[]   @relation("recommendations_legacy_approved_byTousers") @ignore
   recommendationsLegacyCreatedBy  RecommendationLegacy[]   @relation("recommendations_legacy_created_byTousers") @ignore
   sessions                        Session[]
+  mfaFactor                       UserMfaFactor?
+  recoveryCodes                   UserRecoveryCode[]
+  mfaChallenges                   MfaLoginChallenge[]
+  passkeys                        UserPasskey[]
+  passkeyChallenges               PasskeyChallenge[]
   passwordResetTokens             PasswordResetToken[]
   userRoleAssignments             UserRoleAssignment[]
   workspaceMemberships            WorkspaceMembership[]
@@ -1465,7 +1474,57 @@ model WorkspaceMembership {
   @@map("workspace_memberships")
 }
 
+/// Team invitation. A pending invitation is NOT a membership: no user row and no membership exist until the invitee
+/// redeems the emailed single-use token (mailbox ownership proven by delivery). Only a sha256 of the token is stored;
+/// resend rotates it (the old link dies); redemption is one-time (status PENDING -> ACCEPTED under a row lock).
+/// Deliberately separate from PasswordResetToken / EmailVerificationToken: an invitation authorises workspace
+/// membership and must never be redeemable as, or from, a credential token. See services/auth/workspace-invitation.service.ts.
+/// Bearer credential for an identity provider's SCIM client (deprovisioning). sha256 at rest; the raw token is shown once.
+/// Scoped to ONE workspace; revokedAt retires it. createdById is the accountable owner/admin recorded on every action it drives.
+model ScimToken {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  tokenHash   String    @unique @map("token_hash")
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastUsedAt  DateTime? @map("last_used_at")
+  revokedAt   DateTime? @map("revoked_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("scim_tokens")
+}
+
+model WorkspaceInvitation {
+  id             String    @id @db.Uuid
+  workspaceId    String    @map("workspace_id") @db.Uuid
+  email          String
+  role           String
+  invitedById    String    @map("invited_by_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  status         String    @default("PENDING")
+  expiresAt      DateTime  @map("expires_at")
+  sendCount      Int       @default(0) @map("send_count")
+  lastSentAt     DateTime? @map("last_sent_at")
+  acceptedAt     DateTime? @map("accepted_at")
+  acceptedUserId String?   @map("accepted_user_id") @db.Uuid
+  revokedAt      DateTime? @map("revoked_at")
+  revokedById    String?   @map("revoked_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, email])
+  @@index([expiresAt])
+  @@map("workspace_invitations")
+}
+
 model Workspace {
+  ssoConfig             WorkspaceSsoConfig?
+  ssoLoginStates        SsoLoginState[]
+  ssoIdentities         UserSsoIdentity[]
   id                    String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name                  String
   slug                  String                         @unique
@@ -1485,6 +1544,11 @@ model Workspace {
   recommendationsLegacy RecommendationLegacy[]         @ignore
   snapshotDatas         SnapshotData[]
   workspaceMemberships  WorkspaceMembership[]
+  workspaceInvitations  WorkspaceInvitation[]
+  locations             WorkspaceLocation[]
+  orgUnits              OrgUnit[]
+  scimTokens            ScimToken[]
+  ownerReadTokens       OwnerReadToken[]
   externalConnections   ExternalConnection[]
   connectionConsents    ExternalConnectionConsent[]
   browserImportSessions BrowserImportSession[]
@@ -2706,6 +2770,7 @@ model WasteLeakageEvent {
 
 model OwnerBusiness {
   id                      String                        @id @db.Uuid
+  locations               WorkspaceLocation[]
   workspaceId             String                        @map("workspace_id") @db.Uuid
   name                    String
   businessType            String                        @map("business_type")
@@ -5154,6 +5219,9 @@ model WorkOrder {
   description     String?
   status          String   @default("open")
   createdByUserId String?  @map("created_by_user_id") @db.Uuid
+  /// Work-package breakdown: the approved plan (canonical JSON) and its hash. status PLANNING = not executable; ACTIVE = approved/complete.
+  plan            Json?
+  planHash        String?  @map("plan_hash")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @default(now()) @map("updated_at")
 
@@ -5181,6 +5249,10 @@ model DelegatedTask {
   requiresTravel              Boolean   @default(false) @map("requires_travel")
   requiresCustomerInteraction Boolean   @default(false) @map("requires_customer_interaction")
   requiresManagerReview       Boolean   @default(false) @map("requires_manager_review")
+  locationId                  String?   @map("location_id") @db.Uuid
+  // Delegated-authority inputs (additive, nullable): checked against the assignee's membership allowedTaskTypes / authorityLimits.
+  taskType                    String?   @map("task_type")
+  amountCents                 BigInt?   @map("amount_cents")
   approvedBoundaryId          String?   @map("approved_boundary_id") @db.Uuid
   approvedBoundaryVersion     Int?      @map("approved_boundary_version")
   boundaryContentHash         String?   @map("boundary_content_hash")
@@ -5193,6 +5265,15 @@ model DelegatedTask {
   createdAt                   DateTime  @default(now()) @map("created_at")
   updatedAt                   DateTime  @default(now()) @map("updated_at")
 
+  /// Governed link to the finance/process correction task this work executes (ProcessExecutionTask.taskKey, same
+  /// workspace). One delegated task per source task: the unique key makes delegation idempotent and race-safe.
+  processExecutionTaskKey String?  @map("process_execution_task_key")
+  /// Work package within that source task ('' = the single, undivided task). Packages of one breakdown share a WorkOrder.
+  workPackageKey          String   @default("") @map("work_package_key")
+  /// Package keys (same source task) that must be APPROVED_COMPLETE before this package can be started.
+  dependsOnPackageKeys    String[] @default([]) @map("depends_on_package_keys")
+
+  @@unique([workspaceId, processExecutionTaskKey, workPackageKey])
   @@index([workspaceId, status])
   @@index([workspaceId, assignedUserId])
   @@map("delegated_tasks")
@@ -6755,6 +6836,7 @@ model OwnerApprovalRequest {
   businessId       String    @map("business_id") @db.Uuid
   actionId         String?   @map("action_id")
   actionDomain     String?   @map("action_domain")
+  amountCents      BigInt?   @map("amount_cents")
   requestedBy      String    @map("requested_by") @db.Uuid
   status           String    @default("PENDING")
   rationale        String?   @db.Text
@@ -7537,4 +7619,259 @@ model OutcomeLearningFact {
   @@index([workspaceId, outcomeId, factKey])
   @@index([workspaceId, businessId])
   @@map("outcome_learning_facts")
+}
+
+/// TOTP second factor (RFC 6238). The shared secret is stored AES-256-GCM encrypted (key from MFA_SECRET_ENCRYPTION_KEY,
+/// fail-closed when absent). lastUsedStep makes every accepted code single-use (replay prevention). PENDING until the
+/// user proves possession with a first valid code; only ACTIVE factors gate login.
+model UserMfaFactor {
+  id           String    @id @db.Uuid
+  userId       String    @unique @map("user_id") @db.Uuid
+  secretCipher String    @map("secret_cipher")
+  status       String    @default("PENDING")
+  lastUsedStep Int?      @map("last_used_step")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  confirmedAt  DateTime? @map("confirmed_at")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_mfa_factors")
+}
+
+/// One-time recovery codes (sha256 at rest, shown once at enrolment). usedAt makes each strictly single-use.
+model UserRecoveryCode {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("user_recovery_codes")
+}
+
+/// A WebAuthn passkey (phishing-resistant second factor). Only the public key is stored. counter is advanced
+/// atomically on every accepted assertion (clone/replay detection); revokedAt retires a credential without deleting it.
+model UserPasskey {
+  id           String    @id @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  credentialId String    @unique @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  counter      Int       @default(0)
+  transports   String[]
+  deviceType   String?   @map("device_type")
+  backedUp     Boolean   @default(false) @map("backed_up")
+  name         String
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastUsedAt   DateTime? @map("last_used_at")
+  revokedAt    DateTime? @map("revoked_at")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_passkeys")
+}
+
+/// Single-use, short-lived WebAuthn ceremony challenge (purpose REGISTER | LOGIN). Consumed atomically on verification.
+model PasskeyChallenge {
+  id          String    @id @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  purpose     String
+  challenge   String
+  /// LOGIN ceremonies are bound to the specific MFA login challenge (sha256 of its token) so concurrent sign-ins never share a ceremony.
+  bindingHash String?   @map("binding_hash")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("passkey_challenges")
+}
+
+/// Password-verified-but-not-yet-second-factor login state. Single-use, short-lived, attempt-limited; the raw challenge
+/// exists only in the response to the password step (sha256 at rest). No session exists until it is redeemed.
+model MfaLoginChallenge {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at")
+  ipAddress String?   @map("ip_address")
+  userAgent String?   @map("user_agent")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("mfa_login_challenges")
+}
+
+/// A business location / operating unit inside ONE workspace (multi-location and remote-ownership scope). Never shared across
+/// workspaces; archived rather than deleted so historical tasks keep their reference.
+model WorkspaceLocation {
+  id          String                    @id @db.Uuid
+  workspaceId String                    @map("workspace_id") @db.Uuid
+  name        String
+  status      String                    @default("ACTIVE")
+  createdById String?                   @map("created_by_id") @db.Uuid
+  /// Optional: the OwnerBusiness (of the SAME workspace) this site belongs to. Workspace = tenant boundary; OwnerBusiness = operating business; location = site of a business. Departments and legal entities are not modelled yet.
+  businessId  String?                   @map("business_id") @db.Uuid
+  createdAt   DateTime                  @default(now()) @map("created_at")
+  archivedAt  DateTime?                 @map("archived_at")
+  workspace   Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  business    OwnerBusiness?            @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  members     MembershipLocationScope[]
+
+  @@unique([workspaceId, name])
+  @@index([workspaceId, status])
+  @@map("workspace_locations")
+}
+
+/// Which locations a (non-owner/admin) member may be delegated work at. No row = no location-bound work for that member.
+model MembershipLocationScope {
+  id          String            @id @db.Uuid
+  workspaceId String            @map("workspace_id") @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  locationId  String            @map("location_id") @db.Uuid
+  createdAt   DateTime          @default(now()) @map("created_at")
+  location    WorkspaceLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, locationId])
+  @@index([workspaceId, locationId])
+  @@map("membership_location_scopes")
+}
+
+/// Per-workspace OIDC single sign-on configuration. Disabled until an owner/admin enables it; the client secret is stored encrypted (never returned).
+model WorkspaceSsoConfig {
+  id              String    @id @db.Uuid
+  workspaceId     String    @unique @map("workspace_id") @db.Uuid
+  issuer          String
+  clientId        String    @map("client_id")
+  clientSecretEnc String    @map("client_secret_enc")
+  enabled         Boolean   @default(false)
+  createdById     String?   @map("created_by_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@map("workspace_sso_configs")
+}
+
+/// One in-flight SSO sign-in (state + nonce + PKCE verifier). Single use, short lived.
+model SsoLoginState {
+  id                 String    @id @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  stateHash          String    @unique @map("state_hash")
+  nonce              String
+  codeVerifierEnc    String    @map("code_verifier_enc")
+  /// sha256 of the random cookie value set in the SAME browser at /start: the callback must present it (login CSRF / session-fixation guard).
+  browserBindingHash String    @map("browser_binding_hash")
+  /// sha256(issuer|clientId) at /start: a configuration change mid-flight invalidates the transaction.
+  configBinding      String    @map("config_binding")
+  /// Set only when an already-signed-in member is linking their IdP identity (no session is issued in that mode).
+  linkUserId         String?   @map("link_user_id") @db.Uuid
+  expiresAt          DateTime  @map("expires_at")
+  usedAt             DateTime? @map("used_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("sso_login_states")
+}
+
+/// A person's identity at a workspace's IdP, bound by the person themselves (issuer + subject), never by email alone.
+model UserSsoIdentity {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  issuer      String
+  subject     String
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastLoginAt DateTime? @map("last_login_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, issuer, subject])
+  @@unique([workspaceId, userId, issuer])
+  @@map("user_sso_identities")
+}
+
+/// Optional organisation structure (solopreneurs never need it). kind: LEGAL_ENTITY (only what the owner enters; never inferred from an OwnerBusiness), DEPARTMENT, TEAM.
+/// Workspace is the tenant boundary; businessId (same workspace, checked in the service) scopes a unit to one operating business, NULL = cross-business.
+/// sharedService = an explicitly authorised team that serves the businesses listed in servesBusinessIds.
+model OrgUnit {
+  id                String          @id @db.Uuid
+  workspaceId       String          @map("workspace_id") @db.Uuid
+  kind              String
+  name              String
+  parentId          String?         @map("parent_id") @db.Uuid
+  businessId        String?         @map("business_id") @db.Uuid
+  sharedService     Boolean         @default(false) @map("shared_service")
+  servesBusinessIds String[]        @default([]) @map("serves_business_ids")
+  /// Optional owner-entered registration details for a LEGAL_ENTITY; never auto-populated.
+  legalDetails      Json?           @map("legal_details")
+  status            String          @default("ACTIVE")
+  createdById       String?         @map("created_by_id") @db.Uuid
+  createdAt         DateTime        @default(now()) @map("created_at")
+  archivedAt        DateTime?       @map("archived_at")
+  workspace         Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  parent            OrgUnit?        @relation("OrgUnitTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children          OrgUnit[]       @relation("OrgUnitTree")
+  members           OrgUnitMember[]
+
+  @@unique([workspaceId, kind, name])
+  @@index([workspaceId, status])
+  @@map("org_units")
+}
+
+model OrgUnitMember {
+  id          String   @id @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  unitId      String   @map("unit_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  isLead      Boolean  @default(false) @map("is_lead")
+  createdAt   DateTime @default(now()) @map("created_at")
+  unit        OrgUnit  @relation(fields: [unitId], references: [id], onDelete: Cascade)
+
+  @@unique([unitId, userId])
+  @@index([workspaceId, userId])
+  @@map("org_unit_members")
+}
+
+/// Opt-in, per-owner preference for the consolidated in-app daily briefing (G2, owner decision 2026-12-16). One row per
+/// (workspace, user); absent row = not opted in (the default is OFF — the briefing is never sent unrequested).
+/// In-app only: email/push/external delivery stay separately controlled and are not represented here.
+model OwnerDailyBriefPreference {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  enabled     Boolean  @default(false)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@unique([workspaceId, userId])
+  @@index([enabled])
+  @@map("owner_daily_brief_preferences")
+}
+
+/// Revocable, read-only bearer credential for an authorised AGENT to read a short allowlist of the owner's existing governed
+/// BI resources (G13). Deliberately NOT a ScimToken (different authority) and never a write credential: `scopes` can only name
+/// read resources the server allowlists. sha256 at rest (raw token shown once); one workspace; mandatory expiry; revokedAt
+/// retires it. createdById is the accountable owner/admin and must still be an active owner/admin for the token to work.
+model OwnerReadToken {
+  id          String    @id @db.Uuid
+  workspaceId String    @map("workspace_id") @db.Uuid
+  name        String
+  tokenHash   String    @unique @map("token_hash")
+  scopes      String[]
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  expiresAt   DateTime  @map("expires_at")
+  lastUsedAt  DateTime? @map("last_used_at")
+  revokedAt   DateTime? @map("revoked_at")
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("owner_read_tokens")
 }

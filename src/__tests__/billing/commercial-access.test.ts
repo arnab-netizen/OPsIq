@@ -75,14 +75,15 @@ describe("owner-visible billing status", () => {
     }
   });
   it("reports active + scheduled cancellation", async () => {
+    const end = new Date(Date.now() + 10 * 86400000); // relative: an "active" row past its paid period (+grace) is denied
     m.findFirst.mockResolvedValue({
       status: "active",
-      currentPeriodEnd: new Date("2026-11-01T00:00:00Z"),
+      currentPeriodEnd: end,
       cancelAtPeriodEnd: true,
       plan: { name: "OpsIQ Pro" },
     });
     expect(await getBillingStatus(WS)).toMatchObject({
-      state: "active", entitled: true, access: "paid", cancelAtPeriodEnd: true, planName: "OpsIQ Pro", currentPeriodEnd: "2026-11-01T00:00:00.000Z",
+      state: "active", entitled: true, access: "paid", cancelAtPeriodEnd: true, planName: "OpsIQ Pro", currentPeriodEnd: end.toISOString(),
     });
   });
 });

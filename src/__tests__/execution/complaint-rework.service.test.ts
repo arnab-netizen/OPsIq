@@ -24,7 +24,7 @@ function makeDeps(opts: { proof?: { id: string; status: string; submittedByUserI
       create: async (a: { data: Record<string, unknown> }) => { calls.created.push(a.data); return { id: a.data.id as string }; },
       updateMany: async (a: { where: Record<string, unknown>; data: Record<string, unknown> }) => { calls.updates.push(a.data); return { count: 1 }; },
     },
-    auditEvent: { create: async (a: { data: Record<string, unknown> }) => { calls.audits.push(a.data); return {}; } },
+    auditEvent: { findFirst: async () => null, create: async (a: { data: Record<string, unknown> }) => { calls.audits.push(a.data); return {}; } },
   };
   const deps: ComplaintReworkDeps = {
     uuid: () => `id-${++n}`,

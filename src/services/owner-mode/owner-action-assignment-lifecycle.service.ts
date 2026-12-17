@@ -9,9 +9,11 @@
  */
 
 import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError, ValidationError } from "@/infra/errors";
+import { toAuditActor } from "@/domain/owner-budget/system-actor";
 
 // ─── Status / priority machine ───────────────────────────────────────────────
 
@@ -120,8 +122,8 @@ const assignmentSelect = {
   updatedAt: true,
 };
 
-async function loadAssignment(id: string, workspaceId: string): Promise<AssignmentRow> {
-  const row = await db.ownerActionAssignment.findFirst({
+async function loadAssignment(id: string, workspaceId: string, c: Pick<typeof db, "ownerActionAssignment"> = db): Promise<AssignmentRow> {
+  const row = await c.ownerActionAssignment.findFirst({
     where: { id, workspaceId },
     select: assignmentSelect,
   });
@@ -247,13 +249,15 @@ export interface RecordOutcomeInput {
   outcomeNote?: string;
 }
 
-export async function recordOutcome(input: RecordOutcomeInput): Promise<PublicAssignmentDTO> {
+/** `tx`: run inside the caller's transaction (its reads, the update and the audit commit or roll back with it). */
+export async function recordOutcome(input: RecordOutcomeInput, tx?: Prisma.TransactionClient): Promise<PublicAssignmentDTO> {
+  const c = tx ?? db;
   const { workspaceId, actorId, assignmentId, outcomeNote } = input;
 
   assertOutcomeStatus(input.outcome);
   const outcome = input.outcome as AssignmentStatus;
 
-  const existing = await loadAssignment(assignmentId, workspaceId);
+  const existing = await loadAssignment(assignmentId, workspaceId, c);
 
   if (existing.status !== "ASSIGNED" && existing.status !== "STALLED") {
     throw new ValidationError(
@@ -261,7 +265,7 @@ export async function recordOutcome(input: RecordOutcomeInput): Promise<PublicAs
     );
   }
 
-  const updated = await db.ownerActionAssignment.update({
+  const updated = await c.ownerActionAssignment.update({
     where: { id: assignmentId },
     data: {
       status: outcome,
@@ -278,11 +282,11 @@ export async function recordOutcome(input: RecordOutcomeInput): Promise<PublicAs
     entityType: "OwnerActionAssignment",
     entityId: assignmentId,
     payload: { outcome, actionId: existing.actionId, actionDomain: existing.actionDomain },
-  });
+  }, tx);
 
   // FAILED outcome → business condition re-evaluation (fire-and-forget, Bundle 4.1).
   // Failed action is an execution health signal → owner reassessment event.
-  if (outcome === "FAILED") {
+  if (outcome === "FAILED" && !tx) {
     void fireActionFailedSignal(workspaceId, actorId, assignmentId, existing.businessId);
   }
 
@@ -317,7 +321,7 @@ export async function evaluateStallDetection(input: {
       stallDetected: false,
       dueAt: { lt: now },
     },
-    select: { id: true, actionId: true, actionDomain: true, assignedTo: true },
+    select: { id: true, actionId: true, actionDomain: true, assignedTo: true, businessId: true },
   });
 
   if (overdue.length === 0) return { stalled: [] };
@@ -332,7 +336,7 @@ export async function evaluateStallDetection(input: {
   for (const r of overdue) {
     await emitAuditEvent({
       workspaceId,
-      actorId,
+      ...toAuditActor(actorId),
       eventName: AUDIT_EVENTS.OWNER_ACTION_STALL_DETECTED,
       entityType: "OwnerActionAssignment",
       entityId: r.id,
@@ -343,6 +347,9 @@ export async function evaluateStallDetection(input: {
         evaluatedAt: now.toISOString(),
       },
     });
+    // A stalled (overdue, unexecuted) assignment is owner/staff non-compliance on an action: it re-enters governed reassessment.
+    const { routeActionStallSignal } = await import("@/services/owner-mode/stage3-signal-router.service");
+    await routeActionStallSignal(workspaceId, actorId, r.actionId, r.businessId, r.id);
   }
 
   return { stalled: ids };

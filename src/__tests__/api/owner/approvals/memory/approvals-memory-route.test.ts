@@ -16,13 +16,16 @@ const {
   mockParseRequestBody,
   mockCanonicalJson,
   mockWithCanonical,
+  mockIsOwner,
 } = vi.hoisted(() => ({
   mockRecordApproval: vi.fn(),
   mockIsApprovalRemembered: vi.fn(),
   mockParseRequestBody: vi.fn(),
   mockCanonicalJson: vi.fn(),
   mockWithCanonical: vi.fn(),
+  mockIsOwner: vi.fn(),
 }));
+vi.mock("@/policies/workspace-owner", () => ({ isActiveWorkspaceOwner: mockIsOwner }));
 
 vi.mock("@/services/owner-mode/approval-memory.service", () => ({
   recordApproval: mockRecordApproval,
@@ -120,6 +123,7 @@ beforeEach(() => {
   allowAll();
   mockParseRequestBody.mockResolvedValue(MOCK_RECORD_INPUT);
   mockCanonicalJson.mockImplementation((data: unknown, opts: { status: number }) => ({ body: data, status: opts?.status ?? 200 }));
+  mockIsOwner.mockResolvedValue(true);
   mockRecordApproval.mockResolvedValue(undefined);
   mockIsApprovalRemembered.mockResolvedValue({ remembered: false, reason: null });
 });
@@ -185,11 +189,12 @@ describe("POST /api/owner/approvals/memory — non-DB mock tests", () => {
       );
     });
 
-    it("calls recordApproval with actorIsOwner true", async () => {
+    it("passes the VERIFIED owner result (not a literal) as actorIsOwner", async () => {
       await approvalsMemoryPost(makeCtx());
-      expect(mockRecordApproval).toHaveBeenCalledWith(
-        expect.objectContaining({ actorIsOwner: true })
-      );
+      expect(mockRecordApproval).toHaveBeenCalledWith(expect.objectContaining({ actorIsOwner: true }));
+      mockIsOwner.mockResolvedValue(false);
+      await approvalsMemoryPost(makeCtx());
+      expect(mockRecordApproval).toHaveBeenLastCalledWith(expect.objectContaining({ actorIsOwner: false }));
     });
 
     it("calls recordApproval with scope from input", async () => {

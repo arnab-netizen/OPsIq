@@ -30,10 +30,13 @@ const {
 
 vi.mock("@/lib/db", () => ({
   db: {
+    workspaceMembership: { findMany: async () => [{ userId: "actor000-0000-0000-0000-000000000001", role: "owner", isActive: true, suspendedAt: null, offboardedAt: null, managerId: null, authorityLimits: null }], findFirst: async () => ({ id: "m1", role: "owner", isActive: true, suspendedAt: null, offboardedAt: null }) },
+    $transaction: async function (this: unknown, fn: (t: unknown) => unknown) { return fn(this); },
     ownerApprovalRequest: {
       findFirst: mockFindFirst,
       create: mockCreate,
       update: mockUpdate,
+      updateMany: async () => ({ count: 1 }),
       findMany: mockFindMany,
     },
     ownerApprovalEvidence: {
@@ -54,6 +57,9 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/infra/audit", () => ({
   emitAuditEvent: mockEmitAuditEvent,
 }));
+
+const { mockCreateReassessmentEvent } = vi.hoisted(() => ({ mockCreateReassessmentEvent: vi.fn().mockResolvedValue({ id: "ra-1", deduped: false }) }));
+vi.mock("@/services/owner-mode/reassessment-event.service", () => ({ createReassessmentEvent: mockCreateReassessmentEvent }));
 
 import {
   createApproval,
@@ -139,9 +145,9 @@ describe("Static enforcement", () => {
     expect(src).toContain("ValidationError");
   });
 
-  it("route uses CONSULTING_APPROVE capability", () => {
+  it("route uses APPROVAL_REQUEST capability for creation", () => {
     const src = fs.readFileSync("src/app/api/owner/approval/route.ts", "utf-8");
-    expect(src).toContain("CAPABILITIES.CONSULTING_APPROVE");
+    expect(src).toContain("CAPABILITIES.APPROVAL_REQUEST");
   });
 
   it("route enforces requireWorkspace on POST", () => {
@@ -247,7 +253,8 @@ describe("createApproval", () => {
 
     expect(mockCreate).toHaveBeenCalledOnce();
     expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.created" })
+      expect.objectContaining({ eventName: "approval.created" }),
+      expect.anything() // written inside the creation transaction
     );
     expect(result.status).toBe("PENDING");
   });
@@ -270,6 +277,7 @@ describe("createApproval", () => {
 
   it("passes optional actionId and actionDomain", async () => {
     mockFindFirst.mockResolvedValueOnce(null);
+    mockAssignmentFindFirst.mockResolvedValueOnce({ actionDomain: "sales", assignedTo: ACTOR }); // the class comes from the owner-made assignment
     mockCreate.mockResolvedValueOnce(makeApprovalRow({ actionId: "act-1", actionDomain: "sales" }));
 
     await createApproval({
@@ -301,7 +309,8 @@ describe("createApproval", () => {
       expect.objectContaining({
         eventName: "approval.created",
         payload: expect.objectContaining({ idempotencyKey: "key-abc" }),
-      })
+      }),
+      expect.anything() // written inside the creation transaction
     );
   });
 });
@@ -404,7 +413,8 @@ describe("submitEvidence", () => {
     });
 
     expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.evidence_submitted" })
+      expect.objectContaining({ eventName: "approval.evidence_submitted" }),
+      expect.anything() // the audit event is written on the same transaction client as the evidence
     );
   });
 
@@ -465,7 +475,8 @@ describe("makeDecision", () => {
     });
 
     expect(result.status).toBe("REJECTED");
-    expect(mockUpdate).toHaveBeenCalledTimes(2); // decide + mark rescopeTriggered
+    expect(mockUpdate).not.toHaveBeenCalled(); // decision and rescope marker are both guarded updateMany calls inside transactions
+    expect(mockCreateReassessmentEvent).toHaveBeenCalledTimes(1); // the rescope reassessment is created in the same transaction as the marker
   });
 
   it("emits approval.action_rescoped when REJECTED", async () => {
@@ -572,7 +583,8 @@ describe("makeDecision", () => {
       expect.objectContaining({
         eventName: "approval.decided",
         payload: expect.objectContaining({ decision: "APPROVED" }),
-      })
+      }),
+      expect.anything() // written inside the decision transaction
     );
   });
 });
@@ -669,7 +681,8 @@ describe("initiateAppeal", () => {
       expect.objectContaining({
         eventName: "approval.appeal_initiated",
         payload: expect.objectContaining({ priorApprovalId: PRIOR_ID }),
-      })
+      }),
+      expect.anything() // written inside the creation transaction
     );
   });
 });
@@ -681,7 +694,7 @@ describe("listApprovals", () => {
     const rows = [makeApprovalRow(), makeApprovalRow({ id: "appr0002-0000-0000-0000-000000000001" })];
     mockFindMany.mockResolvedValueOnce(rows);
 
-    const result = await listApprovals({ workspaceId: WS_A });
+    const result = await listApprovals({ viewerId: ACTOR, workspaceId: WS_A });
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ workspaceId: WS_A }) })
@@ -692,7 +705,7 @@ describe("listApprovals", () => {
   it("filters by businessId", async () => {
     mockFindMany.mockResolvedValueOnce([makeApprovalRow()]);
 
-    await listApprovals({ workspaceId: WS_A, businessId: BIZ_ID });
+    await listApprovals({ viewerId: ACTOR, workspaceId: WS_A, businessId: BIZ_ID });
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ businessId: BIZ_ID }) })
@@ -702,7 +715,7 @@ describe("listApprovals", () => {
   it("filters by status", async () => {
     mockFindMany.mockResolvedValueOnce([makeApprovalRow({ status: "APPROVED" })]);
 
-    await listApprovals({ workspaceId: WS_A, status: "APPROVED" });
+    await listApprovals({ viewerId: ACTOR, workspaceId: WS_A, status: "APPROVED" });
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ status: "APPROVED" }) })
@@ -712,7 +725,7 @@ describe("listApprovals", () => {
   it("filters by actionId", async () => {
     mockFindMany.mockResolvedValueOnce([makeApprovalRow()]);
 
-    await listApprovals({ workspaceId: WS_A, actionId: "act-99" });
+    await listApprovals({ viewerId: ACTOR, workspaceId: WS_A, actionId: "act-99" });
 
     expect(mockFindMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ actionId: "act-99" }) })
@@ -722,7 +735,7 @@ describe("listApprovals", () => {
   it("returns empty array when no approvals", async () => {
     mockFindMany.mockResolvedValueOnce([]);
 
-    const result = await listApprovals({ workspaceId: WS_A });
+    const result = await listApprovals({ viewerId: ACTOR, workspaceId: WS_A });
     expect(result).toEqual([]);
   });
 });
@@ -827,7 +840,7 @@ describe("Workspace isolation", () => {
   it("listApprovals always scopes to provided workspaceId", async () => {
     mockFindMany.mockResolvedValueOnce([]);
 
-    await listApprovals({ workspaceId: WS_B });
+    await listApprovals({ viewerId: ACTOR, workspaceId: WS_B });
 
     const where = mockFindMany.mock.calls[0][0].where;
     expect(where.workspaceId).toBe(WS_B);
@@ -893,7 +906,8 @@ describe("Audit events", () => {
         entityType: "OwnerApprovalRequest",
         workspaceId: WS_A,
         actorId: ACTOR,
-      })
+      }),
+      expect.anything() // written inside the creation transaction
     );
   });
 
@@ -913,7 +927,8 @@ describe("Audit events", () => {
     });
 
     expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.evidence_submitted" })
+      expect.objectContaining({ eventName: "approval.evidence_submitted" }),
+      expect.anything() // the audit event is written on the same transaction client as the evidence
     );
   });
 
@@ -969,7 +984,8 @@ describe("Audit events", () => {
     });
 
     expect(mockEmitAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ eventName: "approval.appeal_initiated" })
+      expect.objectContaining({ eventName: "approval.appeal_initiated" }),
+      expect.anything() // written inside the creation transaction
     );
   });
 

@@ -388,7 +388,7 @@ export default function LandingPage({
             what OpsIQ is built to do today.
           </p>
           <p className="mt-3 text-sm">
-            <Link href="/resources/future-of-business-decision-making-2026-operations-research" className="text-[var(--primary-text)] hover:underline">
+            <Link href="/resources/future-of-business-decision-making-2026-operations-research" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
               Read the research notes &rarr;
             </Link>
           </p>
@@ -436,7 +436,7 @@ export default function LandingPage({
             ))}
           </ul>
           <p className="mt-6 text-center text-sm">
-            <Link href="/resources" className="text-[var(--primary-text)] hover:underline">
+            <Link href="/resources" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
               See all resources &rarr;
             </Link>
           </p>
@@ -477,7 +477,7 @@ export default function LandingPage({
         <p className="text-sm text-muted-foreground">
           <strong>Looking for a different OpsIQ?</strong> There are several unrelated products
           that also go by &quot;OpsIQ.&quot; We&apos;re not affiliated with any of them.{" "}
-          <Link href="/about" className="text-[var(--primary-text)] hover:underline">
+          <Link href="/about" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
             Learn more →
           </Link>
         </p>

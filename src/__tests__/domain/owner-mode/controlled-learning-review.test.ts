@@ -6,9 +6,10 @@ import {
   listReviewsForCandidate,
   listReviewsForWorkspace,
   getReview,
+  type ReviewDecision,
 } from "@/services/controlled-learning-review.service";
 
-const mockPrisma = {
+const mocks = {
   controlledLearningReview: {
     create: vi.fn(),
     findFirst: vi.fn(),
@@ -17,7 +18,11 @@ const mockPrisma = {
   controlledLearningCandidate: {
     findFirst: vi.fn(),
   },
-} as unknown as PrismaClient;
+  controlledLearningCandidateAuditEntry: {
+    create: vi.fn(),
+  },
+};
+const mockPrisma = mocks as unknown as PrismaClient;
 
 const mockCandidate = {
   id: "cand-1",
@@ -40,10 +45,43 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+describe("createReview audit atomicity", () => {
+  const input = { workspaceId: "ws-1", candidateId: "cand-1", reviewerId: "user-1", decision: "REJECTED" as const, reviewNotes: "n", reviewedAt: new Date("2026-06-19T10:00:00Z") };
+  function txClient(auditFails: boolean) {
+    const committed: string[] = [];
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      controlledLearningReview: { create: vi.fn(async () => ({ ...mockReview, decision: "REJECTED" })) },
+      controlledLearningCandidateAuditEntry: { create: vi.fn(async () => { if (auditFails) throw new Error("audit store unavailable"); }) },
+    };
+    const client = {
+      controlledLearningCandidate: { findFirst: vi.fn().mockResolvedValue(mockCandidate) },
+      // A real transaction rolls back when the callback throws; record commit only on success.
+      $transaction: vi.fn(async (fn: (t: typeof tx) => Promise<unknown>) => { const r = await fn(tx); committed.push("commit"); return r; }),
+    };
+    return { client: client as unknown as PrismaClient, tx, committed };
+  }
+
+  it("writes the review and its audit entry through the same transaction client, after the row lock", async () => {
+    const { client, tx, committed } = txClient(false);
+    await createReview(client, input);
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(tx.controlledLearningReview.create).toHaveBeenCalledTimes(1);
+    expect(tx.controlledLearningCandidateAuditEntry.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "REVIEW_REJECTED", candidateId: "cand-1" }) }));
+    expect(committed).toEqual(["commit"]);
+  });
+
+  it("an audit failure fails the whole decision (nothing commits) instead of leaving an unaudited review", async () => {
+    const { client, committed } = txClient(true);
+    await expect(createReview(client, input)).rejects.toThrow("audit store unavailable");
+    expect(committed).toEqual([]);
+  });
+});
+
 describe("createReview", () => {
   it("creates a review with APPROVED decision", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
-    (mockPrisma as any).controlledLearningReview.create.mockResolvedValue(mockReview);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
+    mocks.controlledLearningReview.create.mockResolvedValue(mockReview);
 
     const result = await createReview(mockPrisma, {
       workspaceId: "ws-1",
@@ -60,8 +98,8 @@ describe("createReview", () => {
 
   it("creates a review with REJECTED decision", async () => {
     const rejectedReview = { ...mockReview, id: "rev-2", decision: "REJECTED" };
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
-    (mockPrisma as any).controlledLearningReview.create.mockResolvedValue(rejectedReview);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
+    mocks.controlledLearningReview.create.mockResolvedValue(rejectedReview);
 
     const result = await createReview(mockPrisma, {
       workspaceId: "ws-1",
@@ -78,8 +116,8 @@ describe("createReview", () => {
 
   it("creates a review with DEFERRED decision", async () => {
     const deferredReview = { ...mockReview, id: "rev-3", decision: "DEFERRED" };
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
-    (mockPrisma as any).controlledLearningReview.create.mockResolvedValue(deferredReview);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
+    mocks.controlledLearningReview.create.mockResolvedValue(deferredReview);
 
     const result = await createReview(mockPrisma, {
       workspaceId: "ws-1",
@@ -99,19 +137,19 @@ describe("createReview", () => {
       workspaceId: "ws-1",
       candidateId: "cand-1",
       reviewerId: "user-1",
-      decision: "INVALID" as any,
+      decision: "INVALID" as unknown as ReviewDecision,
       reviewNotes: "oops",
       reviewedAt: new Date(),
     });
 
     expect(result.violations).toBeDefined();
     expect(result.violations![0]).toMatch(/Invalid decision/);
-    expect((mockPrisma as any).controlledLearningCandidate.findFirst).not.toHaveBeenCalled();
-    expect((mockPrisma as any).controlledLearningReview.create).not.toHaveBeenCalled();
+    expect(mocks.controlledLearningCandidate.findFirst).not.toHaveBeenCalled();
+    expect(mocks.controlledLearningReview.create).not.toHaveBeenCalled();
   });
 
   it("returns violation when candidate not found", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(null);
 
     const result = await createReview(mockPrisma, {
       workspaceId: "ws-1",
@@ -123,11 +161,11 @@ describe("createReview", () => {
     });
 
     expect(result.violations).toEqual(["Candidate not found or wrong workspace"]);
-    expect((mockPrisma as any).controlledLearningReview.create).not.toHaveBeenCalled();
+    expect(mocks.controlledLearningReview.create).not.toHaveBeenCalled();
   });
 
   it("blocks cross-tenant: candidate in different workspace not found", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(null);
 
     const result = await createReview(mockPrisma, {
       workspaceId: "ws-OTHER",
@@ -142,7 +180,7 @@ describe("createReview", () => {
   });
 
   it("passes workspaceId to candidate lookup for scoping", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(null);
 
     await createReview(mockPrisma, {
       workspaceId: "ws-specific",
@@ -153,15 +191,15 @@ describe("createReview", () => {
       reviewedAt: new Date(),
     });
 
-    expect((mockPrisma as any).controlledLearningCandidate.findFirst).toHaveBeenCalledWith({
+    expect(mocks.controlledLearningCandidate.findFirst).toHaveBeenCalledWith({
       where: { id: "cand-1", workspaceId: "ws-specific" },
     });
   });
 
   it("passes correct data to review create", async () => {
     const reviewedAt = new Date("2026-06-19T12:00:00Z");
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
-    (mockPrisma as any).controlledLearningReview.create.mockResolvedValue({ ...mockReview });
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
+    mocks.controlledLearningReview.create.mockResolvedValue({ ...mockReview });
 
     await createReview(mockPrisma, {
       workspaceId: "ws-1",
@@ -172,7 +210,7 @@ describe("createReview", () => {
       reviewedAt,
     });
 
-    const createCall = (mockPrisma as any).controlledLearningReview.create.mock.calls[0][0];
+    const createCall = mocks.controlledLearningReview.create.mock.calls[0][0];
     expect(createCall.data).toMatchObject({
       workspaceId: "ws-1",
       candidateId: "cand-1",
@@ -188,20 +226,20 @@ describe("createReview", () => {
       workspaceId: "ws-1",
       candidateId: "cand-1",
       reviewerId: "user-1",
-      decision: "" as any,
+      decision: "" as unknown as ReviewDecision,
       reviewNotes: "notes",
       reviewedAt: new Date(),
     });
 
     expect(result.violations).toBeDefined();
-    expect((mockPrisma as any).controlledLearningReview.create).not.toHaveBeenCalled();
+    expect(mocks.controlledLearningReview.create).not.toHaveBeenCalled();
   });
 });
 
 describe("listReviewsForCandidate", () => {
   it("returns reviews for a valid candidate in the workspace", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
-    (mockPrisma as any).controlledLearningReview.findMany.mockResolvedValue([mockReview]);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
+    mocks.controlledLearningReview.findMany.mockResolvedValue([mockReview]);
 
     const result = await listReviewsForCandidate(mockPrisma, "ws-1", "cand-1");
 
@@ -210,31 +248,31 @@ describe("listReviewsForCandidate", () => {
   });
 
   it("returns empty array when candidate not in workspace", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(null);
 
     const result = await listReviewsForCandidate(mockPrisma, "ws-OTHER", "cand-1");
 
     expect(result).toEqual([]);
-    expect((mockPrisma as any).controlledLearningReview.findMany).not.toHaveBeenCalled();
+    expect(mocks.controlledLearningReview.findMany).not.toHaveBeenCalled();
   });
 
   it("enforces workspace isolation in candidate lookup", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(null);
 
     await listReviewsForCandidate(mockPrisma, "ws-isolation", "cand-1");
 
-    expect((mockPrisma as any).controlledLearningCandidate.findFirst).toHaveBeenCalledWith({
+    expect(mocks.controlledLearningCandidate.findFirst).toHaveBeenCalledWith({
       where: { id: "cand-1", workspaceId: "ws-isolation" },
     });
   });
 
   it("queries reviews with both workspaceId and candidateId filters", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
-    (mockPrisma as any).controlledLearningReview.findMany.mockResolvedValue([]);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
+    mocks.controlledLearningReview.findMany.mockResolvedValue([]);
 
     await listReviewsForCandidate(mockPrisma, "ws-1", "cand-1");
 
-    expect((mockPrisma as any).controlledLearningReview.findMany).toHaveBeenCalledWith(
+    expect(mocks.controlledLearningReview.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { workspaceId: "ws-1", candidateId: "cand-1" },
         orderBy: { reviewedAt: "desc" },
@@ -243,8 +281,8 @@ describe("listReviewsForCandidate", () => {
   });
 
   it("returns empty array when candidate has no reviews", async () => {
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
-    (mockPrisma as any).controlledLearningReview.findMany.mockResolvedValue([]);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
+    mocks.controlledLearningReview.findMany.mockResolvedValue([]);
 
     const result = await listReviewsForCandidate(mockPrisma, "ws-1", "cand-1");
 
@@ -256,8 +294,8 @@ describe("listReviewsForCandidate", () => {
       { ...mockReview, id: "rev-2", reviewedAt: new Date("2026-06-19T12:00:00Z") },
       { ...mockReview, id: "rev-1", reviewedAt: new Date("2026-06-19T10:00:00Z") },
     ];
-    (mockPrisma as any).controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
-    (mockPrisma as any).controlledLearningReview.findMany.mockResolvedValue(reviews);
+    mocks.controlledLearningCandidate.findFirst.mockResolvedValue(mockCandidate);
+    mocks.controlledLearningReview.findMany.mockResolvedValue(reviews);
 
     const result = await listReviewsForCandidate(mockPrisma, "ws-1", "cand-1");
 
@@ -269,7 +307,7 @@ describe("listReviewsForCandidate", () => {
 describe("listReviewsForWorkspace", () => {
   it("returns all reviews for a workspace", async () => {
     const reviews = [mockReview, { ...mockReview, id: "rev-2", candidateId: "cand-2" }];
-    (mockPrisma as any).controlledLearningReview.findMany.mockResolvedValue(reviews);
+    mocks.controlledLearningReview.findMany.mockResolvedValue(reviews);
 
     const result = await listReviewsForWorkspace(mockPrisma, "ws-1");
 
@@ -277,11 +315,11 @@ describe("listReviewsForWorkspace", () => {
   });
 
   it("filters by workspaceId only", async () => {
-    (mockPrisma as any).controlledLearningReview.findMany.mockResolvedValue([]);
+    mocks.controlledLearningReview.findMany.mockResolvedValue([]);
 
     await listReviewsForWorkspace(mockPrisma, "ws-1");
 
-    expect((mockPrisma as any).controlledLearningReview.findMany).toHaveBeenCalledWith(
+    expect(mocks.controlledLearningReview.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { workspaceId: "ws-1" },
         orderBy: { reviewedAt: "desc" },
@@ -290,7 +328,7 @@ describe("listReviewsForWorkspace", () => {
   });
 
   it("returns empty array when workspace has no reviews", async () => {
-    (mockPrisma as any).controlledLearningReview.findMany.mockResolvedValue([]);
+    mocks.controlledLearningReview.findMany.mockResolvedValue([]);
 
     const result = await listReviewsForWorkspace(mockPrisma, "ws-empty");
 
@@ -298,11 +336,11 @@ describe("listReviewsForWorkspace", () => {
   });
 
   it("does not cross-contaminate workspaces", async () => {
-    (mockPrisma as any).controlledLearningReview.findMany.mockResolvedValue([]);
+    mocks.controlledLearningReview.findMany.mockResolvedValue([]);
 
     await listReviewsForWorkspace(mockPrisma, "ws-2");
 
-    const callArg = (mockPrisma as any).controlledLearningReview.findMany.mock.calls[0][0];
+    const callArg = mocks.controlledLearningReview.findMany.mock.calls[0][0];
     expect(callArg.where.workspaceId).toBe("ws-2");
     expect(callArg.where.workspaceId).not.toBe("ws-1");
   });
@@ -310,7 +348,7 @@ describe("listReviewsForWorkspace", () => {
 
 describe("getReview", () => {
   it("returns review for correct workspace", async () => {
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue(mockReview);
+    mocks.controlledLearningReview.findFirst.mockResolvedValue(mockReview);
 
     const result = await getReview(mockPrisma, "ws-1", "rev-1");
 
@@ -318,7 +356,7 @@ describe("getReview", () => {
   });
 
   it("returns null when review not found", async () => {
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningReview.findFirst.mockResolvedValue(null);
 
     const result = await getReview(mockPrisma, "ws-1", "rev-missing");
 
@@ -326,7 +364,7 @@ describe("getReview", () => {
   });
 
   it("returns null when review belongs to different workspace", async () => {
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningReview.findFirst.mockResolvedValue(null);
 
     const result = await getReview(mockPrisma, "ws-OTHER", "rev-1");
 
@@ -334,17 +372,17 @@ describe("getReview", () => {
   });
 
   it("enforces workspace scoping in the query", async () => {
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningReview.findFirst.mockResolvedValue(null);
 
     await getReview(mockPrisma, "ws-1", "rev-1");
 
-    expect((mockPrisma as any).controlledLearningReview.findFirst).toHaveBeenCalledWith({
+    expect(mocks.controlledLearningReview.findFirst).toHaveBeenCalledWith({
       where: { id: "rev-1", workspaceId: "ws-1" },
     });
   });
 
   it("returns full review object when found", async () => {
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue(mockReview);
+    mocks.controlledLearningReview.findFirst.mockResolvedValue(mockReview);
 
     const result = await getReview(mockPrisma, "ws-1", "rev-1");
 
@@ -354,7 +392,7 @@ describe("getReview", () => {
   });
 
   it("returns null (not throws) when workspaceId is wrong", async () => {
-    (mockPrisma as any).controlledLearningReview.findFirst.mockResolvedValue(null);
+    mocks.controlledLearningReview.findFirst.mockResolvedValue(null);
 
     await expect(getReview(mockPrisma, "ws-wrong", "rev-1")).resolves.toBeNull();
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Textarea, Select } from "@/ui/primitives";
@@ -36,7 +37,7 @@ export default function NewClientPage() {
     }
 
     try {
-      const res = await fetch("/api/clients", {
+      const res = await idempotentFetch("clients", "/api/clients", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -64,7 +65,7 @@ export default function NewClientPage() {
       </p>
 
       {error && (
-        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+        <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/5 p-4 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}

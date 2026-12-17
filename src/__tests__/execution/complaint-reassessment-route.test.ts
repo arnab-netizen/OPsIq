@@ -27,7 +27,7 @@ function complaintDeps(proofStatus: string | null, eventExists = true): Complain
         findFirst: vi.fn(async () => (proofStatus ? { id: PROOF, status: proofStatus, submittedByUserId: null } : null)),
         findMany: vi.fn(async () => []),
       },
-      auditEvent: { create: vi.fn(async () => ({})) },
+      auditEvent: { findFirst: async () => null, create: vi.fn(async () => ({})) },
       $transaction: vi.fn(async (fn) => fn({} as never)),
     } as unknown as ComplaintReworkDeps["db"],
   };
@@ -49,7 +49,7 @@ function reassessDeps(): { deps: ReassessmentDeps; created: () => number } {
           return row;
         }),
       },
-      auditEvent: { create: vi.fn(async () => ({})) },
+      auditEvent: { findFirst: async () => null, create: vi.fn(async () => ({})) },
       $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn({
         ownerReassessmentEvent: {
           findFirst: vi.fn(async ({ where }: { where: Record<string, unknown> }) =>
@@ -60,7 +60,7 @@ function reassessDeps(): { deps: ReassessmentDeps; created: () => number } {
             return row;
           }),
         },
-        auditEvent: { create: vi.fn(async () => ({})) },
+        auditEvent: { findFirst: async () => null, create: vi.fn(async () => ({})) },
       })),
     } as unknown as ReassessmentDeps["db"],
   };

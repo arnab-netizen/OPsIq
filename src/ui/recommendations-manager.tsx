@@ -1,5 +1,6 @@
 "use client";
 
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { Badge, Button } from "@/ui/primitives";
 import {
@@ -64,7 +65,7 @@ export function RecommendationsManager({
     setErrors({});
 
     try {
-      const res = await fetch(`/api/recommendations/${recommendationId}`, {
+      const res = await idempotentFetch("recommendations", `/api/recommendations/${recommendationId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -117,7 +118,7 @@ export function RecommendationsManager({
     setErrors({});
 
     try {
-      const res = await fetch(`/api/engagements/${engagementId}/recommendations/rerank`, {
+      const res = await idempotentFetch("engagements", `/api/engagements/${engagementId}/recommendations/rerank`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       });
@@ -152,7 +153,7 @@ export function RecommendationsManager({
     <div className="space-y-4">
       {/* Error State */}
       {errors.form && (
-        <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+        <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
           {errors.form}
         </div>
       )}
@@ -215,7 +216,7 @@ export function RecommendationsManager({
                 )}
 
                 {errors[rec.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[rec.id]}
                   </div>
                 )}
@@ -300,7 +301,7 @@ export function RecommendationsManager({
                 )}
 
                 {errors[rec.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[rec.id]}
                   </div>
                 )}
@@ -385,7 +386,7 @@ export function RecommendationsManager({
                 )}
 
                 {errors[rec.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[rec.id]}
                   </div>
                 )}

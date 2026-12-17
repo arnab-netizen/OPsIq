@@ -23,6 +23,8 @@ import { MIN_SAMPLE, modifierAllowedForSeverity } from "@/domain/owner-finance/o
 
 // ─── Shared FK scaffold (one set per test run) ────────────────────────────────
 
+const COMPLETER = randomUUID();
+const VERIFIER = randomUUID();
 let workspaceId: string;
 let businessId: string;
 let cycleId: string;
@@ -72,7 +74,7 @@ beforeAll(async () => {
       id: actionId, workspaceId, businessId, cycleId,
       recommendationCode: "FINREC_SHARED", findingCode: "FC_SHARED",
       title: "Shared Test Action", description: "Eligibility gate test", ownerRole: "owner",
-      status: "proposed", priorityScore: 50, effortScore: 30, expectedImpactScore: 50,
+      status: "completed", completedByActorId: COMPLETER, priorityScore: 50, effortScore: 30, expectedImpactScore: 50,
       confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "before/after",
       expectedTimeframeDays: 30, updatedAt: new Date(),
     },
@@ -87,6 +89,7 @@ afterAll(async () => {
   await db.ownerFinanceVerification.deleteMany({ where: { businessId } });
   // CLC audit entries before CLCs (default RESTRICT FK)
   await db.controlledLearningCandidateAuditEntry.deleteMany({ where: { workspaceId } });
+  await db.controlledLearningAdmission.deleteMany({ where: { workspaceId } });
   await db.controlledLearningCandidate.deleteMany({ where: { workspaceId } });
   // business cascades: cycles, findings, actions, snapshots
   await db.ownerBusiness.delete({ where: { id: businessId } });
@@ -95,7 +98,7 @@ afterAll(async () => {
 
 // ─── Test data helpers ────────────────────────────────────────────────────────
 
-async function makeVerification(): Promise<string> {
+async function makeVerification(independence: string | null = "INDEPENDENT"): Promise<string> {
   const id = randomUUID();
   await db.ownerFinanceVerification.create({
     data: {
@@ -103,7 +106,13 @@ async function makeVerification(): Promise<string> {
       verificationMetric: "cashReserve",
       beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70,
       status: "verified_improved", verifiedAt: new Date(),
-      confidence: 0.8, evidence: [], updatedAt: new Date(),
+      confidence: 0.8, evidence: [], independence, updatedAt: new Date(),
+      // Provenance mirrors what recordFinanceVerification writes: INDEPENDENT = a recorder distinct from the
+      // completer; SELF_ATTESTED = recorder is the completer plus a reason; NULL = legacy/unknown, no provenance.
+      ...(independence === "INDEPENDENT" ? { recordedByActorId: VERIFIER } : {}),
+      ...(independence === "SELF_ATTESTED"
+        ? { recordedByActorId: COMPLETER, selfAttestReason: "SOLE_OPERATOR_NO_ELIGIBLE_VERIFIER" }
+        : {}),
     },
   });
   return id;
@@ -146,6 +155,7 @@ async function makeCLC(promotionLocked: boolean): Promise<string> {
     },
     select: { id: true },
   });
+  if (promotionLocked) await db.controlledLearningAdmission.create({ data: { workspaceId: workspaceId, candidateId: clc.id, admittedBy: "t", admittedAt: new Date(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", admissionNotes: "fixture: admitted after the observation window" } });
   return clc.id;
 }
 
@@ -252,8 +262,9 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
     for (let i = 0; i < 3; i++) {
       const fpB = `test-b::${cycleBId}::${actionBId}::${randomUUID()}`;
       const verBId = randomUUID();
-      await db.ownerFinanceVerification.create({ data: { id: verBId, workspaceId: wsB, businessId: bizB, actionId: actionBId, verificationMetric: "cashReserve", beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70, status: "verified_improved", verifiedAt: new Date(), confidence: 0.8, evidence: [], updatedAt: new Date() } });
+      await db.ownerFinanceVerification.create({ data: { id: verBId, workspaceId: wsB, businessId: bizB, actionId: actionBId, verificationMetric: "cashReserve", beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70, status: "verified_improved", verifiedAt: new Date(), confidence: 0.8, evidence: [], independence: "INDEPENDENT", recordedByActorId: VERIFIER, updatedAt: new Date() } });
       const clcB = await db.controlledLearningCandidate.create({ data: { workspaceId: wsB, businessId: bizB, sourceOwnerDecisionId: cycleBId, sourceActionId: actionBId, sourceOutcomeId: randomUUID(), eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", rejectionReasons: "[]", evidenceSourceType: "owner_manual_entry", evidenceSummary: "ws-b signal", auditFingerprint: fpB, metadata: "{}", promotionLocked: true, promotedAt: new Date(), updatedAt: new Date() }, select: { id: true } });
+      await db.controlledLearningAdmission.create({ data: { workspaceId: wsB, candidateId: clcB.id, admittedBy: "t", admittedAt: new Date(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", admissionNotes: "fixture: admitted after the observation window" } });
       clcIds.push(clcB.id);
       await db.ownerFinanceOutcomeSignal.create({ data: { id: randomUUID(), workspaceId: wsB, businessId: bizB, verificationId: verBId, actionId: actionBId, findingCode: fc, recommendationCode: "FINREC_B", verificationStatus: "verified_improved", reachedTarget: true, beforeValue: 60, afterValue: 80, learningCandidateId: clcB.id, recordedAt: new Date(), updatedAt: new Date() } });
     }
@@ -271,6 +282,7 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
       await db.ownerFinanceOutcomeSignal.deleteMany({ where: { businessId: bizB } });
       await db.ownerFinanceVerification.deleteMany({ where: { businessId: bizB } });
       await db.controlledLearningCandidateAuditEntry.deleteMany({ where: { workspaceId: wsB } });
+      await db.controlledLearningAdmission.deleteMany({ where: { workspaceId: wsB } });
       await db.controlledLearningCandidate.deleteMany({ where: { workspaceId: wsB } });
       await db.ownerBusiness.delete({ where: { id: bizB } });
       await db.clientAccount.delete({ where: { id: wsB } });
@@ -295,7 +307,11 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
       data: { promotionLocked: true, promotedAt: new Date(), updatedAt: new Date() },
     });
 
-    // After promotion: signal is eligible (n=1 < MIN_SAMPLE → modifier=0, but map has entry)
+    // Promoted but not admitted (observation window gate): still not consumed
+    expect((await getFinanceEffectivenessMap(workspaceId, [fc])).has(fc)).toBe(false);
+    await db.controlledLearningAdmission.create({ data: { workspaceId, candidateId: clcId, admittedBy: "t", admittedAt: new Date(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME", admissionNotes: "fixture: admitted after the observation window" } });
+
+    // After promotion and admission: signal is eligible (n=1 < MIN_SAMPLE → modifier=0, but map has entry)
     const mapAfter = await getFinanceEffectivenessMap(workspaceId, [fc]);
     expect(mapAfter.has(fc)).toBe(true);
     const agg = mapAfter.get(fc)!;
@@ -308,6 +324,30 @@ describe("[db][governance] getFinanceEffectivenessMap eligibility gate", () => {
       select: { reachedTarget: true },
     });
     expect(signal?.reachedTarget).toBe(true); // unchanged regardless of CLC promotion state
+  });
+
+  it("[db] 7: promoted signals from SELF_ATTESTED or unknown-independence verifications never contribute (provenance kept, not counted)", async () => {
+    const fc = `FC_INDEP_${randomUUID().slice(0, 8)}`;
+    for (const independence of ["SELF_ATTESTED", null, "SELF_ATTESTED"]) {
+      const clc = await makeCLC(true);
+      await makeSignal(await makeVerification(independence), fc, true, clc);
+    }
+    const m = await getFinanceEffectivenessMap(workspaceId, [fc]);
+    expect(m.has(fc)).toBe(false);
+  });
+
+  it("[db] 8: mixed evidence classes — only INDEPENDENT signals form the sample; extra self-attested/legacy signals never change the modifier", async () => {
+    const fc = `FC_MIX_${randomUUID().slice(0, 8)}`;
+    for (let i = 0; i < 3; i++) {
+      await makeSignal(await makeVerification("INDEPENDENT"), fc, true, await makeCLC(true));
+    }
+    const before = (await getFinanceEffectivenessMap(workspaceId, [fc])).get(fc);
+    expect(before).toBeDefined();
+    for (const independence of ["SELF_ATTESTED", null, "SELF_ATTESTED", null]) {
+      await makeSignal(await makeVerification(independence), fc, false, await makeCLC(true));
+    }
+    const after = (await getFinanceEffectivenessMap(workspaceId, [fc])).get(fc);
+    expect(after).toEqual(before);
   });
 
   it("hard rule: modifierAllowedForSeverity blocks critical findings (domain-layer immutable guard)", () => {

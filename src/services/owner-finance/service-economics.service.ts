@@ -41,7 +41,7 @@ export interface PersistedServiceEconomics {
   lossMaking: boolean;
 }
 
-interface SEDb {
+export interface SEDb {
   ownerServiceEconomics: {
     create(args: { data: Record<string, unknown> }): Promise<unknown>;
     findMany(args: { where: { workspaceId: string }; orderBy?: unknown }): Promise<PersistedServiceEconomics[]>;

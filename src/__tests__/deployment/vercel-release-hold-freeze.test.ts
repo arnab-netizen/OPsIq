@@ -21,13 +21,15 @@ describe("vercel.json release-hold freeze", () => {
     expect(config.git?.deploymentEnabled?.main).toBe(false);
   });
 
-  it("suppresses automatic Git deployment of the PR-A verification branch and the isolated Main Integration repair branch only (no Preview build while Preview database isolation is unverified)", () => {
+  it("suppresses automatic Git deployment of the PR-A verification branch, the isolated Main Integration repair branches and the Route A reconciliation branch only (no Preview build while Preview database isolation is unverified)", () => {
     const rules = config.git?.deploymentEnabled ?? {};
     expect(rules["claude/r6-pr-a-schema-release"]).toBe(false);
     expect(rules["claude/main-integration-repair"]).toBe(false);
     expect(rules["claude/main-integration-repair-2"]).toBe(false);
+    expect(rules["claude/route-a-reconciliation"]).toBe(false);
     expect(rules.main).toBe(false);
-    expect(Object.keys(rules).sort()).toEqual(["claude/main-integration-repair", "claude/main-integration-repair-2", "claude/r6-pr-a-schema-release", "main"]);
+    expect(rules["claude/r6-integration-candidate"]).toBe(false);
+    expect(Object.keys(rules).sort()).toEqual(["claude/main-integration-repair", "claude/main-integration-repair-2", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "main"]);
   });
 
   it("has no rule that could re-enable main through a wildcard or pattern", () => {

@@ -225,7 +225,7 @@ export function CashflowEntryEditor({
                 </div>
               )}
 
-              {notice !== null && <p role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive" data-testid="cashflow-edit-error">{notice}</p>}
+              {notice !== null && <p role="alert" className="rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]" data-testid="cashflow-edit-error">{notice}</p>}
 
               {phase.name !== "confirming" && (
                 <div className="flex flex-col gap-2 sm:flex-row">

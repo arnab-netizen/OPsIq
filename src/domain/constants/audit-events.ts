@@ -2,6 +2,31 @@ export const AUDIT_EVENTS = {
   // Auth
   USER_LOGGED_IN: "user.logged_in",
   USER_LOGGED_OUT: "user.logged_out",
+  USER_SESSION_REVOKED: "user.session_revoked",
+  WORKSPACE_ORG_UNIT_CREATED: "workspace.org_unit_created",
+  WORKSPACE_ORG_UNIT_MEMBER_SET: "workspace.org_unit_member_set",
+  WORKSPACE_LOCATION_CREATED: "workspace.location_created",
+  WORKSPACE_LOCATION_ARCHIVED: "workspace.location_archived",
+  WORKSPACE_LOCATION_MEMBER_SCOPED: "workspace.location_member_scoped",
+  WORKSPACE_MEMBER_AUTHORITY_CHANGED: "workspace.member_authority_changed",
+  USER_MFA_ENROLLED: "user.mfa_enrolled",
+  USER_MFA_DISABLED: "user.mfa_disabled",
+  USER_MFA_RESET_BY_OWNER: "user.mfa_reset_by_owner",
+  USER_MFA_VERIFIED: "user.mfa_verified",
+  USER_MFA_VERIFICATION_FAILED: "user.mfa_verification_failed",
+  USER_MFA_RECOVERY_CODE_USED: "user.mfa_recovery_code_used",
+  SSO_CONFIG_CHANGED: "workspace.sso_config_changed",
+  SSO_LOGIN_SUCCEEDED: "user.sso_login_succeeded",
+  SSO_IDENTITY_LINKED: "user.sso_identity_linked",
+  SSO_LOGIN_FAILED: "user.sso_login_failed",
+  SCIM_TOKEN_CREATED: "workspace.scim_token_created",
+  SCIM_TOKEN_REVOKED: "workspace.scim_token_revoked",
+  SCIM_USER_DEACTIVATED: "workspace.scim_user_deactivated",
+  SCIM_USER_REACTIVATED: "workspace.scim_user_reactivated",
+  USER_PASSKEY_REGISTERED: "user.passkey_registered",
+  USER_PASSKEY_REVOKED: "user.passkey_revoked",
+  USER_PASSKEY_VERIFIED: "user.passkey_verified",
+  USER_PASSKEY_VERIFICATION_FAILED: "user.passkey_verification_failed",
   USER_LOGIN_FAILED: "user.login_failed",
   USER_CREATED: "user.created",
   USER_UPDATED: "user.updated",
@@ -248,6 +273,7 @@ export const AUDIT_EVENTS = {
   BILLING_CANCELLATION_REQUESTED: "billing.cancellation_requested",
   BILLING_PAYMENT_METHOD_UPDATE_REQUESTED: "billing.payment_method_update_requested",
   BILLING_EVENT_REJECTED: "billing.event_rejected",
+  BILLING_ENTITLEMENT_REVOKED_REFUND: "billing.entitlement_revoked_refund",
   BILLING_DUPLICATE_SUBSCRIPTION_CANCELED: "billing.duplicate_subscription_canceled",
   // Expiry sweep returned the unsettled units of an abandoned plan-quota reservation (entitlement.service).
   BILLING_USAGE_RESERVATION_RECOVERED: "billing.usage_reservation_recovered",
@@ -268,6 +294,8 @@ export const AUDIT_EVENTS = {
   OWNER_APPROVAL_MEMORY_RECORDED: "owner.approval_memory_recorded",
   OWNER_APPROVAL_MEMORY_REUSED: "owner.approval_memory_reused",
   OWNER_STANDING_INSTRUCTION_RECORDED: "owner.standing_instruction_recorded",
+  OWNER_STANDING_INSTRUCTION_REVOKED: "owner.standing_instruction_revoked",
+  OWNER_STANDING_INSTRUCTION_SUPERSEDED: "owner.standing_instruction_superseded",
   OWNER_ATTENTION_EVENT_RECORDED: "owner.attention_event_recorded",
   // Jarvis 360 Slice 5–8 — SOP/process/training/equipment lifecycle
   OWNER_SOP_DOC_CREATED: "owner.sop_doc_created",
@@ -277,6 +305,7 @@ export const AUDIT_EVENTS = {
   OWNER_TRAINING_RECOMMENDED: "owner.training_recommended",
   OWNER_TRAINING_COMPLETED: "owner.training_completed",
   OWNER_EQUIPMENT_RECORDED: "owner.equipment_recorded",
+  OWNER_EQUIPMENT_UPDATED: "owner.equipment_updated",
   OWNER_PROCESS_REVIEW_TRIGGERED: "owner.process_review_triggered",
   // Jarvis 360 Slice 12–14 — memory / self-eval / compliance
   OWNER_DO_NOT_REPEAT_BLOCKED: "owner.do_not_repeat_blocked",
@@ -289,6 +318,13 @@ export const AUDIT_EVENTS = {
   OWNER_TASK_COMPLETED: "owner.task_completed",
   OWNER_TASK_OVERRIDE_USED: "owner.task_override_used",
   OWNER_APPROVAL_AUTO_HANDLED: "owner.approval_auto_handled",
+  OWNER_MEMORY_EXPORTED: "owner.memory_exported",
+  OWNER_DAILY_BRIEF_PREFERENCE_SET: "owner.daily_brief_preference_set",
+  OWNER_READ_TOKEN_CREATED: "owner.read_token_created",
+  OWNER_READ_TOKEN_REVOKED: "owner.read_token_revoked",
+  OWNER_READ_TOKEN_READ: "owner.read_token_read",
+  OWNER_TRANSFER_EXECUTION_SIMULATED: "owner.transfer_execution_simulated",
+  OWNER_TRANSFER_EXECUTION_HELD: "owner.transfer_execution_held",
   OWNER_ARBITRATION_RESOLVED: "owner.arbitration_resolved",
   OWNER_OPPORTUNITY_DECIDED: "owner.opportunity_decided",
   OWNER_OPPORTUNITY_SIGNAL_SUBMITTED: "owner.opportunity_signal_submitted",
@@ -318,6 +354,7 @@ export const AUDIT_EVENTS = {
   OWNER_FINANCE_SNAPSHOT_RECORDED: "owner.finance_snapshot_recorded",
   OWNER_FINANCE_SNAPSHOT_AMENDED: "owner.finance_snapshot_amended",
   OWNER_FINANCE_DIAGNOSIS_RUN: "owner.finance_diagnosis_run",
+  OWNER_SERVICE_ECONOMICS_RECORDED: "owner.service_economics_recorded",
   OWNER_FINANCE_DIAGNOSIS_LOW_CONFIDENCE: "owner.finance_diagnosis_low_confidence",
   OWNER_FINANCE_ACTION_UPDATED: "owner.finance_action_updated",
   OWNER_FINANCE_ACTION_COMPLETED: "owner.finance_action_completed",
@@ -437,6 +474,7 @@ export const AUDIT_EVENTS = {
 
   // Delegated task / work-order state machine (Slice 7)
   TASK_ASSIGNED: "task.assigned",
+  TASK_REASSIGNED: "task.reassigned",
   TASK_STATUS_CHANGED: "task.status_changed",
 
   // Proof requirement / submission / review (Slice 8)
@@ -494,6 +532,13 @@ export const AUDIT_EVENTS = {
   // Phase 6: Google Sheets Spreadsheet Allowlist
   SPREADSHEET_ALLOWLIST_ADDED: "external.spreadsheet_allowlist_added",
   SPREADSHEET_ALLOWLIST_REVOKED: "external.spreadsheet_allowlist_revoked",
+  SPREADSHEET_READ: "external.spreadsheet_read",
+
+  // Business condition profile (historical wire names kept: existing rows and readers use these exact strings)
+  BUSINESS_CONDITION_PROFILE_CREATED: "BUSINESS_CONDITION_PROFILE_CREATED",
+  BUSINESS_CONDITION_PROFILE_TRANSITIONED: "BUSINESS_CONDITION_PROFILE_TRANSITIONED",
+
+  CONTROLLED_LEARNING_RETENTION_POLICY_SET: "controlled_learning.retention_policy_set",
 
   // Phase 7: Governed Operating Policy Registry
   OPERATING_POLICY_CREATED: "governance.operating_policy_created",
@@ -565,6 +610,9 @@ export const AUDIT_EVENTS = {
   OWNER_PROCESS_EXECUTION_TASK_PROGRESS_RECORDED: "owner.process_execution_task_progress_recorded",
   OWNER_PROCESS_EXECUTION_OUTCOME_RECORDED: "owner.process_execution_outcome_recorded",
   OWNER_PROCESS_EXECUTION_OUTCOME_VERIFIED: "owner.process_execution_outcome_verified",
+  OWNER_PROCESS_EXECUTION_PROOF_LINKED: "owner.process_execution_proof_linked",
+  OWNER_OUTCOME_LEARNING_FACT_ATTESTED: "owner.outcome_learning_fact_attested",
+  OWNER_OUTCOME_LEARNING_REASSESSED: "owner.outcome_learning_reassessed",
   OWNER_PROCESS_EXECUTION_OUTCOME_DISPUTED: "owner.process_execution_outcome_disputed",
   OWNER_PROCESS_EXECUTION_OUTCOME_REOPENED: "owner.process_execution_outcome_reopened",
   OWNER_PROCESS_EXECUTION_REASSESSMENT_TRIGGERED: "owner.process_execution_reassessment_triggered",
@@ -674,6 +722,7 @@ export const AUDIT_EVENTS = {
   OWNER_OUTCOME_CONTRACT_RECORDED: "owner.outcome_contract_recorded",
   OWNER_OUTCOME_SOURCE_LINKED: "owner.outcome_source_linked",
   OWNER_OUTCOME_ASSESSMENT_RECORDED: "owner.outcome_assessment_recorded",
+  OWNER_OUTCOME_EVIDENCE_PACK_EXPORTED: "owner.outcome_evidence_pack_exported",
 
   // QuickBooks Online — business-scoped connection persistence (identifiers/metadata only; never tokens, codes or state)
   QBO_AUTHORIZATION_STARTED: "qbo.authorization_started",
@@ -810,12 +859,19 @@ export const AUDIT_EVENTS = {
   BETA_COHORT_OWNER_ASSIGNED: "beta_cohort.owner_assigned",
   BETA_COHORT_EVIDENCE_RECORDED: "beta_cohort.evidence_recorded",
 
+  // Verified account provenance (operator-entered, append-only, platform-level; default-deny for commercial measures)
+  ACCOUNT_PROVENANCE_CLASSIFIED: "account.provenance_classified",
+
   // Administration V1 — beta operating control plane
   PLATFORM_SETTINGS_INITIALIZED: "platform_settings.initialized",
   PLATFORM_ADMISSION_MODE_CHANGED: "platform_settings.admission_mode_changed",
   PLATFORM_CAPACITY_CHANGED: "platform_settings.capacity_changed",
   PLATFORM_CAPACITY_ALERT_SENT: "platform_settings.capacity_alert_sent",
   CUSTOMER_VERIFICATION_RESENT: "customer.verification_resent",
+  WORKSPACE_INVITATION_ISSUED: "workspace.invitation_issued",
+  WORKSPACE_INVITATION_RESENT: "workspace.invitation_resent",
+  WORKSPACE_INVITATION_REVOKED: "workspace.invitation_revoked",
+  WORKSPACE_INVITATION_ACCEPTED: "workspace.invitation_accepted",
 } as const;
 
 export type AuditEventName =

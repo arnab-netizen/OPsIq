@@ -30,6 +30,19 @@ npx vitest run path/to/affected.test.ts
 
 No CI run is opened until the local gate passes. A failing local run is free; a failing CI run costs ~1.5 hours and a CI slot.
 
+**Affected-test selection (added 2026-12-17 after CI 49969422920).** Picking test directories by feature area missed four failures
+(a SQL-boundary scanner, a tenant registry, a stale mock contract and a fixture role) because those tests live outside the feature
+directory and some read source/schema files instead of importing them. Before the single consolidated push, use the existing Vitest
+import-graph selector on every changed non-test source file, and always add the file-scanning governance directory:
+
+```
+git diff --name-only <remote-head>..HEAD -- src ':!src/__tests__' ':!src/generated' | grep -E '\.(ts|tsx)$' > /tmp/changed-src.txt
+TEST_WITH_DB=true npx vitest related $(cat /tmp/changed-src.txt | tr '\n' ' ') --run   # disposable loopback DB only
+npx vitest run src/__tests__/governance                                               # scanners/registries that read files, not imports
+```
+
+Changes to authorization policy, `prisma/schema.prisma`, raw SQL, or transactional audit contracts must show these two runs green.
+
 ### Rule 2 — Root-Cause Diagnosis Before Fix
 
 Every CI failure requires a written root-cause diagnosis before any fix commit is written. The diagnosis must answer:
@@ -59,11 +72,11 @@ Fix commits contain only the changes required to close the identified root cause
 Before any push (not just test-specific pushes):
 
 ```
-npm run lint
 npx tsc --noEmit
+npm run lint:ratchet
 ```
 
-Both must exit clean. A lint or type error that CI catches is a violation of this rule.
+Both must pass. **Owner decision 2026-12-10:** the lint ratchet (`scripts/lint-ratchet.mjs`, baseline `.claude/lint-baseline.json`) is the authorised incremental and pre-merge lint acceptance gate for existing historical baseline debt. Mandatory: zero changed-file lint errors; no increase in repository-wide lint debt; no baseline inflation; no weakened lint configuration, suppression or exclusion; TypeScript clean; raw `npm run lint` results reported truthfully; historical security-related debt remains subject to existing acceptance requirements. No unrelated repository-wide lint cleanup is authorised by this decision. A lint or type error that CI catches is a violation of this rule.
 
 ### Rule 7 — One PR Per Root-Cause Class
 
@@ -91,7 +104,7 @@ A phase is not complete until its PR is merged and `main` is green end-to-end. C
 Before opening any PR, verify:
 
 - [ ] Local test run passes for all affected test files
-- [ ] `npm run lint` exits clean
+- [ ] `npm run lint:ratchet` passes (owner decision 2026-12-10); raw `npm run lint` result reported truthfully
 - [ ] `npx tsc --noEmit` exits clean
 - [ ] Root-cause diagnosis is written for any defects being fixed
 - [ ] All instances of the root cause in scope are fixed in this commit

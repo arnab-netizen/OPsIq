@@ -20,6 +20,7 @@
  */
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
+import { emitAuditEvent } from "@/infra/audit";
 import { logger } from "@/infra/logger";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import type { AiValidatorStatus } from "./validator";
@@ -143,7 +144,17 @@ export function buildAiCallAuditData(entry: AiCallLedgerEntry): AiCallAuditData 
 /** Persist a single ledger entry as an AuditEvent row. */
 export async function persistAiCallLedgerEntry(entry: AiCallLedgerEntry): Promise<void> {
   const data = buildAiCallAuditData(entry);
-  await db.auditEvent.create({ data });
+  // Chained write (was a direct auditEvent.create that bypassed the workspace hash chain).
+  // The call time stays in payload.created_at; occurredAt is persist time.
+  await emitAuditEvent({
+    eventName: AI_CALL_RECORDED_EVENT,
+    workspaceId: data.workspaceId,
+    actorType: "system",
+    entityType: "ai_call",
+    correlationId: data.correlationId,
+    visibility: "internal",
+    payload: JSON.parse(data.payload) as Record<string, unknown>,
+  });
 }
 
 /** Persist many ledger entries (sequential; preserves call order). */

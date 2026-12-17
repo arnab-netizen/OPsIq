@@ -20,6 +20,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
+import { assessBusinessFacts } from "@/services/owner-mode/business-facts-assessment.service";
 import { diagnoseStrategySnapshot } from "@/domain/owner-strategy/diagnosis";
 import { planStrategyActionsFromDiagnosis } from "@/domain/owner-strategy/actions";
 import { getStrategySnapshot, rowToStrategyInput } from "./snapshot.service";
@@ -66,6 +67,20 @@ export async function runStrategyDiagnosis(
   const diagnosis = diagnoseStrategySnapshot(input);
   const plan = planStrategyActionsFromDiagnosis(diagnosis);
 
+  // Evidence basis (owner-confirmed non-Finance facts; Finance keeps its own conflict gate) is assessed BEFORE anything is
+  // persisted and applies the diagnosis-permission contract (§16): material contradiction/low quality caps confidence at the
+  // permission cap, and INSUFFICIENT_DATA/UNSAFE_TO_CONCLUDE withhold the final ranked actions (findings are still shown).
+  // With no confirmed intake the snapshot is the only evidence and nothing is gated.
+  const facts = await assessBusinessFacts(workspaceId, businessId).then(
+    (f) => ({ available: true as const, intakesUsed: f.intakesUsed, permission: f.permission, confidenceCap: f.confidenceCap, hasBlockingContradiction: f.hasBlockingContradiction, blocksFinalRecommendation: f.blocksFinalRecommendation, reasons: f.reasons }),
+    () => ({ available: false as const }),
+  );
+  // Fail closed (diagnosis-permission contract: never optimistic): when the evidence basis cannot be read we cannot rule out a
+  // contradiction, so confidence is capped and final ranked actions are withheld until the diagnosis is re-run.
+  const gated = !facts.available ? { confidenceCap: 0.5, blocksFinalRecommendation: true } : facts.intakesUsed > 0 ? facts : null;
+  const capConfidence = (c: number) => (gated ? Math.min(c, gated.confidenceCap * 100) : c);
+  const withholdActions = Boolean(gated?.blocksFinalRecommendation);
+
   const previousCycle = await db.ownerStrategyCycle.findFirst({
     where: { businessId, workspaceId },
     orderBy: { sequenceNumber: "desc" },
@@ -94,7 +109,7 @@ export async function runStrategyDiagnosis(
       sourceValue: f.sourceValue ?? null,
       threshold: f.threshold ?? null,
       severity: f.severity,
-      confidence: f.confidence,
+      confidence: capConfidence(f.confidence),
       impactScore: f.impactScore,
       urgencyScore: f.urgencyScore,
       evidence: f.evidence,
@@ -102,7 +117,7 @@ export async function runStrategyDiagnosis(
       verificationMetric: f.verificationMetric ?? null,
     };
   });
-  const actionRows = plan.actions.map((a) => ({
+  const actionRows = (withholdActions ? [] : plan.actions).map((a) => ({
     id: randomUUID(),
     workspaceId,
     businessId,
@@ -122,7 +137,7 @@ export async function runStrategyDiagnosis(
     priorityScore: a.priorityScore,
     effortScore: a.effortScore,
     expectedImpactScore: a.expectedImpactScore,
-    confidence: a.confidence,
+    confidence: capConfidence(a.confidence),
     verificationMetric: a.verificationMetric,
     verificationMethod: a.verificationMethod,
     expectedTimeframeDays: a.expectedTimeframeDays,
@@ -229,10 +244,11 @@ export async function runStrategyDiagnosis(
       decisionModelVersion: plan.decision.modelVersion,
       decision: plan.decision.code,
       primaryStep: plan.decision.primaryStep.recommendationCode,
+      businessFacts: facts,
     },
   });
 
-  return getStrategyDiagnosis(cycleId, workspaceId);
+  return { ...(await getStrategyDiagnosis(cycleId, workspaceId)), businessFacts: facts };
 }
 
 export async function getStrategyDiagnosis(cycleId: string, workspaceId: string) {

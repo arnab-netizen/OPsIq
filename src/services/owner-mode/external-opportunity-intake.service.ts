@@ -15,6 +15,7 @@
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import {
   planExternalOpportunitySignal,
   type ExternalOpportunitySignalSubmission,
@@ -44,7 +45,7 @@ interface IntakeTx {
     create(a: { data: Record<string, unknown> }): Promise<{ id: string }>;
     updateMany(a: { where: Record<string, unknown>; data: Record<string, unknown> }): Promise<{ count: number }>;
   };
-  auditEvent: { create(a: { data: Record<string, unknown> }): Promise<unknown> };
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface IntakeDb {
   externalOpportunitySignal: {
@@ -156,15 +157,7 @@ export async function submitExternalOpportunitySignal(input: SubmitSignalInput, 
     } else {
       await tx.externalOpportunitySignal.create({ data: { id, createdAt: now, ...data } });
     }
-    await tx.auditEvent.create({
-      data: {
-        id: deps.uuid(), workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_OPPORTUNITY_SIGNAL_SUBMITTED,
-        actorId: input.actorId ?? null, actorType: input.actorId ? "user" : "system",
-        entityType: "external_opportunity_signal", entityId: id,
-        payload: { rawSignalType: row.rawSignalType, classification, initialStatus, dedupeKey: row.dedupeKey, updated: !!existing },
-        visibility: "internal", occurredAt: now,
-      },
-    });
+    await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_OPPORTUNITY_SIGNAL_SUBMITTED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "external_opportunity_signal", entityId: id, payload: { rawSignalType: row.rawSignalType, classification, initialStatus, dedupeKey: row.dedupeKey, updated: !!existing }, visibility: "internal" }, tx);
   });
 
   const active = await loadActive(deps, input.workspaceId);

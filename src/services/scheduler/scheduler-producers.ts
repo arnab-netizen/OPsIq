@@ -31,7 +31,8 @@
  */
 import { db } from "@/lib/db";
 import { DatabaseSchedulerProvider } from "@/infra/scheduler";
-import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_QUOTA_RESERVATION_SWEEP } from "@/infra/scheduler-handlers";
+import { TASK_NAME_ALERT_EMAIL_RETRY, TASK_NAME_FINANCE_LEARNING_BRIDGE, TASK_NAME_REASSESSMENT_SCAN, TASK_NAME_RISK_REVIEW_SCAN, TASK_NAME_APPROVAL_PENDING_SCAN, TASK_NAME_OUTCOME_OVERDUE_SCAN, TASK_NAME_DAILY_BRIEF, TASK_NAME_QUOTA_RESERVATION_SWEEP, TASK_NAME_ASSIGNMENT_MONITOR, TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY, TASK_NAME_APPROVAL_SIGNAL_RECOVERY } from "@/infra/scheduler-handlers";
+import { findOutcomesMissingReassessment } from "@/services/owner-mode/owner-outcome-verification.service";
 import { findWorkspacesWithExpiredCapabilityReservations } from "@/services/entitlement.service";
 import { OPEN_BUDGET_ACTION_STATUSES } from "@/domain/owner-budget/action-mapping";
 
@@ -196,6 +197,103 @@ export async function enqueueDueRiskReviewScanTasks(): Promise<ProducerScanResul
 }
 
 /**
+ * Enqueue one approval-pending-scan per workspace that has a PENDING approval request or an unresolved
+ * "approval waiting" alert (whose request may since have been decided). Day-bucketed idempotency key; the
+ * handler re-scopes to the task's own claimed workspaceId.
+ */
+export async function enqueueDueApprovalPendingScanTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const now = new Date();
+  const [pending, openAlerts] = await Promise.all([
+    db.ownerApprovalRequest.findMany({ where: { status: "PENDING" }, select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN }),
+    db.alert.findMany({ where: { idempotencyKey: { startsWith: "approval_pending_" }, resolvedAt: null }, select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN }),
+  ]);
+  const workspaceIds = [...new Set([...pending, ...openAlerts].map((r: { workspaceId: string }) => r.workspaceId))].slice(0, MAX_ENQUEUE_PER_SCAN);
+  const dayBucket = now.toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const workspaceId of workspaceIds) {
+    await scheduler.schedule({
+      taskName: TASK_NAME_APPROVAL_PENDING_SCAN,
+      scheduledFor: now,
+      maxAttempts: 3,
+      workspaceId,
+      idempotencyKey: `${TASK_NAME_APPROVAL_PENDING_SCAN}:${workspaceId}:${dayBucket}`,
+    });
+    enqueued++;
+  }
+  return { candidatesFound: workspaceIds.length, enqueued };
+}
+
+/**
+ * Enqueue one outcome-overdue-scan per workspace with a completed, un-outcomed, windowed action (the deadline is
+ * applied by the handler) or an unresolved overdue alert whose condition may since have cleared. Day-bucketed key.
+ */
+export async function enqueueDueOutcomeOverdueScanTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const now = new Date();
+  const [tasks, openAlerts] = await Promise.all([
+    db.processExecutionTask.findMany({
+      where: { status: "COMPLETED", outcomeId: null, isFixtureRecord: false, verificationWindowDays: { gt: 0 }, completedAt: { lt: new Date(now.getTime() - 86_400_000) } },
+      select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN,
+    }),
+    db.alert.findMany({ where: { idempotencyKey: { startsWith: "outcome_overdue_" }, resolvedAt: null }, select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN }),
+  ]);
+  const workspaceIds = [...new Set([...tasks, ...openAlerts].map((r: { workspaceId: string }) => r.workspaceId))].slice(0, MAX_ENQUEUE_PER_SCAN);
+  const dayBucket = now.toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const workspaceId of workspaceIds) {
+    await scheduler.schedule({
+      taskName: TASK_NAME_OUTCOME_OVERDUE_SCAN, scheduledFor: now, maxAttempts: 3, workspaceId,
+      idempotencyKey: `${TASK_NAME_OUTCOME_OVERDUE_SCAN}:${workspaceId}:${dayBucket}`,
+    });
+    enqueued++;
+  }
+  return { candidatesFound: workspaceIds.length, enqueued };
+}
+
+/** Enqueue one daily-brief per workspace with at least one opted-in owner (day-bucketed key; handler re-scopes). */
+export async function enqueueDueDailyBriefTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const now = new Date();
+  const rows = await db.ownerDailyBriefPreference.findMany({ where: { enabled: true }, select: { workspaceId: true }, distinct: ["workspaceId"], take: MAX_ENQUEUE_PER_SCAN });
+  const dayBucket = now.toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const { workspaceId } of rows) {
+    await scheduler.schedule({
+      taskName: TASK_NAME_DAILY_BRIEF, scheduledFor: now, maxAttempts: 3, workspaceId,
+      idempotencyKey: `${TASK_NAME_DAILY_BRIEF}:${workspaceId}:${dayBucket}`,
+    });
+    enqueued++;
+  }
+  return { candidatesFound: rows.length, enqueued };
+}
+
+/** Enqueue one assignment-monitor per workspace with an assigned, overdue, not-yet-stalled assignment (day-bucketed key). */
+export async function enqueueDueAssignmentMonitorTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const now = new Date();
+  const due = await db.ownerActionAssignment.findMany({
+    where: { status: "ASSIGNED", stallDetected: false, dueAt: { lt: now } },
+    select: { workspaceId: true },
+    distinct: ["workspaceId"],
+    take: MAX_ENQUEUE_PER_SCAN,
+  });
+  const dayBucket = now.toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const { workspaceId } of due) {
+    await scheduler.schedule({
+      taskName: TASK_NAME_ASSIGNMENT_MONITOR,
+      scheduledFor: now,
+      maxAttempts: 3,
+      workspaceId,
+      idempotencyKey: `${TASK_NAME_ASSIGNMENT_MONITOR}:${workspaceId}:${dayBucket}`,
+    });
+    enqueued++;
+  }
+  return { candidatesFound: due.length, enqueued };
+}
+
+/**
  * Enqueue one quota-reservation-sweep per workspace holding a plan-quota reservation that expired without
  * being finalized (its process died between reserving the units and finalizing them). Hour-bucketed
  * idempotency key, so a later invocation the same day can still recover reservations that expired since.
@@ -220,4 +318,32 @@ export async function enqueueDueQuotaReservationSweepTasks(): Promise<ProducerSc
   }
 
   return { candidatesFound: workspaceIds.length, enqueued };
+}
+
+/** One recovery task per workspace holding a verified outcome whose reassessment is missing (day-bucketed idempotency, like the finance bridge). */
+export async function enqueueDueOutcomeSideEffectRecoveryTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const gaps = await findOutcomesMissingReassessment(null, 200);
+  const workspaces = [...new Set(gaps.map((g) => g.workspaceId))].slice(0, MAX_ENQUEUE_PER_SCAN);
+  const dayBucket = new Date().toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const workspaceId of workspaces) {
+    await scheduler.schedule({ taskName: TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY, scheduledFor: new Date(), maxAttempts: 3, workspaceId, idempotencyKey: `${TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY}:${workspaceId}:${dayBucket}` });
+    enqueued++;
+  }
+  return { candidatesFound: workspaces.length, enqueued };
+}
+
+/** One recovery task per workspace holding a REJECTED approval whose rescope signal was not delivered (day-bucketed idempotency). */
+export async function enqueueDueApprovalSignalRecoveryTasks(): Promise<ProducerScanResult> {
+  const scheduler = new DatabaseSchedulerProvider();
+  const rows = (await db.ownerApprovalRequest.findMany({ where: { status: "REJECTED", rescopeTriggered: false }, select: { workspaceId: true }, take: 200 })) as { workspaceId: string }[];
+  const workspaces = [...new Set(rows.map((r) => r.workspaceId))].slice(0, MAX_ENQUEUE_PER_SCAN);
+  const dayBucket = new Date().toISOString().slice(0, 10);
+  let enqueued = 0;
+  for (const workspaceId of workspaces) {
+    await scheduler.schedule({ taskName: TASK_NAME_APPROVAL_SIGNAL_RECOVERY, scheduledFor: new Date(), maxAttempts: 3, workspaceId, idempotencyKey: `${TASK_NAME_APPROVAL_SIGNAL_RECOVERY}:${workspaceId}:${dayBucket}` });
+    enqueued++;
+  }
+  return { candidatesFound: workspaces.length, enqueued };
 }

@@ -65,7 +65,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] Wave 2 S1 — owner standing-instruc
       maxAmount: 1000, riskClass: "low",
     });
     const allow = await evaluateRequestAgainstStandingInstructions({
-      workspaceId: A.workspaceId, scope: "purchase", actionType: "order_supplies", amount: 500,
+      workspaceId: A.workspaceId, scope: "purchase", actionType: "order_supplies", amount: 500, riskClass: "low",
     });
     expect(allow).toBe("auto_allow");
     const forbidden = await evaluateRequestAgainstStandingInstructions({

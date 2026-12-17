@@ -268,12 +268,12 @@ describe("Action Service", () => {
       expect(userId).toBeTruthy();
     });
 
-    it("should record completedBy user", () => {
+    it.skip("should record completedBy user", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SERVICE_STATE_TRACKING (service internal state)
     });
 
-    it("should record completedAt timestamp", () => {
+    it.skip("should record completedAt timestamp", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: SERVICE_STATE_TRACKING (service internal state)
     });
@@ -285,34 +285,34 @@ describe("Action Service", () => {
   });
 
   describe("Action Blocking & Reasons", () => {
-    it("should support blockageReason field", () => {
+    it.skip("should support blockageReason field", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (schema definition)
     });
 
-    it("should support blockerReason field", () => {
+    it.skip("should support blockerReason field", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (schema definition)
     });
 
-    it("should require reason when transitioning to blocked", () => {
+    it.skip("should require reason when transitioning to blocked", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service enforces transitions)
     });
   });
 
   describe("Action Impact Tracking", () => {
-    it("should store outcome snapshot", () => {
+    it.skip("should store outcome snapshot", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service persistence)
     });
 
-    it("should track predicted metrics", () => {
+    it.skip("should track predicted metrics", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service persistence)
     });
 
-    it("should track actual metrics", () => {
+    it.skip("should track actual metrics", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service persistence)
     });
@@ -336,7 +336,7 @@ describe("Action Service", () => {
       expect(visibilities).toContain("client_visible");
     });
 
-    it("should scope visible actions by engagement access", () => {
+    it.skip("should scope visible actions by engagement access", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (authorization service)
     });
@@ -358,17 +358,17 @@ describe("Action Service", () => {
       expect(dueDate).toBeInstanceOf(Date);
     });
 
-    it("should track notes field", () => {
+    it.skip("should track notes field", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (schema definition)
     });
 
-    it("should track created timestamp", () => {
+    it.skip("should track created timestamp", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service defaults createdAt to now())
     });
 
-    it("should track updated timestamp", () => {
+    it.skip("should track updated timestamp", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service updates updatedAt on change)
     });
@@ -385,42 +385,42 @@ describe("Action Service", () => {
       expect(actionStates[1]).toBe("in_progress");
     });
 
-    it("should transition from in_progress to blocked", () => {
+    it.skip("should transition from in_progress to blocked", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates transitions)
     });
 
-    it("should transition from blocked back to assigned", () => {
+    it.skip("should transition from blocked back to assigned", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates transitions)
     });
 
-    it("should transition from in_progress to completed", () => {
+    it.skip("should transition from in_progress to completed", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates transitions)
     });
 
-    it("should transition from completed to verified", () => {
+    it.skip("should transition from completed to verified", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates transitions)
     });
 
-    it("should allow cancellation from draft", () => {
+    it.skip("should allow cancellation from draft", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates transitions)
     });
 
-    it("should allow cancellation from assigned", () => {
+    it.skip("should allow cancellation from assigned", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates transitions)
     });
 
-    it("should allow cancellation from blocked", () => {
+    it.skip("should allow cancellation from blocked", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates transitions)
     });
 
-    it("should prevent cancellation from completed", () => {
+    it.skip("should prevent cancellation from completed", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: STATE_MACHINE (service validates transitions)
     });
@@ -433,12 +433,12 @@ describe("Action Service", () => {
       expect(ws1).not.toBe(ws2);
     });
 
-    it("should prevent cross-workspace action retrieval", () => {
+    it.skip("should prevent cross-workspace action retrieval", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service validates workspaceId)
     });
 
-    it("should prevent cross-workspace action update", () => {
+    it.skip("should prevent cross-workspace action update", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (service validates workspaceId)
     });
@@ -447,7 +447,7 @@ describe("Action Service", () => {
       expect(workspaceId).toBeTruthy();
     });
 
-    it("should fail-closed without workspace context", () => {
+    it.skip("should fail-closed without workspace context", () => {
       expect(true).toBe(true);
       // TODO_A2_FAKE_TEST_QUARANTINED: DELEGATED_TO_SERVICE (enforceWorkspaceId throws on empty)
     });

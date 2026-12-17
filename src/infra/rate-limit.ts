@@ -75,6 +75,12 @@ export const PASSWORD_RESET_RATE_LIMIT: RateLimitConfig = {
   maxAttempts: 5,
 };
 
+// Team invitations send real email: bounded per workspace so an account cannot be used to mail arbitrary addresses at volume.
+export const INVITE_ISSUE_RATE_LIMIT: RateLimitConfig = {
+  windowMs: 60 * 60 * 1000, // 1 hour
+  maxAttempts: 30,
+};
+
 // Same reasoning as PASSWORD_RESET_RATE_LIMIT: a verification-resend request
 // sends a real email whether or not it hits the "unverified account exists"
 // branch, so it is bounded identically per IP and per email.

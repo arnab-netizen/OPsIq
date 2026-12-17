@@ -42,6 +42,12 @@ const enqueueDueFinanceLearningBridgeTasks = vi.fn();
 const enqueueDueReassessmentScanTasks = vi.fn();
 const enqueueDueRiskReviewScanTasks = vi.fn();
 const enqueueDueQuotaReservationSweepTasks = vi.fn();
+const enqueueDueAssignmentMonitorTasks = vi.fn();
+const enqueueDueOutcomeSideEffectRecoveryTasks = vi.fn();
+const enqueueDueApprovalSignalRecoveryTasks = vi.fn();
+const enqueueDueApprovalPendingScanTasks = vi.fn();
+const enqueueDueOutcomeOverdueScanTasks = vi.fn();
+const enqueueDueDailyBriefTasks = vi.fn();
 
 vi.mock("@/infra/scheduler", () => ({
   DatabaseSchedulerProvider: class {
@@ -59,10 +65,20 @@ vi.mock("@/services/scheduler/scheduler-producers", () => ({
   enqueueDueReassessmentScanTasks,
   enqueueDueRiskReviewScanTasks,
   enqueueDueQuotaReservationSweepTasks,
+  enqueueDueAssignmentMonitorTasks,
+  enqueueDueOutcomeSideEffectRecoveryTasks,
+  enqueueDueApprovalSignalRecoveryTasks,
+  enqueueDueApprovalPendingScanTasks,
+  enqueueDueOutcomeOverdueScanTasks,
+  enqueueDueDailyBriefTasks,
 }));
 
 vi.mock("@/services/quickbooks/qbo-sync-scheduling", () => ({
   enqueueDueQboSyncTasks: vi.fn().mockResolvedValue({ considered: 0, enqueued: 0 }),
+}));
+
+vi.mock("@/services/billing/paddle-reconcile.service", () => ({
+  enqueueDuePaddleReconcileTasks: vi.fn().mockResolvedValue({ candidatesFound: 0, enqueued: 0 }),
 }));
 
 vi.mock("@/infra/observability", () => ({ captureError: vi.fn() }));
@@ -115,6 +131,12 @@ beforeEach(() => {
   enqueueDueReassessmentScanTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueRiskReviewScanTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   enqueueDueQuotaReservationSweepTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
+  enqueueDueAssignmentMonitorTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
+  enqueueDueOutcomeSideEffectRecoveryTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
+  enqueueDueApprovalSignalRecoveryTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
+  enqueueDueApprovalPendingScanTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
+  enqueueDueOutcomeOverdueScanTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
+  enqueueDueDailyBriefTasks.mockResolvedValue({ candidatesFound: 0, enqueued: 0 });
   vi.stubEnv("CRON_SECRET", SECRET);
 });
 

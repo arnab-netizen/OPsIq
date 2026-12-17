@@ -1,6 +1,7 @@
 import { withCanonicalEnforcement } from "@/lib/canonical-route-enforcement";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { db } from "@/lib/db";
+import { boundedIntParam } from "@/lib/bounded-int-param";
 
 interface GuardrailViolation {
   ruleId: string;
@@ -47,7 +48,7 @@ export const GET = withCanonicalEnforcement(async (ctx) => {
 
   // Calculate date range: default to last 30 days
   const daysParam = ctx.request!.nextUrl.searchParams.get("days");
-  const days = daysParam ? Math.min(parseInt(daysParam), 90) : 30;
+  const days = boundedIntParam(daysParam, { fallback: 30, min: 1, max: 90 });
 
   const endDate = new Date();
   const startDate = new Date(endDate);

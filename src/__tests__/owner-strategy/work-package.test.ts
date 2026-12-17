@@ -58,6 +58,42 @@ describe("determineMaxTransferLevel", () => {
     expect(determineMaxTransferLevel({ ...REACTIVATION, isSafe: false }).level).toBe("LEVEL_5_BLOCKED");
     expect(determineMaxTransferLevel({ ...REACTIVATION, withinAuthority: false }).level).toBe("LEVEL_5_BLOCKED");
   });
+  it("owner-approved per instance with an executor → LEVEL_3 semi-automated", () => {
+    const r = determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "staff", authorityBasis: "owner_per_instance" });
+    expect(r.level).toBe("LEVEL_3_SEMI_AUTOMATED_EXECUTION");
+  });
+  it("standing instruction + independent verification + non-critical → LEVEL_4", () => {
+    for (const riskLevel of ["low", "medium", "high"] as const) {
+      expect(
+        determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "system", riskLevel, authorityBasis: "standing_instruction", independentVerification: true }).level,
+      ).toBe("LEVEL_4_APPROVED_AUTONOMOUS_ROUTINE_EXECUTION");
+    }
+  });
+  it("critical risk never reaches LEVEL_4 under a standing instruction (mandatory owner approval floor) → LEVEL_3", () => {
+    const r = determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "system", riskLevel: "critical", authorityBasis: "standing_instruction", independentVerification: true });
+    expect(r.level).toBe("LEVEL_3_SEMI_AUTOMATED_EXECUTION");
+    expect(r.reason).toMatch(/critical/i);
+  });
+  it("standing instruction WITHOUT independent verification never reaches LEVEL_4 → LEVEL_3", () => {
+    expect(determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "system", authorityBasis: "standing_instruction" }).level).toBe("LEVEL_3_SEMI_AUTOMATED_EXECUTION");
+    expect(determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "system", authorityBasis: "standing_instruction", independentVerification: false }).level).toBe("LEVEL_3_SEMI_AUTOMATED_EXECUTION");
+  });
+  it("authority basis never overrides the safety gates or an owner-executed task", () => {
+    expect(determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "system", authorityBasis: "standing_instruction", independentVerification: true, isLegal: false }).level).toBe("LEVEL_5_BLOCKED");
+    expect(determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "system", authorityBasis: "standing_instruction", independentVerification: true, financialDecision: "BLOCKED" }).level).toBe("LEVEL_5_BLOCKED");
+    expect(determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "owner", authorityBasis: "owner_per_instance" }).level).toBe("LEVEL_1_PREPARED_WORK");
+  });
+  it("no authority basis keeps levels 1/2 only (existing callers unchanged)", () => {
+    expect(determineMaxTransferLevel({ ...REACTIVATION, assigneeRole: "system" }).level).toBe("LEVEL_2_STRUCTURED_TASK_EXECUTION");
+  });
+  it("workload estimate for levels 3/4 is a real reduction, not 'advice only'", () => {
+    const l4 = generateWorkPackage({ ...REACTIVATION, assigneeRole: "system", authorityBasis: "standing_instruction", independentVerification: true });
+    expect(l4.maxTransferLevel).toBe("LEVEL_4_APPROVED_AUTONOMOUS_ROUTINE_EXECUTION");
+    expect(l4.ownerWorkload.burdenChange).toBe("decreased");
+    const l3 = generateWorkPackage({ ...REACTIVATION, assigneeRole: "system", authorityBasis: "owner_per_instance" });
+    expect(l3.maxTransferLevel).toBe("LEVEL_3_SEMI_AUTOMATED_EXECUTION");
+    expect(l3.ownerWorkload.decisionStillRequired).toMatch(/approves each instance/i);
+  });
   it("financial governor BLOCKED → LEVEL_5 blocked", () => {
     expect(determineMaxTransferLevel({ ...REACTIVATION, financialDecision: "BLOCKED" }).level).toBe("LEVEL_5_BLOCKED");
   });

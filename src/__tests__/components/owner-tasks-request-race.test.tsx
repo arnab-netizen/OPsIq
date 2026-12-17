@@ -217,7 +217,7 @@ describe("Owner Tasks — delegated-list stale filter/pagination-request race (U
     await flush();
 
     expect(screen.getByText("B-ONLY-TASK")).toBeInTheDocument();
-    expect(document.querySelector(".text-destructive")).toBeNull();
+    expect(document.querySelector(".text-destructive, [class*='destructive-text']")).toBeNull();
   });
 
   it("stale loading completion: an older request's finally() must not clear the loading flag while a newer request is still pending", async () => {

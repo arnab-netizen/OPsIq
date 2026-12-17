@@ -7,6 +7,9 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react";
+// The page reads the shared active-business context (same stub pattern as the priorities page tests).
+vi.mock("@/context/active-business-context", () => ({ useActiveBusiness: () => ({ activeBusinessId: null }) }));
+
 import OwnerAutomationPage from "@/app/(authenticated)/owner/automation/page";
 
 const STATUS_PAYLOAD = {

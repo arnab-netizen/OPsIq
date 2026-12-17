@@ -28,6 +28,7 @@ const {
   mockWithCanonical: vi.fn(),
 }));
 
+vi.mock("@/policies/workspace-owner", () => ({ isActiveWorkspaceOwner: async () => true })); // the verified-owner lookup is exercised against real PG in owner-only-actor-authority.db.test.ts
 vi.mock("@/services/owner-mode/sop-document.service", () => ({
   createSopDraft: mockCreateSopDraft,
   approveSopDocument: mockApproveSopDocument,

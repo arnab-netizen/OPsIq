@@ -46,6 +46,7 @@ vi.mock("@/lib/canonical-route-enforcement", () => ({
 
 vi.mock("@/services/governance/operating-policy.service", () => ({
   listPolicies: mocks.listPolicies,
+  listPolicyCatalog: async (ws: string) => ({ policies: await mocks.listPolicies(ws), available: [] }),
   getPolicy: mocks.getPolicy,
   updatePolicy: mocks.updatePolicy,
   createOverride: mocks.createOverride,

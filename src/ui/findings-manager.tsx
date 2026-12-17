@@ -1,5 +1,6 @@
 "use client";
 
+import { idempotentFetch } from "@/lib/client-idempotency";
 import { useState } from "react";
 import { Badge, Button } from "@/ui/primitives";
 import {
@@ -73,7 +74,7 @@ export function FindingsManager({
     setErrors({});
 
     try {
-      const res = await fetch("/api/findings", {
+      const res = await idempotentFetch("findings", "/api/findings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -122,7 +123,7 @@ export function FindingsManager({
     setErrors({});
 
     try {
-      const res = await fetch(`/api/findings/${findingId}`, {
+      const res = await idempotentFetch("findings", `/api/findings/${findingId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -181,7 +182,7 @@ export function FindingsManager({
         <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
           <h4 className="font-medium">Create Finding</h4>
           {errors.form && (
-            <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+            <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
               {errors.form}
             </div>
           )}
@@ -282,7 +283,7 @@ export function FindingsManager({
                 </div>
 
                 {errors[finding.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[finding.id]}
                   </div>
                 )}
@@ -341,7 +342,7 @@ export function FindingsManager({
                 </div>
 
                 {errors[finding.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[finding.id]}
                   </div>
                 )}
@@ -400,7 +401,7 @@ export function FindingsManager({
                 </div>
 
                 {errors[finding.id] && (
-                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-destructive">
+                  <div className="rounded-md border border-destructive/20 bg-destructive/5 p-2 text-xs text-[var(--destructive-text)]">
                     {errors[finding.id]}
                   </div>
                 )}

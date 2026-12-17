@@ -191,8 +191,9 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] listAccountActivationForAdmin", () =
     await productEvent(a.workspaceId, "PRODUCT_FIRST_RUN_STARTED");
 
     const countAll = async () => ({
-      workspace: await db.workspace.count(), user: await db.user.count(),
-      betaRequest: await db.betaRequest.count(), auditEvent: await db.auditEvent.count(),
+      // Scoped to the rows this file creates (activation-* accounts): a global count flakes when other files write in parallel.
+      workspace: await db.workspace.count({ where: { slug: { startsWith: "activation-" } } }), user: await db.user.count({ where: { email: { startsWith: "activation-" } } }),
+      betaRequest: await db.betaRequest.count({ where: { email: { startsWith: "activation-" } } }), auditEvent: await db.auditEvent.count({ where: { workspaceId: { in: seededWorkspaceIds } } }),
     });
     const before = await countAll();
     await listAccountActivationForAdmin({ limit: 200 });

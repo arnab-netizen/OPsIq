@@ -13,20 +13,33 @@
  */
 import type { TaskHandler, HandlerResult } from "@/infra/scheduler";
 import { retryEmailAlert } from "@/services/alerts/alert-email-retry.service";
+import { recoverPendingApprovalSignals } from "@/services/owner-mode/approval-resolution.service";
+import { recoverVerifiedOutcomeSideEffects } from "@/services/owner-mode/owner-outcome-verification.service";
 import { reconcileMissingFinanceLearningSignals } from "@/services/owner-finance/learning-bridge.service";
 import { scanDueReassessments } from "@/services/owner-budget/due-reassessment.service";
+import { evaluateStallDetection } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { SCHEDULER_SYSTEM_ACTOR } from "@/domain/owner-budget/system-actor";
 import { scanOverdueRiskAlertsForWorkspace } from "@/services/owner-mode/business-risk.service";
+import { scanPendingApprovalAlertsForWorkspace } from "@/services/owner-mode/approval-pending-alerts.service";
+import { raiseDailyBriefsForWorkspace } from "@/services/owner-mode/owner-daily-brief.service";
+import { scanOverdueOutcomeAlertsForWorkspace } from "@/services/owner-mode/overdue-outcome-alerts.service";
 import { TASK_NAME_QBO_SYNC, createQboSyncTaskHandler } from "@/services/quickbooks/qbo-sync-scheduling";
 import { TASK_NAME_FIRST_DIAGNOSIS, firstDiagnosisTaskHandler } from "@/services/owner-first-run/first-diagnosis-scheduling";
 import { reconcileExpiredCapabilityReservations } from "@/services/entitlement.service";
+import { TASK_NAME_PADDLE_RECONCILE, paddleReconcileTaskHandler } from "@/services/billing/paddle-reconcile.service";
 import { TASK_NAME_ACTION_BLOCKER_REEVALUATION, actionBlockerReEvaluationHandler } from "@/services/action-reevaluation-scheduling";
 
 export const TASK_NAME_ALERT_EMAIL_RETRY = "alert-email-retry";
 export const TASK_NAME_FINANCE_LEARNING_BRIDGE = "finance-learning-bridge";
 export const TASK_NAME_REASSESSMENT_SCAN = "reassessment-scan";
 export const TASK_NAME_RISK_REVIEW_SCAN = "risk-review-scan";
+export const TASK_NAME_APPROVAL_PENDING_SCAN = "approval-pending-scan";
+export const TASK_NAME_OUTCOME_OVERDUE_SCAN = "outcome-overdue-scan";
+export const TASK_NAME_DAILY_BRIEF = "daily-brief";
 export const TASK_NAME_QUOTA_RESERVATION_SWEEP = "quota-reservation-sweep";
+export const TASK_NAME_ASSIGNMENT_MONITOR = "assignment-monitor";
+export const TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY = "outcome-side-effect-recovery";
+export const TASK_NAME_APPROVAL_SIGNAL_RECOVERY = "approval-signal-recovery";
 
 /**
  * retryEmailAlert() never throws for a normal delivery outcome (it returns
@@ -165,6 +178,50 @@ const riskReviewScanHandler: TaskHandler = async (_payload, context): Promise<Ha
 };
 
 /**
+ * Pending approvals: raise/resolve "Approval waiting for your decision" alerts for one workspace. A request stays
+ * pending by time passing, so this is the explicit scheduled process (never a read path).
+ */
+const approvalPendingScanHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) {
+    throw new Error("approval-pending-scan task missing workspaceId — cannot enforce workspace isolation");
+  }
+  const r = await scanPendingApprovalAlertsForWorkspace(context.workspaceId, new Date());
+  if (!r.recipientFound) return { status: "PARTIAL_FAILURE", summary: "No active workspace owner to receive approval-waiting alerts." };
+  const summary = `${r.attempted} pending approval(s) checked: ${r.created} alert(s) created, ${r.reactivated} reactivated, ${r.alreadyActive} already active; ${r.resolved} resolved`;
+  if (r.failed > 0) return { status: "PARTIAL_FAILURE", summary: `${r.failed} approval alert(s) could not be raised or resolved (${summary}).` };
+  if (r.attempted === 0 && r.resolved === 0) return { status: "NO_WORK" };
+  return { status: "SUCCESS", summary };
+};
+
+/**
+ * Overdue outcomes: raise/resolve "outcome overdue" alerts (and the long-overdue escalation) for one workspace.
+ * An outcome becomes overdue by time passing, so this is the explicit scheduled process (never a read path).
+ */
+const outcomeOverdueScanHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) {
+    throw new Error("outcome-overdue-scan task missing workspaceId — cannot enforce workspace isolation");
+  }
+  const r = await scanOverdueOutcomeAlertsForWorkspace(context.workspaceId, new Date());
+  if (!r.recipientFound) return { status: "PARTIAL_FAILURE", summary: "No active workspace owner to receive overdue-outcome alerts." };
+  const summary = `${r.attempted} overdue outcome(s): ${r.created} alert(s) created, ${r.reactivated} reactivated, ${r.alreadyActive} already active, ${r.escalated} escalated; ${r.resolved} resolved${r.moreRemaining ? " (more remain for the next scan)" : ""}`;
+  if (r.failed > 0) return { status: "PARTIAL_FAILURE", summary: `${r.failed} overdue-outcome alert(s) could not be raised or resolved (${summary}).` };
+  if (r.attempted === 0 && r.resolved === 0) return { status: "NO_WORK" };
+  return { status: "SUCCESS", summary };
+};
+
+/** Opt-in daily briefing: one consolidated in-app briefing per opted-in owner per day (never a read path). */
+const dailyBriefHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) {
+    throw new Error("daily-brief task missing workspaceId — cannot enforce workspace isolation");
+  }
+  const r = await raiseDailyBriefsForWorkspace(context.workspaceId, new Date());
+  const summary = `${r.recipients} opted-in owner(s): ${r.created} briefing(s) raised, ${r.alreadyRaised} already raised, ${r.skippedEmpty} skipped (nothing to report); ${r.resolvedPrior} earlier briefing(s) superseded`;
+  if (r.failed > 0) return { status: "PARTIAL_FAILURE", summary: `${r.failed} briefing(s) could not be raised (${summary}).` };
+  if (r.recipients === 0 || (r.created === 0 && r.resolvedPrior === 0)) return { status: "NO_WORK" };
+  return { status: "SUCCESS", summary };
+};
+
+/**
  * Plan-quota crash recovery: return the unsettled units of this workspace's quota reservations that
  * expired without being finalized (see reconcileExpiredCapabilityReservations). Settled units are kept;
  * idempotent, so a retried or duplicated task returns nothing twice. A full batch means more may remain;
@@ -183,6 +240,36 @@ const quotaReservationSweepHandler: TaskHandler = async (_payload, context): Pro
   };
 };
 
+/**
+ * Monitoring of delegated work: assignments past their due date that were never executed are marked stalled and
+ * routed into governed reassessment (evaluateStallDetection is idempotent: a stalled row is not re-detected).
+ */
+const assignmentMonitorHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) {
+    throw new Error("assignment-monitor task missing workspaceId — cannot enforce workspace isolation");
+  }
+  const { stalled } = await evaluateStallDetection({ workspaceId: context.workspaceId, actorId: SCHEDULER_SYSTEM_ACTOR });
+  if (stalled.length === 0) return { status: "NO_WORK" };
+  return { status: "SUCCESS", summary: `${stalled.length} overdue assignment(s) marked stalled and sent to reassessment.`, counts: { stalled: stalled.length } };
+};
+
+/** Recovers verified outcomes whose reassessment/learning side effects failed (state-driven gap, never throws). */
+const outcomeSideEffectRecoveryHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) throw new Error("outcome-side-effect-recovery task missing workspaceId — cannot enforce workspace isolation");
+  const r = await recoverVerifiedOutcomeSideEffects(context.workspaceId, SCHEDULER_SYSTEM_ACTOR);
+  if (r.errors.length > 0) return { status: "PARTIAL_FAILURE", summary: `${r.errors.length} of ${r.gapsFound} outcome side-effect gap(s) not recovered: ${r.errors.slice(0, 3).join("; ")}`, counts: { gapsFound: r.gapsFound, recovered: r.recovered, errors: r.errors.length } };
+  if (r.gapsFound === 0) return { status: "NO_WORK" };
+  return { status: "SUCCESS", counts: { gapsFound: r.gapsFound, recovered: r.recovered } };
+};
+
+/** Re-drives rejected-approval rescope signals whose delivery did not complete (state-driven, idempotent per approval). */
+const approvalSignalRecoveryHandler: TaskHandler = async (_payload, context): Promise<HandlerResult> => {
+  if (!context.workspaceId) throw new Error("approval-signal-recovery task missing workspaceId — cannot enforce workspace isolation");
+  const n = await recoverPendingApprovalSignals(context.workspaceId, SCHEDULER_SYSTEM_ACTOR);
+  if (n === 0) return { status: "NO_WORK" };
+  return { status: "SUCCESS", counts: { recovered: n } };
+};
+
 /** The one production handler registry — pass to processDue() unmodified. */
 export function getProductionTaskHandlers(): Map<string, TaskHandler> {
   return new Map<string, TaskHandler>([
@@ -190,12 +277,20 @@ export function getProductionTaskHandlers(): Map<string, TaskHandler> {
     [TASK_NAME_FINANCE_LEARNING_BRIDGE, financeLearningBridgeHandler],
     [TASK_NAME_REASSESSMENT_SCAN, reassessmentScanHandler],
     [TASK_NAME_RISK_REVIEW_SCAN, riskReviewScanHandler],
+    [TASK_NAME_APPROVAL_PENDING_SCAN, approvalPendingScanHandler],
+    [TASK_NAME_OUTCOME_OVERDUE_SCAN, outcomeOverdueScanHandler],
+    [TASK_NAME_DAILY_BRIEF, dailyBriefHandler],
     [TASK_NAME_QUOTA_RESERVATION_SWEEP, quotaReservationSweepHandler],
+    [TASK_NAME_ASSIGNMENT_MONITOR, assignmentMonitorHandler],
+    [TASK_NAME_OUTCOME_SIDE_EFFECT_RECOVERY, outcomeSideEffectRecoveryHandler],
+    [TASK_NAME_APPROVAL_SIGNAL_RECOVERY, approvalSignalRecoveryHandler],
     // QuickBooks Online V1 read-only synchronisation (see src/services/quickbooks/qbo-sync-scheduling.ts).
     [TASK_NAME_QBO_SYNC, createQboSyncTaskHandler(() => ({ env: process.env }))],
     // Unattended first read once canonical evidence is sufficient (see src/services/owner-first-run/first-diagnosis-scheduling.ts).
     [TASK_NAME_FIRST_DIAGNOSIS, firstDiagnosisTaskHandler],
     // Deferred governed re-evaluation of a newly blocked action (see src/services/action-reevaluation-scheduling.ts).
     [TASK_NAME_ACTION_BLOCKER_REEVALUATION, actionBlockerReEvaluationHandler],
+    // Missed-webhook recovery for lapsed Paddle subscriptions (see src/services/billing/paddle-reconcile.service.ts).
+    [TASK_NAME_PADDLE_RECONCILE, paddleReconcileTaskHandler],
   ]);
 }

@@ -257,6 +257,12 @@
  },
  {
   "method": "GET",
+  "route": "/api/audit/integrity",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/audit/events",
   "classification": "NON_COMMERCIAL",
   "enforcement": "none"
@@ -617,6 +623,12 @@
   "route": "/api/diagnosis/root-cause",
   "classification": "NON_COMMERCIAL",
   "enforcement": "staff-only-guard"
+ },
+ {
+  "method": "GET",
+  "route": "/api/employee/assigned-actions",
+  "classification": "FREE_READ",
+  "enforcement": "none"
  },
  {
   "method": "GET",
@@ -1750,6 +1762,12 @@
   "capability": "approval_resolution"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/businesses/[businessId]/outcome-chain/export",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
   "method": "POST",
   "route": "/api/owner/businesses/[businessId]/outcome-chain/process-task-link",
   "classification": "PAID_CONTINUATION",
@@ -2044,6 +2062,18 @@
  },
  {
   "method": "GET",
+  "route": "/api/owner/equipment",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PATCH",
+  "route": "/api/owner/equipment",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/owner/execution-plan",
   "classification": "FREE_READ",
   "enforcement": "none"
@@ -2057,6 +2087,13 @@
  {
   "method": "PATCH",
   "route": "/api/owner/finance/actions/[actionId]",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "PATCH",
+  "route": "/api/owner/finance/actions/[actionId]/execute",
   "classification": "PAID_CONTINUATION",
   "enforcement": "requireCommercial",
   "capability": "governed_execution"
@@ -2651,6 +2688,24 @@
  },
  {
   "method": "GET",
+  "route": "/api/owner/daily-brief-preference",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
+  "route": "/api/owner/daily-brief-preference",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/memory-export",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
   "route": "/api/owner/now-view",
   "classification": "FREE_READ",
   "enforcement": "none"
@@ -2919,6 +2974,12 @@
   "classification": "PAID_CONTINUATION",
   "enforcement": "requireCommercial",
   "capability": "governed_execution"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/processes",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
  },
  {
   "method": "PATCH",
@@ -3224,6 +3285,12 @@
   "capability": "continuation_action"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/sop-documents",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
   "method": "PATCH",
   "route": "/api/owner/sop-documents",
   "classification": "FREE_FOUNDATION",
@@ -3324,6 +3391,19 @@
  },
  {
   "method": "POST",
+  "route": "/api/owner/staff-training",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "continuation_action"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/staff-training",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PATCH",
   "route": "/api/owner/staff-training",
   "classification": "PAID_CONTINUATION",
   "enforcement": "requireCommercial",
@@ -3637,6 +3717,13 @@
   "enforcement": "none"
  },
  {
+  "method": "POST",
+  "route": "/api/owner/process-execution/delegate",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
   "method": "GET",
   "route": "/api/owner/tasks",
   "classification": "FREE_READ",
@@ -3665,6 +3752,13 @@
  {
   "method": "POST",
   "route": "/api/owner/tasks/[taskId]/proof/submit",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/tasks/[taskId]/reassign",
   "classification": "PAID_CONTINUATION",
   "enforcement": "requireCommercial",
   "capability": "governed_execution"
@@ -3827,6 +3921,13 @@
  {
   "method": "POST",
   "route": "/api/proof/dispute",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "GET",
+  "route": "/api/proof/review",
   "classification": "PAID_CONTINUATION",
   "enforcement": "requireCommercial",
   "capability": "governed_execution"
@@ -4045,5 +4146,392 @@
   "route": "/api/webhooks/subscribe",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/process-tasks/[taskKey]/proof",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/businesses/[businessId]/facts-assessment",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/outcomes/[outcomeId]/learning-facts",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/learning-candidates/[candidateId]/reassess",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/finance/service-economics",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/finance/service-economics",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/workload",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/standing-instructions",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/automation/context",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/standing-instructions/[id]/revoke",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/onboarding/invitations",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/onboarding/invitations/[invitationId]/resend",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/onboarding/invitations/[invitationId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/accept-invite",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/auth/sessions",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/auth/sessions/[sessionId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/enroll",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/confirm",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/disable",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/verify",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/locations",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/locations",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/owner/locations/[locationId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/locations/[locationId]/members",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/members",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
+  "route": "/api/owner/members/[userId]/manager",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/org-units",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/org-units",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
+  "route": "/api/owner/org-units/[unitId]/members",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/members/[userId]/mfa-reset",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
+  "route": "/api/owner/members/[userId]/approval-grant",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
+  "route": "/api/owner/members/[userId]/authority",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/passkey/options",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/mfa/passkey/verify",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/auth/passkeys",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/passkeys/register/options",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/passkeys/register/verify",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/auth/passkeys/[passkeyId]",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/auth/sso/link",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/auth/sso/start",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/auth/sso/callback",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/scim/v2/ServiceProviderConfig",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/scim/v2/Users",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/scim/v2/Users",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/scim/v2/Users/[userId]",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "PATCH",
+  "route": "/api/scim/v2/Users/[userId]",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/scim/v2/Users/[userId]",
+  "classification": "ACCOUNT_LIFECYCLE",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/sso",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PUT",
+  "route": "/api/owner/sso",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/scim-tokens",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/scim-tokens",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/owner/scim-tokens/[tokenId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/sheet-preview",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/read-tokens",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/read-tokens",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "DELETE",
+  "route": "/api/owner/read-tokens/[tokenId]",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/agent/owner/[resource]",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/admin/commercial-baseline",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/admin/commercial-baseline",
+  "classification": "NON_COMMERCIAL",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/employee/escalations",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "PATCH",
+  "route": "/api/employee/tasks/[taskId]/status",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/supervisor/work-breakdown",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "POST",
+  "route": "/api/supervisor/work-breakdown",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "POST",
+  "route": "/api/supervisor/process-tasks/finalize",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
  }
 ]

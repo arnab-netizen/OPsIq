@@ -52,7 +52,7 @@ describe("owner-load — module contract assertions", () => {
 });
 
 describe("evaluateStandingInstruction", () => {
-  const base = { scope: "petty_cash", actionType: "spend", amount: 100, now: NOW };
+  const base = { scope: "petty_cash", actionType: "spend", amount: 100, riskClass: "low", now: NOW };
   it("auto-allows an allowed action within the ceiling", () => {
     expect(evaluateStandingInstruction(instr(), base)).toBe("auto_allow");
   });
@@ -69,6 +69,31 @@ describe("evaluateStandingInstruction", () => {
   });
   it("needs approval when there is no instruction", () => {
     expect(evaluateStandingInstruction(null, base)).toBe("needs_approval");
+  });
+  it("never auto-allows a critical-risk request, even when the instruction allows the action within the ceiling", () => {
+    expect(evaluateStandingInstruction(instr(), { ...base, riskClass: "critical" })).toBe("needs_approval");
+  });
+  it("still auto-allows low/medium/high risk (routine automation unaffected)", () => {
+    for (const riskClass of ["low", "medium", "high"]) {
+      expect(evaluateStandingInstruction(instr(), { ...base, riskClass })).toBe("auto_allow");
+    }
+  });
+  it("unknown or missing risk class fails closed to the owner", () => {
+    for (const riskClass of [null, undefined, "", "extreme"]) {
+      expect(evaluateStandingInstruction(instr(), { ...base, riskClass })).toBe("needs_approval");
+    }
+  });
+  it("an unknown amount against an amount-capped instruction fails closed (unknown is not zero)", () => {
+    expect(evaluateStandingInstruction(instr(), { ...base, amount: null })).toBe("needs_approval");
+    expect(evaluateStandingInstruction(instr({ maxAmount: null }), { ...base, amount: null })).toBe("auto_allow");
+  });
+  it("reserved/irreversible (NEVER_AUTO) action types never auto-allow even when listed in the allow-list", () => {
+    for (const actionType of ["payroll_change", "STAFF_TERMINATION", "delete_audit_record", "loan_commitment"]) {
+      expect(evaluateStandingInstruction(instr({ allowedActionTypes: [actionType] }), { ...base, actionType })).toBe("needs_approval");
+    }
+  });
+  it("a forbidden action type stays forbidden at critical risk (the floor only removes auto-allow)", () => {
+    expect(evaluateStandingInstruction(instr(), { ...base, actionType: "refund", riskClass: "critical" })).toBe("forbidden");
   });
 });
 
@@ -93,9 +118,9 @@ describe("classifyAttention + summarizeOwnerAttention", () => {
 describe("batchByStandingInstructions", () => {
   it("partitions items into auto/forbidden/needs-approval", () => {
     const items = [
-      { item: "a", request: { scope: "petty_cash", actionType: "spend", amount: 50, now: NOW } },
-      { item: "b", request: { scope: "petty_cash", actionType: "refund", amount: 10, now: NOW } },
-      { item: "c", request: { scope: "petty_cash", actionType: "spend", amount: 9999, now: NOW } },
+      { item: "a", request: { scope: "petty_cash", actionType: "spend", amount: 50, riskClass: "low", now: NOW } },
+      { item: "b", request: { scope: "petty_cash", actionType: "refund", amount: 10, riskClass: "low", now: NOW } },
+      { item: "c", request: { scope: "petty_cash", actionType: "spend", amount: 9999, riskClass: "low", now: NOW } },
     ];
     const out = batchByStandingInstructions(items, () => instr());
     expect(out.autoAllowed).toEqual(["a"]);
@@ -133,6 +158,6 @@ describe("recordStandingInstruction / evaluate (DI)", () => {
   });
   it("evaluates a request against the active instruction", async () => {
     const { deps: d } = deps({ id: "si1", ...instr() });
-    expect(await evaluateRequestAgainstStandingInstructions({ workspaceId: "ws1", scope: "petty_cash", actionType: "spend", amount: 100 }, d)).toBe("auto_allow");
+    expect(await evaluateRequestAgainstStandingInstructions({ workspaceId: "ws1", scope: "petty_cash", actionType: "spend", amount: 100, riskClass: "low" }, d)).toBe("auto_allow");
   });
 });

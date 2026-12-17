@@ -8,13 +8,14 @@
  * workspace isolation). Authorization is the pure FSM
  * `@/domain/execution/delegated-task`.
  *
- * The Prisma `DelegatedTask` table is MIGRATION_LANE_PENDING; this service uses an
- * injected task/audit store and is unit-proven via DI fakes. The future table +
- * route must call this service (no transition logic in routes/UI).
+ * The Prisma `DelegatedTask` model and its migrations exist; this service takes an
+ * injected task/audit store (unit-proven via DI fakes, DB-proven through the process-task
+ * delegation services). Routes must call this service (no transition logic in routes/UI).
  */
 
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
-import { v4 as uuid } from "uuid";
+import { emitAuditEvent, type AuditClient, type Visibility } from "@/infra/audit";
+import type { AuditEventName } from "@/domain/constants/audit-events";
 import {
   DelegatedTask,
   DelegatedTaskStatus,
@@ -29,12 +30,9 @@ interface QueryArgs {
 interface TaskDelegate {
   updateMany(args: QueryArgs): Promise<{ count: number }>;
 }
-interface AuditCreateDelegate {
-  create(args: { data: Record<string, unknown> }): Promise<unknown>;
-}
 export interface TaskTx {
   delegatedTask: TaskDelegate;
-  auditEvent: AuditCreateDelegate;
+  auditEvent: AuditClient["auditEvent"];
 }
 export interface TaskDb extends TaskTx {
   $transaction<T>(fn: (tx: TaskTx) => Promise<T>): Promise<T>;
@@ -42,11 +40,33 @@ export interface TaskDb extends TaskTx {
 export interface TaskDeps {
   db: TaskDb;
   now: () => Date;
+  /**
+   * Execution-boundary authority re-check, run INSIDE the transaction when the assignee starts or resumes work.
+   * Recording evidence is NOT gated by it (a worker whose authority changed can still report what happened);
+   * performing further work is. Absent in DI-fake unit tests; always supplied by the default deps.
+   */
+  reassess?: (tx: TaskTx, task: DelegatedTask) => Promise<void>;
 }
 
 async function resolveDefaultDeps(): Promise<TaskDeps> {
   const { db } = await import("@/lib/db");
-  return { db: db as unknown as TaskDb, now: () => new Date() };
+  const { assertAssigneeStillAuthorised } = await import("@/services/execution/task-assignment.service");
+  const reassess = async (tx: TaskTx, task: DelegatedTask) => {
+    const row = (await (tx as unknown as { delegatedTask: { findFirst(a: unknown): Promise<unknown> } }).delegatedTask.findFirst({ where: { id: task.taskId, workspaceId: task.workspaceId }, select: { workspaceId: true, assignedUserId: true, taskType: true, amountCents: true, locationId: true, processExecutionTaskKey: true, dependsOnPackageKeys: true } })) as { workspaceId: string; assignedUserId: string | null; taskType: string | null; amountCents: bigint | null; locationId: string | null; processExecutionTaskKey: string | null; dependsOnPackageKeys: string[] } | null;
+    if (!row) return;
+    await assertAssigneeStillAuthorised(tx as never, row);
+    if (row.processExecutionTaskKey) {
+      const { assertTaskBusinessEligibility, assertWorkPlanActive } = await import("@/services/execution/process-task-delegation.service");
+      await assertWorkPlanActive(tx as never, row.workspaceId, row.processExecutionTaskKey, task.workOrderId ?? null);
+      if (row.assignedUserId) await assertTaskBusinessEligibility(tx as never, row.workspaceId, row.processExecutionTaskKey, row.assignedUserId, row.locationId);
+    }
+    // Work packages: a package cannot start until the packages it depends on are approved complete.
+    if (row.processExecutionTaskKey && row.dependsOnPackageKeys.length > 0) {
+      const done = await (tx as unknown as { delegatedTask: { count(a: unknown): Promise<number> } }).delegatedTask.count({ where: { workspaceId: row.workspaceId, processExecutionTaskKey: row.processExecutionTaskKey, workPackageKey: { in: row.dependsOnPackageKeys }, status: "APPROVED_COMPLETE" } });
+      if (done !== row.dependsOnPackageKeys.length) throw new TaskTransitionNotAllowedError("Prerequisite work packages are not complete yet.");
+    }
+  };
+  return { db: db as unknown as TaskDb, now: () => new Date(), reassess };
 }
 
 export class TaskTransitionNotAllowedError extends Error {
@@ -79,9 +99,9 @@ export interface TaskTransitionCommand {
    * can never be left un-audited if the process dies after commit.
    */
   extraAuditEvents?: Array<{
-    eventName: string;
+    eventName: AuditEventName;
     payload?: Record<string, unknown>;
-    visibility?: string;
+    visibility?: Visibility;
   }>;
 }
 
@@ -116,7 +136,10 @@ export async function applyTaskTransition(
   const startsWork =
     to === DelegatedTaskStatus.IN_PROGRESS &&
     (task.status === DelegatedTaskStatus.ASSIGNED || task.status === DelegatedTaskStatus.ACKNOWLEDGED);
+  // Start/resume by the assignee is "further work": re-verify their CURRENT authority (status, type, amount, location).
+  const resumesWork = to === DelegatedTaskStatus.IN_PROGRESS && actorId === task.assignedUserId;
   await deps.db.$transaction(async (tx) => {
+    if (resumesWork && deps.reassess) await deps.reassess(tx, task);
     const updated = await tx.delegatedTask.updateMany({
       // guard on id + workspace (isolation) + expected status (concurrency)
       where: {
@@ -133,40 +156,14 @@ export async function applyTaskTransition(
     }
     // Audit INSIDE the transaction: a failed audit write rolls back the status
     // change, so state never mutates without its audit record (Slice 7 rule 4).
-    await tx.auditEvent.create({
-      data: {
-        id: uuid(),
-        workspaceId: task.workspaceId,
-        eventName: AUDIT_EVENTS.TASK_STATUS_CHANGED,
-        actorId,
-        actorType: "user",
-        entityType: "delegated_task",
-        entityId: task.taskId,
-        payload: {
+    await emitAuditEvent({ workspaceId: task.workspaceId, eventName: AUDIT_EVENTS.TASK_STATUS_CHANGED, actorId, actorType: "user", entityType: "delegated_task", entityId: task.taskId, payload: {
           fromStatus: task.status,
           toStatus: to,
           actorRole: actor.role,
-        },
-        visibility: "internal",
-        occurredAt: now,
-      },
-    });
+        }, visibility: "internal" }, tx);
     // EH-28 — caller-supplied completion/override markers, atomic with the state change.
     for (const ev of command.extraAuditEvents ?? []) {
-      await tx.auditEvent.create({
-        data: {
-          id: uuid(),
-          workspaceId: task.workspaceId,
-          eventName: ev.eventName,
-          actorId,
-          actorType: "user",
-          entityType: "delegated_task",
-          entityId: task.taskId,
-          payload: ev.payload ?? {},
-          visibility: ev.visibility ?? "internal",
-          occurredAt: now,
-        },
-      });
+      await emitAuditEvent({ workspaceId: task.workspaceId, eventName: ev.eventName, actorId, actorType: "user", entityType: "delegated_task", entityId: task.taskId, payload: ev.payload ?? {}, visibility: ev.visibility ?? "internal" }, tx);
     }
   });
 

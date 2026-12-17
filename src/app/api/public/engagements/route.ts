@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { z } from "zod/v4";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
+import { boundedIntParam } from "@/lib/bounded-int-param";
 
 const querySchema = z.object({
   status: z.enum(["active", "completed", "cancelled"]).optional(),
@@ -24,6 +25,8 @@ const PUBLIC_STATUS_TO_DB: Record<string, string[]> = {
   completed: ["completed", "done", "closed"],
   cancelled: ["cancelled", "abandoned"],
 };
+
+interface EngagementRow { id: string; title: string; status: string; consultingPhase: string; createdAt: Date; updatedAt: Date }
 
 function dbStatusToPublic(status: string): "active" | "completed" | "cancelled" {
   if (status === "completed" || status === "done" || status === "closed") return "completed";
@@ -57,8 +60,8 @@ export const GET = withCanonicalEnforcement(
         offset: url?.searchParams.get("offset"),
       });
 
-      const limit = Math.min(parseInt(queryParams.limit), 1000);
-      const offset = parseInt(queryParams.offset);
+      const limit = boundedIntParam(queryParams.limit, { fallback: 100, min: 1, max: 1000 });
+      const offset = boundedIntParam(queryParams.offset, { fallback: 0, min: 0, max: 1_000_000 });
 
       const dbStatusFilter = queryParams.status
         ? { status: { in: PUBLIC_STATUS_TO_DB[queryParams.status] } }
@@ -78,7 +81,7 @@ export const GET = withCanonicalEnforcement(
         },
       });
 
-      const mapped = engagements.map((eng: any) => ({
+      const mapped = engagements.map((eng: EngagementRow) => ({
         id: eng.id,
         name: eng.title,
         status: dbStatusToPublic(eng.status),
@@ -89,7 +92,7 @@ export const GET = withCanonicalEnforcement(
       }));
 
       const paginated = mapped.slice(offset, offset + limit);
-      const publicDTOs = paginated.map((e: any) => toPublicEngagementDTO(e));
+      const publicDTOs = paginated.map((e: Parameters<typeof toPublicEngagementDTO>[0]) => toPublicEngagementDTO(e));
 
       await emitAuditEvent({
         eventName: AUDIT_EVENTS.OPERATOR_QUEUE_VIEWED,
