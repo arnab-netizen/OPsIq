@@ -57,3 +57,14 @@ describe("indexing policy — non-production deployments", () => {
     for (const p of [...PUBLIC, ...PRIVATE]) expect(robotsFor(rules, p), p).toContain("noindex, nofollow");
   });
 });
+
+describe("signup and login metadata", () => {
+  it("signup has a distinct, admission-neutral title and canonical; login has its own title", async () => {
+    const signup = (await import("@/app/signup/layout")).metadata;
+    const login = (await import("@/app/login/layout")).metadata;
+    expect(String(signup.title)).toMatch(/Create an OpsIQ account/);
+    expect(signup.alternates?.canonical).toBe("https://opsiq.solutions/signup");
+    expect(String(signup.description)).not.toMatch(/invite-only|invitation|open to everyone|sign up now|guarantee/i);
+    expect(String(login.title)).toBe("Sign in | OpsIQ");
+  });
+});
