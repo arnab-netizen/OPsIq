@@ -306,6 +306,16 @@ function routeToData(r: BridgedExecutionRoute, workspaceId: string, now: Date): 
  */
 const WORKSPACE_LEVEL_SOURCE_FAMILIES = ["WORKLOAD_REDUCTION", "CAPABILITY_GAP", "SOP_CHECKLIST", "TRAINING", "EFFECTIVENESS_RECHECK"] as const;
 
+function bindableOf(task: TaskRow) {
+  return { workspaceId: task.workspaceId, businessId: task.businessId, taskKey: task.taskKey, executionRoute: task.executionRoute, approvalLevel: task.approvalLevel, requiredEvidence: task.requiredEvidence, costEstimate: task.costEstimate ?? null };
+}
+function recordedBindingOf(task: TaskRow) {
+  return { approvedExposureCents: task.approvedExposureCents ?? null, approvedAt: task.approvedAt ?? null, approvedByUserId: task.approvedByUserId ?? null, approvalBindingHash: task.approvalBindingHash ?? null };
+}
+/** True when the recorded approval still covers exactly this task and its current exposure. */
+function approvalBindingCurrent(task: TaskRow): boolean { return evaluateApprovalBinding(bindableOf(task), recordedBindingOf(task)).ok; }
+
+
 /**
  * Read the workspace's persisted process-execution tasks. Workspace-scoped always; ADDITIONALLY
  * business-scoped when `businessId` is supplied (D1 fix — a business-scoped cockpit read must
@@ -352,7 +362,9 @@ export async function getPersistedProcessTasks(
     // and the binding hash is not a client concern; the view carries whether the approval is bound so the UI can offer re-approval.
     return rows.map((r) => {
       const { approvedExposureCents, approvalBindingHash, ...rest } = r;
-      return { ...rest, approvedExposureCents: approvedExposureCents == null ? null : approvedExposureCents.toString(), approvalBound: !!approvalBindingHash } as unknown as TaskRow;
+      // approvalBound = the approval CURRENTLY covers this task and its exposure; a stale binding carries the reason the owner must re-approve.
+      const check = r.status === "APPROVED" ? evaluateApprovalBinding(bindableOf(r as unknown as TaskRow), recordedBindingOf(r as unknown as TaskRow)) : null;
+      return { ...rest, approvedExposureCents: approvedExposureCents == null ? null : approvedExposureCents.toString(), approvalBound: check ? check.ok : !!approvalBindingHash, ...(check && !check.ok ? { approvalBlockedReason: check.reason, approvalBlockedCode: check.code } : {}) } as unknown as TaskRow;
     });
   } catch (e) {
     if (e && typeof e === "object" && (e as { code?: string }).code === "P2021") return [];
@@ -948,8 +960,8 @@ export async function applyProcessExecutionAction(
       if (task.approvalLevel !== "OWNER_APPROVAL_REQUIRED") return { ok: false, reason: "Only an owner-approval task can be approved.", code: "INVALID_TRANSITION" };
       if (input.actorRole !== "owner") return { ok: false, reason: "This action cannot be automated — only the owner can approve it.", code: "OWNER_APPROVAL_REQUIRED" };
       // Compatibility path: an APPROVED task whose approval predates exposure binding (no binding hash) is re-approved explicitly by the owner,
-      // who then sees and binds the exposure as it stands now. Nothing is granted retrospectively; an already-bound approval is not re-approvable.
-      if (!["PROPOSED", "ACKNOWLEDGED", "BLOCKED", "NEEDS_DATA"].includes(task.status) && !(task.status === "APPROVED" && !task.approvalBindingHash)) return { ok: false, reason: `Cannot approve a task that is ${task.status.toLowerCase()}.`, code: "INVALID_TRANSITION" };
+      // who then sees and binds the exposure as it stands now. Nothing is granted retrospectively; an approval whose binding is still current is not re-approvable; one whose exposure or task changed since approval (EXPOSURE_CHANGED / BROKEN) is re-approved the same way.
+      if (!["PROPOSED", "ACKNOWLEDGED", "BLOCKED", "NEEDS_DATA"].includes(task.status) && !(task.status === "APPROVED" && !approvalBindingCurrent(task))) return { ok: false, reason: `Cannot approve a task that is ${task.status.toLowerCase()}.`, code: "INVALID_TRANSITION" };
       {
         let exposure: bigint | null;
         try { exposure = exposureCentsFromCostEstimate(task.costEstimate ?? null); } catch {

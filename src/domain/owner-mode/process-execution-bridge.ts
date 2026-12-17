@@ -87,6 +87,8 @@ export interface BridgedExecutionRoute {
   canStart: boolean;
   /** false = APPROVED owner-approval task whose approval predates exposure binding (must be approved again); undefined otherwise. */
   approvalBound?: boolean;
+  /** Why the recorded approval no longer covers this task (e.g. its exposure changed) — shown to the owner with the re-approval action. */
+  approvalBlockedReason?: string;
 }
 
 export interface ProcessExecutionBridgeAnalysis {
@@ -142,7 +144,7 @@ export function allowedProcessTaskActions(r: { status: string; approvalLevel: st
 
 /** Owner-facing label for APPROVE: a paused (blocked / needs-data) task is resumed by re-approving. */
 export function approveActionLabel(status: string): string {
-  if (status === "APPROVED") return "Approve again (exposure not yet bound)";
+  if (status === "APPROVED") return "Approve again (approval no longer covers the current exposure)";
   return status === "BLOCKED" || status === "NEEDS_DATA" ? "Approve to resume" : "Approve";
 }
 

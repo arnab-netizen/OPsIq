@@ -65,6 +65,25 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval-to-execution binding", () =
     expect((await f.row()).status).toBe("APPROVED");
   });
 
+  it("an approval made stale by a changed exposure is shown with its reason, re-approvable by the owner only, then starts", async () => {
+    const f = await fixture(100);
+    await f.act(f.owner, "owner", "APPROVE");
+    const current = (await getPersistedProcessTasks(f.ws)).find((x) => x.taskKey === f.taskKey) as unknown as Record<string, unknown>;
+    expect(current.approvalBound).toBe(true);
+    expect(await f.act(f.owner, "owner", "APPROVE")).toMatchObject({ ok: false, code: "INVALID_TRANSITION" }); // a current approval is not silently re-recorded
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { costEstimate: 5000 } });
+    const stale = (await getPersistedProcessTasks(f.ws)).find((x) => x.taskKey === f.taskKey) as unknown as Record<string, unknown>;
+    expect(stale.approvalBound).toBe(false);
+    expect(stale.approvalBlockedCode).toBe("EXPOSURE_CHANGED");
+    expect(String(stale.approvalBlockedReason)).toMatch(/exposure changed/i);
+    expect(() => JSON.stringify(stale)).not.toThrow();
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    expect(await f.act(f.worker, "submitter", "APPROVE")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    expect(await f.act(f.owner, "owner", "APPROVE")).toMatchObject({ ok: true, status: "APPROVED" });
+    expect((await f.row()).approvedExposureCents).toBe(BigInt(500000));
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+  });
+
   it("a legacy APPROVED row without a binding cannot start", async () => {
     const f = await fixture(100);
     await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { status: "APPROVED" } });
