@@ -135,6 +135,14 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     expect(await at2(50000)).toMatchObject({ eligible: false, reason: expect.stringMatching(/ceiling/) }); // one cent above the ceiling
     await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: new Date(Date.now() + 86_400_000), maxAmountCents: 50000 });
     expect(await at2(50000)).toMatchObject({ eligible: true, basis: "granted_supervisor" }); // exactly at the ceiling
+    // currency: an all-business ceiling is a bare number, so it is comparable only while every active business reports in one currency
+    const usd = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "B-USD", businessType: "generic_local_service", currency: "USD", createdBy: owner } });
+    expect(await at2(50000)).toMatchObject({ eligible: false, reason: expect.stringMatching(/different currencies/) }); // mixed currencies: owner decides
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], businessId: biz.id, expiresAt: new Date(Date.now() + 86_400_000), maxAmountCents: 50000 });
+    expect(await at2(50000)).toMatchObject({ eligible: true, basis: "granted_supervisor" }); // a business-scoped ceiling has one unambiguous currency
+    await db.ownerBusiness.update({ where: { id: usd.id }, data: { isActive: false } });
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: new Date(Date.now() + 86_400_000), maxAmountCents: 50000 });
+    expect(await at2(50000)).toMatchObject({ eligible: true, basis: "granted_supervisor" }); // single active currency again
     expect(await at2(0)).toMatchObject({ eligible: false, reason: expect.stringMatching(/does not match/) }); // understated declaration
     expect(await at2(100)).toMatchObject({ eligible: false, reason: expect.stringMatching(/does not match/) });
     await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey: "act-cost" }, data: { costEstimate: 501 } });

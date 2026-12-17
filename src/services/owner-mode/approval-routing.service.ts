@@ -26,7 +26,7 @@ export const DELEGABLE_APPROVAL_DOMAINS: ReadonlySet<string> = new Set(["OPERATI
 
 export interface ApprovalGrant { domains: string[]; businessId: string | null; expiresAt: string; maxAmountCents: number }
 export type ApproverVerdict = { eligible: true; basis: "owner" | "granted_supervisor" } | { eligible: false; reason: string };
-type Client = Pick<Prisma.TransactionClient, "workspaceMembership" | "ownerActionAssignment" | "processExecutionTask" | "ownerFinanceAction" | "ownerBudgetAction"> & Partial<Pick<Prisma.TransactionClient, "$queryRaw">>;
+type Client = Pick<Prisma.TransactionClient, "workspaceMembership" | "ownerActionAssignment" | "processExecutionTask" | "ownerFinanceAction" | "ownerBudgetAction" | "ownerBusiness"> & Partial<Pick<Prisma.TransactionClient, "$queryRaw">>;
 
 export function readApprovalGrant(limits: unknown): ApprovalGrant | null {
   const g = (limits as { approvalGrant?: unknown } | null)?.approvalGrant as Partial<ApprovalGrant> | undefined;
@@ -105,6 +105,12 @@ export async function resolveApproverEligibility(
   if (exposure === null) return { eligible: false, reason: "The financial exposure of this action cannot be established; the owner must decide." };
   if (BigInt(input.amountCents) !== exposure) return { eligible: false, reason: "The declared amount does not match the action's recorded exposure; the owner must decide." };
   if (exposure > BigInt(grant.maxAmountCents)) return { eligible: false, reason: "The financial exposure exceeds this approver's ceiling; the owner must decide." };
+  // Currency: a ceiling is a bare number with no currency. An unscoped grant (all businesses) is only comparable to an exposure when every active
+  // business in the workspace reports in one currency; with mixed currencies the amounts are incomparable, so the owner decides (fail closed).
+  if (!grant.businessId && exposure > BigInt(0)) {
+    const currencies = await client.ownerBusiness.findMany({ where: { workspaceId: input.workspaceId, isActive: true }, select: { currency: true }, distinct: ["currency"] });
+    if (currencies.length > 1) return { eligible: false, reason: "This workspace's businesses use different currencies, so an all-business approval ceiling cannot be compared with this exposure; the owner must decide." };
+  }
   const byId = new Map(members.map((m) => [m.userId, m]));
   const seen = new Set<string>();
   let cur = byId.get(input.requesterId)?.managerId ?? null;
