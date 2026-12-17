@@ -41,6 +41,12 @@ TEST_WITH_DB=true npx vitest related $(cat /tmp/changed-src.txt | tr '\n' ' ') -
 npx vitest run src/__tests__/governance                                               # scanners/registries that read files, not imports
 ```
 
+Whenever an API route handler is added or changed, or commercial enforcement (`requireCommercial`, `assertCommercialAccess`) changes, also run the commercial-coverage suite. It reads route sources from disk, so `vitest related` cannot select it (PR #748 CI: unregistered new route):
+
+```
+npx vitest run src/__tests__/billing/commercial-coverage.test.ts
+```
+
 Changes to authorization policy, `prisma/schema.prisma`, raw SQL, or transactional audit contracts must show these two runs green.
 
 ### Rule 2 — Root-Cause Diagnosis Before Fix
