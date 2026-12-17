@@ -23,7 +23,7 @@ vi.mock("@vercel/analytics/next", () => ({
 import { PublicPageAnalytics } from "@/components/analytics/PublicPageAnalytics";
 
 describe("isPublicAnalyticsPath", () => {
-  it.each(["/", "/about", "/beta", "/privacy", "/terms", "/resources", "/resources/", "/resources/profitable-but-short-on-cash", "/tools", "/tools/", "/tools/profit-margin-calculator", "/tools/profit-margin-calculator/", "/tools/client-profitability-calculator", "/tools/agency-retainer-pricing-calculator", "/tools/agency-utilization-calculator", "/tools/agency-scope-creep-calculator", "/tools/agency-hourly-rate-calculator", "/tools/agency-capacity-calculator", "/agency", "/agency/"])(
+  it.each(["/", "/about", "/beta", "/privacy", "/terms", "/resources", "/resources/", "/resources/profitable-but-short-on-cash", "/tools", "/tools/", "/tools/profit-margin-calculator", "/tools/profit-margin-calculator/", "/tools/client-profitability-calculator", "/tools/agency-retainer-pricing-calculator", "/tools/agency-utilization-calculator", "/tools/agency-scope-creep-calculator", "/tools/agency-hourly-rate-calculator", "/tools/agency-capacity-calculator", "/agency", "/agency/", "/signup", "/login", "/pricing", "/pricing/"])(
     "counts public page %s",
     (path) => expect(isPublicAnalyticsPath(path)).toBe(true)
   );
@@ -35,9 +35,16 @@ describe("isPublicAnalyticsPath", () => {
     "/admin/beta-requests",
     "/settings",
     "/onboarding",
-    "/login",
-    "/signup",
     "/reset-password",
+    "/reset-password/",
+    "/accept-invite",
+    "/verify-email",
+    "/resend-verification",
+    "/forgot-password",
+    "/login/sso",
+    "/signup/complete",
+    "/pricing/checkout",
+    "/pay",
     "/api/beta-requests",
     "/resourcesx",
     "/aboutus",
@@ -61,6 +68,19 @@ describe("sanitizePublicPageViewUrl", () => {
 
   it("reports a bare path when no utm tags are present", () => {
     expect(sanitizePublicPageViewUrl("https://opsiq.solutions/resources?ref=x")).toBe("https://opsiq.solutions/resources");
+  });
+
+  it.each([
+    ["/signup?email=a%40b.com&invite=tok123&next=%2Fdashboard#pw", "https://opsiq.solutions/signup"],
+    ["/login?email=owner%40example.com&token=abcdef&session=s1&workspaceId=w1&userId=u1&returnTo=%2Fowner", "https://opsiq.solutions/login"],
+    ["/pricing?utm_source=newsletter&plan=pro&customer=c_1", "https://opsiq.solutions/pricing?utm_source=newsletter"],
+  ])("auth/pricing page view %s carries no identifier, token, email or form value", (path, expected) => {
+    expect(sanitizePublicPageViewUrl(`https://opsiq.solutions${path}`)).toBe(expected);
+  });
+
+  it("drops utm values that look like emails, tokens or free text, and unknown utm_ keys", () => {
+    const url = "https://opsiq.solutions/signup?utm_source=owner%40example.com&utm_campaign=0123456789abcdef0123456789abcdef&utm_medium=email&utm_content=a%20b%3Cscript%3E&utm_userid=42&utm_term=cash-flow";
+    expect(sanitizePublicPageViewUrl(url)).toBe("https://opsiq.solutions/signup?utm_medium=email&utm_term=cash-flow");
   });
 
   it("returns null for private pages and unparseable URLs", () => {

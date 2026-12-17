@@ -27,7 +27,20 @@ const PUBLIC_EXACT_PATHS = new Set<string>([
   ...PUBLIC_TOOL_PATHS,
   "/agency",
   EVIDENCE_PATH,
+  // Acquisition-funnel pages (owner decision 2026-12-17). Pageview only: the URL is reduced to origin + path + safe utm_*.
+  // Token-bearing and account pages (/reset-password, /accept-invite, /verify-email, /resend-verification) stay excluded.
+  "/signup",
+  "/login",
+  "/pricing",
 ]);
+
+/** The only query keys that survive, and the only value shape they may carry (short campaign labels; no emails, tokens or ids). */
+const UTM_KEYS = new Set(["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"]);
+const SAFE_UTM_VALUE = /^[A-Za-z0-9._~+ -]{1,64}$/;
+const LOOKS_LIKE_SECRET = /[A-Za-z0-9]{24,}/;
+export function isSafeUtmValue(value: string): boolean {
+  return SAFE_UTM_VALUE.test(value) && !LOOKS_LIKE_SECRET.test(value);
+}
 
 /** Public path prefixes whose sub-pages are counted (resource articles). */
 const PUBLIC_PATH_PREFIXES = ["/resources/"];
@@ -51,7 +64,7 @@ export function sanitizePublicPageViewUrl(rawUrl: string): string | null {
   if (!isPublicAnalyticsPath(url.pathname)) return null;
   const kept = new URLSearchParams();
   url.searchParams.forEach((value, key) => {
-    if (key.startsWith("utm_")) kept.append(key, value);
+    if (UTM_KEYS.has(key) && isSafeUtmValue(value)) kept.append(key, value);
   });
   const query = kept.toString();
   return `${url.origin}${url.pathname}${query ? `?${query}` : ""}`;
