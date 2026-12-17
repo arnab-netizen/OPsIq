@@ -1617,6 +1617,19 @@
   "enforcement": "route:assertCommercialAccess"
  },
  {
+  "method": "GET",
+  "route": "/api/owner/action-exposure",
+  "classification": "FREE_READ",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/action-exposure",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
   "method": "POST",
   "route": "/api/owner/arbitrate",
   "classification": "FREE_FIRST_VALUE",
