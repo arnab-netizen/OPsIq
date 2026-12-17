@@ -505,5 +505,19 @@
     "Finance/budget record absence safety must be supported by verified identity and creation invariants (not UUID uniqueness assumptions alone)",
     "Mandatory: authoritative per-action financial exposure, owner-defined monetary ceilings, approval-to-execution binding, execution-time revalidation"
   ],
-  "ci_49982174923": "success on 608ae9811 incl. runtime-proof, restore, portability, QBO erasure, least-privilege, GSC, PgBouncer"
+  "ci_49982174923": "success on 608ae9811 incl. runtime-proof, restore, portability, QBO erasure, least-privilege, GSC, PgBouncer",
+  "release_convergence_2026-12-17": {
+    "package": "docs/opsiq/status/RELEASE_CONVERGENCE_DECISION_PACKAGE_2026-12-17.md",
+    "verified_sha": "608ae9811de42765e2cc3708c5c85df5f549c19b",
+    "ci_run": "49982174923",
+    "unpushed_after_verified": [
+      "b572cf774",
+      "f05308698",
+      "692b2d71b",
+      "2c06edd90",
+      "this state/doc commit"
+    ],
+    "identity_invariants": "LOCAL_PROVEN via src/__tests__/governance/finance-budget-action-identity.test.ts",
+    "next_action": "Design approval-to-execution binding + execution-time revalidation within existing backbone; schema change only as Gate2/owner dependency D5. No push/CI without new owner SHA authorization."
+  }
 }
