@@ -101,7 +101,7 @@ describe("LandingPage — structure and CTAs", () => {
   });
 
   it("every anchor CTA points at /login, never a dead link, and cold traffic is never sent straight to /signup", () => {
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage admissionMode="INVITE_ONLY" />);
     const hrefs = Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of hrefs) {
@@ -114,7 +114,7 @@ describe("LandingPage — structure and CTAs", () => {
   });
 
   it("shows exactly three 'Request beta access' triggers (header, hero, final CTA) and 'Sign in' everywhere it appeared before", () => {
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage admissionMode="INVITE_ONLY" />);
     const triggers = Array.from(container.querySelectorAll("button")).filter(
       (b) => b.textContent === "Request beta access"
     );
@@ -230,11 +230,17 @@ describe("LandingPage — P1 conversion clarity", () => {
   });
 
   it("states the beta is free, controlled and by invitation, with no timeline or instant-access promise", () => {
-    const { container } = render(<LandingPage />);
+    const { container } = render(<LandingPage admissionMode="INVITE_ONLY" />);
     const text = container.textContent ?? "";
     expect(text).toMatch(/free controlled beta/i);
     expect(text).toMatch(/access by invitation/i);
     expect(text).not.toMatch(/instant|within \d+|immediately/i);
+  });
+
+  it("unresolved admission mode keeps the controlled request-access flow: no direct /signup link until OPEN_BETA is established", () => {
+    const { container } = render(<LandingPage />);
+    expect(Array.from(container.querySelectorAll("a")).filter((a) => a.getAttribute("href") === "/signup" && /get started|start free/i.test(a.textContent ?? ""))).toHaveLength(0);
+    expect(Array.from(container.querySelectorAll("button")).filter((b) => b.textContent === "Request beta access").length).toBeGreaterThanOrEqual(3);
   });
 
   it("explains what the owner brings, what OpsIQ does, and what they get", () => {

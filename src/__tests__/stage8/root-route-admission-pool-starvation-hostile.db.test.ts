@@ -219,10 +219,10 @@ describe.skipIf(SKIP)("[db] root route admission-mode read under max:1 pool star
       const elapsed = Date.now() - start;
 
       expect(elapsed).toBeLessThan(SHORT_CONNECTION_TIMEOUT_MS + 4_000);
-      // INVITE_ONLY_PRESENTATION is the fail-closed copy: openRegistration
-      // must be false and the CTA must be the invite-only wording, never
+      // The unresolved presentation never opens registration and never uses
       // the open-beta "Start free" copy -- a starved/failed read must never
-      // silently present OPEN_BETA to a real visitor.
+      // silently present OPEN_BETA to a real visitor. Its CTA stays the
+      // controlled request-access flow; direct sign-up needs OPEN_BETA positively established.
       expect(presentation.openRegistration).toBe(false);
       expect(presentation.primaryCtaLabel).toBe("Request beta access");
 
