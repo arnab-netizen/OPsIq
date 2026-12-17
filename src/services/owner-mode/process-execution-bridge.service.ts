@@ -392,11 +392,13 @@ async function assertStarterStillAuthorised(workspaceId: string, actorId: string
  * (an exposure changed after the decision, or a pending/deferred/rejected request, stops execution). No request = no change
  * (routine work needs none). Returns a refusal reason or null.
  */
-async function approvalRequestCoversExecution(db: ProcessBridgeDb, workspaceId: string, taskKey: string, costEstimate: { toString(): string } | null | undefined, client?: unknown): Promise<string | null> {
+async function approvalRequestCoversExecution(db: ProcessBridgeDb, workspaceId: string, taskKey: string, costEstimate: { toString(): string } | null | undefined, client?: unknown, taskBusinessId?: string | null): Promise<string | null> {
   const ledger = db.ownerApprovalRequest;
   if (!ledger) return null;
   const latest = await ledger.findFirst({ where: { workspaceId, actionId: taskKey }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true, businessId: true, actionDomain: true, requestedBy: true, decidedById: true } });
   if (!latest) return null;
+  // The approval is bound to ONE business: a request recorded for a different business than the task's never covers it.
+  if (taskBusinessId && latest.businessId && latest.businessId !== taskBusinessId) return "The latest approval request for this action belongs to a different business; approval must be requested again.";
   if (latest.status !== "APPROVED") return `The latest approval request for this action is ${latest.status.toLowerCase()}; it must be approved before the work can start.`;
   let exposure: bigint | null;
   try { exposure = exposureCentsFromCostEstimate(costEstimate ?? null); } catch { return "The task's recorded exposure is invalid; approval must be requested again."; }
@@ -863,7 +865,7 @@ export async function applyProcessExecutionAction(
   let startupFingerprintAction: string | null = null;
 
   if (input.action === "START" || input.action === "DELEGATE") {
-    const refusal = (await approvalRequestCoversExecution(deps.db, input.workspaceId, input.taskKey, task.costEstimate)) ?? (await standingAuthorityRefusal(deps.db, input.workspaceId, input.taskKey));
+    const refusal = (await approvalRequestCoversExecution(deps.db, input.workspaceId, input.taskKey, task.costEstimate, undefined, task.businessId)) ?? (await standingAuthorityRefusal(deps.db, input.workspaceId, input.taskKey));
     if (refusal) return { ok: false, reason: refusal, code: "OWNER_APPROVAL_REQUIRED" };
   }
 
@@ -1043,7 +1045,7 @@ export async function applyProcessExecutionAction(
     if ((input.action === "START" || input.action === "DELEGATE") && typeof rawTx.$queryRaw === "function") {
       const { Prisma } = await import("@/generated/prisma/client");
       await rawTx.$queryRaw(Prisma.sql`SELECT id FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid FOR SHARE`);
-      const again = (await approvalRequestCoversExecution(tx as unknown as ProcessBridgeDb, input.workspaceId, input.taskKey, task.costEstimate, tx)) ?? (await standingAuthorityRefusal({ ownerApprovalRequest: {} } as unknown as ProcessBridgeDb, input.workspaceId, input.taskKey, tx));
+      const again = (await approvalRequestCoversExecution(tx as unknown as ProcessBridgeDb, input.workspaceId, input.taskKey, task.costEstimate, tx, task.businessId)) ?? (await standingAuthorityRefusal({ ownerApprovalRequest: {} } as unknown as ProcessBridgeDb, input.workspaceId, input.taskKey, tx));
       if (again) return { denied: true as const, conflict: true as const, violations: [again], sessionId: "", actionType: input.action } satisfies TxResult;
       if (input.action === "START" && input.actorRole !== "owner") {
         let exp: bigint | null = null;

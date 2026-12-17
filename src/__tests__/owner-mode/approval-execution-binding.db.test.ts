@@ -235,3 +235,16 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] concurrent authority and exposure ch
     expect((await f.row()).status).toBe("PROPOSED");
   });
 });
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval is bound to the correct business", () => {
+  it("an approval recorded for another business never covers the task", async () => {
+    const f = await fixture(10);
+    const [bizA, bizB] = [randomUUID(), randomUUID()];
+    for (const id of [bizA, bizB]) await db.ownerBusiness.create({ data: { id, workspaceId: f.ws, name: "B", businessType: "generic_local_service", createdBy: f.owner } });
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { approvalLevel: "NONE", executionRoute: "CREATE_CORRECTION_TASK", businessId: bizA } });
+    await db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: f.ws, idempotencyKey: randomUUID(), businessId: bizB, actionId: f.taskKey, actionDomain: "OPERATIONS", amountCents: BigInt(1000), requestedBy: f.worker, createdBy: f.worker, status: "APPROVED" } as never });
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    await db.ownerApprovalRequest.updateMany({ where: { workspaceId: f.ws, actionId: f.taskKey }, data: { businessId: bizA } });
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+  });
+});
