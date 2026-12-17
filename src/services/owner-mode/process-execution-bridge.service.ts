@@ -20,6 +20,7 @@ import { recordProductEvent } from "@/services/analytics/product-events.service"
 import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { detectFakeCompletion } from "@/services/execution/verification-engine";
+import { BadRequestError } from "@/infra/errors";
 import { approvalBindingHash, evaluateApprovalBinding, exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
 import type { BridgedExecutionRoute, ProcessExecutionBridgeAnalysis, ExecutionRoute } from "@/domain/owner-mode/process-execution-bridge";
 
@@ -394,7 +395,9 @@ async function assertStarterStillAuthorised(workspaceId: string, actorId: string
     await assertAssigneeStillAuthorised((client ?? rawDb) as never, { workspaceId, assignedUserId: actorId, taskType: null, amountCents: exposureCents, locationId: null });
     return null;
   } catch (e) {
-    return e instanceof Error ? e.message : "You are not authorised to start this work.";
+    // Only the delegated-authority guard's own operator-safe refusals are passed through; anything else is a generic refusal.
+    if (e instanceof BadRequestError) { const reason = e.message; return reason; }
+    return "You are not authorised to start this work.";
   }
 }
 

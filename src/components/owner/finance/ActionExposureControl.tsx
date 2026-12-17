@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { Button, Input } from "@/ui/primitives";
+import { useOperatorMutation } from "@/hooks/useOperatorMutation";
 
 interface Block { code: string; message: string; resolution: string }
 interface View {
@@ -28,8 +29,14 @@ const SOURCE_LABEL: Record<string, string> = { owner_recorded: "recorded by you"
 export function ActionExposureControl({ kind, actionId, disabled }: { kind: "finance" | "budget"; actionId: string; disabled?: boolean }) {
   const [view, setView] = useState<View | null>(null);
   const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Governed mutation: duplicate-submission guard, timeout handling and operator-safe error classification live in the shared hook.
+  const mutation = useOperatorMutation<{ changed: boolean; view?: unknown }, { kind: string; actionId: string; exposure: string }>({
+    url: "/api/owner/action-exposure",
+    method: "POST",
+    maxRetries: 0,
+    operationName: "record_action_exposure",
+    onSuccess: (body) => { if (isView(body?.view)) setView(body.view); setValue(""); },
+  });
 
   useEffect(() => {
     let alive = true;
@@ -39,17 +46,6 @@ export function ActionExposureControl({ kind, actionId, disabled }: { kind: "fin
       .catch(() => undefined);
     return () => { alive = false; };
   }, [actionId]);
-
-  async function save() {
-    setBusy(true); setError(null);
-    try {
-      const res = await fetch("/api/owner/action-exposure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, actionId, exposure: value.trim() }) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) { setError(typeof body?.error === "string" ? body.error : "The exposure could not be saved."); return; }
-      if (isView(body?.view)) setView(body.view);
-      setValue("");
-    } finally { setBusy(false); }
-  }
 
   if (!view) return null;
   return (
@@ -76,10 +72,10 @@ export function ActionExposureControl({ kind, actionId, disabled }: { kind: "fin
       {!disabled && (
         <div className="flex gap-2 items-center mt-1">
           <Input aria-label={`Exposure in ${view.currency}`} inputMode="decimal" placeholder={`Amount in ${view.currency}`} value={value} onChange={(e: { target: { value: string } }) => setValue(e.target.value)} />
-          <Button onClick={() => void save()} disabled={busy || value.trim() === ""}>{view.exposureCents === null ? "Record exposure" : "Correct exposure"}</Button>
+          <Button onClick={() => void mutation.mutate({ kind, actionId, exposure: value.trim() })} disabled={mutation.isLoading || value.trim() === ""}>{view.exposureCents === null ? "Record exposure" : "Correct exposure"}</Button>
         </div>
       )}
-      {error && <p role="alert" className="mt-1" style={{ color: "#b91c1c" }}>{error}</p>}
+      {mutation.error && <p role="alert" className="mt-1" style={{ color: "#b91c1c" }}>{mutation.error.operatorMessage} {mutation.error.recovery}</p>}
     </div>
   );
 }
