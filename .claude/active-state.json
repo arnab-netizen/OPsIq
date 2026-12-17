@@ -497,6 +497,12 @@
     "corrected": "F01 raw-SQL read/write discrimination with negative controls; F02 OwnerDailyBriefPreference+OwnerReadToken registered; F03 stage3 rejection test follows atomic rescope contract; F04 owner fixture genuine owner + admin/delegate 403 control; H05 task-row FOR SHARE (race reproduced then closed)",
     "local_evidence": "four exact tests pass; vitest related on 23 changed files 968/972 files pass (1 load-sensitive timing test passes isolated 5/5); governance dir 18 files/251 tests; runtime-proof manifest 33 files/474 tests; tsc 0; prisma validate; build 0; lint:ratchet 0; governance strict/auth/a77 0; preservation verifier PASS",
     "not_delivered": "authoritative per-action exposure, monetary ceilings, approval-to-execution binding, execution-time revalidation",
-    "next": "await owner authorisation for one corrective push + ci.yml; no push/CI/dispatch now"
-  }
+    "next": "await owner authorisation for one corrective push + ci.yml; no push/CI/dispatch now",
+    "push": "608ae9811 pushed 2026-12-17 under owner authorisation; awaiting ci.yml run"
+  },
+  "open_findings_2026-12-17": [
+    "diagnosis-cash-lock T3 (src/__tests__/owner-finance/diagnosis-cash-lock.db.test.ts:194) failed once under 972-file parallel load, passes 5/5 isolated: UNRESOLVED test-stability finding; not closed by isolated passes; never skip/quarantine",
+    "Finance/budget record absence safety must be supported by verified identity and creation invariants (not UUID uniqueness assumptions alone)",
+    "Mandatory: authoritative per-action financial exposure, owner-defined monetary ceilings, approval-to-execution binding, execution-time revalidation"
+  ]
 }
