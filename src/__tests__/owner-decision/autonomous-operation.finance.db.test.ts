@@ -56,7 +56,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] autonomous operation on Finance: cor
     await db.clientAccount.create({ data: { id: ws, name: "auto", updatedAt: new Date() } });
     for (const [u, role] of [[owner, ROLES.ADMIN_OR_PORTFOLIO_MANAGER], [verifier, ROLES.ADMIN_OR_PORTFOLIO_MANAGER], [staff, ROLES.ANALYST]] as const) {
       await db.user.create({ data: { id: u, email: `${u}@example.com`, isActive: true, updatedAt: new Date() } });
-      await db.workspaceMembership.create({ data: { userId: u, workspaceId: ws, role: u === staff ? "member" : "admin", isActive: true } });
+      await db.workspaceMembership.create({ data: { userId: u, workspaceId: ws, role: u === staff ? "member" : u === owner ? "owner" : "admin", isActive: true } });
       await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: u, role, scope: "workspace", scopeId: ws, isActive: true } });
     }
     await db.ownerBusiness.create({ data: { id: biz, workspaceId: ws, name: "biz", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
@@ -135,8 +135,11 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] autonomous operation on Finance: cor
     expect(map.get(signal!.findingCode)?.modifier ?? 0).toBe(0);
 
     // Queued-work authority revalidation: the owner revokes the instruction; B (authorised earlier, still queued) is refused for the delegate
-    actor = owner;
     const instruction = await db.ownerStandingInstruction.findFirst({ where: { workspaceId: ws, status: "active" } });
+    // negative control: an administrator (the separate verifier) and the restricted delegate cannot revoke an owner-only standing instruction
+    for (const who of [verifier, staff]) { actor = who; expect((await revoke(instruction!.id)).status).toBe(403); }
+    expect((await db.ownerStandingInstruction.findFirst({ where: { id: instruction!.id } }))!.status).toBe("active");
+    actor = owner;
     expect((await revoke(instruction!.id)).status).toBe(200);
     actor = staff;
     const blocked = await patch("execute", B.id, { status: "in_progress" });
