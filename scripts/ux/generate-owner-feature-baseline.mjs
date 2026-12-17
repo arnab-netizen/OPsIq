@@ -704,7 +704,7 @@ const OWNER_ACTION_FAMILIES = [
   // services into strategy_actions. See the dedicated startup_actions family below.
   { family: "strategy_actions", apiPrefixes: ["/api/owner/strategy"], uiPages: ["/owner/strategy"], sourceKeywords: ["owner-strategy"], excludeKeywords: ["startup"] },
   { family: "marketing_actions", apiPrefixes: ["/api/owner/marketing"], uiPages: ["/owner/marketing", "/owner/marketing/campaigns"], sourceKeywords: ["owner-marketing"] },
-  { family: "approvals", apiPrefixes: ["/api/owner/approval", "/api/owner/approvals"], uiPages: ["/owner/approvals"], sourceKeywords: ["approval-threshold-policy", "approval.service", "approval-resolution"] },
+  { family: "approvals", apiPrefixes: ["/api/owner/approval", "/api/owner/approvals", "/api/owner/action-exposure"], uiPages: ["/owner/approvals"], sourceKeywords: ["approval-threshold-policy", "approval.service", "approval-resolution"] },
   { family: "adjudication", apiPrefixes: ["/api/proof-risk"], uiPages: ["/owner/adjudication"], sourceKeywords: ["proof-risk-adjudication"] },
   { family: "opportunity_decisions_execution", apiPrefixes: ["/api/owner/opportunities"], uiPages: ["/owner/cockpit"], sourceKeywords: ["opportunity-"] },
   { family: "goal_related", apiPrefixes: ["/api/owner/goals", "/api/owner/goal-arbitration", "/api/owner/objectives"], uiPages: ["/owner/goals"], sourceKeywords: ["objective-portfolio", "objective-arbitration", "goal-attention"] },

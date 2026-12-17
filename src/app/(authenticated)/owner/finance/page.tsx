@@ -33,6 +33,7 @@ import { presentDomainError } from "@/lib/owner-domain-error-presentation";
 import { QuickFinancialPicture } from "@/components/owner/QuickFinancialPicture";
 import { EVIDENCE_QUALITIES, EVIDENCE_QUALITY_LABEL } from "@/domain/owner-finance/evidence-quality";
 import { ServiceEconomicsPanel } from "@/components/owner/finance/ServiceEconomicsPanel";
+import { ActionExposureControl } from "@/components/owner/finance/ActionExposureControl";
 import { FinancePeriodEditor } from "@/components/owner/finance/FinancePeriodEditor";
 import { FinanceRecordedPeriods, periodTextOf } from "@/components/owner/finance/FinanceRecordedPeriods";
 import { presentSnapshotFormError, type SnapshotFormError } from "@/domain/owner-finance/snapshot-form-errors";
@@ -1162,6 +1163,7 @@ function FinanceCycleView({
                 <p className="text-xs text-muted-foreground">
                   Verify <strong>{humanizeMetricKey(a.verificationMetric)}</strong> — {humanizeEvidenceLine(a.verificationMethod ?? "")}
                 </p>
+                {a.status !== "completed" && a.status !== "cancelled" && <ActionExposureControl kind="finance" actionId={a.id} disabled={busy} />}
                 <div className="flex gap-2 mt-2 flex-wrap">
                   {a.status === "proposed" && <Button onClick={() => onUpdateAction(a, "assigned")} disabled={busy}>Assign</Button>}
                   {a.status === "assigned" && <Button onClick={() => onUpdateAction(a, "in_progress")} disabled={busy}>Start</Button>}

@@ -104,10 +104,11 @@ const FINAL_STATUSES = new Set(["completed", "cancelled"]);
  * workspace- and status-guarded (a final action is never mutated), audited atomically, idempotent for an identical value. This is the only
  * writer of the exposure columns: nothing a requester declares can establish or lower it.
  */
-export async function recordGovernedActionExposure(input: { workspaceId: string; actorId: string; kind: "finance" | "budget"; actionId: string; exposureCents: number | bigint }): Promise<{ changed: boolean; exposureCents: bigint }> {
+export async function recordGovernedActionExposure(input: { workspaceId: string; actorId: string; kind: "finance" | "budget"; actionId: string; exposureCents: number | bigint; sessionId?: string | null }): Promise<{ changed: boolean; exposureCents: bigint }> {
   const cents = BigInt(input.exposureCents);
   if (cents < BigInt(0) || cents > EXPOSURE_MAX) throw new ValidationError("The exposure is out of range.");
   if (!UUID_RE.test(input.actionId)) throw new ValidationError("The subject is not a governed action in this workspace.");
+  { const { assertPrivilegedAssurance } = await import("@/services/auth/privileged-mfa-policy"); await assertPrivilegedAssurance({ workspaceId: input.workspaceId, userId: input.actorId, sessionId: input.sessionId ?? null }); }
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
     const owner = await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.actorId, role: "owner", isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
     if (!owner) throw new ValidationError("Only the workspace owner can record a financial exposure.");
