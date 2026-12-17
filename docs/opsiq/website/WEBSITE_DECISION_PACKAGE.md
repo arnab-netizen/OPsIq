@@ -132,6 +132,20 @@ Scope: metadata and read-only SELECT counts only (no values read or decrypted, n
 
 **Owner actions that genuinely remain.** (1) Decide whether to proceed without a hosted preview (recommended) — a one-line yes/no, no configuration; (2) decide the CI mechanism (draft PR vs single dispatch). Nothing else is required of the owner for the push.
 
+## 14. Publication record (2026-12-17, owner message "WEBSITE PUBLICATION DECISION")
+
+Owner decisions applied: hosted preview deferred; mechanism = existing draft PR to main CI; no new database, credential, infrastructure or Vercel configuration change; no manual preview, deployment, merge, production migration or RELEASE_HOLD change.
+
+**Pre-publication suppression check (push AND PR creation).** Vercel's `git.deploymentEnabled` documentation speaks of branches that "should not trigger a deployment upon commits"; it does not mention PR creation, so PR creation was verified empirically from read-only history rather than assumed. Clean precedents with the suppression key already in the PR head commit: PR #745 (head `e6775db7`, which itself added the key; PR opened 5 minutes after) — branch `claude/main-integration-repair-2` has 0 deployments ever; PR #746 (head `608ae981`, key present, opened 2026-12-14T21:13Z) — branch `claude/r6-integration-candidate` has no deployment after 2026-12-08, i.e. none at PR creation. (PR #743 is not used as proof: its key was added later.) Same base (main), same mechanism, so the path was judged sufficiently safe. Note the same history shows `claude/r6-integration-candidate` produced CANCELED/READY deployments on 12-07/12-08 before its own `vercel.json` carried the key — confirming that the key must be in the pushed commit, which it is here (`vercel.json` line 11, candidate guard also composed in `ignoreCommand`).
+
+**Publication.** One push of exactly `83ba0705c637d4fc0828f1cfe263017257eca9d0` (tree `432e2ec974ffdd23f9e10667c2ed830db386ff8e`) to `claude/opsiq-website-acquisition-hiy8vb`; one DRAFT PR #749 to main (title states CI-only, not for merge). No CI was dispatched manually; the push triggered no workflow (as predicted); PR creation triggered the automatic workflows of `ci.yml` (run `50121436854`): Classify change risk, actionlint, build-and-test (20.x), DB Verification (throwaway Postgres, ephemeral service container — no remote database).
+
+**Deployment inventory after push and after PR creation (read-only, Vercel API).** Branch filter: 0 deployments. SHA filter `83ba0705…`: 0. Project-wide since the push: 0. Unexpected deployment activity: NONE observed. The inventory must be re-checked after CI completes and whenever the PR changes; no deployment for this branch should be created by anyone.
+
+**Analytics scope clarification.** The production-only mount is OpsIQ application code (`shouldMountPageAnalytics()` returns true only when `VERCEL_ENV === "production"`, `src/lib/analytics/public-page-analytics.ts`), not a Vercel limitation; Vercel Web Analytics itself works on previews. It is deliberately conservative: until the payload, `Referer` and duplicate-event checks pass, the instrumentation is not allowed on any non-production deployment that could be exposed to real or test traffic, and no real customer data may reach unverified instrumentation. Hosted acceptance of those three items remains OUTSTANDING and goes through the coordinated release programme. Changing the mount rule to permit previews was not done.
+
+**Candidate guard.** `scripts/vercel-ignore-candidate-guard.mjs`, the `ignoreCommand` composition, the candidate's `deploymentEnabled` key and the two extended pin tests remain candidate-only and must not be merged to main without separate authorisation; PR #749 is not for merge for that reason.
+
 ## 10. Status ledger
 | Status | State | Evidence |
 |---|---|---|
