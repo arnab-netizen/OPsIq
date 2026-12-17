@@ -490,5 +490,13 @@
     "local_evidence": "owner-mode+api/owner+api/supervisor 313 files / 7554 tests pass; tsc 0",
     "next": "single authorised push of claude/r6-integration-candidate; read ci.yml result on exact SHA",
     "freeze_gates": "tsc 0; prisma validate ok; build 0; lint:ratchet 0 changed-file errors; governance strict/auth/a77 0; preservation verifier PASS + 33/33; owner-mode/api-owner/api-supervisor 313 files 7554 tests pass"
+  },
+  "checkpoint_2026-12-17_ci_49969422920_correction": {
+    "utc": "2026-12-17",
+    "failed_run": "49969422920 on 534a28d6b (consumed one-push authorisation)",
+    "corrected": "F01 raw-SQL read/write discrimination with negative controls; F02 OwnerDailyBriefPreference+OwnerReadToken registered; F03 stage3 rejection test follows atomic rescope contract; F04 owner fixture genuine owner + admin/delegate 403 control; H05 task-row FOR SHARE (race reproduced then closed)",
+    "local_evidence": "four exact tests pass; vitest related on 23 changed files 968/972 files pass (1 load-sensitive timing test passes isolated 5/5); governance dir 18 files/251 tests; runtime-proof manifest 33 files/474 tests; tsc 0; prisma validate; build 0; lint:ratchet 0; governance strict/auth/a77 0; preservation verifier PASS",
+    "not_delivered": "authoritative per-action exposure, monetary ceilings, approval-to-execution binding, execution-time revalidation",
+    "next": "await owner authorisation for one corrective push + ci.yml; no push/CI/dispatch now"
   }
 }
