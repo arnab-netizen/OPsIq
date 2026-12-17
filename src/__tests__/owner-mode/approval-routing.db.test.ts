@@ -47,7 +47,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     expect(await amt(0)).toMatchObject({ eligible: true }); // declared zero exposure
     expect(await amt(1)).toMatchObject({ eligible: false }); // default ceiling is 0: any money is owner-reserved
     await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: future, maxAmountCents: 5000 });
-    // A ceiling is never honoured for a delegated approver: declared exposure is not authoritative, so any money is owner-reserved.
+    // The declared amount must equal the task's authoritative recorded exposure (act-unit: zero), so a declared figure alone never confers money authority.
     expect(await amt(1)).toMatchObject({ eligible: false });
     expect(await amt(5000)).toMatchObject({ eligible: false });
     expect(await amt(0)).toMatchObject({ eligible: true });
@@ -128,6 +128,18 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval routing", () => {
     await assign("act-cost"); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-cost", costEstimate: 500 });
     expect(await elig("act-null")).toMatchObject({ eligible: false });
     expect(await elig("act-cost")).toMatchObject({ eligible: false });
+    // the recorded cost IS the authoritative exposure: the owner-issued ceiling is honoured against it, never against a declared figure
+    const at2 = (declared: number) => resolveApproverEligibility({ workspaceId: ws, actorId: mid, requesterId: worker, actionDomain: "OPERATIONS", businessId: biz.id, amountCents: declared, actionId: "act-cost", requestCreatedAt: at });
+    expect(await at2(50000)).toMatchObject({ eligible: false, reason: expect.stringMatching(/ceiling/) }); // default ceiling 0
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: new Date(Date.now() + 86_400_000), maxAmountCents: 49999 });
+    expect(await at2(50000)).toMatchObject({ eligible: false, reason: expect.stringMatching(/ceiling/) }); // one cent above the ceiling
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: new Date(Date.now() + 86_400_000), maxAmountCents: 50000 });
+    expect(await at2(50000)).toMatchObject({ eligible: true, basis: "granted_supervisor" }); // exactly at the ceiling
+    expect(await at2(0)).toMatchObject({ eligible: false, reason: expect.stringMatching(/does not match/) }); // understated declaration
+    expect(await at2(100)).toMatchObject({ eligible: false, reason: expect.stringMatching(/does not match/) });
+    await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey: "act-cost" }, data: { costEstimate: 501 } });
+    expect(await at2(50000)).toMatchObject({ eligible: false }); // exposure raised after the request: stale declaration refused
+    await setApprovalGrant(ws, owner, mid, { domains: ["OPERATIONS"], expiresAt: new Date(Date.now() + 86_400_000) });
     // owner-required / never-auto approval levels
     await assign("act-own"); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-own", approvalLevel: "OWNER_APPROVAL_REQUIRED" });
     await assign("act-never"); await seedProcessTask({ workspaceId: ws, businessId: biz.id, taskKey: "act-never", approvalLevel: "NEVER_AUTO" });

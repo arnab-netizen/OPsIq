@@ -10,9 +10,12 @@
  * clearing the grant, removing the reporting line, or ending the membership; absence escalation = an ended manager is
  * skipped, so the next level up (if granted) may decide. Authority is read from stored memberships only; never from the
  * request body, an AI output or a caller-supplied role.
- * Not modelled (requests carry no amount or risk score): amount ceilings and risk tiers; those domains stay owner-reserved.
+ * Money: a delegated approver may decide a request only when the action's financial exposure is AUTHORITATIVE (the server-recorded
+ * costEstimate of its canonical execution task, equal to the declared amount) and within the owner-issued grant ceiling.
+ * Risk tiers are not modelled; those domains stay owner-reserved.
  */
 import { db } from "@/lib/db";
+import { exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
 import { BadRequestError } from "@/infra/errors";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { emitAuditEvent } from "@/infra/audit";
@@ -35,40 +38,44 @@ export function readApprovalGrant(limits: unknown): ApprovalGrant | null {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Trusted server-side facts that establish a request is a ROUTINE, NON-FINANCIAL, UNCHANGED action a delegated approver may decide.
+ * Trusted server-side facts that establish a request is a ROUTINE, UNCHANGED action with an AUTHORITATIVE exposure (returned in minor units).
  * Nothing here comes from the requester: the caller-declared amount (even zero) and the assignment's domain label alone never
  * suffice, because a live assignment in a delegable domain may still involve money. All of these must hold, else the owner decides:
  *  - the latest assignment for (workspace, business, actionId) exists, carries the delegable domain the request names, and was not
  *    modified after the request was made (reassignment / domain / scope change => owner);
- *  - the canonical execution backbone holds a ProcessExecutionTask with that taskKey for the same business whose recorded
- *    costEstimate is exactly 0 (an unknown/null estimate is NOT zero) and whose approvalLevel is neither owner-required nor never-auto;
+ *  - the canonical execution backbone holds a ProcessExecutionTask with that taskKey for the same business with a RECORDED, valid
+ *    costEstimate (unknown/null is NOT zero) whose approvalLevel is neither owner-required nor never-auto; that estimate is the
+ *    authoritative exposure the caller's ceiling is applied to;
  *  - no finance or budget action record exists under the same id.
  * Closure: authoritative per-action exposure and approval-to-execution binding (restrictions register, objective section 7).
  */
-export async function establishDelegableNonFinancialAction(
+export async function establishAuthoritativeRoutineExposure(
   client: Client,
   i: { workspaceId: string; businessId: string | null; actionId: string | null; actionDomain: string | null; requestCreatedAt: Date | string | null },
-): Promise<boolean> {
-  if (!i.actionId || !i.businessId || !i.actionDomain || !i.requestCreatedAt) return false;
+): Promise<bigint | null> {
+  if (!i.actionId || !i.businessId || !i.actionDomain || !i.requestCreatedAt) return null;
   const domain = i.actionDomain.toUpperCase();
-  if (!DELEGABLE_APPROVAL_DOMAINS.has(domain)) return false;
+  if (!DELEGABLE_APPROVAL_DOMAINS.has(domain)) return null;
   if (client.$queryRaw) await client.$queryRaw(Prisma.sql`SELECT id FROM owner_action_assignments WHERE workspace_id = ${i.workspaceId}::uuid AND business_id = ${i.businessId}::uuid AND action_id = ${i.actionId} FOR SHARE`);
   const a = await client.ownerActionAssignment.findFirst({ where: { workspaceId: i.workspaceId, businessId: i.businessId, actionId: i.actionId }, orderBy: { createdAt: "desc" }, select: { actionDomain: true, updatedAt: true } });
-  if (!a || a.actionDomain.toUpperCase() !== domain || new Date(a.updatedAt).getTime() > new Date(i.requestCreatedAt).getTime()) return false;
+  if (!a || a.actionDomain.toUpperCase() !== domain || new Date(a.updatedAt).getTime() > new Date(i.requestCreatedAt).getTime()) return null;
   // Share-lock the task row the exposure facts come from: a concurrent cost/approval-level change waits for this decision to commit
   // (row-level only; no table lock). Finance/budget records need no lock: their ids are server-generated UUIDs, so a record can never
   // later appear under an id an existing request already carries, and governed records are never deleted.
   if (client.$queryRaw) await client.$queryRaw(Prisma.sql`SELECT id FROM process_execution_tasks WHERE workspace_id = ${i.workspaceId}::uuid AND business_id = ${i.businessId}::uuid AND task_key = ${i.actionId} FOR SHARE`);
   const t = await client.processExecutionTask.findFirst({ where: { workspaceId: i.workspaceId, businessId: i.businessId, taskKey: i.actionId }, select: { costEstimate: true, approvalLevel: true } });
-  if (!t || t.costEstimate == null || Number(t.costEstimate.toString()) !== 0 || t.approvalLevel === "OWNER_APPROVAL_REQUIRED" || t.approvalLevel === "NEVER_AUTO") return false;
+  if (!t || t.costEstimate == null || t.approvalLevel === "OWNER_APPROVAL_REQUIRED" || t.approvalLevel === "NEVER_AUTO") return null;
+  let exposure: bigint | null;
+  try { exposure = exposureCentsFromCostEstimate(t.costEstimate); } catch { return null; }
+  if (exposure === null) return null;
   if (UUID_RE.test(i.actionId)) {
     const [fin, bud] = await Promise.all([
       client.ownerFinanceAction.findFirst({ where: { id: i.actionId, workspaceId: i.workspaceId }, select: { id: true } }),
       client.ownerBudgetAction.findFirst({ where: { id: i.actionId, workspaceId: i.workspaceId }, select: { id: true } }),
     ]);
-    if (fin || bud) return false;
+    if (fin || bud) return null;
   }
-  return true;
+  return exposure;
 }
 
 export async function resolveApproverEligibility(
@@ -90,16 +97,14 @@ export async function resolveApproverEligibility(
   const expiry = Date.parse(grant.expiresAt);
   if (!Number.isFinite(expiry) || expiry <= now.getTime()) return { eligible: false, reason: "The approval authority has expired." };
   if (grant.businessId && grant.businessId !== input.businessId) return { eligible: false, reason: "The approval authority does not cover this business." };
-  // Financial exposure: the amount on an approval request is caller-declared and no authoritative per-action exposure record exists
-  // (OwnerActionAssignment carries no amount; execution consumers enforce their own caps). A declared figure therefore never proves
-  // that no money is at stake, and a ceiling is never honoured for a delegated approver: any request that declares exposure, or none,
-  // is owner-reserved. Delegation covers only routine requests in delegable domains (the bound assignment is re-checked at decision
-  // time). Closure: an authoritative exposure source on the canonical execution backbone (see restrictions register, section 7).
+  // Financial exposure is AUTHORITATIVE only when it comes from the server-recorded costEstimate of the canonical execution task (never from the
+  // requester). The requester's declared amount must agree with it exactly; the owner-issued grant ceiling (maxAmountCents, default 0) then caps
+  // what a delegated approver may decide. Unknown or unestablishable exposure, a mismatch, or an amount above the ceiling is owner-reserved.
   if (input.amountCents == null) return { eligible: false, reason: "The financial exposure was not declared; the owner must decide." };
-  if (Number(input.amountCents) !== 0) return { eligible: false, reason: "Requests that declare financial exposure are decided by the owner." };
-  if (!(await establishDelegableNonFinancialAction(client, { workspaceId: input.workspaceId, businessId: input.businessId, actionId: input.actionId ?? null, actionDomain: input.actionDomain, requestCreatedAt: input.requestCreatedAt ?? null }))) {
-    return { eligible: false, reason: "The financial exposure of this action cannot be established; the owner must decide." };
-  }
+  const exposure = await establishAuthoritativeRoutineExposure(client, { workspaceId: input.workspaceId, businessId: input.businessId, actionId: input.actionId ?? null, actionDomain: input.actionDomain, requestCreatedAt: input.requestCreatedAt ?? null });
+  if (exposure === null) return { eligible: false, reason: "The financial exposure of this action cannot be established; the owner must decide." };
+  if (BigInt(input.amountCents) !== exposure) return { eligible: false, reason: "The declared amount does not match the action's recorded exposure; the owner must decide." };
+  if (exposure > BigInt(grant.maxAmountCents)) return { eligible: false, reason: "The financial exposure exceeds this approver's ceiling; the owner must decide." };
   const byId = new Map(members.map((m) => [m.userId, m]));
   const seen = new Set<string>();
   let cur = byId.get(input.requesterId)?.managerId ?? null;
