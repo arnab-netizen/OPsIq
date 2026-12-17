@@ -56,3 +56,10 @@ This is the OpsIQ session. Two FirstTry prompts were sent here by mistake and di
 
 ## 7. Owner decisions requested
 D1 merge SHA scope; D2 merge/migration ordering; D3 PR #747 DB isolation; D4 Google OAuth credentials; D5 schema decision for authoritative exposure (and any DB-level identity constraint); D6 ceiling semantics; D7 whether exposure/ceiling/binding/revalidation precede integration.
+
+## 8. Update after merge (2026-12-17, later)
+- Integration: PR #746 merged at `8e9ad2956221a230cb82e14745568dd87fdab98f` (head `608ae9811`). Main Integration 50017656231 and DB Verification 50017722026 (LANE_B, disposable PostgreSQL) both success on that exact SHA; `bundle-r6-integration` is CLOSED in the acceptance ledger. This closes the integration bundle only.
+- Financial requirements 1-10 of the 2026-12-17 directive are implemented and LOCAL_PROVEN on the unmerged local branch `claude/r6-successor-local` (see the restrictions-register row in `PERMANENT_PRODUCT_OBJECTIVE.md` section 7 for the exact delivered/open split). Not CI_PROVEN, not hosted-proven.
+- Migration dependencies (Gate 2, owner-only, not applied anywhere but the disposable loopback database): `20261217000000_process_task_approval_binding`, `20261217010000_governed_action_exposure`.
+- Open engineering item: an owner surface (route/UI) to record finance/budget exposure; today only the audited service exists.
+- Minimum owner decisions now: (1) authorize a push of a named successor SHA (and the PR CI that follows) when ready to integrate this work; (2) Gate 2 for the two migrations when production application is wanted; D3/D4 remain open for production readiness.

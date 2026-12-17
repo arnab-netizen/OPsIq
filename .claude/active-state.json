@@ -526,10 +526,10 @@
     "merge_sha": "8e9ad2956221a230cb82e14745568dd87fdab98f",
     "merge_method": "merge commit, sha-pinned",
     "authority": "owner directive EXACT-SHA INTEGRATION AND COMPLETION DIRECTIVE 2026-12-17",
-    "main_integration_run": null,
-    "db_verification_run": null,
+    "main_integration_run": "50017656231",
+    "db_verification_run": "50017722026",
     "post_merge_blocker": "RESOLVED: owner dispatched both runs manually; verify both complete/success against exact merge SHA before recording any closure",
-    "bundle_status": "NOT CLOSED (two of four evidence fields null)",
+    "bundle_status": "bundle-r6-integration CLOSED in ledger (integration only); nothing else closed",
     "successor_local_branch": "claude/r6-successor-local (5 unpushed commits preserved; bundle opsiq-local-2026-12-17c.bundle)",
     "owner_dispatched_runs": {
       "main_integration": "50017656231",
@@ -546,10 +546,10 @@
       "approval-request ledger consumer at START/DELEGATE"
     ],
     "remaining": [
-      "execution-time ceiling revalidation for delegate-approved non-owner-approval work",
-      "standing-instruction ceilings on process-task execution",
-      "exposure for finance/budget actions",
-      "Gate 2 decision for migration"
+      "owner route/UI to record finance/budget exposure",
+      "Gate 2 for 20261217000000 and 20261217010000",
+      "push/CI/merge of successor (owner SHA authorization)",
+      "hosted and real-business evidence"
     ]
   }
 }
