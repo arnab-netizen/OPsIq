@@ -55,7 +55,7 @@
     "Gate 2 execution approvals",
     "stage7-evidence-signing environment hardening; AI_BOUNDARY_ATTESTED_SHA; I4/I5/I10 acceptance-account decision"
   ],
-  "next_action": "See stop_control.next_action (single source for the next action)",
+  "next_action": "Present ONE consolidated package; await owner exact-SHA push authorization; do not push, dispatch CI, merge, migrate or deploy.",
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
@@ -551,5 +551,14 @@
       "push/CI/merge of successor (owner SHA authorization)",
       "hosted and real-business evidence"
     ]
+  },
+  "checkpoint_utc": "2026-12-17T12:41:24Z",
+  "successor_candidate": {
+    "branch_local": "claude/r6-successor-local",
+    "proposed_remote_branch": "claude/focused-hopper-v1t84t",
+    "status": "LOCAL_PROVEN; final package prepared; NOT pushed; awaiting owner exact-SHA push authorization",
+    "base": "origin/main 8e9ad2956 merged in",
+    "migration_proof": "fresh loopback DB: plain prisma migrate deploy applied 216 migrations incl. both new; checksums match; no drift for new columns; upgrade-from-main test preserved rows with NULL new columns; rp2/rp3 62/62 without migrate resolve",
+    "gates": "tsc 0; prisma validate ok; lint:ratchet pass 0 changed-file errors; governance strict 0 new; auth + a77 pass; preservation verifier PASS (baseline unchanged); node preservation tests 33/33; build exit 0"
   }
 }
