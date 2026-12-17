@@ -7,7 +7,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
 import { spawnSync } from "child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 // @ts-expect-error -- plain ESM script without type declarations
@@ -101,11 +101,9 @@ async function q<T = Record<string, unknown>>(db: string, sql: string, params: u
   }
 }
 const ledger = (db: string) => q<{ migration_name: string; checksum: string; finished_at: Date | null; rolled_back_at: Date | null }>(db, 'SELECT migration_name, checksum, finished_at, rolled_back_at FROM "_prisma_migrations" ORDER BY migration_name COLLATE "C"');
-const colExists = async (db: string, table: string, col: string) => (await q(db, "SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 AND column_name=$2", [table, col])).length === 1;
 const tableExists = async (db: string, t: string) => (await q(db, "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name=$1", [t])).length === 1;
 
 const preMigrations = (): Record<string, null> => Object.fromEntries(PRE.map((n) => [n, null]));
-const batchMigrations = (): Record<string, null> => Object.fromEntries(REAL.migrations.map((m) => [m.name, null]));
 
 
 
