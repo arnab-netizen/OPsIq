@@ -94,9 +94,9 @@ export default function ToolsHubPage() {
               <h2 id={`cat-${category.replace(/\s+/g, "-").toLowerCase()}`} className="font-display text-2xl font-bold tracking-tight">
                 {category}
               </h2>
-              <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+              <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {cards.map((c) => (
-                  <li key={c.path} className="rounded-lg border border-border bg-background p-5">
+                  <li key={c.path} className="min-w-0 break-words rounded-lg border border-border bg-background p-5">
                     <h3 className="text-lg font-semibold">
                       <PublicLink href={c.path} data-calc-link="related" className="text-[var(--primary-text)] underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary-text)]">{c.title}</PublicLink>
                     </h3>

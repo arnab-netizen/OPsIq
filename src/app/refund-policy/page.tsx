@@ -8,7 +8,7 @@ export const metadata = {
 };
 
 const POLICY_VERSION = "2026-10-17";
-const LINK = "text-[var(--primary-text)] underline underline-offset-2 hover:no-underline";
+const LINK = "text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]";
 
 export default function RefundPolicyPage() {
   return (

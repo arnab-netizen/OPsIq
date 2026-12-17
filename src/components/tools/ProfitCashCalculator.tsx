@@ -152,9 +152,9 @@ export function ProfitCashCalculator() {
   }
 
   return (
-    <section aria-labelledby="calc-heading" className="mt-8 grid gap-6 md:grid-cols-2">
-      <form className="rounded-lg border border-border bg-background p-5" onSubmit={(e) => e.preventDefault()} autoComplete="off">
-        <div className="flex items-center justify-between gap-3">
+    <section aria-labelledby="calc-heading" className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+      <form className="min-w-0 rounded-lg border border-border bg-background p-5" onSubmit={(e) => e.preventDefault()} autoComplete="off">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="calc-heading" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             Your last month ({currency})
           </h2>
@@ -222,7 +222,7 @@ export function ProfitCashCalculator() {
         </div>
         <dl className="mt-3 divide-y divide-border text-sm">
           {rows.map(([label, value, tone]) => (
-            <div key={label} className="flex justify-between gap-3 py-2 tabular-nums">
+            <div key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 tabular-nums">
               <dt>{label}</dt>
               <dd className={`font-semibold ${tone === "neg" ? "text-red-700" : tone === "pos" ? "text-emerald-700" : ""}`}>{value}</dd>
             </div>

@@ -117,7 +117,7 @@ export default async function BetaNoticePage() {
           <p className="mt-1">
             Use the &ldquo;Send beta feedback / Report a problem&rdquo; link inside the product, or
             email{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]">
               {CONTACT_EMAIL}
             </a>
             . Beta feedback directly shapes what we build next.

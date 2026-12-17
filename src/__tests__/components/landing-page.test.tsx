@@ -237,12 +237,10 @@ describe("LandingPage — P1 conversion clarity", () => {
     expect(text).not.toMatch(/instant|within \d+|immediately/i);
   });
 
-  it("unresolved admission mode renders plain /signup links (work without JavaScript), never the modal trigger", () => {
+  it("unresolved admission mode keeps the controlled request-access flow: no direct /signup link until OPEN_BETA is established", () => {
     const { container } = render(<LandingPage />);
-    const ctas = Array.from(container.querySelectorAll("a")).filter((a) => a.textContent === "Get started");
-    expect(ctas.length).toBeGreaterThanOrEqual(3);
-    for (const a of ctas) expect(a.getAttribute("href")).toBe("/signup");
-    expect(Array.from(container.querySelectorAll("button")).filter((b) => b.textContent === "Request beta access")).toHaveLength(0);
+    expect(Array.from(container.querySelectorAll("a")).filter((a) => a.getAttribute("href") === "/signup" && /get started|start free/i.test(a.textContent ?? ""))).toHaveLength(0);
+    expect(Array.from(container.querySelectorAll("button")).filter((b) => b.textContent === "Request beta access").length).toBeGreaterThanOrEqual(3);
   });
 
   it("explains what the owner brings, what OpsIQ does, and what they get", () => {
@@ -336,5 +334,22 @@ describe("LandingPage — inline text links are distinguishable without colour a
     const link = getByRole("link", { name: /learn more/i });
     expect(link).toHaveAttribute("href", "/about");
     expect(link.className.split(/\s+/)).toContain("underline");
+  });
+});
+
+
+describe("LandingPage — product direction states availability per item", () => {
+  it("separates what is available today from what is in development, with no dates, prices or guarantees", () => {
+    const { getByTestId } = render(<LandingPage />);
+    const today = getByTestId("landing-available-today").textContent ?? "";
+    const later = getByTestId("landing-in-development").textContent ?? "";
+    expect(today).toMatch(/diagnosis/i);
+    expect(later).toMatch(/not available to use yet/i);
+    expect(later).toMatch(/Financial governance/);
+    // Nothing in development may appear in the "available today" list.
+    expect(today).not.toMatch(/financial governance|delegat|multi-location|automation|workload/i);
+    const all = getByTestId("landing-direction").textContent ?? "";
+    expect(all).not.toMatch(/[$€£]\s?\d|guarantee|\b20\d\d\b|coming (soon|in)|launch(es|ing)? (in|on)/i);
+    expect(all).toMatch(/owner-controlled does not mean owner-executed/i);
   });
 });

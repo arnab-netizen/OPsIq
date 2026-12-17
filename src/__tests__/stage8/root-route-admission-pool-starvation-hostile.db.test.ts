@@ -221,10 +221,10 @@ describe.skipIf(SKIP)("[db] root route admission-mode read under max:1 pool star
       expect(elapsed).toBeLessThan(SHORT_CONNECTION_TIMEOUT_MS + 4_000);
       // The unresolved presentation never opens registration and never uses
       // the open-beta "Start free" copy -- a starved/failed read must never
-      // silently present OPEN_BETA to a real visitor. Its CTA is a plain
-      // /signup link ("Get started"); /signup re-checks admission server-side.
+      // silently present OPEN_BETA to a real visitor. Its CTA stays the
+      // controlled request-access flow; direct sign-up needs OPEN_BETA positively established.
       expect(presentation.openRegistration).toBe(false);
-      expect(presentation.primaryCtaLabel).toBe("Get started");
+      expect(presentation.primaryCtaLabel).toBe("Request beta access");
 
       await holderDone;
     },

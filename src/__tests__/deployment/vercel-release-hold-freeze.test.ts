@@ -29,7 +29,8 @@ describe("vercel.json release-hold freeze", () => {
     expect(rules["claude/route-a-reconciliation"]).toBe(false);
     expect(rules.main).toBe(false);
     expect(rules["claude/r6-integration-candidate"]).toBe(false);
-    expect(Object.keys(rules).sort()).toEqual(["claude/main-integration-repair", "claude/main-integration-repair-2", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "main"]);
+    expect(rules["claude/opsiq-website-acquisition-hiy8vb"]).toBe(false);
+    expect(Object.keys(rules).sort()).toEqual(["claude/main-integration-repair", "claude/main-integration-repair-2", "claude/opsiq-website-acquisition-hiy8vb", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "main"]);
   });
 
   it("has no rule that could re-enable main through a wildcard or pattern", () => {
@@ -43,7 +44,8 @@ describe("vercel.json release-hold freeze", () => {
   });
 
   it("keeps the ignored-build step and the scheduler cron unchanged", () => {
-    expect(config.ignoreCommand).toBe("node scripts/vercel-ignore-build.mjs");
+    // The shared script stays the final arbiter; the candidate guard can only add a skip for one exact branch.
+    expect(config.ignoreCommand).toBe("node scripts/vercel-ignore-candidate-guard.mjs || node scripts/vercel-ignore-build.mjs");
     expect(config.crons).toEqual([{ path: "/api/internal/cron/scheduler", schedule: "0 3 * * *" }]);
   });
 });

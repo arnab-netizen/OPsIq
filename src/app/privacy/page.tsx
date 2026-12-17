@@ -110,7 +110,7 @@ export default function PrivacyPage() {
             ) : null}
             . Withdrawing stops new recording and reloads the page. To ask about recordings
             already collected, email{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]">
               {CONTACT_EMAIL}
             </a>
             . This is separate from the Vercel Web Analytics described above, which does not use
@@ -170,7 +170,7 @@ export default function PrivacyPage() {
           <p className="mt-1">
             You can request a copy of your data, a correction, or deletion of your account and
             data at any time by emailing{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]">
               {CONTACT_EMAIL}
             </a>
             . These requests are currently fulfilled manually by our team, not instantly or
@@ -183,7 +183,7 @@ export default function PrivacyPage() {
           <h2 className="font-semibold text-foreground">Privacy contact</h2>
           <p className="mt-1">
             Questions about this notice, or any privacy request:{" "}
-            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
+            <a href={CONTACT_MAILTO} className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]">
               {CONTACT_EMAIL}
             </a>
             .
