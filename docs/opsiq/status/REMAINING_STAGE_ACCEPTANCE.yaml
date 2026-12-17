@@ -1,5 +1,5 @@
 version: "1.0"
-last_updated: "2026-07-28"
+last_updated: "2026-12-17"
 # Updated: factory-stage-6 accepted by owner 2026-07-28. factory-stage-7 authorized 2026-07-28 from SHA f93bd37a, branch claude/opsiq-stage-7-loop-main.
 maintainer: completion-factory
 
@@ -423,6 +423,26 @@ stages:
       gate: scripts/validate-stage-acceptance.mjs --stage 6
       closed_date: "2026-07-25"
       evidence: "bundle-6 code delivery closed. Code on main via PR #251 merge 5bc1fc01 (commit a476e459 is ancestor of PR#251 merge). Main Integration run 30152600373 green on corrective merge SHA 45694526099aa5b092631fa2cc6d037a5aa1c3b9."
+
+  release-integration:
+    # Integration record only (owner directive 2026-12-17). Closing this bundle does not close any factory stage,
+    # financial requirement, Gate 2 migration, hosted acceptance or release; RELEASE_HOLD remains in force.
+    factory_stage_id: null
+    development_bundle_id: null
+    name: Release integration records
+    overall_status: IN_PROGRESS
+    bundles:
+      - id: bundle-r6-integration
+        artifact_type: development_bundle
+        name: R6 integration candidate (PR #746) merged into main
+        status: CLOSED
+        post_merge_evidence:
+          pr_sha: "608ae9811de42765e2cc3708c5c85df5f549c19b"
+          merge_sha: "8e9ad2956221a230cb82e14745568dd87fdab98f"
+          main_integration_run: "50017656231"
+          db_verification_run: "50017722026"
+          verification_date: "2026-12-17"
+          gate_result: "post_merge_main_integration_and_db_verification_success_on_exact_merge_sha"
 
   stage-7:
     # INTERNAL DELIVERY BUNDLE GROUP — NOT a Factory Stage milestone.
