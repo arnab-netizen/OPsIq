@@ -5727,6 +5727,12 @@ model ProcessExecutionTask {
   outcomeRecordedAt        DateTime? @map("outcome_recorded_at")
   // Phase 3 — approval binding
   approvalMemoryId         String?   @map("approval_memory_id") @db.Uuid
+  // Approval-to-execution binding: the owner's APPROVE decision is bound to the server-recorded exposure and task
+  // identity at approval time and revalidated at START (src/domain/owner-mode/approval-execution-binding.ts).
+  approvedExposureCents    BigInt?   @map("approved_exposure_cents")
+  approvedAt               DateTime? @map("approved_at")
+  approvedByUserId         String?   @map("approved_by_user_id") @db.Uuid
+  approvalBindingHash      String?   @map("approval_binding_hash")
   // G3: Startup Mode link fields — populated for sourceFamily=STARTUP_MODE tasks; NULL for all other tasks
   linkedStartupSessionId   String?   @map("linked_startup_session_id") @db.Uuid
   linkedStartupBlueprintId String?   @map("linked_startup_blueprint_id") @db.Uuid

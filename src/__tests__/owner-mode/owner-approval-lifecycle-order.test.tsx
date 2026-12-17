@@ -12,6 +12,7 @@ import React from "react";
 import { applyProcessExecutionAction, type ProcessBridgeDb } from "@/services/owner-mode/process-execution-bridge.service";
 import { MinimumOwnerCockpit, allowedCockpitActions } from "@/components/owner/MinimumOwnerCockpit";
 import { ProcessExecutionBridgePanel, type BridgedRouteView } from "@/components/owner/ProcessIntelligencePanel";
+import { approvalBindingHash } from "@/domain/owner-mode/approval-execution-binding";
 import { allowedProcessTaskActions, computeCanStart } from "@/domain/owner-mode/process-execution-bridge";
 
 afterEach(() => cleanup());
@@ -26,6 +27,17 @@ function task(over: Record<string, unknown> = {}) {
     executionRoute: "CREATE_OWNER_APPROVAL_TASK", approvalLevel: OWNER_LEVEL,
     sourceFindingKey: "corr-1", sourceFamily: "PROCESS_CORRECTION", evidenceRefs: [], requiredEvidence: ["decision evidence"],
     workStartedAt: null, ...over,
+  };
+}
+
+/** An APPROVED task exactly as the binding-aware APPROVE records it (exposure and identity bound at approval). */
+function approvedTask(over: Record<string, unknown> = {}) {
+  const base = task({ status: "APPROVED", costEstimate: null, ...over });
+  const exposure = (over.approvedExposureCents as bigint | null | undefined) ?? null;
+  return {
+    ...base, approvedExposureCents: exposure, approvedAt: new Date("2026-12-17T00:00:00Z"), approvedByUserId: "bbbbbbbb-bbbb-4000-8000-000000000001",
+    approvalBindingHash: approvalBindingHash({ workspaceId: WS, businessId: null, taskKey: KEY, executionRoute: "CREATE_OWNER_APPROVAL_TASK", approvalLevel: OWNER_LEVEL, requiredEvidence: ["decision evidence"], costEstimate: null }, exposure),
+    ...over,
   };
 }
 
@@ -84,7 +96,7 @@ describe("server: owner-approval task is approval-first", () => {
   });
 
   it("C3/C4: APPROVED — START → IN_PROGRESS; APPROVE, COMPLETE, RECORD_PROGRESS refused", async () => {
-    expect(await harness(task({ status: "APPROVED" })).run("START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+    expect(await harness(approvedTask()).run("START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
     expect(code(await harness(task({ status: "APPROVED" })).run("APPROVE"))).toBe("INVALID_TRANSITION");
     expect((await harness(task({ status: "APPROVED" })).run("COMPLETE", { evidenceRefs: ["e1"] })).ok).toBe(false);
     expect((await harness(task({ status: "APPROVED" })).run("RECORD_PROGRESS")).ok).toBe(false);
@@ -106,9 +118,56 @@ describe("server: owner-approval task is approval-first", () => {
       expect((await direct.run("START")).ok).toBe(false);
       expect(direct.updateMany).not.toHaveBeenCalled();
       expect(await harness(task({ status: paused })).run("APPROVE")).toMatchObject({ ok: true, status: "APPROVED" });
-      expect(await harness(task({ status: "APPROVED" })).run("START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+      expect(await harness(approvedTask()).run("START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
     });
   }
+
+  describe("approval-to-execution binding and execution-time revalidation", () => {
+    it("APPROVE records the exposure, approver, time and binding hash with the approval", async () => {
+      const h = harness(task({ costEstimate: "1250.50" }));
+      expect(await h.run("APPROVE")).toMatchObject({ ok: true, status: "APPROVED" });
+      expect(h.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ status: "PROPOSED" }),
+        data: expect.objectContaining({ approvedExposureCents: BigInt(125050), approvedByUserId: "actor-1", approvalBindingHash: expect.stringMatching(/^[0-9a-f]{64}$/) }),
+      }));
+    });
+
+    it("unknown exposure is bound as unknown, not zero", async () => {
+      const h = harness(task({ costEstimate: null }));
+      await h.run("APPROVE");
+      expect(h.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ approvedExposureCents: null }) }));
+    });
+
+    it("APPROVE refuses a malformed recorded exposure", async () => {
+      expect(code(await harness(task({ costEstimate: "-5.00" })).run("APPROVE"))).toBe("INVALID_TRANSITION");
+    });
+
+    it("START refuses a legacy APPROVED task that has no binding (fail closed, owner re-approves)", async () => {
+      const h = harness(task({ status: "APPROVED" }));
+      expect(code(await h.run("START"))).toBe("OWNER_APPROVAL_REQUIRED");
+      expect(h.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("START refuses when the exposure changed after approval", async () => {
+      const h = harness(approvedTask({ costEstimate: "900.00" }));
+      const r = await h.run("START");
+      expect(code(r)).toBe("OWNER_APPROVAL_REQUIRED");
+      expect(r.ok === false && r.reason).toMatch(/exposure changed/i);
+      expect(h.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("START refuses when the task identity changed after approval (binding hash)", async () => {
+      const h = harness(approvedTask({ requiredEvidence: ["something else"] }));
+      expect(code(await h.run("START"))).toBe("OWNER_APPROVAL_REQUIRED");
+    });
+
+    it("a write that loses the status race is refused, not applied", async () => {
+      const h = harness(task());
+      h.updateMany.mockResolvedValueOnce({ count: 0 });
+      const r = await h.run("APPROVE");
+      expect(code(r)).toBe("INVALID_TRANSITION");
+    });
+  });
 
   it("C8: SUBMIT_EVIDENCE on PROPOSED persists evidence and leaves the task PROPOSED", async () => {
     const h = harness(task());
