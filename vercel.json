@@ -8,7 +8,7 @@
       "claude/main-integration-repair-2": false,
       "claude/r6-pr-a-schema-release": false,
       "claude/r6-integration-candidate": false,
-      "claude/focused-hopper-v1t84t": false
+      "claude/r6-financial-successor": false
     }
   },
   "crons": [

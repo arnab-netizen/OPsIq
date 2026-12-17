@@ -75,6 +75,13 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] owner exposure controls through the 
     expect((await call("POST", { kind: "finance", actionId: id, exposure: "1250.50" })).body.changed).toBe(false); // idempotent
     expect((await call("POST", { kind: "finance", actionId: id, exposure: "900" })).body).toMatchObject({ changed: true, exposureCents: "90000" }); // correction
     expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: id, eventName: "owner.action_exposure_recorded" } })).toBe(2);
+    // the finance page's own data route stays JSON-safe once an exposure (BigInt column) is recorded
+    const { GET: dash } = await import("@/app/api/owner/finance/dashboard/route");
+    const r = await dash(new NextRequest(`https://example.com/api/owner/finance/dashboard?businessId=${biz}`), { params: Promise.resolve({}) });
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    const acts = JSON.stringify(body);
+    expect(acts).toContain('"exposureCents":"90000"');
   });
 
   it("tenant isolation: another workspace cannot read or record an action it does not own", async () => {
@@ -107,6 +114,32 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] owner exposure controls through the 
     expect(v.blocked.map((b: { code: string }) => b.code)).toContain("CURRENCY_NOT_COMPARABLE");
     await db.ownerBusiness.updateMany({ where: { workspaceId: ws, currency: "USD" }, data: { isActive: false } });
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: sup }, data: { authorityLimits: {} } });
+  });
+
+  it("budget actions: listed by the existing budget route (JSON-safe), exposure recorded and corrected through the same control route, standing ceiling understood", async () => {
+    const id = randomUUID();
+    await db.ownerBudgetAction.create({ data: { id, workspaceId: ws, businessId: biz, sourceKey: `k-${id}`, title: "t", decisionType: "reallocate", accountableRole: "owner", reviewInDays: 7, requiredProof: "p", expectedFinancialImpact: "x", verificationMethod: "m", escalationPath: "e", status: "proposed", createdBy: owner, updatedAt: new Date() } as never });
+    as(owner, ws, "owner");
+    const { GET: listBudget } = await import("@/app/api/owner/budget/actions/route");
+    const list = async () => { const r = await listBudget(new NextRequest(`https://example.com/api/owner/budget/actions?businessId=${biz}`), { params: Promise.resolve({}) }); return { status: r.status, body: await r.json() }; };
+    expect((await list()).status).toBe(200);
+    expect((await call("GET", { actionId: id })).body).toMatchObject({ kind: "budget", exposureCents: null, source: "not_established" });
+    as(admin, ws, "admin");
+    expect((await call("POST", { kind: "budget", actionId: id, exposure: "50" })).status).toBeGreaterThanOrEqual(400);
+    as(owner, ws, "owner");
+    await recordStandingInstruction({ workspaceId: ws, actorId: owner, actorIsOwner: true, riskClass: "low", businessId: biz, scope: "budget.capped", allowedActionTypes: ["reallocate"], forbiddenActionTypes: [], maxAmount: 40 });
+    expect((await call("POST", { kind: "budget", actionId: id, exposure: "50" })).body).toMatchObject({ changed: true, exposureCents: "5000" });
+    let v = (await call("GET", { actionId: id })).body;
+    expect(v.blocked.map((b: { code: string }) => b.code)).toContain("STANDING_CEILING_EXCEEDED");
+    const listed = await list();
+    expect(listed.status).toBe(200);
+    expect(listed.body.find((r: { id: string }) => r.id === id).exposureCents).toBe("5000"); // BigInt crosses the wire as a decimal string
+    await call("POST", { kind: "budget", actionId: id, exposure: "40" });
+    v = (await call("GET", { actionId: id })).body;
+    expect(v.blocked).toEqual([]);
+    expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: id, eventName: "owner.action_exposure_recorded" } })).toBe(2);
+    as(randomUUID(), other, "owner");
+    expect((await call("POST", { kind: "budget", actionId: id, exposure: "1" })).status).toBeGreaterThanOrEqual(400);
   });
 
   it("a process task reuses its recorded cost estimate as the exposure and explains a stale approval", async () => {

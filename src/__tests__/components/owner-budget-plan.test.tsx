@@ -53,6 +53,7 @@ function mockFetch() {
     const url = String(input);
     const json = (body: unknown) => ({ ok: true, json: async () => body } as unknown as Response);
     if (url.includes("/api/owner/businesses")) return json({ businesses: [{ id: "b1", name: "Acme", currency: "INR" }] });
+    if (url.includes("/api/owner/action-exposure")) return json({ currency: "INR", exposureCents: null, source: "not_established", recordedAt: null, delegatedCeilings: [], standingCeilings: [], latestApproval: null, blocked: [{ code: "EXPOSURE_NOT_ESTABLISHED", message: "The financial exposure of this action has not been recorded, so no delegated or standing ceiling can cover it.", resolution: "Record the exposure here (in the business's currency)." }] });
     if (url.includes("/api/owner/budget/guidance")) return json({ hasPlan: true, mode: "EMERGENCY", confidence: "OPERATIONAL", version: 2, reassessedAt: "2026-06-27T00:00:00Z", decisionType: "BLOCK", nextBestAction: PLAN.nextBestAction, topRisk: PLAN.topConstraint, signals: PLAN.signals, generatedActions: PLAN.generatedActions });
     if (url.includes("/api/owner/budget/snapshots")) return json([{ id: "s2", isCurrent: true, version: 2, plan: PLAN }]);
     if (url.includes("/api/owner/budget/forecast")) return json({ hasData: true, liquidityComplete: true, startingCash: 40000, reserveRequired: 50000, sevenDayCash: 35000, thirtyDayCash: 10000, ninetyDayCash: -50000, nextCriticalDueInDays: 5, scenarios: [{ name: "base", weeklyEndingCash: [], endingCash: -50000, minCash: -60000, reserveBreachWeek: 3 }] });
@@ -132,6 +133,16 @@ describe("Owner Budget & Profit Plan page", () => {
     expect(text).toMatch(/proposed/i); // shared owner action lifecycle status
     expect(text).toMatch(/Verification:/);
     expect(text).toMatch(/Escalation:/);
+  });
+
+  it("mounts the exposure control on the persisted budget task only (by its real id), never on advisory snapshot items", async () => {
+    const spy = mockFetch();
+    const { container, findAllByTestId } = renderWithProvider(<OwnerBudgetPlanPage />);
+    await waitFor(() => expect(container.textContent ?? "").toContain("Execution tasks"));
+    expect((await findAllByTestId("action-exposure")).length).toBe(1);
+    const exposureCalls = spy.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("/api/owner/action-exposure"));
+    expect(exposureCalls).toEqual(["/api/owner/action-exposure?actionId=t1"]);
+    expect(container.textContent ?? "").toMatch(/has not been recorded/);
   });
 
   it("does not present unverified confidence as verified", async () => {

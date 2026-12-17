@@ -29,8 +29,8 @@ describe("vercel.json release-hold freeze", () => {
     expect(rules["claude/route-a-reconciliation"]).toBe(false);
     expect(rules.main).toBe(false);
     expect(rules["claude/r6-integration-candidate"]).toBe(false);
-    expect(rules["claude/focused-hopper-v1t84t"]).toBe(false);
-    expect(Object.keys(rules).sort()).toEqual(["claude/focused-hopper-v1t84t", "claude/main-integration-repair", "claude/main-integration-repair-2", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "main"]);
+    expect(rules["claude/r6-financial-successor"]).toBe(false);
+    expect(Object.keys(rules).sort()).toEqual(["claude/main-integration-repair", "claude/main-integration-repair-2", "claude/r6-financial-successor", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "main"]);
   });
 
   it("has no rule that could re-enable main through a wildcard or pattern", () => {

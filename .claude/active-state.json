@@ -555,7 +555,7 @@
   "checkpoint_utc": "2026-12-17T12:41:24Z",
   "successor_candidate": {
     "branch_local": "claude/r6-successor-local",
-    "proposed_remote_branch": "claude/focused-hopper-v1t84t",
+    "proposed_remote_branch": "claude/r6-financial-successor",
     "status": "LOCAL_PROVEN; final package prepared; NOT pushed; awaiting owner exact-SHA push authorization",
     "base": "origin/main 8e9ad2956 merged in",
     "migration_proof": "fresh loopback DB: plain prisma migrate deploy applied 216 migrations incl. both new; checksums match; no drift for new columns; upgrade-from-main test preserved rows with NULL new columns; rp2/rp3 62/62 without migrate resolve",
