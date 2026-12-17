@@ -170,7 +170,7 @@ export default function SignupPage() {
               IDs, health data, sensitive employee/customer personal data, or other regulated
               secrets. OpsIQ is for business operations, business metrics, and financial/business
               performance data. See{" "}
-              <Link href="/beta" className="text-[var(--primary-text)] hover:underline">
+              <Link href="/beta" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
                 the Beta notice
               </Link>
               .
