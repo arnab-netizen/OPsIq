@@ -4,7 +4,7 @@
  * standing ceilings apply, and — when something blocks execution — why and what to do. All decisions are made by the server
  * (/api/owner/action-exposure); this component only displays that view and submits the owner's figure.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, Input } from "@/ui/primitives";
 
 interface Block { code: string; message: string; resolution: string }
@@ -16,6 +16,12 @@ interface View {
   blocked: Block[];
 }
 
+/** Accept only a well-formed server view; anything else renders nothing rather than a broken control. */
+function isView(v: unknown): v is View {
+  const x = v as Partial<View> | null;
+  return !!x && typeof x.currency === "string" && Array.isArray(x.blocked) && Array.isArray(x.standingCeilings) && Array.isArray(x.delegatedCeilings);
+}
+
 const money = (cents: string, currency: string) => `${currency} ${(Number(cents) / 100).toFixed(2)}`;
 const SOURCE_LABEL: Record<string, string> = { owner_recorded: "recorded by you", task_cost_estimate: "from the task's cost estimate", not_established: "not recorded yet" };
 
@@ -25,11 +31,14 @@ export function ActionExposureControl({ kind, actionId, disabled }: { kind: "fin
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    const res = await fetch(`/api/owner/action-exposure?actionId=${encodeURIComponent(actionId)}`);
-    if (res.ok) setView(await res.json());
+  useEffect(() => {
+    let alive = true;
+    void fetch(`/api/owner/action-exposure?actionId=${encodeURIComponent(actionId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body) => { if (alive && isView(body)) setView(body); })
+      .catch(() => undefined);
+    return () => { alive = false; };
   }, [actionId]);
-  useEffect(() => { void load(); }, [load]);
 
   async function save() {
     setBusy(true); setError(null);
@@ -37,7 +46,8 @@ export function ActionExposureControl({ kind, actionId, disabled }: { kind: "fin
       const res = await fetch("/api/owner/action-exposure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, actionId, exposure: value.trim() }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) { setError(typeof body?.error === "string" ? body.error : "The exposure could not be saved."); return; }
-      setView(body.view); setValue("");
+      if (isView(body?.view)) setView(body.view);
+      setValue("");
     } finally { setBusy(false); }
   }
 
