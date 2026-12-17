@@ -94,6 +94,8 @@ export interface ProcessBridgeDb extends PETTx {
   processExecutionTaskProgress: ProgressDelegate;
   /** Workspace-scoped business lookup — validates a supplied businessId belongs to the workspace (PASS 25). */
   ownerBusiness: OwnerBusinessDelegate;
+  /** Optional (absent in narrow unit-test doubles): the approval-request ledger consulted before work starts. */
+  ownerApprovalRequest?: { findFirst(a: { where: Record<string, unknown>; orderBy?: Record<string, unknown>; select?: Record<string, boolean> }): Promise<{ status: string; amountCents: bigint | null } | null> };
   $transaction<T>(fn: (tx: PETTx) => Promise<T>): Promise<T>;
 }
 export interface ProcessBridgeDeps {
@@ -374,6 +376,27 @@ async function assertStarterStillAuthorised(workspaceId: string, actorId: string
   } catch (e) {
     return e instanceof Error ? e.message : "You are not authorised to start this work.";
   }
+}
+
+/**
+ * Approval-to-execution consumer for the approval-request ledger: when an OwnerApprovalRequest exists for this action, work may
+ * start only under the LATEST request, which must be APPROVED and must cover exactly the task's current authoritative exposure
+ * (an exposure changed after the decision, or a pending/deferred/rejected request, stops execution). No request = no change
+ * (routine work needs none). Returns a refusal reason or null.
+ */
+async function approvalRequestCoversExecution(db: ProcessBridgeDb, workspaceId: string, taskKey: string, costEstimate: { toString(): string } | null | undefined): Promise<string | null> {
+  const ledger = db.ownerApprovalRequest;
+  if (!ledger) return null;
+  const latest = await ledger.findFirst({ where: { workspaceId, actionId: taskKey }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true } });
+  if (!latest) return null;
+  if (latest.status !== "APPROVED") return `The latest approval request for this action is ${latest.status.toLowerCase()}; it must be approved before the work can start.`;
+  let exposure: bigint | null;
+  try { exposure = exposureCentsFromCostEstimate(costEstimate ?? null); } catch { return "The task's recorded exposure is invalid; approval must be requested again."; }
+  const approved = latest.amountCents === null || latest.amountCents === undefined ? null : BigInt(latest.amountCents);
+  // A null approved amount can only come from an owner decision (a delegated approver needs a declared amount equal to the exposure);
+  // any recorded amount must equal the current authoritative exposure exactly.
+  if (approved !== null && exposure !== approved) return "The task's financial exposure no longer matches what was approved; approval must be requested again.";
+  return null;
 }
 
 export type ProcessActionCode =
@@ -809,6 +832,11 @@ export async function applyProcessExecutionAction(
   let startupFingerprintHash: string | null = null;
   let startupFingerprintSessionId: string | null = null;
   let startupFingerprintAction: string | null = null;
+
+  if (input.action === "START" || input.action === "DELEGATE") {
+    const refusal = await approvalRequestCoversExecution(deps.db, input.workspaceId, input.taskKey, task.costEstimate);
+    if (refusal) return { ok: false, reason: refusal, code: "OWNER_APPROVAL_REQUIRED" };
+  }
 
   switch (input.action) {
     case "START": {

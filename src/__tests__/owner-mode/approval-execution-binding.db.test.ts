@@ -78,3 +78,42 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval-to-execution binding", () =
     expect((await f.row()).status).toBe("IN_PROGRESS");
   });
 });
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval-request consumer at execution", () => {
+  async function routine(cost: number) {
+    const f = await fixture(cost);
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { approvalLevel: "NONE", executionRoute: "CREATE_CORRECTION_TASK" } });
+    const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: f.ws, name: "B", businessType: "generic_local_service", createdBy: f.owner } });
+    const req = (status: string, amountCents: bigint | null, createdAt: Date) => db.ownerApprovalRequest.create({ data: {
+      id: randomUUID(), workspaceId: f.ws, idempotencyKey: randomUUID(), businessId: biz.id, actionId: f.taskKey, actionDomain: "OPERATIONS", amountCents,
+      requestedBy: f.worker, createdBy: f.worker, status, createdAt } as never });
+    return { ...f, req };
+  }
+
+  it("work with no approval request is unaffected", async () => {
+    const f = await routine(10);
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+  });
+
+  it("a pending, deferred or rejected latest request blocks START; an approved one covering the exposure allows it", async () => {
+    for (const status of ["PENDING", "DEFERRED", "REJECTED"]) {
+      const f = await routine(10);
+      await f.req(status, BigInt(1000), new Date());
+      expect(await f.act(f.owner, "owner", "START"), status).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+      expect((await f.row()).status).toBe("PROPOSED");
+    }
+    const f = await routine(10);
+    await f.req("APPROVED", BigInt(1000), new Date());
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+  });
+
+  it("exposure changed after approval blocks START; a newer rejected request supersedes an older approval", async () => {
+    const f = await routine(10);
+    await f.req("APPROVED", BigInt(1000), new Date(Date.now() - 60_000));
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { costEstimate: 11 } });
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { costEstimate: 10 } });
+    await f.req("REJECTED", BigInt(1000), new Date());
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+  });
+});
