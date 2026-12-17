@@ -80,6 +80,13 @@
           "capabilities": [
             "OWNER_VIEW"
           ]
+        },
+        {
+          "endpoint": "/api/owner/daily-brief-preference",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
         }
       ],
       "previewState": "HIDDEN_FOR_SAFETY",
@@ -88,6 +95,10 @@
         {
           "method": "GET",
           "path": "/api/owner/alerts"
+        },
+        {
+          "method": "GET",
+          "path": "/api/owner/daily-brief-preference"
         }
       ],
       "writeApis": [
@@ -127,22 +138,18 @@
         {
           "endpoint": "/api/owner/approval",
           "method": "GET",
-          "capabilities": [
-            "CONSULTING_APPROVE"
-          ]
+          "capabilities": []
         },
         {
           "endpoint": "/api/owner/approval",
           "method": "PATCH",
-          "capabilities": [
-            "CONSULTING_APPROVE"
-          ]
+          "capabilities": []
         },
         {
           "endpoint": "/api/owner/approval",
           "method": "POST",
           "capabilities": [
-            "CONSULTING_APPROVE"
+            "APPROVAL_REQUEST"
           ]
         }
       ],
@@ -192,7 +199,21 @@
       "pageAccessGateNote": "No sidebar entry for this route (hidden-for-safety or not-in-nav); current source establishes no page-level gate beyond the (authenticated) layout's session-required redirect.",
       "apiCapabilityRequirements": [
         {
+          "endpoint": "/api/owner/automation/context",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        },
+        {
           "endpoint": "/api/owner/scheduler-status",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        },
+        {
+          "endpoint": "/api/owner/standing-instructions",
           "method": "GET",
           "capabilities": [
             "OWNER_VIEW"
@@ -200,11 +221,19 @@
         }
       ],
       "previewState": "NOT_IN_SIDEBAR",
-      "businessContextBehavior": "WORKSPACE_ONLY",
+      "businessContextBehavior": "SHARED_ACTIVE_BUSINESS",
       "readApis": [
         {
           "method": "GET",
+          "path": "/api/owner/automation/context"
+        },
+        {
+          "method": "GET",
           "path": "/api/owner/scheduler-status"
+        },
+        {
+          "method": "GET",
+          "path": "/api/owner/standing-instructions"
         }
       ],
       "writeApis": [],
@@ -213,6 +242,40 @@
       "deepLinkedFrom": [
         "src/app/(authenticated)/owner/home/page.tsx",
         "src/app/(authenticated)/owner/page.tsx"
+      ],
+      "componentTreeFileCount": 3
+    },
+    {
+      "route": "/owner/billing",
+      "sourceFile": "src/app/(authenticated)/owner/billing/page.tsx",
+      "navigationState": "NOT_IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "AUTHENTICATED_SESSION_ONLY",
+      "pageAccessGateNote": "No sidebar entry for this route (hidden-for-safety or not-in-nav); current source establishes no page-level gate beyond the (authenticated) layout's session-required redirect.",
+      "apiCapabilityRequirements": [
+        {
+          "endpoint": "/api/billing/status",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        }
+      ],
+      "previewState": "NOT_IN_SIDEBAR",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [
+        {
+          "method": "GET",
+          "path": "/api/billing/status"
+        }
+      ],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": [
+        "src/__tests__/billing/commercial-gate-ux.test.tsx",
+        "src/components/billing/PayCheckout.tsx",
+        "src/components/commercial/UpgradeRequiredNotice.tsx"
       ],
       "componentTreeFileCount": 1
     },
@@ -506,22 +569,24 @@
         "src/__tests__/owner-cashflow/cashflow-edit-ui.test.tsx",
         "src/__tests__/owner-cashflow/cashflow-page-empty-state-gating.test.tsx",
         "src/__tests__/owner-decision/r7-canonical-blockers.test.ts",
+        "src/__tests__/owner-finance/bank-balance-entry.test.ts",
+        "src/__tests__/owner-finance/bank-balance-legacy-presentation.test.tsx",
         "src/__tests__/owner-first-run/first-run-components.test.tsx",
         "src/__tests__/owner-first-run/first-run-repair-domain.test.ts",
         "src/__tests__/owner-first-run/improve-target.db.test.ts",
         "src/app/(authenticated)/owner/cashflow/page.tsx",
         "src/app/(authenticated)/owner/home/page.tsx",
-        "src/app/(authenticated)/owner/onboarding/page.tsx",
         "src/app/(authenticated)/owner/page.tsx",
         "src/components/owner/BudgetCashForecast.tsx",
         "src/domain/owner-cashflow/edit-flow.ts",
+        "src/domain/owner-finance/bank-balance-entry.ts",
         "src/domain/owner-first-run/first-money-read.ts",
         "src/domain/owner-first-run/improve-target.ts",
         "src/domain/owner-spine/owner-decision.ts",
         "src/services/owner-first-run/first-run.service.ts",
         "src/services/owner-home/owner-decision-candidates.ts"
       ],
-      "componentTreeFileCount": 8
+      "componentTreeFileCount": 9
     },
     {
       "route": "/owner/cockpit",
@@ -704,7 +769,7 @@
       ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 8
+      "componentTreeFileCount": 9
     },
     {
       "route": "/owner/compliance/[id]",
@@ -913,6 +978,34 @@
           ]
         },
         {
+          "endpoint": "/api/owner/integrations/quickbooks/connect",
+          "method": "POST",
+          "capabilities": [
+            "OWNER_MANAGE"
+          ]
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/disconnect",
+          "method": "POST",
+          "capabilities": [
+            "OWNER_MANAGE"
+          ]
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/status",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/sync",
+          "method": "POST",
+          "capabilities": [
+            "OWNER_MANAGE"
+          ]
+        },
+        {
           "endpoint": "/api/owner/onboarding",
           "method": "GET",
           "capabilities": [
@@ -936,16 +1029,47 @@
         },
         {
           "method": "GET",
+          "path": "/api/owner/integrations/quickbooks/status"
+        },
+        {
+          "method": "GET",
           "path": "/api/owner/onboarding"
         }
       ],
       "writeApis": [
+        {
+          "method": "POST",
+          "path": "/api/owner/integrations/quickbooks/connect"
+        },
+        {
+          "method": "POST",
+          "path": "/api/owner/integrations/quickbooks/disconnect"
+        },
+        {
+          "method": "POST",
+          "path": "/api/owner/integrations/quickbooks/sync"
+        },
         {
           "method": "PATCH",
           "path": "/api/owner/recovery/businesses/:param"
         }
       ],
       "majorActions": [
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/connect",
+          "method": "POST",
+          "note": "Owner-triggerable mutation reachable from this page's component tree; see the top-level ownerActions inventory for the state/action-family this belongs to."
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/disconnect",
+          "method": "POST",
+          "note": "Owner-triggerable mutation reachable from this page's component tree; see the top-level ownerActions inventory for the state/action-family this belongs to."
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/sync",
+          "method": "POST",
+          "note": "Owner-triggerable mutation reachable from this page's component tree; see the top-level ownerActions inventory for the state/action-family this belongs to."
+        },
         {
           "endpoint": "/api/owner/recovery/businesses/:param",
           "method": "PATCH",
@@ -954,7 +1078,55 @@
       ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 6
+      "componentTreeFileCount": 7
+    },
+    {
+      "route": "/owner/equipment",
+      "sourceFile": "src/app/(authenticated)/owner/equipment/page.tsx",
+      "navigationState": "IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "OWNER_VIEW",
+      "pageAccessGateNote": "From this route's (or its nearest in-nav ancestor's) sidebar-nav.tsx requiresOwner/requiresCapability gate.",
+      "apiCapabilityRequirements": [
+        {
+          "endpoint": "/api/owner/equipment",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        },
+        {
+          "endpoint": "/api/owner/equipment",
+          "method": "PATCH",
+          "capabilities": [
+            "OWNER_MANAGE"
+          ]
+        }
+      ],
+      "previewState": "core",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [
+        {
+          "method": "GET",
+          "path": "/api/owner/equipment"
+        }
+      ],
+      "writeApis": [
+        {
+          "method": "PATCH",
+          "path": "/api/owner/equipment"
+        }
+      ],
+      "majorActions": [
+        {
+          "endpoint": "/api/owner/equipment",
+          "method": "PATCH",
+          "note": "Owner-triggerable mutation reachable from this page's component tree; see the top-level ownerActions inventory for the state/action-family this belongs to."
+        }
+      ],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": "N/A_IN_NAV",
+      "componentTreeFileCount": 1
     },
     {
       "route": "/owner/execution",
@@ -1077,7 +1249,7 @@
       ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 7
+      "componentTreeFileCount": 8
     },
     {
       "route": "/owner/feedback",
@@ -1164,6 +1336,13 @@
           ]
         },
         {
+          "endpoint": "/api/owner/finance/service-economics",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        },
+        {
           "endpoint": "/api/owner/home",
           "method": "GET",
           "capabilities": [
@@ -1195,6 +1374,10 @@
         {
           "method": "GET",
           "path": "/api/owner/finance/dashboard"
+        },
+        {
+          "method": "GET",
+          "path": "/api/owner/finance/service-economics"
         },
         {
           "method": "GET",
@@ -1256,7 +1439,7 @@
       ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 13
+      "componentTreeFileCount": 16
     },
     {
       "route": "/owner/first-run",
@@ -1272,6 +1455,34 @@
           "capabilities": [
             "OWNER_VIEW"
           ]
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/connect",
+          "method": "POST",
+          "capabilities": [
+            "OWNER_MANAGE"
+          ]
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/disconnect",
+          "method": "POST",
+          "capabilities": [
+            "OWNER_MANAGE"
+          ]
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/status",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/sync",
+          "method": "POST",
+          "capabilities": [
+            "OWNER_MANAGE"
+          ]
         }
       ],
       "previewState": "NOT_IN_SIDEBAR",
@@ -1280,14 +1491,52 @@
         {
           "method": "GET",
           "path": "/api/owner/finance/businesses/:param/snapshots"
+        },
+        {
+          "method": "GET",
+          "path": "/api/owner/integrations/quickbooks/status"
         }
       ],
-      "writeApis": [],
-      "majorActions": [],
+      "writeApis": [
+        {
+          "method": "POST",
+          "path": "/api/owner/integrations/quickbooks/connect"
+        },
+        {
+          "method": "POST",
+          "path": "/api/owner/integrations/quickbooks/disconnect"
+        },
+        {
+          "method": "POST",
+          "path": "/api/owner/integrations/quickbooks/sync"
+        }
+      ],
+      "majorActions": [
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/connect",
+          "method": "POST",
+          "note": "Owner-triggerable mutation reachable from this page's component tree; see the top-level ownerActions inventory for the state/action-family this belongs to."
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/disconnect",
+          "method": "POST",
+          "note": "Owner-triggerable mutation reachable from this page's component tree; see the top-level ownerActions inventory for the state/action-family this belongs to."
+        },
+        {
+          "endpoint": "/api/owner/integrations/quickbooks/sync",
+          "method": "POST",
+          "note": "Owner-triggerable mutation reachable from this page's component tree; see the top-level ownerActions inventory for the state/action-family this belongs to."
+        }
+      ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": [
         "src/__tests__/api/auth/email-ownership-before-credential.db.test.ts",
+        "src/__tests__/app/root-landing.test.tsx",
         "src/__tests__/auth/reset-password-page.test.tsx",
+        "src/__tests__/ci-cd/production-root-probe.test.ts",
+        "src/__tests__/first-login-to-first-advice/first-run-lifecycle.test.tsx",
+        "src/__tests__/first-login-to-first-advice/first-run-source-flow.test.tsx",
+        "src/__tests__/first-login-to-first-advice/first-run-sources.test.ts",
         "src/__tests__/owner-activation/owner-data-hub-page.test.tsx",
         "src/__tests__/owner-first-run/accepted-next-move-card.test.tsx",
         "src/__tests__/owner-first-run/first-run-active-business.test.tsx",
@@ -1295,15 +1544,17 @@
         "src/__tests__/owner-first-run/first-run-flow-repair.test.tsx",
         "src/__tests__/owner-first-run/first-run.db.test.ts",
         "src/__tests__/owner-first-run/mobile-launch-path.test.tsx",
+        "src/__tests__/services/root-redirect-single-tx.db.test.ts",
         "src/app/(authenticated)/owner/cockpit/page.tsx",
         "src/app/api/auth/reset-password/route.ts",
         "src/components/owner/first-run/AcceptedNextMoveCard.tsx",
         "src/components/owner/first-run/FirstRunRedirect.tsx",
         "src/components/owner/first-run/FirstRunReturnBar.tsx",
         "src/domain/owner-first-run/first-run-router.ts",
-        "src/domain/owner-first-run/improve-target.ts"
+        "src/domain/owner-first-run/improve-target.ts",
+        "src/domain/quickbooks/qbo-connect-outcomes.ts"
       ],
-      "componentTreeFileCount": 9
+      "componentTreeFileCount": 11
     },
     {
       "route": "/owner/first-value",
@@ -1536,6 +1787,7 @@
       "majorActions": [],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": [
+        "src/__tests__/billing/commercial-gate-ux.test.tsx",
         "src/__tests__/owner-activation/navigation-activation.test.tsx",
         "src/__tests__/owner-home/home-page.test.ts",
         "src/__tests__/services/owner-diagnosis-action-ordering-governance.test.ts",
@@ -1543,9 +1795,10 @@
         "src/app/(authenticated)/diagnosis/page.tsx",
         "src/app/(authenticated)/owner/alerts/page.tsx",
         "src/app/(authenticated)/owner/startup/[sessionId]/page.tsx",
+        "src/components/commercial/UpgradeRequiredNotice.tsx",
         "src/domain/quickbooks/qbo-connect-outcomes.ts"
       ],
-      "componentTreeFileCount": 4
+      "componentTreeFileCount": 5
     },
     {
       "route": "/owner/intake",
@@ -1623,6 +1876,25 @@
         "src/domain/owner-mode/owner-data-hub.ts"
       ],
       "componentTreeFileCount": 2
+    },
+    {
+      "route": "/owner/integrations/quickbooks/callback",
+      "sourceFile": "src/app/(authenticated)/owner/integrations/quickbooks/callback/page.tsx",
+      "navigationState": "NOT_IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "AUTHENTICATED_SESSION_ONLY",
+      "pageAccessGateNote": "No sidebar entry for this route (hidden-for-safety or not-in-nav); current source establishes no page-level gate beyond the (authenticated) layout's session-required redirect.",
+      "apiCapabilityRequirements": [],
+      "previewState": "NOT_IN_SIDEBAR",
+      "businessContextBehavior": "NO_BUSINESS_CONTEXT",
+      "readApis": [],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": [
+        "src/__tests__/services/quickbooks/qbo-callback-redirect.test.tsx"
+      ],
+      "componentTreeFileCount": 1
     },
     {
       "route": "/owner/inventory",
@@ -1807,6 +2079,23 @@
         "src/app/(authenticated)/owner/home/page.tsx",
         "src/app/(authenticated)/owner/page.tsx"
       ],
+      "componentTreeFileCount": 1
+    },
+    {
+      "route": "/owner/locations",
+      "sourceFile": "src/app/(authenticated)/owner/locations/page.tsx",
+      "navigationState": "IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "OWNER_VIEW",
+      "pageAccessGateNote": "From this route's (or its nearest in-nav ancestor's) sidebar-nav.tsx requiresOwner/requiresCapability gate.",
+      "apiCapabilityRequirements": [],
+      "previewState": "core",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": "N/A_IN_NAV",
       "componentTreeFileCount": 1
     },
     {
@@ -2038,7 +2327,7 @@
       ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 6
+      "componentTreeFileCount": 7
     },
     {
       "route": "/owner/now",
@@ -2074,7 +2363,7 @@
         "src/app/(authenticated)/owner/adjudication/page.tsx",
         "src/app/(authenticated)/owner/process-intelligence/page.tsx"
       ],
-      "componentTreeFileCount": 4
+      "componentTreeFileCount": 5
     },
     {
       "route": "/owner/onboarding",
@@ -2196,7 +2485,7 @@
         "src/app/(authenticated)/owner/data/page.tsx",
         "src/app/(authenticated)/owner/page.tsx"
       ],
-      "componentTreeFileCount": 4
+      "componentTreeFileCount": 5
     },
     {
       "route": "/owner/operations",
@@ -2351,7 +2640,7 @@
       ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 9
+      "componentTreeFileCount": 10
     },
     {
       "route": "/owner/outcomes",
@@ -2447,6 +2736,13 @@
           "capabilities": [
             "OWNER_VIEW"
           ]
+        },
+        {
+          "endpoint": "/api/owner/workload",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
         }
       ],
       "previewState": "NOT_IN_SIDEBAR",
@@ -2479,6 +2775,10 @@
         {
           "method": "GET",
           "path": "/api/owner/whole-business-plan"
+        },
+        {
+          "method": "GET",
+          "path": "/api/owner/workload"
         }
       ],
       "writeApis": [
@@ -2515,8 +2815,10 @@
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": [
         "src/__tests__/analytics/clarity-policy.test.ts",
+        "src/__tests__/analytics/clarity-privacy-governance.test.ts",
         "src/__tests__/components/sidebar-nav-risk-hidden.test.tsx",
         "src/__tests__/components/visual-system-semantic-color-closure.test.ts",
+        "src/__tests__/deployment/production-acceptance-fixture-target-binding.test.ts",
         "src/__tests__/owner-activation/navigation-activation.test.tsx",
         "src/__tests__/owner-activation/owner-data-hub-domain.test.ts",
         "src/__tests__/owner-cashflow/cashflow-edit-ui.test.tsx",
@@ -2546,7 +2848,10 @@
         "src/__tests__/owner-spine/score-semantics.test.ts",
         "src/__tests__/owner-strategy/strategy-page-empty-state-gating.test.tsx",
         "src/__tests__/owner-trust/trust-page.test.ts",
+        "src/__tests__/privacy-erasure/qbo-data-sale-boundary.test.ts",
+        "src/__tests__/production/fixture-target-binding.test.ts",
         "src/__tests__/services/owner-diagnosis-action-ordering-governance.test.ts",
+        "src/__tests__/services/quickbooks/qbo-callback-redirect.test.tsx",
         "src/app/(authenticated)/owner/automation/page.tsx",
         "src/app/(authenticated)/owner/budget/page.tsx",
         "src/app/(authenticated)/owner/compliance/page.tsx",
@@ -2560,6 +2865,7 @@
         "src/app/(authenticated)/owner/tasks/new/page.tsx",
         "src/app/(authenticated)/owner/tasks/page.tsx",
         "src/app/(authenticated)/owner/wealth/page.tsx",
+        "src/components/analytics/AttributionCapture.tsx",
         "src/domain/owner-cashflow/edit-flow.ts",
         "src/domain/owner-first-run/improve-target.ts",
         "src/domain/owner-mode/owner-data-hub.ts",
@@ -2569,7 +2875,7 @@
         "src/services/owner-home/owner-decision-candidates.ts",
         "src/services/workspace/employee-lifecycle.service.ts"
       ],
-      "componentTreeFileCount": 6
+      "componentTreeFileCount": 8
     },
     {
       "route": "/owner/portfolio",
@@ -2664,7 +2970,7 @@
       "majorActions": [],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 2
+      "componentTreeFileCount": 3
     },
     {
       "route": "/owner/process-intelligence",
@@ -3125,7 +3431,131 @@
       ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 9
+      "componentTreeFileCount": 10
+    },
+    {
+      "route": "/owner/scim",
+      "sourceFile": "src/app/(authenticated)/owner/scim/page.tsx",
+      "navigationState": "IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "OWNER_VIEW",
+      "pageAccessGateNote": "From this route's (or its nearest in-nav ancestor's) sidebar-nav.tsx requiresOwner/requiresCapability gate.",
+      "apiCapabilityRequirements": [],
+      "previewState": "core",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": "N/A_IN_NAV",
+      "componentTreeFileCount": 1
+    },
+    {
+      "route": "/owner/sheet-preview",
+      "sourceFile": "src/app/(authenticated)/owner/sheet-preview/page.tsx",
+      "navigationState": "NOT_IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "AUTHENTICATED_SESSION_ONLY",
+      "pageAccessGateNote": "No sidebar entry for this route (hidden-for-safety or not-in-nav); current source establishes no page-level gate beyond the (authenticated) layout's session-required redirect.",
+      "apiCapabilityRequirements": [
+        {
+          "endpoint": "/api/owner/sheet-preview",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_MANAGE"
+          ]
+        }
+      ],
+      "previewState": "NOT_IN_SIDEBAR",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [
+        {
+          "method": "GET",
+          "path": "/api/owner/sheet-preview"
+        }
+      ],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": [],
+      "componentTreeFileCount": 2
+    },
+    {
+      "route": "/owner/sop",
+      "sourceFile": "src/app/(authenticated)/owner/sop/page.tsx",
+      "navigationState": "IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "OWNER_VIEW",
+      "pageAccessGateNote": "From this route's (or its nearest in-nav ancestor's) sidebar-nav.tsx requiresOwner/requiresCapability gate.",
+      "apiCapabilityRequirements": [
+        {
+          "endpoint": "/api/owner/sop-documents",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        }
+      ],
+      "previewState": "core",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [
+        {
+          "method": "GET",
+          "path": "/api/owner/sop-documents"
+        }
+      ],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": "N/A_IN_NAV",
+      "componentTreeFileCount": 1
+    },
+    {
+      "route": "/owner/sso",
+      "sourceFile": "src/app/(authenticated)/owner/sso/page.tsx",
+      "navigationState": "IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "OWNER_VIEW",
+      "pageAccessGateNote": "From this route's (or its nearest in-nav ancestor's) sidebar-nav.tsx requiresOwner/requiresCapability gate.",
+      "apiCapabilityRequirements": [],
+      "previewState": "core",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": "N/A_IN_NAV",
+      "componentTreeFileCount": 1
+    },
+    {
+      "route": "/owner/staff-training",
+      "sourceFile": "src/app/(authenticated)/owner/staff-training/page.tsx",
+      "navigationState": "IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "OWNER_VIEW",
+      "pageAccessGateNote": "From this route's (or its nearest in-nav ancestor's) sidebar-nav.tsx requiresOwner/requiresCapability gate.",
+      "apiCapabilityRequirements": [
+        {
+          "endpoint": "/api/owner/staff-training",
+          "method": "GET",
+          "capabilities": [
+            "OWNER_VIEW"
+          ]
+        }
+      ],
+      "previewState": "core",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [
+        {
+          "method": "GET",
+          "path": "/api/owner/staff-training"
+        }
+      ],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": "N/A_IN_NAV",
+      "componentTreeFileCount": 1
     },
     {
       "route": "/owner/start-here",
@@ -3533,7 +3963,7 @@
       ],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
       "deepLinkedFrom": "N/A_IN_NAV",
-      "componentTreeFileCount": 6
+      "componentTreeFileCount": 7
     },
     {
       "route": "/owner/tasks/[taskId]",
@@ -3702,6 +4132,40 @@
           "path": "/api/owner/tasks"
         }
       ],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": "N/A_IN_NAV",
+      "componentTreeFileCount": 1
+    },
+    {
+      "route": "/owner/team-authority",
+      "sourceFile": "src/app/(authenticated)/owner/team-authority/page.tsx",
+      "navigationState": "IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "OWNER_VIEW",
+      "pageAccessGateNote": "From this route's (or its nearest in-nav ancestor's) sidebar-nav.tsx requiresOwner/requiresCapability gate.",
+      "apiCapabilityRequirements": [],
+      "previewState": "core",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [],
+      "writeApis": [],
+      "majorActions": [],
+      "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
+      "deepLinkedFrom": "N/A_IN_NAV",
+      "componentTreeFileCount": 1
+    },
+    {
+      "route": "/owner/team",
+      "sourceFile": "src/app/(authenticated)/owner/team/page.tsx",
+      "navigationState": "IN_SIDEBAR",
+      "persona": "owner",
+      "pageAccessGate": "OWNER_VIEW",
+      "pageAccessGateNote": "From this route's (or its nearest in-nav ancestor's) sidebar-nav.tsx requiresOwner/requiresCapability gate.",
+      "apiCapabilityRequirements": [],
+      "previewState": "core",
+      "businessContextBehavior": "NOT_APPLICABLE",
+      "readApis": [],
       "writeApis": [],
       "majorActions": [],
       "currentTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)",
@@ -3958,7 +4422,7 @@
         "PATCH"
       ],
       "capability": [
-        "CONSULTING_APPROVE"
+        "APPROVAL_REQUEST"
       ],
       "readOrWrite": "read+write",
       "scope": "business-scoped",
@@ -4005,6 +4469,21 @@
         "OWNER_VIEW"
       ],
       "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/automation/context",
+      "sourceFile": "src/app/api/owner/automation/context/route.ts",
+      "httpMethods": [
+        "GET"
+      ],
+      "capability": [
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read",
       "scope": "NOT_VERIFIED",
       "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
@@ -4199,6 +4678,34 @@
         "OWNER_VIEW"
       ],
       "readOrWrite": "read+write",
+      "scope": "business-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/businesses/[businessId]/facts-assessment",
+      "sourceFile": "src/app/api/owner/businesses/[businessId]/facts-assessment/route.ts",
+      "httpMethods": [
+        "GET"
+      ],
+      "capability": [
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read",
+      "scope": "business-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/businesses/[businessId]/outcome-chain/export",
+      "sourceFile": "src/app/api/owner/businesses/[businessId]/outcome-chain/export/route.ts",
+      "httpMethods": [
+        "GET"
+      ],
+      "capability": [
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read",
       "scope": "business-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
@@ -4694,6 +5201,21 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
+      "path": "/api/owner/daily-brief-preference",
+      "sourceFile": "src/app/api/owner/daily-brief-preference/route.ts",
+      "httpMethods": [
+        "GET",
+        "PUT"
+      ],
+      "capability": [
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read+write",
+      "scope": "workspace-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
       "path": "/api/owner/dashboard",
       "sourceFile": "src/app/api/owner/dashboard/route.ts",
       "httpMethods": [
@@ -4767,12 +5289,15 @@
       "path": "/api/owner/equipment",
       "sourceFile": "src/app/api/owner/equipment/route.ts",
       "httpMethods": [
-        "POST"
+        "GET",
+        "POST",
+        "PATCH"
       ],
       "capability": [
-        "OWNER_MANAGE"
+        "OWNER_MANAGE",
+        "OWNER_VIEW"
       ],
-      "readOrWrite": "write",
+      "readOrWrite": "read+write",
       "scope": "business-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
@@ -4787,6 +5312,20 @@
         "OWNER_VIEW"
       ],
       "readOrWrite": "read",
+      "scope": "workspace-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/finance/actions/[actionId]/execute",
+      "sourceFile": "src/app/api/owner/finance/actions/[actionId]/execute/route.ts",
+      "httpMethods": [
+        "PATCH"
+      ],
+      "capability": [
+        "OWNER_EXECUTE_ASSIGNED"
+      ],
+      "readOrWrite": "write",
       "scope": "workspace-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
@@ -4909,6 +5448,22 @@
       "readOrWrite": "read",
       "scope": "NOT_VERIFIED",
       "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/finance/service-economics",
+      "sourceFile": "src/app/api/owner/finance/service-economics/route.ts",
+      "httpMethods": [
+        "GET",
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE",
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read+write",
+      "scope": "business-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
@@ -5374,6 +5929,48 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
+      "path": "/api/owner/integrations/quickbooks/disconnect",
+      "sourceFile": "src/app/api/owner/integrations/quickbooks/disconnect/route.ts",
+      "httpMethods": [
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "business-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/integrations/quickbooks/status",
+      "sourceFile": "src/app/api/owner/integrations/quickbooks/status/route.ts",
+      "httpMethods": [
+        "GET"
+      ],
+      "capability": [
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read",
+      "scope": "business-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/integrations/quickbooks/sync",
+      "sourceFile": "src/app/api/owner/integrations/quickbooks/sync/route.ts",
+      "httpMethods": [
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "business-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
       "path": "/api/owner/inventory/stock-items/[stockItemId]",
       "sourceFile": "src/app/api/owner/inventory/stock-items/[stockItemId]/route.ts",
       "httpMethods": [
@@ -5456,6 +6053,21 @@
     {
       "path": "/api/owner/learning-candidates/[candidateId]/promote",
       "sourceFile": "src/app/api/owner/learning-candidates/[candidateId]/promote/route.ts",
+      "httpMethods": [
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/learning-candidates/[candidateId]/reassess",
+      "sourceFile": "src/app/api/owner/learning-candidates/[candidateId]/reassess/route.ts",
       "httpMethods": [
         "POST"
       ],
@@ -5673,6 +6285,53 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
+      "path": "/api/owner/locations/[locationId]/members",
+      "sourceFile": "src/app/api/owner/locations/[locationId]/members/route.ts",
+      "httpMethods": [
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/locations/[locationId]",
+      "sourceFile": "src/app/api/owner/locations/[locationId]/route.ts",
+      "httpMethods": [
+        "DELETE"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/locations",
+      "sourceFile": "src/app/api/owner/locations/route.ts",
+      "httpMethods": [
+        "GET",
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE",
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read+write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
       "path": "/api/owner/manual-entry",
       "sourceFile": "src/app/api/owner/manual-entry/route.ts",
       "httpMethods": [
@@ -5852,6 +6511,94 @@
       "readOrWrite": "read",
       "scope": "NOT_VERIFIED",
       "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/members/[userId]/approval-grant",
+      "sourceFile": "src/app/api/owner/members/[userId]/approval-grant/route.ts",
+      "httpMethods": [
+        "PUT"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "business-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/members/[userId]/authority",
+      "sourceFile": "src/app/api/owner/members/[userId]/authority/route.ts",
+      "httpMethods": [
+        "PUT"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/members/[userId]/manager",
+      "sourceFile": "src/app/api/owner/members/[userId]/manager/route.ts",
+      "httpMethods": [
+        "PUT"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/members/[userId]/mfa-reset",
+      "sourceFile": "src/app/api/owner/members/[userId]/mfa-reset/route.ts",
+      "httpMethods": [
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/members",
+      "sourceFile": "src/app/api/owner/members/route.ts",
+      "httpMethods": [
+        "GET"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "read",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/memory-export",
+      "sourceFile": "src/app/api/owner/memory-export/route.ts",
+      "httpMethods": [
+        "GET"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "read",
+      "scope": "workspace-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
@@ -6169,6 +6916,52 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
+      "path": "/api/owner/org-units/[unitId]/members",
+      "sourceFile": "src/app/api/owner/org-units/[unitId]/members/route.ts",
+      "httpMethods": [
+        "PUT"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/org-units",
+      "sourceFile": "src/app/api/owner/org-units/route.ts",
+      "httpMethods": [
+        "GET",
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "read+write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/outcomes/[outcomeId]/learning-facts",
+      "sourceFile": "src/app/api/owner/outcomes/[outcomeId]/learning-facts/route.ts",
+      "httpMethods": [
+        "POST"
+      ],
+      "capability": [
+        "LEARNING_ATTEST_OUTCOME_FACT"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
       "path": "/api/owner/override-arbitration",
       "sourceFile": "src/app/api/owner/override-arbitration/route.ts",
       "httpMethods": [
@@ -6332,6 +7125,20 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
+      "path": "/api/owner/process-execution/delegate",
+      "sourceFile": "src/app/api/owner/process-execution/delegate/route.ts",
+      "httpMethods": [
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "workspace-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
       "path": "/api/owner/process-execution",
       "sourceFile": "src/app/api/owner/process-execution/route.ts",
       "httpMethods": [
@@ -6347,16 +7154,33 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
-      "path": "/api/owner/processes",
-      "sourceFile": "src/app/api/owner/processes/route.ts",
+      "path": "/api/owner/process-tasks/[taskKey]/proof",
+      "sourceFile": "src/app/api/owner/process-tasks/[taskKey]/proof/route.ts",
       "httpMethods": [
-        "POST",
-        "PATCH"
+        "POST"
       ],
       "capability": [
         "OWNER_MANAGE"
       ],
       "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/processes",
+      "sourceFile": "src/app/api/owner/processes/route.ts",
+      "httpMethods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "capability": [
+        "OWNER_MANAGE",
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read+write",
       "scope": "business-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
@@ -6460,6 +7284,37 @@
       ],
       "readOrWrite": "write",
       "scope": "workspace-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/read-tokens/[tokenId]",
+      "sourceFile": "src/app/api/owner/read-tokens/[tokenId]/route.ts",
+      "httpMethods": [
+        "DELETE"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/read-tokens",
+      "sourceFile": "src/app/api/owner/read-tokens/route.ts",
+      "httpMethods": [
+        "GET",
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "read+write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
@@ -6874,6 +7729,37 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
+      "path": "/api/owner/scim-tokens/[tokenId]",
+      "sourceFile": "src/app/api/owner/scim-tokens/[tokenId]/route.ts",
+      "httpMethods": [
+        "DELETE"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/scim-tokens",
+      "sourceFile": "src/app/api/owner/scim-tokens/route.ts",
+      "httpMethods": [
+        "GET",
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "read+write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
       "path": "/api/owner/self-evaluation",
       "sourceFile": "src/app/api/owner/self-evaluation/route.ts",
       "httpMethods": [
@@ -6888,16 +7774,32 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
-      "path": "/api/owner/sop-documents",
-      "sourceFile": "src/app/api/owner/sop-documents/route.ts",
+      "path": "/api/owner/sheet-preview",
+      "sourceFile": "src/app/api/owner/sheet-preview/route.ts",
       "httpMethods": [
-        "POST",
-        "PATCH"
+        "GET"
       ],
       "capability": [
         "OWNER_MANAGE"
       ],
-      "readOrWrite": "write",
+      "readOrWrite": "read",
+      "scope": "workspace-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/sop-documents",
+      "sourceFile": "src/app/api/owner/sop-documents/route.ts",
+      "httpMethods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "capability": [
+        "OWNER_MANAGE",
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read+write",
       "scope": "business-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
@@ -7055,8 +7957,41 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
+      "path": "/api/owner/sso",
+      "sourceFile": "src/app/api/owner/sso/route.ts",
+      "httpMethods": [
+        "GET",
+        "PUT"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "read+write",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
       "path": "/api/owner/staff-training",
       "sourceFile": "src/app/api/owner/staff-training/route.ts",
+      "httpMethods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "capability": [
+        "OWNER_MANAGE",
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read+write",
+      "scope": "workspace-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/standing-instructions/[id]/revoke",
+      "sourceFile": "src/app/api/owner/standing-instructions/[id]/revoke/route.ts",
       "httpMethods": [
         "POST"
       ],
@@ -7072,12 +8007,14 @@
       "path": "/api/owner/standing-instructions",
       "sourceFile": "src/app/api/owner/standing-instructions/route.ts",
       "httpMethods": [
+        "GET",
         "POST"
       ],
       "capability": [
-        "OWNER_MANAGE"
+        "OWNER_MANAGE",
+        "OWNER_VIEW"
       ],
-      "readOrWrite": "write",
+      "readOrWrite": "read+write",
       "scope": "business-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
@@ -7635,6 +8572,20 @@
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     },
     {
+      "path": "/api/owner/tasks/[taskId]/reassign",
+      "sourceFile": "src/app/api/owner/tasks/[taskId]/reassign/route.ts",
+      "httpMethods": [
+        "POST"
+      ],
+      "capability": [
+        "OWNER_MANAGE"
+      ],
+      "readOrWrite": "write",
+      "scope": "workspace-scoped",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
       "path": "/api/owner/tasks/[taskId]",
       "sourceFile": "src/app/api/owner/tasks/[taskId]/route.ts",
       "httpMethods": [
@@ -7941,6 +8892,21 @@
       "scope": "business-scoped",
       "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
       "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
+    },
+    {
+      "path": "/api/owner/workload",
+      "sourceFile": "src/app/api/owner/workload/route.ts",
+      "httpMethods": [
+        "GET"
+      ],
+      "capability": [
+        "OWNER_VIEW"
+      ],
+      "readOrWrite": "read",
+      "scope": "NOT_VERIFIED",
+      "scopeNote": "Neither `businessId` nor `workspaceId` identifier found in route source; scope not deterministically visible from this file alone (may resolve scope via a shared service call this generator does not trace).",
+      "knownUiCallers": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope — resolved per-API when a later UX PR actually touches it)",
+      "knownTests": "NOT_VERIFIED (informational field; not a preservation blocker per UX-00A.1 scope)"
     }
   ],
   "sidebarItems": [
@@ -8002,6 +8968,24 @@
       "section": "business",
       "label": "Operations",
       "href": "/owner/operations",
+      "requiresOwner": true,
+      "requiresCapability": null,
+      "state": "core",
+      "blurb": null
+    },
+    {
+      "section": "business",
+      "label": "Equipment",
+      "href": "/owner/equipment",
+      "requiresOwner": true,
+      "requiresCapability": null,
+      "state": "core",
+      "blurb": null
+    },
+    {
+      "section": "business",
+      "label": "SOP register",
+      "href": "/owner/sop",
       "requiresOwner": true,
       "requiresCapability": null,
       "state": "core",
@@ -8167,7 +9151,7 @@
       "requiresOwner": true,
       "requiresCapability": null,
       "state": "coming-soon",
-      "blurb": "Connect QuickBooks, HubSpot, and other tools you already use."
+      "blurb": "QuickBooks connects from My Business. More tools are coming."
     },
     {
       "section": "more-from-opsiq",
@@ -8202,6 +9186,60 @@
       "href": "/users",
       "requiresOwner": false,
       "requiresCapability": "USER_VIEW",
+      "state": "core",
+      "blurb": null
+    },
+    {
+      "section": "settings-account",
+      "label": "Team & invitations",
+      "href": "/owner/team",
+      "requiresOwner": true,
+      "requiresCapability": null,
+      "state": "core",
+      "blurb": null
+    },
+    {
+      "section": "settings-account",
+      "label": "Staff training",
+      "href": "/owner/staff-training",
+      "requiresOwner": true,
+      "requiresCapability": null,
+      "state": "core",
+      "blurb": null
+    },
+    {
+      "section": "settings-account",
+      "label": "Locations",
+      "href": "/owner/locations",
+      "requiresOwner": true,
+      "requiresCapability": null,
+      "state": "core",
+      "blurb": null
+    },
+    {
+      "section": "settings-account",
+      "label": "Delegated authority",
+      "href": "/owner/team-authority",
+      "requiresOwner": true,
+      "requiresCapability": null,
+      "state": "core",
+      "blurb": null
+    },
+    {
+      "section": "settings-account",
+      "label": "Single sign-on",
+      "href": "/owner/sso",
+      "requiresOwner": true,
+      "requiresCapability": null,
+      "state": "core",
+      "blurb": null
+    },
+    {
+      "section": "settings-account",
+      "label": "Directory sync (SCIM)",
+      "href": "/owner/scim",
+      "requiresOwner": true,
+      "requiresCapability": null,
       "state": "core",
       "blurb": null
     },
@@ -8605,6 +9643,18 @@
       "value": "owner:manage"
     },
     {
+      "constant": "OWNER_EXECUTE_ASSIGNED",
+      "value": "owner:execute_assigned"
+    },
+    {
+      "constant": "TASK_ASSIGN",
+      "value": "task:assign"
+    },
+    {
+      "constant": "TASK_FINALIZE",
+      "value": "task:finalize"
+    },
+    {
       "constant": "CONSULTING_APPROVE",
       "value": "consulting:approve"
     },
@@ -8619,6 +9669,14 @@
     {
       "constant": "AUDIT_VIEW",
       "value": "audit:view"
+    },
+    {
+      "constant": "AUDIT_VERIFY_INTEGRITY",
+      "value": "audit:verify_integrity"
+    },
+    {
+      "constant": "LEARNING_ATTEST_OUTCOME_FACT",
+      "value": "learning:attest_outcome_fact"
     },
     {
       "constant": "AUDIT_EXPORT",
@@ -8659,6 +9717,10 @@
     {
       "constant": "CUSTOMER_ACCESS_MANAGE",
       "value": "customer_access:manage"
+    },
+    {
+      "constant": "ACCEPTANCE_FIXTURE_WRITE",
+      "value": "acceptance_fixture:write"
     }
   ],
   "previewItems": [
@@ -8705,7 +9767,7 @@
     },
     {
       "label": "Integrations",
-      "blurb": "Connect QuickBooks, HubSpot, and other tools you already use."
+      "blurb": "QuickBooks connects from My Business. More tools are coming."
     }
   ],
   "hiddenSafetyRoutes": [
@@ -9089,6 +10151,13 @@
       "knownTransitionMaps": [],
       "mutationEndpoints": [
         {
+          "path": "/api/owner/process-execution/delegate",
+          "methods": [
+            "POST"
+          ],
+          "sourceFile": "src/app/api/owner/process-execution/delegate/route.ts"
+        },
+        {
           "path": "/api/owner/process-execution",
           "methods": [
             "POST"
@@ -9175,6 +10244,13 @@
             "POST"
           ],
           "sourceFile": "src/app/api/owner/tasks/[taskId]/proof/submit/route.ts"
+        },
+        {
+          "path": "/api/owner/tasks/[taskId]/reassign",
+          "methods": [
+            "POST"
+          ],
+          "sourceFile": "src/app/api/owner/tasks/[taskId]/reassign/route.ts"
         },
         {
           "path": "/api/owner/tasks/[taskId]/status",
@@ -9382,7 +10458,9 @@
     {
       "family": "finance_actions",
       "source": [
+        "src/domain/owner-finance/action-decision-note.ts",
         "src/domain/owner-finance/actions.ts",
+        "src/domain/owner-finance/bank-balance-entry.ts",
         "src/domain/owner-finance/cash-safety-gate.ts",
         "src/domain/owner-finance/cost-model.ts",
         "src/domain/owner-finance/data-confidence.ts",
@@ -9413,6 +10491,7 @@
         "src/domain/owner-finance/unit-economics.ts",
         "src/domain/owner-finance/unsupported-conclusions.ts",
         "src/domain/owner-finance/validation.ts",
+        "src/domain/owner-finance/verification-independence.ts",
         "src/services/owner-finance/action.service.ts",
         "src/services/owner-finance/baseline.service.ts",
         "src/services/owner-finance/dashboard.service.ts",
@@ -9471,6 +10550,18 @@
         "cancelled": []
       },
       "domainResultStates": [
+        {
+          "typeName": "FinanceActionStatus",
+          "values": [
+            "proposed",
+            "assigned",
+            "in_progress",
+            "blocked",
+            "completed",
+            "cancelled"
+          ],
+          "sourceFile": "src/domain/owner-finance/action-decision-note.ts"
+        },
         {
           "typeName": "FinancialHealthState",
           "values": [
@@ -9536,6 +10627,13 @@
       "knownTransitionMaps": [],
       "mutationEndpoints": [
         {
+          "path": "/api/owner/finance/actions/[actionId]/execute",
+          "methods": [
+            "PATCH"
+          ],
+          "sourceFile": "src/app/api/owner/finance/actions/[actionId]/execute/route.ts"
+        },
+        {
           "path": "/api/owner/finance/actions/[actionId]",
           "methods": [
             "PATCH"
@@ -9562,6 +10660,13 @@
             "POST"
           ],
           "sourceFile": "src/app/api/owner/finance/businesses/[businessId]/snapshots/route.ts"
+        },
+        {
+          "path": "/api/owner/finance/service-economics",
+          "methods": [
+            "POST"
+          ],
+          "sourceFile": "src/app/api/owner/finance/service-economics/route.ts"
         },
         {
           "path": "/api/owner/finance/snapshots/[snapshotId]/amend",
@@ -9875,7 +10980,8 @@
         {
           "path": "/api/owner/equipment",
           "methods": [
-            "POST"
+            "POST",
+            "PATCH"
           ],
           "sourceFile": "src/app/api/owner/equipment/route.ts"
         },
@@ -10257,6 +11363,7 @@
         "src/domain/owner-strategy/risk-rules.ts",
         "src/domain/owner-strategy/scales.ts",
         "src/domain/owner-strategy/thresholds.ts",
+        "src/domain/owner-strategy/transfer-execution-gate.ts",
         "src/domain/owner-strategy/types.ts",
         "src/domain/owner-strategy/validation.ts",
         "src/domain/owner-strategy/wealth-path.ts",
@@ -10271,6 +11378,7 @@
         "src/services/owner-strategy/goal-trajectory.service.ts",
         "src/services/owner-strategy/goal.service.ts",
         "src/services/owner-strategy/snapshot.service.ts",
+        "src/services/owner-strategy/transfer-execution.service.ts",
         "src/services/owner-strategy/verification.service.ts",
         "src/services/owner-strategy/wealth-path.service.ts"
       ],
@@ -10541,6 +11649,14 @@
             "APPROVED",
             "REJECTED",
             "DEFERRED"
+          ],
+          "sourceFile": "src/services/owner-mode/approval-resolution.service.ts"
+        },
+        {
+          "typeName": "(status literals, no single union type declared)",
+          "values": [
+            "PENDING",
+            "REJECTED"
           ],
           "sourceFile": "src/services/owner-mode/approval-resolution.service.ts"
         }
@@ -11853,6 +12969,13 @@
           "sourceFile": "src/app/api/owner/learning-candidates/[candidateId]/promote/route.ts"
         },
         {
+          "path": "/api/owner/learning-candidates/[candidateId]/reassess",
+          "methods": [
+            "POST"
+          ],
+          "sourceFile": "src/app/api/owner/learning-candidates/[candidateId]/reassess/route.ts"
+        },
+        {
           "path": "/api/owner/learning-candidates/[candidateId]/reject",
           "methods": [
             "POST"
@@ -12187,6 +13310,40 @@
         "src/app/api/owner/do-not-repeat/[ruleId]/route.ts",
         "src/app/api/owner/do-not-repeat/route.ts"
       ]
+    },
+    {
+      "family": "quickbooks_connection",
+      "mutationEndpoints": [
+        {
+          "path": "/api/owner/integrations/quickbooks/connect",
+          "methods": [
+            "POST"
+          ],
+          "sourceFile": "src/app/api/owner/integrations/quickbooks/connect/route.ts"
+        },
+        {
+          "path": "/api/owner/integrations/quickbooks/disconnect",
+          "methods": [
+            "POST"
+          ],
+          "sourceFile": "src/app/api/owner/integrations/quickbooks/disconnect/route.ts"
+        },
+        {
+          "path": "/api/owner/integrations/quickbooks/sync",
+          "methods": [
+            "POST"
+          ],
+          "sourceFile": "src/app/api/owner/integrations/quickbooks/sync/route.ts"
+        }
+      ],
+      "currentOwnerUiPages": [
+        "/owner/data"
+      ],
+      "sourceFiles": [
+        "src/app/api/owner/integrations/quickbooks/connect/route.ts",
+        "src/app/api/owner/integrations/quickbooks/disconnect/route.ts",
+        "src/app/api/owner/integrations/quickbooks/sync/route.ts"
+      ]
     }
   ],
   "workflowStateFamilies": [
@@ -12265,7 +13422,9 @@
       "family": "finance_actions",
       "workflowModel": "SHARED_RECOVERY_ACTION_STATUS",
       "source": [
+        "src/domain/owner-finance/action-decision-note.ts",
         "src/domain/owner-finance/actions.ts",
+        "src/domain/owner-finance/bank-balance-entry.ts",
         "src/domain/owner-finance/cash-safety-gate.ts",
         "src/domain/owner-finance/cost-model.ts",
         "src/domain/owner-finance/data-confidence.ts",
@@ -12296,6 +13455,7 @@
         "src/domain/owner-finance/unit-economics.ts",
         "src/domain/owner-finance/unsupported-conclusions.ts",
         "src/domain/owner-finance/validation.ts",
+        "src/domain/owner-finance/verification-independence.ts",
         "src/services/owner-finance/action.service.ts",
         "src/services/owner-finance/baseline.service.ts",
         "src/services/owner-finance/dashboard.service.ts",
@@ -12723,6 +13883,7 @@
         "src/domain/owner-strategy/risk-rules.ts",
         "src/domain/owner-strategy/scales.ts",
         "src/domain/owner-strategy/thresholds.ts",
+        "src/domain/owner-strategy/transfer-execution-gate.ts",
         "src/domain/owner-strategy/types.ts",
         "src/domain/owner-strategy/validation.ts",
         "src/domain/owner-strategy/wealth-path.ts",
@@ -12737,6 +13898,7 @@
         "src/services/owner-strategy/goal-trajectory.service.ts",
         "src/services/owner-strategy/goal.service.ts",
         "src/services/owner-strategy/snapshot.service.ts",
+        "src/services/owner-strategy/transfer-execution.service.ts",
         "src/services/owner-strategy/verification.service.ts",
         "src/services/owner-strategy/wealth-path.service.ts"
       ],
@@ -12887,6 +14049,14 @@
             "APPROVED",
             "REJECTED",
             "DEFERRED"
+          ],
+          "sourceFile": "src/services/owner-mode/approval-resolution.service.ts"
+        },
+        {
+          "typeName": "(status literals, no single union type declared)",
+          "values": [
+            "PENDING",
+            "REJECTED"
           ],
           "sourceFile": "src/services/owner-mode/approval-resolution.service.ts"
         }
@@ -13164,6 +14334,7 @@
     }
   ],
   "domainPackages": [
+    "src/domain/acceptance-fixtures",
     "src/domain/admin",
     "src/domain/analytics",
     "src/domain/audit",
@@ -13173,12 +14344,14 @@
     "src/domain/benchmark",
     "src/domain/beta",
     "src/domain/beta-cohort",
+    "src/domain/billing",
     "src/domain/business-condition",
     "src/domain/business-facts",
     "src/domain/business-impact",
     "src/domain/calibration",
     "src/domain/case-studies",
     "src/domain/collective-training",
+    "src/domain/commercial",
     "src/domain/constants",
     "src/domain/consulting",
     "src/domain/consulting-engine",
@@ -13198,6 +14371,7 @@
     "src/domain/external-systems",
     "src/domain/file-intake",
     "src/domain/finance",
+    "src/domain/financial-performance-demo",
     "src/domain/founder-recovery",
     "src/domain/generic-diagnosis",
     "src/domain/governance",
@@ -13260,6 +14434,7 @@
     "src/services/best-path-engine",
     "src/services/beta",
     "src/services/beta-cohort",
+    "src/services/billing",
     "src/services/business-condition",
     "src/services/business-impact",
     "src/services/cache",
@@ -13279,6 +14454,7 @@
     "src/services/decisions",
     "src/services/diagnostic-core",
     "src/services/entity",
+    "src/services/evidence-pack",
     "src/services/execution",
     "src/services/execution-core",
     "src/services/execution-drift",
@@ -13331,6 +14507,7 @@
     "src/services/owner-strategy",
     "src/services/owner-trust",
     "src/services/policy",
+    "src/services/privacy-erasure",
     "src/services/private-mode",
     "src/services/problem",
     "src/services/production",
@@ -13354,6 +14531,7 @@
   ],
   "businessContextPages": [
     "src/app/(authenticated)/owner/approvals/page.tsx",
+    "src/app/(authenticated)/owner/automation/page.tsx",
     "src/app/(authenticated)/owner/budget/page.tsx",
     "src/app/(authenticated)/owner/cashflow/page.tsx",
     "src/app/(authenticated)/owner/cockpit/page.tsx",
@@ -13384,16 +14562,29 @@
     "src/app/(authenticated)/owner/wealth/page.tsx"
   ],
   "businessContextClassificationCounts": {
-    "NO_BUSINESS_CONTEXT": 11,
-    "NOT_APPLICABLE": 7,
-    "SHARED_ACTIVE_BUSINESS": 30,
-    "WORKSPACE_ONLY": 1
+    "NO_BUSINESS_CONTEXT": 12,
+    "NOT_APPLICABLE": 17,
+    "SHARED_ACTIVE_BUSINESS": 31
   },
   "businessContextFindings": [],
   "publicRoutesTouchedBySharedComponents": [
     {
       "route": "/about",
       "sourceFile": "src/app/about/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
+      "route": "/accept-invite",
+      "sourceFile": "src/app/accept-invite/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
+      "route": "/agency",
+      "sourceFile": "src/app/agency/page.tsx",
       "sharedComponentsImported": [
         "NONE_DIRECT"
       ]
@@ -13434,6 +14625,13 @@
       ]
     },
     {
+      "route": "/firsttry-evidence",
+      "sourceFile": "src/app/firsttry-evidence/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
       "route": "/forgot-password",
       "sourceFile": "src/app/forgot-password/page.tsx",
       "sharedComponentsImported": [
@@ -13469,6 +14667,20 @@
       ]
     },
     {
+      "route": "/pay",
+      "sourceFile": "src/app/pay/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
+      "route": "/pricing",
+      "sourceFile": "src/app/pricing/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
       "route": "/privacy",
       "sourceFile": "src/app/privacy/page.tsx",
       "sharedComponentsImported": [
@@ -13478,6 +14690,13 @@
     {
       "route": "/quick-start",
       "sourceFile": "src/app/quick-start/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
+      "route": "/refund-policy",
+      "sourceFile": "src/app/refund-policy/page.tsx",
       "sharedComponentsImported": [
         "NONE_DIRECT"
       ]
@@ -13513,6 +14732,13 @@
     {
       "route": "/terms",
       "sourceFile": "src/app/terms/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
+      "route": "/tools",
+      "sourceFile": "src/app/tools/page.tsx",
       "sharedComponentsImported": [
         "NONE_DIRECT"
       ]
@@ -13618,6 +14844,13 @@
       ]
     },
     {
+      "route": "/engagements/[engagementId]/experiments",
+      "sourceFile": "src/app/(authenticated)/engagements/[engagementId]/experiments/page.tsx",
+      "sharedComponentsImported": [
+        "@/ui/primitives"
+      ]
+    },
+    {
       "route": "/engagements/[engagementId]",
       "sourceFile": "src/app/(authenticated)/engagements/[engagementId]/page.tsx",
       "sharedComponentsImported": [
@@ -13688,6 +14921,20 @@
       ]
     },
     {
+      "route": "/settings/security",
+      "sourceFile": "src/app/(authenticated)/settings/security/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
+      "route": "/settings/sessions",
+      "sourceFile": "src/app/(authenticated)/settings/sessions/page.tsx",
+      "sharedComponentsImported": [
+        "NONE_DIRECT"
+      ]
+    },
+    {
       "route": "/users",
       "sourceFile": "src/app/(authenticated)/users/page.tsx",
       "sharedComponentsImported": [
@@ -13727,6 +14974,13 @@
     {
       "route": "/admin/billing",
       "sourceFile": "src/app/(authenticated)/admin/billing/page.tsx",
+      "sharedComponentsImported": [
+        "@/ui/primitives"
+      ]
+    },
+    {
+      "route": "/admin/commercial",
+      "sourceFile": "src/app/(authenticated)/admin/commercial/page.tsx",
       "sharedComponentsImported": [
         "@/ui/primitives"
       ]
