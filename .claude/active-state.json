@@ -55,7 +55,7 @@
     "Gate 2 execution approvals",
     "stage7-evidence-signing environment hardening; AI_BOUNDARY_ATTESTED_SHA; I4/I5/I10 acceptance-account decision"
   ],
-  "next_action": "See stop_control.next_action (single source for the next action)",
+  "next_action": "Present ONE consolidated package; await owner exact-SHA push authorization; do not push, dispatch CI, merge, migrate or deploy.",
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
@@ -497,6 +497,68 @@
     "corrected": "F01 raw-SQL read/write discrimination with negative controls; F02 OwnerDailyBriefPreference+OwnerReadToken registered; F03 stage3 rejection test follows atomic rescope contract; F04 owner fixture genuine owner + admin/delegate 403 control; H05 task-row FOR SHARE (race reproduced then closed)",
     "local_evidence": "four exact tests pass; vitest related on 23 changed files 968/972 files pass (1 load-sensitive timing test passes isolated 5/5); governance dir 18 files/251 tests; runtime-proof manifest 33 files/474 tests; tsc 0; prisma validate; build 0; lint:ratchet 0; governance strict/auth/a77 0; preservation verifier PASS",
     "not_delivered": "authoritative per-action exposure, monetary ceilings, approval-to-execution binding, execution-time revalidation",
-    "next": "await owner authorisation for one corrective push + ci.yml; no push/CI/dispatch now"
+    "next": "await owner authorisation for one corrective push + ci.yml; no push/CI/dispatch now",
+    "push": "608ae9811 pushed 2026-12-17 under owner authorisation; awaiting ci.yml run"
+  },
+  "open_findings_2026-12-17": [
+    "diagnosis-cash-lock T3: ROOT CAUSE found and fixed locally (probe matched any advisory waiter; scoped to the business lock key; reproduced deterministically); CI 49982174923 on 608ae9811 green incl. all DB proofs; fix not yet pushed",
+    "Finance/budget record absence safety must be supported by verified identity and creation invariants (not UUID uniqueness assumptions alone)",
+    "Mandatory: authoritative per-action financial exposure, owner-defined monetary ceilings, approval-to-execution binding, execution-time revalidation"
+  ],
+  "ci_49982174923": "success on 608ae9811 incl. runtime-proof, restore, portability, QBO erasure, least-privilege, GSC, PgBouncer",
+  "release_convergence_2026-12-17": {
+    "package": "docs/opsiq/status/RELEASE_CONVERGENCE_DECISION_PACKAGE_2026-12-17.md",
+    "verified_sha": "608ae9811de42765e2cc3708c5c85df5f549c19b",
+    "ci_run": "49982174923",
+    "unpushed_after_verified": [
+      "b572cf774",
+      "f05308698",
+      "692b2d71b",
+      "2c06edd90",
+      "this state/doc commit"
+    ],
+    "identity_invariants": "LOCAL_PROVEN via src/__tests__/governance/finance-budget-action-identity.test.ts",
+    "next_action": "Design approval-to-execution binding + execution-time revalidation within existing backbone; schema change only as Gate2/owner dependency D5. No push/CI without new owner SHA authorization."
+  },
+  "merge_2026-12-17": {
+    "pr": 746,
+    "pr_sha": "608ae9811de42765e2cc3708c5c85df5f549c19b",
+    "merge_sha": "8e9ad2956221a230cb82e14745568dd87fdab98f",
+    "merge_method": "merge commit, sha-pinned",
+    "authority": "owner directive EXACT-SHA INTEGRATION AND COMPLETION DIRECTIVE 2026-12-17",
+    "main_integration_run": "50017656231",
+    "db_verification_run": "50017722026",
+    "post_merge_blocker": "RESOLVED: owner dispatched both runs manually; verify both complete/success against exact merge SHA before recording any closure",
+    "bundle_status": "bundle-r6-integration CLOSED in ledger (integration only); nothing else closed",
+    "successor_local_branch": "claude/r6-successor-local (5 unpushed commits preserved; bundle opsiq-local-2026-12-17c.bundle)",
+    "owner_dispatched_runs": {
+      "main_integration": "50017656231",
+      "db_verification": "50017722026",
+      "sha": "8e9ad2956221a230cb82e14745568dd87fdab98f",
+      "status_at_checkpoint": "in_progress"
+    }
+  },
+  "successor_work_2026-12-17": {
+    "branch": "claude/r6-successor-local (local only, unpushed)",
+    "commits": [
+      "079846798 approval binding (additive migration 20261217000000, Gate 2 dependency)",
+      "1317a0f8f ceilings vs authoritative exposure",
+      "approval-request ledger consumer at START/DELEGATE"
+    ],
+    "remaining": [
+      "owner route/UI to record finance/budget exposure",
+      "Gate 2 for 20261217000000 and 20261217010000",
+      "push/CI/merge of successor (owner SHA authorization)",
+      "hosted and real-business evidence"
+    ]
+  },
+  "checkpoint_utc": "2026-12-17T12:41:24Z",
+  "successor_candidate": {
+    "branch_local": "claude/r6-successor-local",
+    "proposed_remote_branch": "claude/r6-financial-successor",
+    "status": "LOCAL_PROVEN; budget exposure control delivered; NOT pushed; awaiting one combined owner authorization (exact-SHA push + PR to main)",
+    "base": "origin/main 8e9ad2956 merged in",
+    "migration_proof": "fresh loopback DB: plain prisma migrate deploy applied 216 migrations incl. both new; checksums match; no drift for new columns; upgrade-from-main test preserved rows with NULL new columns; rp2/rp3 62/62 without migrate resolve",
+    "gates": "tsc 0; prisma validate ok; lint:ratchet pass 0 changed-file errors; governance strict 0 new; auth + a77 pass; preservation verifier PASS (baseline unchanged); node preservation tests 33/33; build exit 0; budget control tests pass; raw lint 1741 errors/827 warnings (historical, below baseline 2344/871), ratchet pass; beta-capacity failures reproduced as parallel-file shared-state (14 fail parallel, 49/49 serial) and clean-DB 31/31"
   }
 }

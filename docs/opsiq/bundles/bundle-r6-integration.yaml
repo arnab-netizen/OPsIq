@@ -1,0 +1,36 @@
+id: bundle-r6-integration
+artifact_type: development_bundle
+stage: release-integration
+name: R6 integration candidate (PR #746) merged into main
+status: CLOSED
+priority: 1
+
+description: |
+  Integration of the R6 integration candidate into main. CLOSED means ONLY that the exact-SHA
+  integration acceptance criteria below are met. It does not close any Factory Stage, any remaining
+  financial requirement, hosted acceptance, Gate 2 production migration, production release, or the
+  product. RELEASE_HOLD remains in force.
+
+acceptance_criteria:
+  - Owner exact-SHA merge authorization at the PR head (2026-12-17)
+  - PR CI green at that head including DB Verification and the mandatory runtime/restore/portability proofs (run 49982174923)
+  - Merge executed with the head SHA pinned
+  - Main Integration green on the exact merge SHA (owner-dispatched)
+  - DB Verification (LANE_B, disposable PostgreSQL, use_neon_secrets=false) green on the exact merge SHA (owner-dispatched)
+
+dependencies: []
+
+post_merge_evidence:
+  pr_sha: "608ae9811de42765e2cc3708c5c85df5f549c19b"
+  merge_sha: "8e9ad2956221a230cb82e14745568dd87fdab98f"
+  main_integration_run: "50017656231"
+  db_verification_run: "50017722026"
+  pr_ci_run: "49982174923"
+  verification_date: "2026-12-17"
+  gate_result: "post_merge_main_integration_and_db_verification_success_on_exact_merge_sha"
+
+not_closed_by_this_bundle:
+  - Factory Stage 7 closure (S7-I1..S7-I16 invariants, five closure conditions)
+  - Financial requirements still in progress on the local successor branch
+  - Gate 2 production migrations (including 20261217000000_process_task_approval_binding, unapplied)
+  - Hosted acceptance, production release, RELEASE_HOLD removal

@@ -946,6 +946,9 @@ export interface BridgedRouteView {
   priorityRank: number;
   status: string;
   canStart?: boolean;
+  /** false = an APPROVED owner-approval task whose approval predates exposure binding (approve again before starting). */
+  approvalBound?: boolean;
+  approvalBlockedReason?: string;
 }
 export interface ProcessExecutionBridgeView {
   routes: BridgedRouteView[];
@@ -1036,6 +1039,9 @@ export function ProcessExecutionBridgePanel({ data, onAction }: { data: ProcessE
         {!top.notActionableReason && top.requiredEvidence.length > 0 && <span style={{ fontSize: 12, color: "#6b7280" }} data-testid="bridge-note-evidence">Evidence required before completion.</span>}
         <span style={{ fontSize: 12, color: "#6b7280" }}>Completion will trigger reassessment.</span>
       </div>
+      {top.approvalBlockedReason && top.approvalBound === false && (
+        <p style={{ margin: 0, fontSize: 12, color: "#b45309" }} data-testid="bridge-approval-blocked">{top.approvalBlockedReason}</p>
+      )}
       {onAction && (top.status === "COMPLETED" || top.status === "REJECTED") ? (
         <p style={{ margin: 0, fontSize: 12, color: "#16a34a" }} data-testid="bridge-final">This task is {top.status.toLowerCase()}.</p>
       ) : null}

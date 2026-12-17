@@ -2393,11 +2393,20 @@ export async function getOwnerNowView(
       const persisted = persistedProcessTasks;
       if (persisted.length > 0) {
         const statusByKey = new Map(persisted.map((t) => [t.taskKey, t.status]));
+        const boundByKey = new Map(persisted.map((t) => [t.taskKey, (t as { approvalBound?: boolean }).approvalBound]));
+        const blockedReasonByKey = new Map(persisted.map((t) => [t.taskKey, (t as { approvalBlockedReason?: string }).approvalBlockedReason]));
         for (const r of processExecution.routes) {
           const s = statusByKey.get(r.taskKey);
           if (s) {
             r.status = s;
             r.canStart = computeCanStart(r.executionRoute, s, r.approvalLevel);
+            // An APPROVED owner-approval task whose approval predates exposure binding must be approved again before it can start.
+            if (r.approvalLevel === "OWNER_APPROVAL_REQUIRED" && s === "APPROVED" && boundByKey.get(r.taskKey) === false) {
+              r.approvalBound = false;
+              r.canStart = false;
+              const why = blockedReasonByKey.get(r.taskKey);
+              if (why) r.approvalBlockedReason = why;
+            }
           }
         }
         const TERMINAL = new Set(["COMPLETED", "REJECTED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"]);

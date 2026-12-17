@@ -3172,6 +3172,11 @@ model OwnerFinanceAction {
   completedByActorId    String?                     @map("completed_by_actor_id") @db.Uuid
   completionNotes       String?                     @map("completion_notes")
   completionEvidence    Json?                       @map("completion_evidence")
+  /// Authoritative financial exposure (workspace-currency minor units), recorded ONLY by the owner through the governed
+  /// recordGovernedActionExposure path; null = exposure unknown (never zero). Standing-instruction ceilings evaluate against it.
+  exposureCents         BigInt?                     @map("exposure_cents")
+  exposureRecordedBy    String?                     @map("exposure_recorded_by") @db.Uuid
+  exposureRecordedAt    DateTime?                   @map("exposure_recorded_at")
   createdAt             DateTime                    @default(now()) @map("created_at")
   updatedAt             DateTime                    @updatedAt @map("updated_at")
   business              OwnerBusiness               @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -5727,6 +5732,12 @@ model ProcessExecutionTask {
   outcomeRecordedAt        DateTime? @map("outcome_recorded_at")
   // Phase 3 — approval binding
   approvalMemoryId         String?   @map("approval_memory_id") @db.Uuid
+  // Approval-to-execution binding: the owner's APPROVE decision is bound to the server-recorded exposure and task
+  // identity at approval time and revalidated at START (src/domain/owner-mode/approval-execution-binding.ts).
+  approvedExposureCents    BigInt?   @map("approved_exposure_cents")
+  approvedAt               DateTime? @map("approved_at")
+  approvedByUserId         String?   @map("approved_by_user_id") @db.Uuid
+  approvalBindingHash      String?   @map("approval_binding_hash")
   // G3: Startup Mode link fields — populated for sourceFamily=STARTUP_MODE tasks; NULL for all other tasks
   linkedStartupSessionId   String?   @map("linked_startup_session_id") @db.Uuid
   linkedStartupBlueprintId String?   @map("linked_startup_blueprint_id") @db.Uuid
@@ -6109,6 +6120,10 @@ model OwnerBudgetAction {
   reviewInDays            Int           @map("review_in_days")
   requiredProof           String        @map("required_proof")
   expectedFinancialImpact String        @map("expected_financial_impact")
+  /// Authoritative financial exposure (minor units); owner-recorded only; null = unknown (never zero).
+  exposureCents           BigInt?       @map("exposure_cents")
+  exposureRecordedBy      String?       @map("exposure_recorded_by") @db.Uuid
+  exposureRecordedAt      DateTime?     @map("exposure_recorded_at")
   verificationMethod      String        @map("verification_method")
   escalationPath          String        @map("escalation_path")
   killRule                String?       @map("kill_rule")

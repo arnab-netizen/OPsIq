@@ -1,5 +1,6 @@
 "use client";
 
+import { ActionExposureControl } from "@/components/owner/finance/ActionExposureControl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BudgetCashForecast } from "@/components/owner/BudgetCashForecast";
@@ -489,6 +490,7 @@ export default function OwnerBudgetPlanPage() {
                           <div className="text-xs text-muted-foreground">Verification: {t.verificationMethod}</div>
                           <div className="text-xs text-muted-foreground">Escalation: {t.escalationPath}</div>
                           {t.outcomeClass && <div className="text-xs text-muted-foreground">Outcome: {t.outcomeClass}</div>}
+                          {open && <ActionExposureControl kind="budget" actionId={t.id} disabled={busy} />}
                           {open && (
                             <div className="mt-2 flex flex-wrap gap-2">
                               {t.status === "proposed" && <Button onClick={() => updateTask(t.id, "assigned")} disabled={busy}>Assign</Button>}
