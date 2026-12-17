@@ -114,7 +114,11 @@ describe("CSP when Clarity is NOT configured (fail closed)", () => {
     const payRules = allRules.filter((r) => r.source === "/pay");
     expect(payRules).toHaveLength(1);
     expect(JSON.stringify(payRules[0].headers)).not.toMatch(/clarity/i);
-    const rules = allRules.filter((r) => r.source !== "/pay");
+    // X-Robots-Tag-only rules (private-route / preview noindex, see seo/indexing-policy.test.ts) carry no CSP and are not part of
+    // the Clarity boundary; they must also never mention Clarity. Every other non-/pay rule must still be the one global rule.
+    const robotsOnly = allRules.filter((r) => r.source !== "/pay" && r.headers.every((h: { key: string }) => h.key === "X-Robots-Tag"));
+    for (const r of robotsOnly) expect(JSON.stringify(r.headers)).not.toMatch(/clarity/i);
+    const rules = allRules.filter((r) => r.source !== "/pay" && !robotsOnly.includes(r));
     expect(rules).toHaveLength(1);
     expect(rules[0].source).toBe("/(.*)");
     for (const path of [...PUBLIC, ...PRIVATE]) {
