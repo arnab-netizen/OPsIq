@@ -58,12 +58,12 @@ describe("isPublicAnalyticsPath", () => {
 });
 
 describe("sanitizePublicPageViewUrl", () => {
-  it("keeps only utm_* parameters and drops the fragment", () => {
+  it("keeps only allowlisted utm labels and drops the fragment", () => {
     expect(
       sanitizePublicPageViewUrl(
-        "https://opsiq.solutions/resources/cash-gap?utm_source=linkedin&utm_campaign=launch&email=a%40b.com&token=abc#section"
+        "https://opsiq.solutions/resources/cash-gap?utm_source=linkedin&utm_campaign=beta-launch&email=a%40b.com&token=abc#section"
       )
-    ).toBe("https://opsiq.solutions/resources/cash-gap?utm_source=linkedin&utm_campaign=launch");
+    ).toBe("https://opsiq.solutions/resources/cash-gap?utm_source=linkedin&utm_campaign=beta-launch");
   });
 
   it("reports a bare path when no utm tags are present", () => {
@@ -80,7 +80,7 @@ describe("sanitizePublicPageViewUrl", () => {
 
   it("drops utm values that look like emails, tokens or free text, and unknown utm_ keys", () => {
     const url = "https://opsiq.solutions/signup?utm_source=owner%40example.com&utm_campaign=0123456789abcdef0123456789abcdef&utm_medium=email&utm_content=a%20b%3Cscript%3E&utm_userid=42&utm_term=cash-flow";
-    expect(sanitizePublicPageViewUrl(url)).toBe("https://opsiq.solutions/signup?utm_medium=email&utm_term=cash-flow");
+    expect(sanitizePublicPageViewUrl(url)).toBe("https://opsiq.solutions/signup?utm_medium=email");
   });
 
   it("returns null for private pages and unparseable URLs", () => {
@@ -91,9 +91,9 @@ describe("sanitizePublicPageViewUrl", () => {
 
 describe("filterPublicPageView (beforeSend)", () => {
   it("passes a sanitized public page view and drops private ones", () => {
-    expect(filterPublicPageView({ type: "pageview", url: "https://opsiq.solutions/?utm_source=x&q=1" })).toEqual({
+    expect(filterPublicPageView({ type: "pageview", url: "https://opsiq.solutions/?utm_source=google&q=1" })).toEqual({
       type: "pageview",
-      url: "https://opsiq.solutions/?utm_source=x",
+      url: "https://opsiq.solutions/?utm_source=google",
     });
     expect(filterPublicPageView({ type: "pageview", url: "https://opsiq.solutions/dashboard" })).toBeNull();
   });
@@ -119,11 +119,58 @@ describe("PublicPageAnalytics", () => {
 describe("beforeSend handles custom-event objects as well as page views", () => {
   it("passes an allowlisted event through with query parameters stripped", async () => {
     const { filterPublicPageView } = await import("@/lib/analytics/public-page-analytics");
-    const out = filterPublicPageView({ type: "event", url: "https://opsiq.solutions/tools/agency-capacity-calculator?income=123456&utm_source=li", name: "calculator_start" });
-    expect(out).toEqual({ type: "event", url: "https://opsiq.solutions/tools/agency-capacity-calculator?utm_source=li", name: "calculator_start" });
+    const out = filterPublicPageView({ type: "event", url: "https://opsiq.solutions/tools/agency-capacity-calculator?income=123456&utm_source=linkedin", name: "calculator_start" });
+    expect(out).toEqual({ type: "event", url: "https://opsiq.solutions/tools/agency-capacity-calculator?utm_source=linkedin", name: "calculator_start" });
   });
   it("drops an event raised on a private page", async () => {
     const { filterPublicPageView } = await import("@/lib/analytics/public-page-analytics");
     expect(filterPublicPageView({ type: "event", url: "https://opsiq.solutions/owner/finance", name: "calculator_start" })).toBeNull();
+  });
+});
+
+describe("analytics UTM allowlist - negative controls (owner decision 2026-12-17)", () => {
+  const base = "https://opsiq.solutions/signup";
+  const enc = encodeURIComponent;
+  it.each([
+    ["email in utm_source", `utm_source=${enc("owner@example.com")}`],
+    ["email in utm_campaign", `utm_campaign=${enc("jane.doe@example.com")}`],
+    ["personal name", "utm_campaign=Jane-Doe"],
+    ["personal name in source", "utm_source=Jane+Doe"],
+    ["customer id", "utm_campaign=cust_8a21"],
+    ["workspace id", "utm_campaign=ws-3f9e0c1a"],
+    ["short invite code", "utm_campaign=INV-7K2Q"],
+    ["short invite code as source", "utm_source=7K2Q9X"],
+    ["url-encoded email", "utm_source=owner%2540example.com"],
+    ["double-encoded value", "utm_source=%2562ing"],
+    ["nested URL", `utm_campaign=${enc("https://evil.example/?token=abc")}`],
+    ["nested path with token", `utm_campaign=${enc("/verify-email#token=abc123")}`],
+    ["free-text campaign that merely looks safe", "utm_campaign=summer-sale-2026"],
+    ["unexpected utm name", "utm_userid=42"],
+    ["unexpected utm name 2", "utm_email=a%40b.com"],
+    ["utm_term free text", "utm_term=cash+flow+problem"],
+    ["utm_content free text", "utm_content=creative-17"],
+    ["script payload", `utm_source=${enc("<script>alert(1)</script>")}`],
+    ["empty value", "utm_source="],
+    ["oversized value", `utm_source=${"a".repeat(500)}`],
+  ])("drops %s", (_label, query) => {
+    expect(sanitizePublicPageViewUrl(`${base}?${query}`)).toBe(base);
+  });
+
+  it("keeps allowlisted labels case-insensitively and normalises them", () => {
+    expect(sanitizePublicPageViewUrl(`${base}?utm_source=LinkedIn&utm_medium=Social&utm_campaign=OpsIQ-Beta`)).toBe(
+      `${base}?utm_source=linkedin&utm_medium=social&utm_campaign=opsiq-beta`,
+    );
+  });
+
+  it("never reports the fragment, other query keys, credentials or ports from the URL", () => {
+    const out = sanitizePublicPageViewUrl("https://user:pw@opsiq.solutions:8443/signup?email=a%40b.com&invite=ABCD&next=%2Fdashboard#token=zzz");
+    expect(out).toBe("https://opsiq.solutions:8443/signup");
+    expect(out).not.toMatch(/user|pw|email|invite|token|next/);
+  });
+
+  it("never reports token-bearing and authenticated paths even with allowlisted labels", () => {
+    for (const path of ["/verify-email", "/reset-password", "/accept-invite", "/resend-verification", "/forgot-password", "/dashboard", "/api/auth/signup", "/settings"]) {
+      expect(sanitizePublicPageViewUrl(`https://opsiq.solutions${path}?utm_source=google`)).toBeNull();
+    }
   });
 });
