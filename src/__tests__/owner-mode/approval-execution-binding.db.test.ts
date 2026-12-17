@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
+import { Prisma } from "@/generated/prisma/client";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
 import { applyProcessExecutionAction } from "@/services/owner-mode/process-execution-bridge.service";
 
@@ -115,5 +116,41 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval-request consumer at executi
     await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { costEstimate: 10 } });
     await f.req("REJECTED", BigInt(1000), new Date());
     expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+  });
+});
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated approval authority is revalidated at execution", () => {
+  async function delegated(cost: number) {
+    const f = await fixture(cost);
+    const sup = randomUUID();
+    await db.user.create({ data: { id: sup, email: `aeb-s-${sup}@test.local`, name: "s", isActive: true, hashedPassword: "x", updatedAt: new Date() } });
+    await db.workspaceMembership.create({ data: { userId: sup, workspaceId: f.ws, role: "admin" } });
+    await db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.worker }, data: { managerId: sup } });
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { approvalLevel: "NONE", executionRoute: "CREATE_CORRECTION_TASK" } });
+    const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: f.ws, name: "B", businessType: "generic_local_service", createdBy: f.owner } });
+    const grant = (over: Record<string, unknown> = {}) => db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: sup }, data: { authorityLimits: { approvalGrant: { domains: ["OPERATIONS"], businessId: null, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), maxAmountCents: 10000, ...over } } } });
+    await grant();
+    await db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: f.ws, idempotencyKey: randomUUID(), businessId: biz.id, actionId: f.taskKey, actionDomain: "OPERATIONS", amountCents: BigInt(Math.round(cost * 100)),
+      requestedBy: f.worker, createdBy: f.worker, status: "APPROVED", decidedById: sup, decidedAt: new Date() } as never });
+    return { ...f, sup, grant };
+  }
+
+  it("a still-valid delegated decision authorises execution", async () => {
+    const f = await delegated(100);
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+  });
+
+  it.each([
+    ["revoked grant", (f: Awaited<ReturnType<typeof delegated>>) => db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.sup }, data: { authorityLimits: Prisma.DbNull } })],
+    ["expired grant", (f: Awaited<ReturnType<typeof delegated>>) => f.grant({ expiresAt: new Date(Date.now() - 1000).toISOString() })],
+    ["reduced ceiling", (f: Awaited<ReturnType<typeof delegated>>) => f.grant({ maxAmountCents: 9999 })],
+    ["suspended approver", (f: Awaited<ReturnType<typeof delegated>>) => db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.sup }, data: { suspendedAt: new Date() } })],
+    ["offboarded approver", (f: Awaited<ReturnType<typeof delegated>>) => db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.sup }, data: { offboardedAt: new Date(), isActive: false } })],
+    ["reporting line removed", (f: Awaited<ReturnType<typeof delegated>>) => db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.worker }, data: { managerId: null } })],
+  ])("%s after the decision blocks execution", async (_n, change) => {
+    const f = await delegated(100);
+    await change(f);
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    expect((await f.row()).status).toBe("PROPOSED");
   });
 });

@@ -95,7 +95,7 @@ export interface ProcessBridgeDb extends PETTx {
   /** Workspace-scoped business lookup — validates a supplied businessId belongs to the workspace (PASS 25). */
   ownerBusiness: OwnerBusinessDelegate;
   /** Optional (absent in narrow unit-test doubles): the approval-request ledger consulted before work starts. */
-  ownerApprovalRequest?: { findFirst(a: { where: Record<string, unknown>; orderBy?: Record<string, unknown>; select?: Record<string, boolean> }): Promise<{ status: string; amountCents: bigint | null } | null> };
+  ownerApprovalRequest?: { findFirst(a: { where: Record<string, unknown>; orderBy?: Record<string, unknown>; select?: Record<string, boolean> }): Promise<{ status: string; amountCents: bigint | null; businessId?: string; actionDomain?: string | null; requestedBy?: string; decidedById?: string | null } | null> };
   $transaction<T>(fn: (tx: PETTx) => Promise<T>): Promise<T>;
 }
 export interface ProcessBridgeDeps {
@@ -387,7 +387,7 @@ async function assertStarterStillAuthorised(workspaceId: string, actorId: string
 async function approvalRequestCoversExecution(db: ProcessBridgeDb, workspaceId: string, taskKey: string, costEstimate: { toString(): string } | null | undefined): Promise<string | null> {
   const ledger = db.ownerApprovalRequest;
   if (!ledger) return null;
-  const latest = await ledger.findFirst({ where: { workspaceId, actionId: taskKey }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true } });
+  const latest = await ledger.findFirst({ where: { workspaceId, actionId: taskKey }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true, businessId: true, actionDomain: true, requestedBy: true, decidedById: true } });
   if (!latest) return null;
   if (latest.status !== "APPROVED") return `The latest approval request for this action is ${latest.status.toLowerCase()}; it must be approved before the work can start.`;
   let exposure: bigint | null;
@@ -396,6 +396,14 @@ async function approvalRequestCoversExecution(db: ProcessBridgeDb, workspaceId: 
   // A null approved amount can only come from an owner decision (a delegated approver needs a declared amount equal to the exposure);
   // any recorded amount must equal the current authoritative exposure exactly.
   if (approved !== null && exposure !== approved) return "The task's financial exposure no longer matches what was approved; approval must be requested again.";
+  // A delegated decision is only as good as the approver's authority NOW: revoked, expired, suspended, offboarded, reduced-ceiling or
+  // out-of-line authority invalidates it (the owner's own decision never lapses this way).
+  if (latest.decidedById && latest.requestedBy) {
+    const { resolveApproverEligibility } = await import("@/services/owner-mode/approval-routing.service");
+    const { db: rawDb } = await import("@/lib/db");
+    const verdict = await resolveApproverEligibility({ workspaceId, actorId: latest.decidedById, requesterId: latest.requestedBy, actionDomain: latest.actionDomain ?? null, businessId: latest.businessId ?? null, amountCents: approved, knownExposureCents: exposure }, rawDb as never);
+    if (!verdict.eligible) return `The authority behind this approval no longer holds: ${verdict.reason}`;
+  }
   return null;
 }
 

@@ -79,7 +79,7 @@ export async function establishAuthoritativeRoutineExposure(
 }
 
 export async function resolveApproverEligibility(
-  input: { workspaceId: string; actorId: string; requesterId: string; actionDomain: string | null; businessId: string | null; amountCents?: bigint | number | null; actionId?: string | null; requestCreatedAt?: Date | string | null; now?: Date; /** Inside a transaction: share-lock the workspace memberships first so a concurrent revoke/suspension/reporting-line change cannot commit between this check and the caller's commit. */ lockMemberships?: boolean },
+  input: { workspaceId: string; actorId: string; requesterId: string; actionDomain: string | null; businessId: string | null; amountCents?: bigint | number | null; actionId?: string | null; requestCreatedAt?: Date | string | null; now?: Date; /** Execution-time revalidation: the CURRENT authoritative exposure read from the canonical row by the caller; replaces the decision-time establishment (the assignment-unchanged check does not apply after a decision). */ knownExposureCents?: bigint | null; /** Inside a transaction: share-lock the workspace memberships first so a concurrent revoke/suspension/reporting-line change cannot commit between this check and the caller's commit. */ lockMemberships?: boolean },
   client: Client = db,
 ): Promise<ApproverVerdict> {
   if (input.lockMemberships && client.$queryRaw) await client.$queryRaw(Prisma.sql`SELECT id FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid FOR SHARE`);
@@ -101,7 +101,7 @@ export async function resolveApproverEligibility(
   // requester). The requester's declared amount must agree with it exactly; the owner-issued grant ceiling (maxAmountCents, default 0) then caps
   // what a delegated approver may decide. Unknown or unestablishable exposure, a mismatch, or an amount above the ceiling is owner-reserved.
   if (input.amountCents == null) return { eligible: false, reason: "The financial exposure was not declared; the owner must decide." };
-  const exposure = await establishAuthoritativeRoutineExposure(client, { workspaceId: input.workspaceId, businessId: input.businessId, actionId: input.actionId ?? null, actionDomain: input.actionDomain, requestCreatedAt: input.requestCreatedAt ?? null });
+  const exposure = input.knownExposureCents !== undefined ? input.knownExposureCents : await establishAuthoritativeRoutineExposure(client, { workspaceId: input.workspaceId, businessId: input.businessId, actionId: input.actionId ?? null, actionDomain: input.actionDomain, requestCreatedAt: input.requestCreatedAt ?? null });
   if (exposure === null) return { eligible: false, reason: "The financial exposure of this action cannot be established; the owner must decide." };
   if (BigInt(input.amountCents) !== exposure) return { eligible: false, reason: "The declared amount does not match the action's recorded exposure; the owner must decide." };
   if (exposure > BigInt(grant.maxAmountCents)) return { eligible: false, reason: "The financial exposure exceeds this approver's ceiling; the owner must decide." };
