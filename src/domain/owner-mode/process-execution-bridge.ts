@@ -85,6 +85,8 @@ export interface BridgedExecutionRoute {
   status: string;
   /** Whether the owner can start this task right now (actionable route + startable status). */
   canStart: boolean;
+  /** false = APPROVED owner-approval task whose approval predates exposure binding (must be approved again); undefined otherwise. */
+  approvalBound?: boolean;
 }
 
 export interface ProcessExecutionBridgeAnalysis {
@@ -115,7 +117,8 @@ export function computeCanStart(executionRoute: ExecutionRoute, status: string, 
  * APPROVE → APPROVED → START → IN_PROGRESS. Pausing (block / needs-data), progress and completion are
  * only valid once work is IN_PROGRESS; a paused task resumes through an explicit owner re-approval.
  */
-export function allowedProcessTaskActions(r: { status: string; approvalLevel: string; executionRoute: ExecutionRoute | string }): string[] {
+/** `approvalBound === false` marks an APPROVED owner-approval task whose approval predates exposure binding: it cannot start until the owner approves it again. */
+export function allowedProcessTaskActions(r: { status: string; approvalLevel: string; executionRoute: ExecutionRoute | string; approvalBound?: boolean }): string[] {
   const terminal = ["COMPLETED", "REJECTED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"].includes(r.status);
   const nonActionable = NON_ACTIONABLE_ROUTES.has(r.executionRoute as ExecutionRoute);
   const ownerOnly = r.approvalLevel === "OWNER_APPROVAL_REQUIRED" || r.approvalLevel === "NEVER_AUTO";
@@ -124,8 +127,9 @@ export function allowedProcessTaskActions(r: { status: string; approvalLevel: st
   if (terminal) return ["REQUEST_REASSESSMENT"];
   const inProgress = r.status === "IN_PROGRESS";
   const out: string[] = [];
-  if (approvalFirst ? r.status === "APPROVED" : STARTABLE_STATUSES.has(r.status)) out.push("START");
-  if (approvalFirst && ["PROPOSED", "ACKNOWLEDGED", "BLOCKED", "NEEDS_DATA"].includes(r.status)) out.push("APPROVE");
+  const legacyUnbound = approvalFirst && r.status === "APPROVED" && r.approvalBound === false;
+  if (approvalFirst ? r.status === "APPROVED" && !legacyUnbound : STARTABLE_STATUSES.has(r.status)) out.push("START");
+  if (approvalFirst && (["PROPOSED", "ACKNOWLEDGED", "BLOCKED", "NEEDS_DATA"].includes(r.status) || legacyUnbound)) out.push("APPROVE");
   if (!ownerOnly && ["PROPOSED", "IN_PROGRESS"].includes(r.status)) out.push("DELEGATE");
   out.push("SUBMIT_EVIDENCE");
   if (!approvalFirst || inProgress) out.push("COMPLETE");
@@ -138,6 +142,7 @@ export function allowedProcessTaskActions(r: { status: string; approvalLevel: st
 
 /** Owner-facing label for APPROVE: a paused (blocked / needs-data) task is resumed by re-approving. */
 export function approveActionLabel(status: string): string {
+  if (status === "APPROVED") return "Approve again (exposure not yet bound)";
   return status === "BLOCKED" || status === "NEEDS_DATA" ? "Approve to resume" : "Approve";
 }
 

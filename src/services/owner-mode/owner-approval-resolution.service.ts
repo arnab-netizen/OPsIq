@@ -19,6 +19,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { db } from "@/lib/db";
 import { ValidationError } from "@/infra/errors";
+import { exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ApprovalRiskClass } from "@/domain/owner-mode/approval-memory";
 import {
@@ -49,26 +50,81 @@ export interface ResolveOwnerApprovalInput {
   subjectRef?: string;
 }
 
-/** A governed action carries no monetary amount, so a request bound to one is evaluated as "amount unknown": it can
- *  never pass an instruction's maximum (unknown is not zero). */
+/** Exposure that is unknown can never pass an amount-capped instruction (unknown is not zero). */
 const UNKNOWN_AMOUNT = Number.MAX_VALUE;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type SubjectKind = "finance" | "budget" | "process";
+interface BoundSubject { kind: SubjectKind; businessId: string; actionType: string; scopePrefix: string; exposureCents: bigint | null }
+type SubjectReader = Pick<Prisma.TransactionClient, "ownerFinanceAction" | "ownerBudgetAction" | "processExecutionTask">;
+
+/** Minor units from a recorded decimal cost; null = unknown. Malformed/negative recorded values are treated as unknown, never as zero. */
+function centsFromCost(cost: { toString(): string } | null | undefined): bigint | null {
+  try { return exposureCentsFromCostEstimate(cost ?? null); } catch { return null; }
+}
 
 /**
- * Standing authority for a subject is bound to the governed action itself, never to the caller's description: the
- * action must exist in THIS workspace, its business and action type come from its own record (a caller's differing
- * claim is refused), and the policy scope must belong to the action's domain. Finance is the domain with delegated
- * execution; any other subject is refused rather than trusted.
+ * The governed record behind a subject, read from THIS workspace only. Its business, action type and AUTHORITATIVE exposure come from
+ * the record itself, never from the caller: finance/budget actions carry an owner-recorded exposure (null = unknown), a process task
+ * carries its server-recorded costEstimate.
  */
-async function bindToGovernedAction(input: ResolveOwnerApprovalInput): Promise<ResolveOwnerApprovalInput> {
-  const action = await db.ownerFinanceAction.findFirst({
-    where: { id: input.subjectRef, workspaceId: input.workspaceId },
-    select: { businessId: true, recommendationCode: true },
+async function loadBoundSubject(c: SubjectReader, workspaceId: string, subjectRef: string): Promise<BoundSubject | null> {
+  if (UUID_RE.test(subjectRef)) {
+    const fin = await c.ownerFinanceAction.findFirst({ where: { id: subjectRef, workspaceId }, select: { businessId: true, recommendationCode: true, exposureCents: true } });
+    if (fin) return { kind: "finance", businessId: fin.businessId, actionType: fin.recommendationCode, scopePrefix: "finance.", exposureCents: fin.exposureCents ?? null };
+    const bud = await c.ownerBudgetAction.findFirst({ where: { id: subjectRef, workspaceId }, select: { businessId: true, decisionType: true, exposureCents: true } });
+    if (bud) return { kind: "budget", businessId: bud.businessId, actionType: bud.decisionType, scopePrefix: "budget.", exposureCents: bud.exposureCents ?? null };
+  }
+  const t = await c.processExecutionTask.findFirst({ where: { workspaceId, taskKey: subjectRef }, select: { businessId: true, executionRoute: true, costEstimate: true } });
+  if (t && t.businessId) return { kind: "process", businessId: t.businessId, actionType: t.executionRoute, scopePrefix: "process.", exposureCents: centsFromCost(t.costEstimate) };
+  return null;
+}
+
+const amountOf = (cents: bigint | null): number => (cents === null ? UNKNOWN_AMOUNT : Number(cents) / 100);
+
+/**
+ * Standing authority for a subject is bound to the governed action itself, never to the caller's description: the action must exist in
+ * THIS workspace, its business and action type come from its own record (a caller's differing claim is refused), the policy scope must
+ * belong to the action's domain, and the amount evaluated against the instruction's ceiling is the action's AUTHORITATIVE exposure
+ * (unknown when none is recorded). A caller-supplied amount is ignored.
+ */
+async function bindToGovernedAction(input: ResolveOwnerApprovalInput): Promise<ResolveOwnerApprovalInput & { _exposure: bigint | null; _kind: SubjectKind }> {
+  const subject = await loadBoundSubject(db as unknown as SubjectReader, input.workspaceId, input.subjectRef!);
+  if (!subject) throw new ValidationError("The subject is not a governed action in this workspace.");
+  if (input.businessId && input.businessId !== subject.businessId) throw new ValidationError("The subject belongs to a different business.");
+  if (input.actionType !== subject.actionType) throw new ValidationError("The action type does not match the governed action.");
+  if (!input.scope.startsWith(subject.scopePrefix)) throw new ValidationError("The standing-policy scope does not cover this action's domain.");
+  return { ...input, businessId: subject.businessId, actionType: subject.actionType, amount: amountOf(subject.exposureCents), _exposure: subject.exposureCents, _kind: subject.kind };
+}
+
+const EXPOSURE_MAX = BigInt(1_000_000_000_000);
+const FINAL_STATUSES = new Set(["completed", "cancelled"]);
+/**
+ * Record the AUTHORITATIVE financial exposure of a finance or budget action. Owner-only (active owner membership of this workspace),
+ * workspace- and status-guarded (a final action is never mutated), audited atomically, idempotent for an identical value. This is the only
+ * writer of the exposure columns: nothing a requester declares can establish or lower it.
+ */
+export async function recordGovernedActionExposure(input: { workspaceId: string; actorId: string; kind: "finance" | "budget"; actionId: string; exposureCents: number | bigint }): Promise<{ changed: boolean; exposureCents: bigint }> {
+  const cents = BigInt(input.exposureCents);
+  if (cents < BigInt(0) || cents > EXPOSURE_MAX) throw new ValidationError("The exposure is out of range.");
+  if (!UUID_RE.test(input.actionId)) throw new ValidationError("The subject is not a governed action in this workspace.");
+  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const owner = await tx.workspaceMembership.findFirst({ where: { workspaceId: input.workspaceId, userId: input.actorId, role: "owner", isActive: true, suspendedAt: null, offboardedAt: null }, select: { id: true } });
+    if (!owner) throw new ValidationError("Only the workspace owner can record a financial exposure.");
+    const row = input.kind === "finance"
+      ? await tx.ownerFinanceAction.findFirst({ where: { id: input.actionId, workspaceId: input.workspaceId }, select: { id: true, businessId: true, status: true, exposureCents: true } })
+      : await tx.ownerBudgetAction.findFirst({ where: { id: input.actionId, workspaceId: input.workspaceId }, select: { id: true, businessId: true, status: true, exposureCents: true } });
+    if (!row) throw new ValidationError("The subject is not a governed action in this workspace.");
+    if (FINAL_STATUSES.has(row.status)) throw new ValidationError("A completed or cancelled action's record is final.");
+    if (row.exposureCents === cents) return { changed: false, exposureCents: cents };
+    const data = { exposureCents: cents, exposureRecordedBy: input.actorId, exposureRecordedAt: new Date() };
+    const where = { id: input.actionId, workspaceId: input.workspaceId, status: row.status };
+    const written = input.kind === "finance" ? await tx.ownerFinanceAction.updateMany({ where, data }) : await tx.ownerBudgetAction.updateMany({ where, data });
+    if (written.count !== 1) throw new ValidationError("The action changed while the exposure was being recorded; reload and retry.");
+    await emitAuditEvent({ workspaceId: input.workspaceId, actorId: input.actorId, eventName: AUDIT_EVENTS.OWNER_ACTION_EXPOSURE_RECORDED, entityType: input.kind === "finance" ? "OwnerFinanceAction" : "OwnerBudgetAction", entityId: input.actionId,
+      payload: { businessId: row.businessId, previousExposureCents: row.exposureCents === null ? null : row.exposureCents.toString(), exposureCents: cents.toString() } }, tx);
+    return { changed: true, exposureCents: cents };
   });
-  if (!action) throw new ValidationError("The subject is not a governed action in this workspace.");
-  if (input.businessId && input.businessId !== action.businessId) throw new ValidationError("The subject belongs to a different business.");
-  if (input.actionType !== action.recommendationCode) throw new ValidationError("The action type does not match the governed action.");
-  if (!input.scope.startsWith("finance.")) throw new ValidationError("The standing-policy scope does not cover this action's domain.");
-  return { ...input, businessId: action.businessId, actionType: action.recommendationCode, amount: UNKNOWN_AMOUNT };
 }
 
 export type OwnerApprovalOutcome = "auto_handled" | "forbidden" | "needs_owner_approval";
@@ -122,7 +178,7 @@ async function autoHandled(
         entityId: input.subjectRef ?? `${input.scope}:${input.contentHash.slice(0, 12)}`,
         payload: {
           scope: input.scope, reason, forbidden,
-          ...(input.subjectRef ? { subjectRef: input.subjectRef, instructionId, businessId: input.businessId ?? null, actionType: input.actionType, riskClass: input.riskClass, bound: true } : {}),
+          ...(input.subjectRef ? { subjectRef: input.subjectRef, instructionId, businessId: input.businessId ?? null, actionType: input.actionType, riskClass: input.riskClass, bound: true, subjectKind: (input as { _kind?: SubjectKind })._kind ?? null, exposureCents: (input as { _exposure?: bigint | null })._exposure == null ? null : String((input as { _exposure?: bigint | null })._exposure) } : {}),
         },
       },
       tx,
@@ -220,10 +276,13 @@ export async function revalidateStandingAuthority(
   if (!p || p.reason !== "standing_instruction_allow" || !p.scope || !p.actionType) return { status: "not_applicable" };
   let { actionType, businessId, amount } = { actionType: p.actionType, businessId: p.businessId ?? null, amount: p.amount ?? null };
   if (p.bound) {
-    // Re-derived from the governed action as it stands now, not from what was recorded.
-    const action = await c.ownerFinanceAction.findFirst({ where: { id: input.subjectRef, workspaceId: input.workspaceId }, select: { businessId: true, recommendationCode: true } });
-    if (!action) return { status: "lapsed", reason: "needs_owner_approval", instructionId: null };
-    actionType = action.recommendationCode; businessId = action.businessId; amount = UNKNOWN_AMOUNT;
+    // Re-derived from the governed action as it stands now, not from what was recorded: a record that is gone, or whose authoritative
+    // exposure changed since the decision (a materially different action), no longer carries the decision's authority.
+    const subject = await loadBoundSubject(c as unknown as SubjectReader, input.workspaceId, input.subjectRef);
+    if (!subject) return { status: "lapsed", reason: "needs_owner_approval", instructionId: null };
+    const recorded = (p as { exposureCents?: string | null }).exposureCents ?? null;
+    if ((subject.exposureCents === null ? null : subject.exposureCents.toString()) !== recorded) return { status: "lapsed", reason: "needs_owner_approval", instructionId: null };
+    actionType = subject.actionType; businessId = subject.businessId; amount = amountOf(subject.exposureCents);
   }
   const now = await evaluateStandingAuthority(
     { workspaceId: input.workspaceId, businessId, scope: p.scope, actionType, amount, riskClass: p.riskClass ?? null }, // an authority record without a recorded risk class fails closed

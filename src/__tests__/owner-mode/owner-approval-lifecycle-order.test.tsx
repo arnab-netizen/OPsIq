@@ -97,7 +97,8 @@ describe("server: owner-approval task is approval-first", () => {
 
   it("C3/C4: APPROVED — START → IN_PROGRESS; APPROVE, COMPLETE, RECORD_PROGRESS refused", async () => {
     expect(await harness(approvedTask()).run("START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
-    expect(code(await harness(task({ status: "APPROVED" })).run("APPROVE"))).toBe("INVALID_TRANSITION");
+    expect(code(await harness(approvedTask()).run("APPROVE"))).toBe("INVALID_TRANSITION"); // a bound approval is never silently re-approved
+    expect(await harness(task({ status: "APPROVED" })).run("APPROVE")).toMatchObject({ ok: true, status: "APPROVED" }); // legacy unbound approval: explicit owner re-approval
     expect((await harness(task({ status: "APPROVED" })).run("COMPLETE", { evidenceRefs: ["e1"] })).ok).toBe(false);
     expect((await harness(task({ status: "APPROVED" })).run("RECORD_PROGRESS")).ok).toBe(false);
   });

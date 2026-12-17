@@ -49,6 +49,8 @@ interface TaskRow {
   approvedAt?: Date | null;
   approvedByUserId?: string | null;
   approvalBindingHash?: string | null;
+  /** Row version: every writer bumps it, so a write validated against an older read is refused. */
+  updatedAt?: Date;
 }
 interface ProgressDelegate {
   create(a: { data: Record<string, unknown> }): Promise<{ id: string }>;
@@ -335,7 +337,7 @@ export async function getPersistedProcessTasks(
     // isFixtureRecord: false excludes acceptance/QA fixture tasks (see
     // ACCEPTANCE_FIXTURE_ISOLATION_PLAN.md) — an ordinary owner's task list must never include a
     // task a QA blueprint run created.
-    return await deps.db.processExecutionTask.findMany({
+    const rows = await deps.db.processExecutionTask.findMany({
       where: {
         workspaceId,
         isFixtureRecord: false,
@@ -345,6 +347,12 @@ export async function getPersistedProcessTasks(
       },
       orderBy: { priorityRank: "asc" },
       take: 2000,
+    });
+    // Owner-facing view: the binding internals never leave the service. A BigInt cannot be JSON-serialised (it would fail the route),
+    // and the binding hash is not a client concern; the view carries whether the approval is bound so the UI can offer re-approval.
+    return rows.map((r) => {
+      const { approvedExposureCents, approvalBindingHash, ...rest } = r;
+      return { ...rest, approvedExposureCents: approvedExposureCents == null ? null : approvedExposureCents.toString(), approvalBound: !!approvalBindingHash } as unknown as TaskRow;
     });
   } catch (e) {
     if (e && typeof e === "object" && (e as { code?: string }).code === "P2021") return [];
@@ -367,11 +375,11 @@ export interface CompleteTaskInput {
  * boundary check (active, non-suspended member still within money authority for the bound exposure). Returns a refusal
  * reason, or null when the starter is still authorised.
  */
-async function assertStarterStillAuthorised(workspaceId: string, actorId: string | null, _route: string, exposureCents: bigint | null): Promise<string | null> {
+async function assertStarterStillAuthorised(workspaceId: string, actorId: string | null, _route: string, exposureCents: bigint | null, client?: unknown): Promise<string | null> {
   if (!actorId) return "A signed-in member is required to start owner-approved work.";
   const [{ db: rawDb }, { assertAssigneeStillAuthorised }] = await Promise.all([import("@/lib/db"), import("@/services/execution/task-assignment.service")]);
   try {
-    await assertAssigneeStillAuthorised(rawDb as never, { workspaceId, assignedUserId: actorId, taskType: null, amountCents: exposureCents, locationId: null });
+    await assertAssigneeStillAuthorised((client ?? rawDb) as never, { workspaceId, assignedUserId: actorId, taskType: null, amountCents: exposureCents, locationId: null });
     return null;
   } catch (e) {
     return e instanceof Error ? e.message : "You are not authorised to start this work.";
@@ -384,7 +392,7 @@ async function assertStarterStillAuthorised(workspaceId: string, actorId: string
  * (an exposure changed after the decision, or a pending/deferred/rejected request, stops execution). No request = no change
  * (routine work needs none). Returns a refusal reason or null.
  */
-async function approvalRequestCoversExecution(db: ProcessBridgeDb, workspaceId: string, taskKey: string, costEstimate: { toString(): string } | null | undefined): Promise<string | null> {
+async function approvalRequestCoversExecution(db: ProcessBridgeDb, workspaceId: string, taskKey: string, costEstimate: { toString(): string } | null | undefined, client?: unknown): Promise<string | null> {
   const ledger = db.ownerApprovalRequest;
   if (!ledger) return null;
   const latest = await ledger.findFirst({ where: { workspaceId, actionId: taskKey }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true, businessId: true, actionDomain: true, requestedBy: true, decidedById: true } });
@@ -401,10 +409,23 @@ async function approvalRequestCoversExecution(db: ProcessBridgeDb, workspaceId: 
   if (latest.decidedById && latest.requestedBy) {
     const { resolveApproverEligibility } = await import("@/services/owner-mode/approval-routing.service");
     const { db: rawDb } = await import("@/lib/db");
-    const verdict = await resolveApproverEligibility({ workspaceId, actorId: latest.decidedById, requesterId: latest.requestedBy, actionDomain: latest.actionDomain ?? null, businessId: latest.businessId ?? null, amountCents: approved, knownExposureCents: exposure }, rawDb as never);
+    const verdict = await resolveApproverEligibility({ workspaceId, actorId: latest.decidedById, requesterId: latest.requestedBy, actionDomain: latest.actionDomain ?? null, businessId: latest.businessId ?? null, amountCents: approved, knownExposureCents: exposure }, (client ?? rawDb) as never);
     if (!verdict.eligible) return `The authority behind this approval no longer holds: ${verdict.reason}`;
   }
   return null;
+}
+
+/**
+ * Standing-instruction ceiling at execution: when this task's authority was an auto-handled standing instruction (recorded by the
+ * approval resolver for this subject), it is re-evaluated against the CURRENT instruction and the task's CURRENT authoritative
+ * exposure (a revoked, expired, narrowed, now-forbidden or exceeded ceiling returns the decision to the owner). Tasks with no such
+ * authority record are not governed here. Skipped on narrow test doubles that expose no approval ledger.
+ */
+async function standingAuthorityRefusal(db: ProcessBridgeDb, workspaceId: string, taskKey: string, tx?: unknown): Promise<string | null> {
+  if (!db.ownerApprovalRequest) return null;
+  const { revalidateStandingAuthority } = await import("@/services/owner-mode/owner-approval-resolution.service");
+  const r = await revalidateStandingAuthority({ workspaceId, subjectRef: taskKey }, undefined, tx as never);
+  return r.status === "lapsed" ? `The standing instruction that authorised this work no longer covers it (${r.reason === "forbidden" ? "now forbidden" : "needs owner approval"}).` : null;
 }
 
 export type ProcessActionCode =
@@ -842,7 +863,7 @@ export async function applyProcessExecutionAction(
   let startupFingerprintAction: string | null = null;
 
   if (input.action === "START" || input.action === "DELEGATE") {
-    const refusal = await approvalRequestCoversExecution(deps.db, input.workspaceId, input.taskKey, task.costEstimate);
+    const refusal = (await approvalRequestCoversExecution(deps.db, input.workspaceId, input.taskKey, task.costEstimate)) ?? (await standingAuthorityRefusal(deps.db, input.workspaceId, input.taskKey));
     if (refusal) return { ok: false, reason: refusal, code: "OWNER_APPROVAL_REQUIRED" };
   }
 
@@ -868,7 +889,20 @@ export async function applyProcessExecutionAction(
           const authz = await assertStarterStillAuthorised(input.workspaceId, input.actorId, task.executionRoute, binding.exposureCents);
           if (authz) return { ok: false, reason: authz, code: "UNAUTHORIZED" };
         }
-      } else if (!["PROPOSED", "ACKNOWLEDGED", "NEEDS_DATA", "BLOCKED"].includes(task.status)) return { ok: false, reason: `Cannot start a task that is ${task.status.toLowerCase()}.`, code: "INVALID_TRANSITION" };
+      } else {
+        if (!["PROPOSED", "ACKNOWLEDGED", "NEEDS_DATA", "BLOCKED"].includes(task.status)) return { ok: false, reason: `Cannot start a task that is ${task.status.toLowerCase()}.`, code: "INVALID_TRANSITION" };
+        // No approval request is not a free pass: an owner-reserved (never-auto) task is the owner's to start, and a non-owner may start
+        // work that carries money only within their current delegated money authority.
+        if (task.approvalLevel === "NEVER_AUTO" && input.actorRole !== "owner") return { ok: false, reason: "This action cannot be automated — only the owner can start it.", code: "OWNER_APPROVAL_REQUIRED" };
+        if (input.actorRole !== "owner") {
+          let exposure: bigint | null;
+          try { exposure = exposureCentsFromCostEstimate(task.costEstimate ?? null); } catch { return { ok: false, reason: "The task's recorded exposure is invalid; the owner must review it.", code: "UNAUTHORIZED" }; }
+          if (exposure !== null && exposure > BigInt(0)) {
+            const authz = await assertStarterStillAuthorised(input.workspaceId, input.actorId, task.executionRoute, exposure);
+            if (authz) return { ok: false, reason: authz, code: "UNAUTHORIZED" };
+          }
+        }
+      }
       // G3: Startup execution gate — every STARTUP_MODE task must have all three link fields populated.
       // Missing links fail CLOSED — they indicate a misconfigured or bypassed blueprint creation.
       if (task.sourceFamily === "STARTUP_MODE") {
@@ -911,7 +945,9 @@ export async function applyProcessExecutionAction(
     case "APPROVE":
       if (task.approvalLevel !== "OWNER_APPROVAL_REQUIRED") return { ok: false, reason: "Only an owner-approval task can be approved.", code: "INVALID_TRANSITION" };
       if (input.actorRole !== "owner") return { ok: false, reason: "This action cannot be automated — only the owner can approve it.", code: "OWNER_APPROVAL_REQUIRED" };
-      if (!["PROPOSED", "ACKNOWLEDGED", "BLOCKED", "NEEDS_DATA"].includes(task.status)) return { ok: false, reason: `Cannot approve a task that is ${task.status.toLowerCase()}.`, code: "INVALID_TRANSITION" };
+      // Compatibility path: an APPROVED task whose approval predates exposure binding (no binding hash) is re-approved explicitly by the owner,
+      // who then sees and binds the exposure as it stands now. Nothing is granted retrospectively; an already-bound approval is not re-approvable.
+      if (!["PROPOSED", "ACKNOWLEDGED", "BLOCKED", "NEEDS_DATA"].includes(task.status) && !(task.status === "APPROVED" && !task.approvalBindingHash)) return { ok: false, reason: `Cannot approve a task that is ${task.status.toLowerCase()}.`, code: "INVALID_TRANSITION" };
       {
         let exposure: bigint | null;
         try { exposure = exposureCentsFromCostEstimate(task.costEstimate ?? null); } catch {
@@ -1000,6 +1036,24 @@ export async function applyProcessExecutionAction(
     | { denied: true; conflict: true; violations: string[]; sessionId: string; actionType: string };
 
   const txResult = await deps.db.$transaction(async (tx) => {
+    // Authority/exposure race closure (START/DELEGATE): share-lock the workspace's memberships (a concurrent revoke/suspend/ceiling change
+    // waits for this transaction to commit, so what is checked below cannot change before the write) and re-check approval coverage and
+    // starter authority against committed state. Skipped on test doubles that expose no raw-SQL client.
+    const rawTx = tx as unknown as { $queryRaw?: (q: unknown, ...v: unknown[]) => Promise<unknown> };
+    if ((input.action === "START" || input.action === "DELEGATE") && typeof rawTx.$queryRaw === "function") {
+      const { Prisma } = await import("@/generated/prisma/client");
+      await rawTx.$queryRaw(Prisma.sql`SELECT id FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid FOR SHARE`);
+      const again = (await approvalRequestCoversExecution(tx as unknown as ProcessBridgeDb, input.workspaceId, input.taskKey, task.costEstimate, tx)) ?? (await standingAuthorityRefusal({ ownerApprovalRequest: {} } as unknown as ProcessBridgeDb, input.workspaceId, input.taskKey, tx));
+      if (again) return { denied: true as const, conflict: true as const, violations: [again], sessionId: "", actionType: input.action } satisfies TxResult;
+      if (input.action === "START" && input.actorRole !== "owner") {
+        let exp: bigint | null = null;
+        try { exp = exposureCentsFromCostEstimate(task.costEstimate ?? null); } catch { exp = null; }
+        if (exp !== null && exp > BigInt(0)) {
+          const authz = await assertStarterStillAuthorised(input.workspaceId, input.actorId, task.executionRoute, exp, tx);
+          if (authz) return { denied: true as const, conflict: true as const, violations: [authz], sessionId: "", actionType: input.action } satisfies TxResult;
+        }
+      }
+    }
     if (startupFingerprintDecisionId !== null && startupFingerprintSessionId !== null) {
       // Pattern A: UPDATE (not SELECT) acquires exclusive row lock on the GO decision inside
       // the task-mutation transaction. A concurrent supersession or hash change between the
@@ -1024,7 +1078,7 @@ export async function applyProcessExecutionAction(
       }
     }
     // Status-guarded write: the transition is valid only from the status it was validated against.
-    const written = await tx.processExecutionTask.updateMany({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey, status: task.status }, data });
+    const written = await tx.processExecutionTask.updateMany({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey, status: task.status, ...(task.updatedAt instanceof Date ? { updatedAt: task.updatedAt } : {}) }, data });
     if (written.count !== 1) return { denied: true as const, conflict: true as const, violations: ["The task changed while this action was being applied; reload and retry."], sessionId: "", actionType: input.action } satisfies TxResult;
     await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_TRANSITIONED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "process_execution_task", entityId: task.id, payload: { taskKey: input.taskKey, action: input.action, fromStatus: task.status, toStatus: nextStatus, actorRole: input.actorRole ?? null, delegateToRole: input.delegateToRole ?? null }, visibility: "internal" }, tx);
     return { denied: false as const } satisfies TxResult;

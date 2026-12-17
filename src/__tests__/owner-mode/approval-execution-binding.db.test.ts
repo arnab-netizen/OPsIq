@@ -8,7 +8,8 @@ import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
-import { applyProcessExecutionAction } from "@/services/owner-mode/process-execution-bridge.service";
+import { applyProcessExecutionAction, getPersistedProcessTasks } from "@/services/owner-mode/process-execution-bridge.service";
+import { allowedProcessTaskActions } from "@/domain/owner-mode/process-execution-bridge";
 
 async function fixture(cost: number | null) {
   const [owner, worker] = [randomUUID(), randomUUID()];
@@ -27,6 +28,22 @@ async function fixture(cost: number | null) {
   const row = () => db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey } });
   return { owner, worker, ws, taskKey, act, row };
 }
+
+async function delegated(cost: number) {
+  const f = await fixture(cost);
+  const sup = randomUUID();
+  await db.user.create({ data: { id: sup, email: `aeb-s-${sup}@test.local`, name: "s", isActive: true, hashedPassword: "x", updatedAt: new Date() } });
+  await db.workspaceMembership.create({ data: { userId: sup, workspaceId: f.ws, role: "admin" } });
+  await db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.worker }, data: { managerId: sup } });
+  await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { approvalLevel: "NONE", executionRoute: "CREATE_CORRECTION_TASK" } });
+  const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: f.ws, name: "B", businessType: "generic_local_service", createdBy: f.owner } });
+  const grant = (over: Record<string, unknown> = {}) => db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: sup }, data: { authorityLimits: { approvalGrant: { domains: ["OPERATIONS"], businessId: null, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), maxAmountCents: 10000, ...over } } } });
+  await grant();
+  await db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: f.ws, idempotencyKey: randomUUID(), businessId: biz.id, actionId: f.taskKey, actionDomain: "OPERATIONS", amountCents: BigInt(Math.round(cost * 100)),
+    requestedBy: f.worker, createdBy: f.worker, status: "APPROVED", decidedById: sup, decidedAt: new Date() } as never });
+  return { ...f, sup, grant };
+}
+
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval-to-execution binding", () => {
   it("APPROVE persists the bound exposure and the owner can start", async () => {
@@ -120,21 +137,6 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] approval-request consumer at executi
 });
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated approval authority is revalidated at execution", () => {
-  async function delegated(cost: number) {
-    const f = await fixture(cost);
-    const sup = randomUUID();
-    await db.user.create({ data: { id: sup, email: `aeb-s-${sup}@test.local`, name: "s", isActive: true, hashedPassword: "x", updatedAt: new Date() } });
-    await db.workspaceMembership.create({ data: { userId: sup, workspaceId: f.ws, role: "admin" } });
-    await db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.worker }, data: { managerId: sup } });
-    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { approvalLevel: "NONE", executionRoute: "CREATE_CORRECTION_TASK" } });
-    const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: f.ws, name: "B", businessType: "generic_local_service", createdBy: f.owner } });
-    const grant = (over: Record<string, unknown> = {}) => db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: sup }, data: { authorityLimits: { approvalGrant: { domains: ["OPERATIONS"], businessId: null, expiresAt: new Date(Date.now() + 86_400_000).toISOString(), maxAmountCents: 10000, ...over } } } });
-    await grant();
-    await db.ownerApprovalRequest.create({ data: { id: randomUUID(), workspaceId: f.ws, idempotencyKey: randomUUID(), businessId: biz.id, actionId: f.taskKey, actionDomain: "OPERATIONS", amountCents: BigInt(Math.round(cost * 100)),
-      requestedBy: f.worker, createdBy: f.worker, status: "APPROVED", decidedById: sup, decidedAt: new Date() } as never });
-    return { ...f, sup, grant };
-  }
-
   it("a still-valid delegated decision authorises execution", async () => {
     const f = await delegated(100);
     expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
@@ -151,6 +153,85 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated approval authority is reva
     const f = await delegated(100);
     await change(f);
     expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    expect((await f.row()).status).toBe("PROPOSED");
+  });
+});
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] legacy approved tasks: safe re-approval path", () => {
+  it("a legacy APPROVED task is blocked, offered re-approval, and starts only after the owner approves it again", async () => {
+    const f = await fixture(100);
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { status: "APPROVED" } });
+    // blocked; no retrospective authority
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    // the owner view is JSON-serialisable and says the approval is not bound; the affordance offers APPROVE, not START
+    const view = await getPersistedProcessTasks(f.ws);
+    const t = view.find((x) => x.taskKey === f.taskKey) as unknown as Record<string, unknown>;
+    expect(() => JSON.stringify(view)).not.toThrow();
+    expect(t.approvalBound).toBe(false);
+    expect(t).not.toHaveProperty("approvalBindingHash");
+    const actions = allowedProcessTaskActions({ status: "APPROVED", approvalLevel: "OWNER_APPROVAL_REQUIRED", executionRoute: "CREATE_OWNER_APPROVAL_TASK", approvalBound: false });
+    expect(actions).toContain("APPROVE");
+    expect(actions).not.toContain("START");
+    // a non-owner cannot re-approve
+    expect(await f.act(f.worker, "submitter", "APPROVE")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    // the owner re-approves: binding recorded at today's exposure
+    expect(await f.act(f.owner, "owner", "APPROVE")).toMatchObject({ ok: true, status: "APPROVED" });
+    expect((await f.row()).approvedExposureCents).toBe(BigInt(10000));
+    expect(allowedProcessTaskActions({ status: "APPROVED", approvalLevel: "OWNER_APPROVAL_REQUIRED", executionRoute: "CREATE_OWNER_APPROVAL_TASK", approvalBound: true })).toContain("START");
+    // an already-bound approval cannot be silently re-approved
+    expect(await f.act(f.owner, "owner", "APPROVE")).toMatchObject({ ok: false, code: "INVALID_TRANSITION" });
+    expect(await f.act(f.owner, "owner", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+    expect(JSON.stringify(await getPersistedProcessTasks(f.ws))).toContain('"approvedExposureCents":"10000"');
+  });
+});
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] no approval request is not a free pass", () => {
+  it("a non-owner cannot start money work beyond their authority, or never-auto work, without any approval request", async () => {
+    const f = await fixture(100);
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { approvalLevel: "NONE", executionRoute: "CREATE_CORRECTION_TASK" } });
+    expect(await f.act(f.worker, "submitter", "START")).toMatchObject({ ok: false, code: "UNAUTHORIZED" });
+    await db.workspaceMembership.updateMany({ where: { workspaceId: f.ws, userId: f.worker }, data: { authorityLimits: { maxAmountCents: 10000 } } });
+    expect(await f.act(f.worker, "submitter", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+    const g = await fixture(0);
+    await db.processExecutionTask.updateMany({ where: { workspaceId: g.ws, taskKey: g.taskKey }, data: { approvalLevel: "NEVER_AUTO", executionRoute: "CREATE_CORRECTION_TASK" } });
+    expect(await g.act(g.worker, "submitter", "START")).toMatchObject({ ok: false, code: "OWNER_APPROVAL_REQUIRED" });
+    expect(await g.act(g.owner, "owner", "START")).toMatchObject({ ok: true, status: "IN_PROGRESS" });
+  });
+});
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] concurrent authority and exposure changes cannot overtake execution", () => {
+  async function withUncommitted(sql: string, params: unknown[], during: () => Promise<unknown>) {
+    const { Client } = await import("pg");
+    const url = process.env.DATABASE_URL!;
+    expect(new URL(url).hostname).toMatch(/^(127\.0\.0\.1|localhost)$/); // loopback disposable database only
+    const changer = new Client({ connectionString: url });
+    await changer.connect();
+    try {
+      await changer.query("BEGIN");
+      await changer.query(sql, params);
+      let settled = false;
+      const run = during().then((r) => { settled = true; return r; });
+      await new Promise((r) => setTimeout(r, 600));
+      const waited = !settled; // the execution must be waiting on the in-flight change, not racing past it
+      await changer.query("COMMIT");
+      return { result: await run, waited };
+    } finally { await changer.end(); }
+  }
+
+  it("a delegated approver's grant revoked while START is in flight: START waits for the change and is then refused", async () => {
+    const f = await delegated(100);
+    const { result, waited } = await withUncommitted(`UPDATE workspace_memberships SET authority_limits = NULL WHERE workspace_id = $1::uuid AND user_id = $2::uuid`, [f.ws, f.sup], () => f.act(f.owner, "owner", "START"));
+    expect(waited).toBe(true);
+    expect(result).toMatchObject({ ok: false });
+    expect((await f.row()).status).toBe("PROPOSED");
+  });
+
+  it("an exposure change committed while START is in flight cannot be executed under the stale exposure", async () => {
+    const f = await fixture(100);
+    await db.processExecutionTask.updateMany({ where: { workspaceId: f.ws, taskKey: f.taskKey }, data: { approvalLevel: "NONE", executionRoute: "CREATE_CORRECTION_TASK" } });
+    const { result, waited } = await withUncommitted(`UPDATE process_execution_tasks SET cost_estimate = 9999, updated_at = now() + interval '1 second' WHERE workspace_id = $1::uuid AND task_key = $2`, [f.ws, f.taskKey], () => f.act(f.owner, "owner", "START"));
+    expect(waited).toBe(true);
+    expect(result).toMatchObject({ ok: false, code: "INVALID_TRANSITION" });
     expect((await f.row()).status).toBe("PROPOSED");
   });
 });

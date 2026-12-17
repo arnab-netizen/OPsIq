@@ -946,6 +946,8 @@ export interface BridgedRouteView {
   priorityRank: number;
   status: string;
   canStart?: boolean;
+  /** false = an APPROVED owner-approval task whose approval predates exposure binding (approve again before starting). */
+  approvalBound?: boolean;
 }
 export interface ProcessExecutionBridgeView {
   routes: BridgedRouteView[];
