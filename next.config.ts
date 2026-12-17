@@ -2,6 +2,18 @@ import type { NextConfig } from "next";
 
 const isProd = process.env.NODE_ENV === "production";
 
+// Indexing policy (not an access control: every one of these routes still enforces authentication and workspace
+// scoping server-side). Private, signed-in, API and account-utility routes are marked noindex so a crawler that reaches
+// one never lists it; they are deliberately NOT disallowed in robots.txt, because a crawler must be able to fetch a
+// response to see its noindex. Non-production deployments (Vercel preview) are noindex as a whole.
+const PRIVATE_NOINDEX_SOURCES = [
+  "/api/:path*",
+  "/(admin|clients|dashboard|decision|decisions|deliverables|diagnosis|engagements|leads|my-decisions|my-day|opsiq|owner|report|scenario|settings|users|verify|work|work-breakdown|operator|control|calibration|onboarding|quick-start|entity|pay|preview)/:path*",
+  "/(login|forgot-password|reset-password|verify-email|resend-verification|accept-invite)",
+];
+const nonProductionDeployment = Boolean(process.env.VERCEL_ENV) && process.env.VERCEL_ENV !== "production";
+const NOINDEX = { key: "X-Robots-Tag", value: "noindex, nofollow" };
+
 // Microsoft Clarity (consent-gated, public pages only): the two script origins it needs, nothing else.
 // connect-src already permits https:, so Clarity's collection endpoint needs no additional allowance.
 // These origins are added ONLY to the public-page CSP rule below, and ONLY when Clarity is configured for this
@@ -128,6 +140,8 @@ const nextConfig: NextConfig = {
             : []),
         ],
       },
+      ...PRIVATE_NOINDEX_SOURCES.map((source) => ({ source, headers: [NOINDEX] })),
+      ...(nonProductionDeployment ? [{ source: "/(.*)", headers: [NOINDEX] }] : []),
       { source: "/pay", headers: [{ key: "Content-Security-Policy", value: payCspDirectives }] },
       // Later matching rules override earlier ones for the same header key (Next.js "Header Overriding Behavior"), so
       // these rules replace ONLY the Content-Security-Policy on the public pages, and only when Clarity is configured.
