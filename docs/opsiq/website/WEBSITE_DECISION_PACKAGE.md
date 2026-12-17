@@ -34,3 +34,22 @@ This candidate is on main. Production baseline differs, so a website-only releas
 1. Authorise pushing this branch (and CI) — or tell me to fold items 2–4 into a baseline-based branch alongside #747.
 2. `robots.ts` currently allows GPTBot, CCBot and Google-Extended (model-training crawlers); no recorded owner content-use decision exists (UNVERIFIED). Search crawlers (OAI-SearchBot, PerplexityBot, Googlebot, Bingbot) do not depend on that. Decide whether to keep or block training crawlers; Claude-SearchBot is not listed (falls under `*` allow).
 3. Whether to add `/signup`, `/login`, `/pricing` to the analytics allowlist.
+
+## 8. Addendum — execution control 2026-12-17
+**Environment safety.** The shell inherits `DATABASE_URL`/`TEST_DATABASE_URL` pointing at remote Neon staging (`OPSIQ_DB_TARGET=staging`). The repository guard refused them; every test/build/server run here overrides BOTH with a disposable loopback Postgres 16 (`opsiq_web_test`). No remote database, Paddle, Resend or Vercel write was performed (Vercel and Neon use was read-only API listing).
+
+**File ownership boundary (website vs core).** Website owns: `src/components/landing/*`, `src/domain/beta/public-presentation.ts`, `src/lib/public-admission-client.ts`, `src/app/{pricing,signup,about,beta,terms,privacy,refund-policy,resources,tools,agency}`, `content/resources/*`, `src/services/public-site/*`, `next.config.ts` header rules for indexing, `vercel.json` branch suppression, `src/__tests__/seo/*`. Shared files touched (single-line or additive; core must not be reverted by them): `next.config.ts`, `vercel.json`. Not touched: schema, services/auth, approvals, billing, owner-mode, scheduler.
+
+**Rendered accessibility audit (built server, axe wcag2a/2aa/21aa/22aa, iPhone 390px and desktop 1280px, 12 public routes).** Zero violations on 11 routes; one confirmed defect: `/signup` "Beta registration isn't open" notice contrast 4.34:1 (needs 4.5) — fixed (`text-foreground`). No horizontal overflow, one h1 and 200 status on every route. Caveat: the admission lookup fails against the empty local DB, so the OPEN_BETA and INVITE_ONLY signup states were not rendered by axe; manual-entry page has the same muted-on-muted pattern but is authenticated and unaudited.
+
+**Research status (network-limited, all UNVERIFIED unless stated).** Fetched: Claude pricing page (segments, free tier, prices published, no outcome-led hero) and Anthropic's crawler page (ClaudeBot=training, Claude-SearchBot=search, Claude-User=user fetch; all honour robots.txt). Search-snippet only: OpenAI separates OAI-SearchBot (ChatGPT search) from GPTBot (training), so blocking GPTBot does not remove search inclusion; Perplexity-User generally ignores robots.txt; Google-Extended is a token that third parties say does not affect Search; Bing AI Performance report in public preview since 2026-02-10. NOT reachable: openai.com, developers.google.com, asana.com, G2, Capterra, Reddit — competitor onboarding/complaints, Google/Bing official text, search demand and Vercel's preview-noindex behaviour remain UNVERIFIED. Owner action: allow those hosts for the session or run the checks directly.
+Practical conclusion: `robots.ts` need not allow training crawlers for search visibility; Claude-SearchBot, Googlebot and Bingbot are covered by `*`. Whether to block GPTBot/CCBot/Google-Extended/ClaudeBot remains an owner content-use decision.
+
+## 9. Status ledger
+| Status | State | Evidence |
+|---|---|---|
+| WEBSITE_LOCAL_IMPLEMENTATION_COMPLETE | NO (partial) | 5 corrections implemented; research-driven items (comparison copy, signup page title, funnel instrumentation, content plan) not done |
+| WEBSITE_LOCAL_VALIDATION_COMPLETE | NO (partial) | tsc, lint:ratchet, build, 95+82+55+4 vitest, axe on 12 routes pass; admission DB test, OPEN_BETA/INVITE_ONLY rendered states and Lighthouse not run |
+| WEBSITE_HOSTED_ACCEPTANCE_COMPLETE | NO | not pushed; no hosted preview |
+| WEBSITE_PRODUCTION_RELEASE_COMPLETE | NO | RELEASE_HOLD; owner-only |
+| WEBSITE_COMMERCIAL_EFFECTIVENESS_PROVEN | NO / UNKNOWN | no field analytics, Search Console or Bing data available |

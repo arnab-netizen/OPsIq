@@ -147,7 +147,7 @@ export default function SignupPage() {
         </div>
 
         {betaEnabled === false && (
-          <div className="rounded bg-muted p-3 text-sm text-muted-foreground">
+          <div className="rounded bg-muted p-3 text-sm text-foreground">
             Beta registration isn&rsquo;t open right now. Please check back soon.
           </div>
         )}
