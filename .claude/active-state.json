@@ -482,5 +482,13 @@
       "local_gates": "tsc 0; prisma validate 0; build 0 (one transient Google Fonts fetch failure on first attempt, passed on retry); lint:ratchet 0 changed-file errors; strict/auth/a77 clean 20/20; preservation unit 33/33; wide owner/auth/stage8/supervisor suites pass after fixing 2 regression files",
       "push": "NOT pushed; conditional approval requires explicit owner acceptance of the preservation contract changes first"
     }
+  },
+  "checkpoint_2026-12-17_h01_trusted_facts": {
+    "utc": "2026-12-17",
+    "commit": "173336bd5",
+    "summary": "Delegated approval eligibility requires trusted server facts (process task recorded zero cost, non-owner approvalLevel, no finance/budget id, unchanged assignment, declared 0). Interim restriction recorded in PERMANENT_PRODUCT_OBJECTIVE section 7 with closure dependency (authoritative exposure, ceilings, approval-to-execution binding, execution-time revalidation; possible additive schema change under Gate 2 owner-only).",
+    "local_evidence": "owner-mode+api/owner+api/supervisor 313 files / 7554 tests pass; tsc 0",
+    "next": "single authorised push of claude/r6-integration-candidate; read ci.yml result on exact SHA",
+    "freeze_gates": "tsc 0; prisma validate ok; build 0; lint:ratchet 0 changed-file errors; governance strict/auth/a77 0; preservation verifier PASS + 33/33; owner-mode/api-owner/api-supervisor 313 files 7554 tests pass"
   }
 }
