@@ -30,6 +30,19 @@ npx vitest run path/to/affected.test.ts
 
 No CI run is opened until the local gate passes. A failing local run is free; a failing CI run costs ~1.5 hours and a CI slot.
 
+**Affected-test selection (added 2026-12-17 after CI 49969422920).** Picking test directories by feature area missed four failures
+(a SQL-boundary scanner, a tenant registry, a stale mock contract and a fixture role) because those tests live outside the feature
+directory and some read source/schema files instead of importing them. Before the single consolidated push, use the existing Vitest
+import-graph selector on every changed non-test source file, and always add the file-scanning governance directory:
+
+```
+git diff --name-only <remote-head>..HEAD -- src ':!src/__tests__' ':!src/generated' | grep -E '\.(ts|tsx)$' > /tmp/changed-src.txt
+TEST_WITH_DB=true npx vitest related $(cat /tmp/changed-src.txt | tr '\n' ' ') --run   # disposable loopback DB only
+npx vitest run src/__tests__/governance                                               # scanners/registries that read files, not imports
+```
+
+Changes to authorization policy, `prisma/schema.prisma`, raw SQL, or transactional audit contracts must show these two runs green.
+
 ### Rule 2 — Root-Cause Diagnosis Before Fix
 
 Every CI failure requires a written root-cause diagnosis before any fix commit is written. The diagnosis must answer:
