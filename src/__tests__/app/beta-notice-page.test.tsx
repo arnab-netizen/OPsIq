@@ -51,13 +51,42 @@ describe("/beta first paint matches the real, server-resolved admission mode", (
     expect(container.textContent).toContain(presentationForAdmissionMode("INVITE_ONLY").betaNoticeHeading);
   });
 
-  it("when the mode lookup fails (null), fails closed to the stricter invitation wording -- same as every other public surface", async () => {
+  it("when the mode lookup fails (null), shows mode-neutral guidance: neither the open-registration nor the invitation claim", async () => {
     getPublicAdmissionModeMock.mockResolvedValue(null);
 
     const element = await BetaNoticePage();
     const { container } = render(element);
 
-    expect(container.textContent).toMatch(/requires an invitation/i);
+    const text = container.textContent ?? "";
+    expect(text).toMatch(/could not confirm the current ones/i);
+    expect(text).not.toMatch(/requires an invitation/i);
+    expect(text).not.toMatch(/You can create an account/);
+    expect(text).not.toMatch(/paused for now/i);
+    // A working navigation exists without JavaScript: plain links, not buttons.
+    expect(container.querySelector('a[href="/signup"]')).not.toBeNull();
+    expect(container.querySelector('a[href="mailto:support@opsiq.solutions"]')).not.toBeNull();
+  });
+
+  it("WAITLIST shows the request-access guidance (a request is accepted), never the open-registration claim", async () => {
+    getPublicAdmissionModeMock.mockResolvedValue("WAITLIST");
+    const { container } = render(await BetaNoticePage());
+    expect(container.textContent).toMatch(/requires an invitation or a place on the list/i);
+    expect(container.textContent).not.toMatch(/You can create an account/);
+    expect(container.textContent).toContain(presentationForAdmissionMode("WAITLIST").betaNoticeHeading);
+  });
+
+  it("CLOSED says new sign-ups are paused and does not offer sign-up or a request form", async () => {
+    getPublicAdmissionModeMock.mockResolvedValue("CLOSED");
+    const { container } = render(await BetaNoticePage());
+    expect(container.textContent).toMatch(/New sign-ups are paused for now/);
+    expect(container.textContent).not.toMatch(/You can create an account/);
+    expect(container.textContent).not.toMatch(/requires an invitation/i);
+  });
+
+  it("an invalid mode value is treated as unresolved, never as a specific mode", async () => {
+    getPublicAdmissionModeMock.mockResolvedValue("open_beta");
+    const { container } = render(await BetaNoticePage());
+    expect(container.textContent).toMatch(/could not confirm the current ones/i);
     expect(container.textContent).not.toMatch(/You can create an account/);
   });
 

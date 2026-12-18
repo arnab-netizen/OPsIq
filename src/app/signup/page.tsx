@@ -5,6 +5,7 @@ import { Input } from "@/ui/primitives/input";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { reportAnonymousProductEvent } from "@/lib/analytics/product-event-client";
+import { resolvePublicAdmissionKind } from "@/domain/beta/public-presentation";
 import { getAttributionSnapshot, sanitizeUtmTagsForTransport } from "@/lib/attribution/attribution-store";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 // `error` string (a network failure, a non-JSON response body, etc.) — this
 // route is Internet-facing, so a caught exception's own .message is never an
 // acceptable source of user-facing text here.
+const SIGNUP_STATUS_TIMEOUT_MS = 4000;
 const SIGNUP_FAILURE_FALLBACK = "We couldn't create your account right now. Please try again.";
 
 export default function SignupPage() {
@@ -21,6 +23,7 @@ export default function SignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [betaEnabled, setBetaEnabled] = useState<boolean | null>(null);
+  const [accessUnknown, setAccessUnknown] = useState(false);
   const [admissionMode, setAdmissionMode] = useState<string | null>(null);
   const [pendingVerification, setPendingVerification] = useState(false);
   // signup_started: the first time the visitor engages with the form (once per page load, name only).
@@ -45,22 +48,35 @@ export default function SignupPage() {
   // itself and introduces no second admission decision.
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/auth/beta-status")
-      .then((res) => res.json())
+    // Bounded: a hung status request used to keep the form disabled until the browser or platform gave up (minutes).
+    // After the timeout, or on any failure / invalid answer, the access state is UNKNOWN, not "closed": the form stays
+    // usable with a neutral notice, and the server (POST /api/auth/signup) remains the only admission authority.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), SIGNUP_STATUS_TIMEOUT_MS);
+    const markUnknown = () => {
+      if (cancelled) return;
+      setBetaEnabled(true);
+      setAdmissionMode(null);
+      setAccessUnknown(true);
+    };
+    fetch("/api/auth/beta-status", { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!cancelled) {
-          setBetaEnabled(Boolean(data?.enabled));
-          setAdmissionMode(typeof data?.admissionMode === "string" ? data.admissionMode : null);
+        if (cancelled) return;
+        if (typeof data?.enabled !== "boolean" || resolvePublicAdmissionKind(data?.admissionMode) === "UNRESOLVED") {
+          markUnknown();
+          return;
         }
+        setBetaEnabled(data.enabled);
+        setAdmissionMode(data.admissionMode as string);
+        setAccessUnknown(false);
       })
-      .catch(() => {
-        if (!cancelled) {
-          setBetaEnabled(false);
-          setAdmissionMode(null);
-        }
-      });
+      .catch(markUnknown)
+      .finally(() => clearTimeout(timer));
     return () => {
       cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
     };
   }, []);
 
@@ -145,6 +161,21 @@ export default function SignupPage() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">Create your account &mdash; beta access</p>
         </div>
+
+        <noscript>
+          <div className="rounded bg-muted p-3 text-sm text-foreground">
+            Creating an account needs JavaScript. Please turn it on, or read the{" "}
+            <a href="/beta" className="underline">beta notice</a> or email{" "}
+            <a href="mailto:support@opsiq.solutions" className="underline">support@opsiq.solutions</a>.
+          </div>
+        </noscript>
+
+        {accessUnknown && (
+          <div role="status" className="rounded bg-muted p-3 text-sm text-foreground">
+            We couldn&rsquo;t confirm the current access options just now. You can still try; we check every sign-up when you
+            submit it. See the <Link href="/beta" className="text-[var(--primary-text)] underline">beta notice</Link>.
+          </div>
+        )}
 
         {betaEnabled === false && (
           <div className="rounded bg-muted p-3 text-sm text-foreground">

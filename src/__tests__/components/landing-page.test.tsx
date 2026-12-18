@@ -162,7 +162,10 @@ describe("LandingPage — getting-started sequence", () => {
   });
 
   it("step 1 is admission-mode-aware: beta request by default, account creation under OPEN_BETA", () => {
-    const inviteOnly = render(<LandingPage />);
+    const unresolved = render(<LandingPage />);
+    expect(unresolved.getByTestId("landing-getting-started").querySelector("li h3")?.textContent).toBe("Check beta access");
+    unresolved.unmount();
+    const inviteOnly = render(<LandingPage admissionMode="INVITE_ONLY" />);
     expect(inviteOnly.getByTestId("landing-getting-started").querySelector("li h3")?.textContent).toBe("Request beta access");
     inviteOnly.unmount();
     const openBeta = render(<LandingPage admissionMode="OPEN_BETA" />);
@@ -250,10 +253,12 @@ describe("LandingPage — P1 conversion clarity", () => {
     expect(text).not.toMatch(/instant|within \d+|immediately/i);
   });
 
-  it("unresolved admission mode keeps the controlled request-access flow: no direct /signup link until OPEN_BETA is established", () => {
+  it("unresolved admission mode: neutral navigable 'Check beta access' links to /beta (works without JavaScript); no direct /signup link and no invitation claim", () => {
     const { container } = render(<LandingPage />);
     expect(Array.from(container.querySelectorAll("a")).filter((a) => a.getAttribute("href") === "/signup" && /get started|start free/i.test(a.textContent ?? ""))).toHaveLength(0);
-    expect(Array.from(container.querySelectorAll("button")).filter((b) => b.textContent === "Request beta access").length).toBeGreaterThanOrEqual(3);
+    const checks = Array.from(container.querySelectorAll('a[href="/beta"]')).filter((a) => a.textContent === "Check beta access");
+    expect(checks.length).toBeGreaterThanOrEqual(3);
+    expect(within(container).getByTestId("landing-access-copy").textContent).toBe("OpsIQ is currently in beta. Check the latest access options to get started.");
   });
 
   it("explains what the owner brings, what OpsIQ does, and what they get", () => {

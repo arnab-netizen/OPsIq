@@ -240,7 +240,10 @@ export default function LandingPage({
               See how it works
             </Link>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground sm:text-sm" data-testid="landing-audience">
+          <p className="mt-2 text-xs text-muted-foreground sm:text-sm" data-testid="landing-access-copy">
+            <PublicBetaText field="supportingCopy" initialMode={admissionMode} />
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground sm:text-sm" data-testid="landing-audience">
             Starting with small and mid-size service businesses, so you can see what deserves attention first.{" "}
             <PublicLink href="/agency" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
               Try the free diagnostic, no sign-up
@@ -423,12 +426,13 @@ export default function LandingPage({
           <li className="rounded-lg border border-border bg-background p-4 text-left shadow-sm">
             <span className="font-display text-sm font-semibold text-muted-foreground">01</span>
             <h3 className="mt-1 text-base font-semibold">
-              <PublicBetaSwitch open="Create a free account" invite="Request beta access" initialMode={admissionMode} />
+              <PublicBetaSwitch open="Create a free account" invite="Request beta access" neutral="Check beta access" initialMode={admissionMode} />
             </h3>
             <p className="mt-2 text-sm text-muted-foreground">
               <PublicBetaSwitch
                 open="No credit card required."
                 invite="We'll set you up once a spot opens — no credit card required."
+                neutral="Check the latest access options. No credit card required."
                 initialMode={admissionMode}
               />
             </p>

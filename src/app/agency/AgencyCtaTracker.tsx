@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { trackAgencyEvent } from "./agency-events";
 
 /** The labels of the shared beta/sign-up call to action, in either admission mode. */
-const CTA_LABEL = /^\s*(request beta access|start free)\s*$/i;
+const CTA_LABEL = /^\s*(request beta access|check beta access|start free)\s*$/i;
 
 /**
  * Fires AGENCY_CTA_CLICK when the visitor actually clicks the page's beta/sign-up call to action

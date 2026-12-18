@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { AnalyticsToolId } from "@/services/tools/agency/registry";
 import { trackCalculatorEvent, type CalculatorCtaLocation } from "@/lib/analytics/calculator-events";
 
-const CTA_LABEL = /^\s*(request beta access|start free)\s*$/i;
+const CTA_LABEL = /^\s*(request beta access|check beta access|start free)\s*$/i;
 
 /**
  * Renders nothing. Listens for clicks on the page and reports only:

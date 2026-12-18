@@ -1,8 +1,12 @@
 "use client";
 
 /**
- * The public primary call to action. Under OPEN_BETA it is a plain link to /signup ("Start free"); in every
- * other case (INVITE_ONLY, CLOSED, WAITLIST, unknown, fetch failed) it is the existing request-access flow.
+ * The public primary call to action, by admission kind (see src/domain/beta/public-presentation.ts):
+ *  - OPEN_BETA: a plain link to /signup ("Start free").
+ *  - INVITE_ONLY / WAITLIST: the existing request-access flow (POST /api/beta-requests), which also renders a plain
+ *    link to /beta when JavaScript is unavailable.
+ *  - CLOSED / unresolved (not yet known, failed, timed out, invalid): a plain link to the server-rendered /beta page
+ *    ("Check beta access"), which works without JavaScript.
  * Display only — the server decides every real signup. `initialMode` lets a server-rendered page (the
  * homepage) render the right button on first paint; statically generated pages resolve it after mount.
  */
@@ -27,7 +31,14 @@ export function PublicBetaCta({ triggerClassName, initialMode = null }: { trigge
       </PublicLink>
     );
   }
-  return <BetaAccessCta triggerClassName={triggerClassName} />;
+  if (presentation.requestFlow) {
+    return <BetaAccessCta triggerClassName={triggerClassName} triggerLabel={presentation.primaryCtaLabel} fallbackHref={presentation.primaryCtaHref} />;
+  }
+  return (
+    <PublicLink href={presentation.primaryCtaHref} className={triggerClassName} data-testid="check-beta-access-cta">
+      {presentation.primaryCtaLabel}
+    </PublicLink>
+  );
 }
 
 /**
@@ -35,25 +46,34 @@ export function PublicBetaCta({ triggerClassName, initialMode = null }: { trigge
  * `field` is a plain string key, not a function: this component is rendered from Server Components, and
  * functions cannot cross the server/client boundary.
  */
-export type PublicBetaTextField = "heroBadge" | "offerDescription" | "aboutSentence" | "resourceLine" | "betaPhrase" | "betaNoticeHeading";
+export type PublicBetaTextField = "heroBadge" | "supportingCopy" | "offerDescription" | "aboutSentence" | "resourceLine" | "betaPhrase" | "betaNoticeHeading";
 
 export function PublicBetaText({ field, initialMode = null }: { field: PublicBetaTextField; initialMode?: string | null }) {
   return <>{presentationForAdmissionMode(usePublicAdmissionMode(initialMode))[field]}</>;
 }
 
 /**
- * Renders `open` under OPEN_BETA and `invite` otherwise (initial render, INVITE_ONLY, CLOSED, WAITLIST, fetch
- * failure). `initialMode` lets a server-rendered page pass down its already-resolved mode for the first
- * paint, exactly like PublicBetaCta/PublicBetaText above — omitted, it behaves exactly as before.
+ * Renders `open` under OPEN_BETA, `invite` under INVITE_ONLY and WAITLIST (a request-access flow), `closed` under CLOSED
+ * (defaults to `neutral`) and `neutral` for everything else (initial render, fetch failure, timeout, invalid value).
+ * `neutral` is required on purpose: a caller must write mode-neutral wording, because "unknown" must never be shown as
+ * a specific mode. `initialMode` lets a server-rendered page pass down its already-resolved mode for the first paint.
  */
 export function PublicBetaSwitch({
   open,
   invite,
+  neutral,
+  closed,
   initialMode = null,
 }: {
   open: React.ReactNode;
   invite: React.ReactNode;
+  neutral: React.ReactNode;
+  closed?: React.ReactNode;
   initialMode?: string | null;
 }) {
-  return <>{presentationForAdmissionMode(usePublicAdmissionMode(initialMode)).openRegistration ? open : invite}</>;
+  const { kind } = presentationForAdmissionMode(usePublicAdmissionMode(initialMode));
+  if (kind === "OPEN_BETA") return <>{open}</>;
+  if (kind === "INVITE_ONLY" || kind === "WAITLIST") return <>{invite}</>;
+  if (kind === "CLOSED") return <>{closed ?? neutral}</>;
+  return <>{neutral}</>;
 }

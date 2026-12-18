@@ -29,7 +29,7 @@ export default function TermsPage() {
         <section>
           <h2 className="font-semibold text-foreground">Beta, and free</h2>
           <p className="mt-1">
-            OpsIQ is a free <PublicBetaSwitch open="beta" invite="invite-only beta" />. During beta there is no charge to
+            OpsIQ is a free <PublicBetaSwitch open="beta" invite="invite-only beta" neutral="beta" closed="beta (new sign-ups paused)" />. During beta there is no charge to
             sign up, no payment method is required to sign up, and no paid subscription is created automatically. Beta
             access never rolls into a paid subscription by itself: you only pay if you choose to subscribe.
           </p>

@@ -27,6 +27,8 @@ import {
 interface BetaAccessCtaProps {
   triggerClassName: string;
   triggerLabel?: string;
+  /** Where the no-JavaScript fallback link goes (a server-rendered page). */
+  fallbackHref?: string;
 }
 
 type SubmitStatus = "idle" | "submitting" | "success" | "error";
@@ -38,7 +40,7 @@ const DEFAULT_SUCCESS_MESSAGE =
 
 const DEFAULT_ERROR_MESSAGE = "Something went wrong. Please try again.";
 
-export function BetaAccessCta({ triggerClassName, triggerLabel = DEFAULT_LABEL }: BetaAccessCtaProps) {
+export function BetaAccessCta({ triggerClassName, triggerLabel = DEFAULT_LABEL, fallbackHref = "/beta" }: BetaAccessCtaProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -98,9 +100,17 @@ export function BetaAccessCta({ triggerClassName, triggerLabel = DEFAULT_LABEL }
 
   return (
     <>
-      <button type="button" className={triggerClassName} onClick={() => setIsOpen(true)}>
+      <button type="button" className={triggerClassName} data-beta-js-trigger="" onClick={() => setIsOpen(true)}>
         {triggerLabel}
       </button>
+      {/* Without JavaScript the button above cannot open the form: hide it and offer a plain link to the server-rendered
+          beta page instead (server HTML only; React never renders <noscript> children on the client). */}
+      <noscript>
+        <style>{"[data-beta-js-trigger]{display:none!important}"}</style>
+        <a href={fallbackHref} className={triggerClassName}>
+          {triggerLabel}
+        </a>
+      </noscript>
 
       <Modal isOpen={isOpen} onClose={resetAndClose} title="Request beta access">
         {status === "success" ? (
@@ -115,7 +125,7 @@ export function BetaAccessCta({ triggerClassName, triggerLabel = DEFAULT_LABEL }
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <p className="text-sm text-muted-foreground">
-              OpsIQ is in a controlled, invite-only beta. Tell us where to reach you and we&rsquo;ll follow up as access opens.
+              OpsIQ access is being opened gradually. Tell us where to reach you and we&rsquo;ll follow up as access opens.
             </p>
             <Input
               label="Email"

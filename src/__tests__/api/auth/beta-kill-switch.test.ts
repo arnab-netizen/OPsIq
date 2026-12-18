@@ -28,6 +28,17 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 // decision, not audit persistence, so the audit write is stubbed.
 vi.mock("@/infra/audit", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/infra/audit")>()), emitAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 import { db } from "@/lib/db";
+import { getPublicAdmissionMode } from "@/services/beta/public-presentation.service";
+
+// GET /api/auth/beta-status now reads the mode through the bounded public read (getPublicAdmissionMode, which uses a
+// dedicated pg pool and a raw statement timeout) instead of the shared Prisma client. This file mocks the Prisma client
+// only, so the bounded read is stubbed here to the SAME legacy mapping the real one applies when no settings row exists
+// (legacyEffectiveSettings, driven by PUBLIC_BETA_ENABLED); the bounded read itself is covered by
+// root-route-admission-pool-starvation-hostile.db.test.ts and beta-status-route-bounded.test.ts.
+vi.mock("@/services/beta/public-presentation.service", async () => {
+  const platform = await import("@/services/beta/platform-settings.service");
+  return { getPublicAdmissionMode: vi.fn(async () => platform.legacyEffectiveSettings().admissionMode) };
+});
 
 vi.mock("@/lib/db", () => ({
   db: {
@@ -162,7 +173,7 @@ describe("POST /api/auth/signup — PUBLIC_BETA_ENABLED kill switch", () => {
   });
 
   it("CLOSED admission mode: GET /api/auth/beta-status correctly reports enabled=false (the form-hiding case)", async () => {
-    vi.mocked(db.platformSetting.findUnique).mockResolvedValueOnce({ admissionMode: "CLOSED", capacityLimit: 50, version: 0 } as never);
+    vi.mocked(getPublicAdmissionMode).mockResolvedValueOnce("CLOSED");
     const { GET } = await import("@/app/api/auth/beta-status/route");
     const statusJson = await (await GET()).json();
     expect(statusJson.enabled).toBe(false);

@@ -1,4 +1,4 @@
-/** Server-side lookup of the public presentation. Fails closed to the INVITE_ONLY copy on any error. */
+/** Server-side lookup of the public presentation. On any error the mode is unresolved and the mode-neutral presentation is used (never a guessed mode). */
 import {
   getPublicReadPool,
   withRawStatementTimeout,
@@ -172,7 +172,7 @@ export async function getPublicBetaPresentation(): Promise<PublicBetaPresentatio
   }
 }
 
-/** The effective admission mode for display, or null when it cannot be read (callers then show the stricter wording). */
+/** The effective admission mode for display, or null when it cannot be read (callers then show the mode-neutral wording). */
 export async function getPublicAdmissionMode(): Promise<string | null> {
   try {
     return await readPublicAdmissionModeBounded("getPublicAdmissionMode");

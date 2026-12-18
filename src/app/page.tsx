@@ -114,7 +114,7 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
       />
-      <LandingPage admissionMode={settingsMode ?? "INVITE_ONLY"} recentResources={recentResources} />
+      <LandingPage admissionMode={settingsMode} recentResources={recentResources} />
     </>
   );
 }

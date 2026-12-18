@@ -163,15 +163,12 @@ describe("LandingPage content", () => {
     expect(container.textContent ?? "").toMatch(/diagnosis/i);
   });
 
-  it("includes a primary 'Request beta access' CTA instead of a direct /signup link", () => {
+  it("unresolved admission: primary CTA is a navigable 'Check beta access' link to /beta, never a direct /signup link", () => {
     const { container } = render(<LandingPage />);
-    const signupLinks = container.querySelectorAll('a[href="/signup"]');
-    expect(signupLinks.length).toBe(0);
-
-    const betaTriggers = Array.from(container.querySelectorAll("button")).filter(
-      (b) => b.textContent === "Request beta access"
-    );
-    expect(betaTriggers.length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('a[href="/signup"]').length).toBe(0);
+    const links = Array.from(container.querySelectorAll('a[href="/beta"]')).filter((a) => a.textContent === "Check beta access");
+    expect(links.length).toBeGreaterThan(0);
+    expect(container.textContent ?? "").toMatch(/Free beta · No credit card required/);
   });
 
   it("includes a secondary link to /login", () => {

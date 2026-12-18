@@ -122,7 +122,7 @@ describe("public surface: no client-side navigation into private/auth routes", (
     // Final CTA only: the hero carries one primary action and "See how it works"; Sign in lives in the header.
     expect((landing.match(/<PublicLink href="\/login"/g) ?? []).length).toBe(1);
     const beta = read(join(ROOT, "src/app/beta/page.tsx"));
-    expect((beta.match(/<PublicLink href="\/signup"/g) ?? []).length).toBe(2);
+    expect((beta.match(/<PublicLink href="\/signup"/g) ?? []).length).toBe(3);
   });
 
   it("markdown-rendered resource links go through PublicLink", () => {

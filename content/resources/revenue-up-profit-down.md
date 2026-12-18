@@ -55,7 +55,7 @@ The five-point margin slip points at cause #1 or #2 — a pricing gap, a mix shi
 - [ ] I've compared overhead growth to gross-margin-dollar growth, not just to revenue growth.
 - [ ] If there's a gap, I can name the specific line item causing most of it, rather than a general sense that "costs are just higher now."
 
-If you get through that and find a real gap, the useful next step is the same as always: name the specific cause, decide what changes and by when, and check back to see whether it actually moved the number. That's the part that's easy to let slide when you're doing this from a spreadsheet once a year instead of continuously. It's also what OpsIQ is built to do from your real numbers — reading what's happening, flagging what needs attention and why, and tracking whether a fix worked. It's in free beta right now, no credit card required — use the button below to see it against your own numbers instead of an example.
+If you get through that and find a real gap, the useful next step is the same as always: name the specific cause, decide what changes and by when, and check back to see whether it actually moved the number. That's the part that's easy to let slide when you're doing this from a spreadsheet once a year instead of continuously. It's also what OpsIQ is built to do from your real numbers — reading what's happening, flagging what needs attention and why, and tracking whether a fix worked. It's in free beta right now, no credit card required — use the link below to see it against your own numbers instead of an example.
 
 ---
 

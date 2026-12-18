@@ -52,11 +52,11 @@ Technology investment does not automatically translate into the outcomes organiz
 
 ## What remains future direction
 
-**Future direction.** OpsIQ is in a free, controlled beta. Anything beyond the current capability above, including connecting to other systems, is not available today and should not be assumed.
+**Future direction.** OpsIQ is in a free beta. Anything beyond the current capability above, including connecting to other systems, is not available today and should not be assumed.
 
 :::cta
 Try the diagnosis on your own numbers
-Use the button below to see what OpsIQ finds in your business.
+Use the link below to see what OpsIQ finds in your business.
 :::
 
 ## Sources
