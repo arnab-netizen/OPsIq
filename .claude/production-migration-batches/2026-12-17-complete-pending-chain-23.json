@@ -74,8 +74,8 @@
       "rollbackSql": "DROP INDEX IF EXISTS \"engagement_experiments_workspace_id_engagement_id_idx\"; DROP INDEX IF EXISTS \"engagement_experiments_workspace_id_status_idx\"; DROP TABLE IF EXISTS \"engagement_experiments\";",
       "definitions": {
         "table:engagement_experiments": "id text NOT NULL; workspace_id uuid NOT NULL; engagement_id uuid NOT NULL; status text NOT NULL; name text NOT NULL; document jsonb NOT NULL; linked_decision_id text NULL; linked_action_id text NULL; linked_recommendation_id text NULL; created_by text NOT NULL; version integer NOT NULL 1; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; updated_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
-        "index:engagement_experiments_workspace_id_engagement_id_idx": "CREATE INDEX engagement_experiments_workspace_id_engagement_id_idx ON public.engagement_experiments USING btree (workspace_id, engagement_id)",
-        "index:engagement_experiments_workspace_id_status_idx": "CREATE INDEX engagement_experiments_workspace_id_status_idx ON public.engagement_experiments USING btree (workspace_id, status)"
+        "index:engagement_experiments_workspace_id_engagement_id_idx": "CREATE INDEX engagement_experiments_workspace_id_engagement_id_idx ON public.engagement_experiments USING btree (workspace_id, engagement_id)|valid:true|ready:true|live:true",
+        "index:engagement_experiments_workspace_id_status_idx": "CREATE INDEX engagement_experiments_workspace_id_status_idx ON public.engagement_experiments USING btree (workspace_id, status)|valid:true|ready:true|live:true"
       }
     },
     {
@@ -101,7 +101,7 @@
       "rollbackSql": "DROP INDEX IF EXISTS \"proofs_workspace_id_process_execution_task_id_idx\"; ALTER TABLE \"proofs\" DROP COLUMN IF EXISTS \"process_execution_task_id\";",
       "definitions": {
         "column:proofs.process_execution_task_id": "uuid|NULL|",
-        "index:proofs_workspace_id_process_execution_task_id_idx": "CREATE INDEX proofs_workspace_id_process_execution_task_id_idx ON public.proofs USING btree (workspace_id, process_execution_task_id)"
+        "index:proofs_workspace_id_process_execution_task_id_idx": "CREATE INDEX proofs_workspace_id_process_execution_task_id_idx ON public.proofs USING btree (workspace_id, process_execution_task_id)|valid:true|ready:true|live:true"
       }
     },
     {
@@ -138,10 +138,10 @@
       "rollbackSql": "DROP INDEX IF EXISTS \"outcome_learning_facts_supersedes_id_key\"; DROP INDEX IF EXISTS \"outcome_learning_facts_workspace_id_outcome_id_fact_key_idx\"; DROP INDEX IF EXISTS \"outcome_learning_facts_workspace_id_business_id_idx\"; DROP INDEX IF EXISTS \"outcome_learning_facts_chain_root_key\"; DROP TABLE IF EXISTS \"outcome_learning_facts\";",
       "definitions": {
         "table:outcome_learning_facts": "id uuid NOT NULL; workspace_id uuid NOT NULL; business_id uuid NOT NULL; outcome_id text NOT NULL; task_key text NOT NULL; fact_key text NOT NULL; value text NOT NULL; provenance text NOT NULL; attested_by_id uuid NOT NULL; evidence_ref text NOT NULL; uncertainty text NULL; supersedes_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
-        "index:outcome_learning_facts_supersedes_id_key": "CREATE UNIQUE INDEX outcome_learning_facts_supersedes_id_key ON public.outcome_learning_facts USING btree (supersedes_id)",
-        "index:outcome_learning_facts_workspace_id_outcome_id_fact_key_idx": "CREATE INDEX outcome_learning_facts_workspace_id_outcome_id_fact_key_idx ON public.outcome_learning_facts USING btree (workspace_id, outcome_id, fact_key)",
-        "index:outcome_learning_facts_workspace_id_business_id_idx": "CREATE INDEX outcome_learning_facts_workspace_id_business_id_idx ON public.outcome_learning_facts USING btree (workspace_id, business_id)",
-        "index:outcome_learning_facts_chain_root_key": "CREATE UNIQUE INDEX outcome_learning_facts_chain_root_key ON public.outcome_learning_facts USING btree (workspace_id, outcome_id, fact_key) WHERE (supersedes_id IS NULL)"
+        "index:outcome_learning_facts_supersedes_id_key": "CREATE UNIQUE INDEX outcome_learning_facts_supersedes_id_key ON public.outcome_learning_facts USING btree (supersedes_id)|valid:true|ready:true|live:true",
+        "index:outcome_learning_facts_workspace_id_outcome_id_fact_key_idx": "CREATE INDEX outcome_learning_facts_workspace_id_outcome_id_fact_key_idx ON public.outcome_learning_facts USING btree (workspace_id, outcome_id, fact_key)|valid:true|ready:true|live:true",
+        "index:outcome_learning_facts_workspace_id_business_id_idx": "CREATE INDEX outcome_learning_facts_workspace_id_business_id_idx ON public.outcome_learning_facts USING btree (workspace_id, business_id)|valid:true|ready:true|live:true",
+        "index:outcome_learning_facts_chain_root_key": "CREATE UNIQUE INDEX outcome_learning_facts_chain_root_key ON public.outcome_learning_facts USING btree (workspace_id, outcome_id, fact_key) WHERE (supersedes_id IS NULL)|valid:true|ready:true|live:true"
       }
     },
     {
@@ -168,15 +168,18 @@
           "requiresFunctions": [
             "owner_outcome_persistence_append_only"
           ],
-          "justification": "Trigger guards on outcome_learning_facts, a table created earlier in this chain and empty until the application writes to it. CREATE FUNCTION/TRIGGER executes none of the body at migration time; the pre-existing append-only function is verified present in production before the batch."
+          "justification": "Trigger guards on outcome_learning_facts, a table created earlier in this chain and empty until the application writes to it. CREATE FUNCTION/TRIGGER executes none of the body at migration time; the pre-existing append-only function is verified present in production before the batch.",
+          "requiredFunctionDefinitions": {
+            "owner_outcome_persistence_append_only": "sha256:46bdb563a58feb8f30dea4349be472dff53b6825a96b06524eb2f3a826d81964|secdef:false|config:search_path=pg_catalog, public, pg_temp|returns:trigger|lang:plpgsql"
+          }
         }
       ],
       "recoveryClass": "FORWARD_REPAIR_SAFE",
       "rollbackSql": "DROP TRIGGER IF EXISTS \"outcome_learning_facts_chain\" ON \"outcome_learning_facts\"; DROP TRIGGER IF EXISTS \"outcome_learning_facts_append_only\" ON \"outcome_learning_facts\"; DROP FUNCTION IF EXISTS outcome_learning_fact_chain_check();",
       "definitions": {
         "function:outcome_learning_fact_chain_check": "sha256:fc2a9eb069ef39e4b75eff1666324e0e38ea9615e31aa188371c1fd1cdbb4199|secdef:false|config:search_path=pg_catalog, public, pg_temp|returns:trigger|lang:plpgsql",
-        "trigger:outcome_learning_facts.outcome_learning_facts_chain": "CREATE TRIGGER outcome_learning_facts_chain BEFORE INSERT ON public.outcome_learning_facts FOR EACH ROW EXECUTE FUNCTION outcome_learning_fact_chain_check()",
-        "trigger:outcome_learning_facts.outcome_learning_facts_append_only": "CREATE TRIGGER outcome_learning_facts_append_only BEFORE DELETE OR UPDATE ON public.outcome_learning_facts FOR EACH ROW EXECUTE FUNCTION owner_outcome_persistence_append_only()"
+        "trigger:outcome_learning_facts.outcome_learning_facts_chain": "CREATE TRIGGER outcome_learning_facts_chain BEFORE INSERT ON public.outcome_learning_facts FOR EACH ROW EXECUTE FUNCTION outcome_learning_fact_chain_check()|enabled:O",
+        "trigger:outcome_learning_facts.outcome_learning_facts_append_only": "CREATE TRIGGER outcome_learning_facts_append_only BEFORE DELETE OR UPDATE ON public.outcome_learning_facts FOR EACH ROW EXECUTE FUNCTION owner_outcome_persistence_append_only()|enabled:O"
       }
     },
     {
@@ -224,11 +227,11 @@
       "rollbackSql": "ALTER TABLE \"workspace_invitations\" DROP CONSTRAINT IF EXISTS \"workspace_invitations_workspace_id_fkey\"; DROP INDEX IF EXISTS \"workspace_invitations_token_hash_key\"; DROP INDEX IF EXISTS \"workspace_invitations_workspace_id_status_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_workspace_id_email_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_expires_at_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_one_pending_per_email\"; DROP TABLE IF EXISTS \"workspace_invitations\";",
       "definitions": {
         "table:workspace_invitations": "id uuid NOT NULL; workspace_id uuid NOT NULL; email text NOT NULL; role text NOT NULL; invited_by_id uuid NOT NULL; token_hash text NOT NULL; status text NOT NULL 'PENDING'::text; expires_at timestamp(3) without time zone NOT NULL; send_count integer NOT NULL 0; last_sent_at timestamp(3) without time zone NULL; accepted_at timestamp(3) without time zone NULL; accepted_user_id uuid NULL; revoked_at timestamp(3) without time zone NULL; revoked_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; updated_at timestamp(3) without time zone NOT NULL",
-        "index:workspace_invitations_token_hash_key": "CREATE UNIQUE INDEX workspace_invitations_token_hash_key ON public.workspace_invitations USING btree (token_hash)",
-        "index:workspace_invitations_workspace_id_status_idx": "CREATE INDEX workspace_invitations_workspace_id_status_idx ON public.workspace_invitations USING btree (workspace_id, status)",
-        "index:workspace_invitations_workspace_id_email_idx": "CREATE INDEX workspace_invitations_workspace_id_email_idx ON public.workspace_invitations USING btree (workspace_id, email)",
-        "index:workspace_invitations_expires_at_idx": "CREATE INDEX workspace_invitations_expires_at_idx ON public.workspace_invitations USING btree (expires_at)",
-        "index:workspace_invitations_one_pending_per_email": "CREATE UNIQUE INDEX workspace_invitations_one_pending_per_email ON public.workspace_invitations USING btree (workspace_id, email) WHERE (status = 'PENDING'::text)",
+        "index:workspace_invitations_token_hash_key": "CREATE UNIQUE INDEX workspace_invitations_token_hash_key ON public.workspace_invitations USING btree (token_hash)|valid:true|ready:true|live:true",
+        "index:workspace_invitations_workspace_id_status_idx": "CREATE INDEX workspace_invitations_workspace_id_status_idx ON public.workspace_invitations USING btree (workspace_id, status)|valid:true|ready:true|live:true",
+        "index:workspace_invitations_workspace_id_email_idx": "CREATE INDEX workspace_invitations_workspace_id_email_idx ON public.workspace_invitations USING btree (workspace_id, email)|valid:true|ready:true|live:true",
+        "index:workspace_invitations_expires_at_idx": "CREATE INDEX workspace_invitations_expires_at_idx ON public.workspace_invitations USING btree (expires_at)|valid:true|ready:true|live:true",
+        "index:workspace_invitations_one_pending_per_email": "CREATE UNIQUE INDEX workspace_invitations_one_pending_per_email ON public.workspace_invitations USING btree (workspace_id, email) WHERE (status = 'PENDING'::text)|valid:true|ready:true|live:true",
         "constraint:workspace_invitations.workspace_invitations_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE"
       }
     },
@@ -297,11 +300,11 @@
         "table:user_recovery_codes": "id uuid NOT NULL; user_id uuid NOT NULL; code_hash text NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
         "table:mfa_login_challenges": "id uuid NOT NULL; user_id uuid NOT NULL; token_hash text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; attempts integer NOT NULL 0; used_at timestamp(3) without time zone NULL; ip_address text NULL; user_agent text NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
         "column:sessions.mfa_verified_at": "timestamp(3) without time zone|NULL|",
-        "index:user_mfa_factors_user_id_key": "CREATE UNIQUE INDEX user_mfa_factors_user_id_key ON public.user_mfa_factors USING btree (user_id)",
-        "index:user_recovery_codes_user_id_code_hash_key": "CREATE UNIQUE INDEX user_recovery_codes_user_id_code_hash_key ON public.user_recovery_codes USING btree (user_id, code_hash)",
-        "index:mfa_login_challenges_token_hash_key": "CREATE UNIQUE INDEX mfa_login_challenges_token_hash_key ON public.mfa_login_challenges USING btree (token_hash)",
-        "index:mfa_login_challenges_user_id_idx": "CREATE INDEX mfa_login_challenges_user_id_idx ON public.mfa_login_challenges USING btree (user_id)",
-        "index:mfa_login_challenges_expires_at_idx": "CREATE INDEX mfa_login_challenges_expires_at_idx ON public.mfa_login_challenges USING btree (expires_at)",
+        "index:user_mfa_factors_user_id_key": "CREATE UNIQUE INDEX user_mfa_factors_user_id_key ON public.user_mfa_factors USING btree (user_id)|valid:true|ready:true|live:true",
+        "index:user_recovery_codes_user_id_code_hash_key": "CREATE UNIQUE INDEX user_recovery_codes_user_id_code_hash_key ON public.user_recovery_codes USING btree (user_id, code_hash)|valid:true|ready:true|live:true",
+        "index:mfa_login_challenges_token_hash_key": "CREATE UNIQUE INDEX mfa_login_challenges_token_hash_key ON public.mfa_login_challenges USING btree (token_hash)|valid:true|ready:true|live:true",
+        "index:mfa_login_challenges_user_id_idx": "CREATE INDEX mfa_login_challenges_user_id_idx ON public.mfa_login_challenges USING btree (user_id)|valid:true|ready:true|live:true",
+        "index:mfa_login_challenges_expires_at_idx": "CREATE INDEX mfa_login_challenges_expires_at_idx ON public.mfa_login_challenges USING btree (expires_at)|valid:true|ready:true|live:true",
         "constraint:user_mfa_factors.user_mfa_factors_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE",
         "constraint:user_recovery_codes.user_recovery_codes_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE",
         "constraint:mfa_login_challenges.mfa_login_challenges_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
@@ -358,15 +361,23 @@
       "recoveryClass": "FORWARD_REPAIR_SAFE",
       "rollbackSql": "ALTER TABLE \"workspace_locations\" DROP CONSTRAINT IF EXISTS \"workspace_locations_workspace_id_fkey\"; ALTER TABLE \"membership_location_scopes\" DROP CONSTRAINT IF EXISTS \"membership_location_scopes_location_id_fkey\"; DROP INDEX IF EXISTS \"workspace_locations_workspace_id_name_key\"; DROP INDEX IF EXISTS \"workspace_locations_workspace_id_status_idx\"; DROP INDEX IF EXISTS \"membership_location_scopes_user_id_location_id_key\"; DROP INDEX IF EXISTS \"membership_location_scopes_workspace_id_location_id_idx\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"location_id\"; DROP TABLE IF EXISTS \"membership_location_scopes\"; DROP TABLE IF EXISTS \"workspace_locations\";",
       "definitions": {
-        "table:workspace_locations": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; status text NOT NULL 'ACTIVE'::text; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; archived_at timestamp(3) without time zone NULL; business_id uuid NULL",
+        "table:workspace_locations": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; status text NOT NULL 'ACTIVE'::text; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; archived_at timestamp(3) without time zone NULL",
         "table:membership_location_scopes": "id uuid NOT NULL; workspace_id uuid NOT NULL; user_id uuid NOT NULL; location_id uuid NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
         "column:delegated_tasks.location_id": "uuid|NULL|",
-        "index:workspace_locations_workspace_id_name_key": "CREATE UNIQUE INDEX workspace_locations_workspace_id_name_key ON public.workspace_locations USING btree (workspace_id, name)",
-        "index:workspace_locations_workspace_id_status_idx": "CREATE INDEX workspace_locations_workspace_id_status_idx ON public.workspace_locations USING btree (workspace_id, status)",
-        "index:membership_location_scopes_user_id_location_id_key": "CREATE UNIQUE INDEX membership_location_scopes_user_id_location_id_key ON public.membership_location_scopes USING btree (user_id, location_id)",
-        "index:membership_location_scopes_workspace_id_location_id_idx": "CREATE INDEX membership_location_scopes_workspace_id_location_id_idx ON public.membership_location_scopes USING btree (workspace_id, location_id)",
+        "index:workspace_locations_workspace_id_name_key": "CREATE UNIQUE INDEX workspace_locations_workspace_id_name_key ON public.workspace_locations USING btree (workspace_id, name)|valid:true|ready:true|live:true",
+        "index:workspace_locations_workspace_id_status_idx": "CREATE INDEX workspace_locations_workspace_id_status_idx ON public.workspace_locations USING btree (workspace_id, status)|valid:true|ready:true|live:true",
+        "index:membership_location_scopes_user_id_location_id_key": "CREATE UNIQUE INDEX membership_location_scopes_user_id_location_id_key ON public.membership_location_scopes USING btree (user_id, location_id)|valid:true|ready:true|live:true",
+        "index:membership_location_scopes_workspace_id_location_id_idx": "CREATE INDEX membership_location_scopes_workspace_id_location_id_idx ON public.membership_location_scopes USING btree (workspace_id, location_id)|valid:true|ready:true|live:true",
         "constraint:workspace_locations.workspace_locations_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE",
         "constraint:membership_location_scopes.membership_location_scopes_location_id_fkey": "FOREIGN KEY (location_id) REFERENCES workspace_locations(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      },
+      "definitionChanges": {
+        "table:workspace_locations": [
+          {
+            "after": "20261212090000_location_business_link",
+            "definition": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; status text NOT NULL 'ACTIVE'::text; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; archived_at timestamp(3) without time zone NULL; business_id uuid NULL"
+          }
+        ]
       }
     },
     {
@@ -438,13 +449,21 @@
       "rollbackSql": "ALTER TABLE \"user_passkeys\" DROP CONSTRAINT IF EXISTS \"user_passkeys_user_id_fkey\"; ALTER TABLE \"passkey_challenges\" DROP CONSTRAINT IF EXISTS \"passkey_challenges_user_id_fkey\"; DROP INDEX IF EXISTS \"user_passkeys_credential_id_key\"; DROP INDEX IF EXISTS \"user_passkeys_user_id_idx\"; DROP INDEX IF EXISTS \"passkey_challenges_user_id_purpose_idx\"; DROP INDEX IF EXISTS \"passkey_challenges_expires_at_idx\"; DROP TABLE IF EXISTS \"passkey_challenges\"; DROP TABLE IF EXISTS \"user_passkeys\";",
       "definitions": {
         "table:user_passkeys": "id uuid NOT NULL; user_id uuid NOT NULL; credential_id text NOT NULL; public_key bytea NOT NULL; counter integer NOT NULL 0; transports text[] NULL; device_type text NULL; backed_up boolean NOT NULL false; name text NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; last_used_at timestamp(3) without time zone NULL; revoked_at timestamp(3) without time zone NULL",
-        "table:passkey_challenges": "id uuid NOT NULL; user_id uuid NOT NULL; purpose text NOT NULL; challenge text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; binding_hash text NULL",
-        "index:user_passkeys_credential_id_key": "CREATE UNIQUE INDEX user_passkeys_credential_id_key ON public.user_passkeys USING btree (credential_id)",
-        "index:user_passkeys_user_id_idx": "CREATE INDEX user_passkeys_user_id_idx ON public.user_passkeys USING btree (user_id)",
-        "index:passkey_challenges_user_id_purpose_idx": "CREATE INDEX passkey_challenges_user_id_purpose_idx ON public.passkey_challenges USING btree (user_id, purpose)",
-        "index:passkey_challenges_expires_at_idx": "CREATE INDEX passkey_challenges_expires_at_idx ON public.passkey_challenges USING btree (expires_at)",
+        "table:passkey_challenges": "id uuid NOT NULL; user_id uuid NOT NULL; purpose text NOT NULL; challenge text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
+        "index:user_passkeys_credential_id_key": "CREATE UNIQUE INDEX user_passkeys_credential_id_key ON public.user_passkeys USING btree (credential_id)|valid:true|ready:true|live:true",
+        "index:user_passkeys_user_id_idx": "CREATE INDEX user_passkeys_user_id_idx ON public.user_passkeys USING btree (user_id)|valid:true|ready:true|live:true",
+        "index:passkey_challenges_user_id_purpose_idx": "CREATE INDEX passkey_challenges_user_id_purpose_idx ON public.passkey_challenges USING btree (user_id, purpose)|valid:true|ready:true|live:true",
+        "index:passkey_challenges_expires_at_idx": "CREATE INDEX passkey_challenges_expires_at_idx ON public.passkey_challenges USING btree (expires_at)|valid:true|ready:true|live:true",
         "constraint:user_passkeys.user_passkeys_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE",
         "constraint:passkey_challenges.passkey_challenges_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      },
+      "definitionChanges": {
+        "table:passkey_challenges": [
+          {
+            "after": "20261212080000_passkey_challenge_binding",
+            "definition": "id uuid NOT NULL; user_id uuid NOT NULL; purpose text NOT NULL; challenge text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; binding_hash text NULL"
+          }
+        ]
       }
     },
     {
@@ -477,8 +496,8 @@
       "rollbackSql": "ALTER TABLE \"scim_tokens\" DROP CONSTRAINT IF EXISTS \"scim_tokens_workspace_id_fkey\"; DROP INDEX IF EXISTS \"scim_tokens_token_hash_key\"; DROP INDEX IF EXISTS \"scim_tokens_workspace_id_idx\"; DROP TABLE IF EXISTS \"scim_tokens\";",
       "definitions": {
         "table:scim_tokens": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; token_hash text NOT NULL; created_by_id uuid NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; last_used_at timestamp(3) without time zone NULL; revoked_at timestamp(3) without time zone NULL",
-        "index:scim_tokens_token_hash_key": "CREATE UNIQUE INDEX scim_tokens_token_hash_key ON public.scim_tokens USING btree (token_hash)",
-        "index:scim_tokens_workspace_id_idx": "CREATE INDEX scim_tokens_workspace_id_idx ON public.scim_tokens USING btree (workspace_id)",
+        "index:scim_tokens_token_hash_key": "CREATE UNIQUE INDEX scim_tokens_token_hash_key ON public.scim_tokens USING btree (token_hash)|valid:true|ready:true|live:true",
+        "index:scim_tokens_workspace_id_idx": "CREATE INDEX scim_tokens_workspace_id_idx ON public.scim_tokens USING btree (workspace_id)|valid:true|ready:true|live:true",
         "constraint:scim_tokens.scim_tokens_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE"
       }
     },
@@ -538,7 +557,7 @@
       "rollbackSql": "ALTER TABLE \"workspace_locations\" DROP CONSTRAINT IF EXISTS \"workspace_locations_business_id_fkey\"; DROP INDEX IF EXISTS \"workspace_locations_business_id_idx\"; ALTER TABLE \"workspace_locations\" DROP COLUMN IF EXISTS \"business_id\";",
       "definitions": {
         "column:workspace_locations.business_id": "uuid|NULL|",
-        "index:workspace_locations_business_id_idx": "CREATE INDEX workspace_locations_business_id_idx ON public.workspace_locations USING btree (business_id)",
+        "index:workspace_locations_business_id_idx": "CREATE INDEX workspace_locations_business_id_idx ON public.workspace_locations USING btree (business_id)|valid:true|ready:true|live:true",
         "constraint:workspace_locations.workspace_locations_business_id_fkey": "FOREIGN KEY (business_id) REFERENCES owner_businesses(id) ON UPDATE CASCADE ON DELETE RESTRICT"
       }
     },
@@ -599,11 +618,11 @@
         "table:workspace_sso_configs": "id uuid NOT NULL; workspace_id uuid NOT NULL; issuer text NOT NULL; client_id text NOT NULL; client_secret_enc text NOT NULL; enabled boolean NOT NULL false; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; updated_at timestamp(3) without time zone NOT NULL",
         "table:sso_login_states": "id uuid NOT NULL; workspace_id uuid NOT NULL; state_hash text NOT NULL; nonce text NOT NULL; code_verifier_enc text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; browser_binding_hash text NOT NULL; config_binding text NOT NULL; link_user_id uuid NULL",
         "table:user_sso_identities": "id uuid NOT NULL; workspace_id uuid NOT NULL; user_id uuid NOT NULL; issuer text NOT NULL; subject text NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; last_login_at timestamp(3) without time zone NULL",
-        "index:workspace_sso_configs_workspace_id_key": "CREATE UNIQUE INDEX workspace_sso_configs_workspace_id_key ON public.workspace_sso_configs USING btree (workspace_id)",
-        "index:sso_login_states_state_hash_key": "CREATE UNIQUE INDEX sso_login_states_state_hash_key ON public.sso_login_states USING btree (state_hash)",
-        "index:sso_login_states_expires_at_idx": "CREATE INDEX sso_login_states_expires_at_idx ON public.sso_login_states USING btree (expires_at)",
-        "index:user_sso_identities_workspace_id_issuer_subject_key": "CREATE UNIQUE INDEX user_sso_identities_workspace_id_issuer_subject_key ON public.user_sso_identities USING btree (workspace_id, issuer, subject)",
-        "index:user_sso_identities_workspace_id_user_id_issuer_key": "CREATE UNIQUE INDEX user_sso_identities_workspace_id_user_id_issuer_key ON public.user_sso_identities USING btree (workspace_id, user_id, issuer)",
+        "index:workspace_sso_configs_workspace_id_key": "CREATE UNIQUE INDEX workspace_sso_configs_workspace_id_key ON public.workspace_sso_configs USING btree (workspace_id)|valid:true|ready:true|live:true",
+        "index:sso_login_states_state_hash_key": "CREATE UNIQUE INDEX sso_login_states_state_hash_key ON public.sso_login_states USING btree (state_hash)|valid:true|ready:true|live:true",
+        "index:sso_login_states_expires_at_idx": "CREATE INDEX sso_login_states_expires_at_idx ON public.sso_login_states USING btree (expires_at)|valid:true|ready:true|live:true",
+        "index:user_sso_identities_workspace_id_issuer_subject_key": "CREATE UNIQUE INDEX user_sso_identities_workspace_id_issuer_subject_key ON public.user_sso_identities USING btree (workspace_id, issuer, subject)|valid:true|ready:true|live:true",
+        "index:user_sso_identities_workspace_id_user_id_issuer_key": "CREATE UNIQUE INDEX user_sso_identities_workspace_id_user_id_issuer_key ON public.user_sso_identities USING btree (workspace_id, user_id, issuer)|valid:true|ready:true|live:true",
         "constraint:workspace_sso_configs.workspace_sso_configs_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE",
         "constraint:sso_login_states.sso_login_states_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE",
         "constraint:user_sso_identities.user_sso_identities_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE"
@@ -631,7 +650,8 @@
       "recoveryClass": "FORWARD_REPAIR_SAFE",
       "rollbackSql": "DROP INDEX IF EXISTS \"delegated_tasks_workspace_id_process_execution_task_key_key\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"process_execution_task_key\";",
       "definitions": {
-        "column:delegated_tasks.process_execution_task_key": "text|NULL|"
+        "column:delegated_tasks.process_execution_task_key": "text|NULL|",
+        "index:delegated_tasks_workspace_id_process_execution_task_key_key": "CREATE UNIQUE INDEX delegated_tasks_workspace_id_process_execution_task_key_key ON public.delegated_tasks USING btree (workspace_id, process_execution_task_key)|valid:true|ready:true|live:true"
       }
     },
     {
@@ -689,7 +709,7 @@
         "column:delegated_tasks.depends_on_package_keys": "text[]|NOT NULL|ARRAY[]::text[]",
         "column:work_orders.plan": "jsonb|NULL|",
         "column:work_orders.plan_hash": "text|NULL|",
-        "index:delegated_tasks_workspace_id_process_execution_task_key_work_pa": "CREATE UNIQUE INDEX delegated_tasks_workspace_id_process_execution_task_key_work_pa ON public.delegated_tasks USING btree (workspace_id, process_execution_task_key, work_package_key)"
+        "index:delegated_tasks_workspace_id_process_execution_task_key_work_pa": "CREATE UNIQUE INDEX delegated_tasks_workspace_id_process_execution_task_key_work_pa ON public.delegated_tasks USING btree (workspace_id, process_execution_task_key, work_package_key)|valid:true|ready:true|live:true"
       }
     },
     {
@@ -750,10 +770,10 @@
       "definitions": {
         "table:org_units": "id uuid NOT NULL; workspace_id uuid NOT NULL; kind text NOT NULL; name text NOT NULL; parent_id uuid NULL; business_id uuid NULL; shared_service boolean NOT NULL false; serves_business_ids text[] NULL ARRAY[]::text[]; legal_details jsonb NULL; status text NOT NULL 'ACTIVE'::text; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; archived_at timestamp(3) without time zone NULL",
         "table:org_unit_members": "id uuid NOT NULL; workspace_id uuid NOT NULL; unit_id uuid NOT NULL; user_id uuid NOT NULL; is_lead boolean NOT NULL false; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
-        "index:org_units_workspace_id_kind_name_key": "CREATE UNIQUE INDEX org_units_workspace_id_kind_name_key ON public.org_units USING btree (workspace_id, kind, name)",
-        "index:org_units_workspace_id_status_idx": "CREATE INDEX org_units_workspace_id_status_idx ON public.org_units USING btree (workspace_id, status)",
-        "index:org_unit_members_unit_id_user_id_key": "CREATE UNIQUE INDEX org_unit_members_unit_id_user_id_key ON public.org_unit_members USING btree (unit_id, user_id)",
-        "index:org_unit_members_workspace_id_user_id_idx": "CREATE INDEX org_unit_members_workspace_id_user_id_idx ON public.org_unit_members USING btree (workspace_id, user_id)",
+        "index:org_units_workspace_id_kind_name_key": "CREATE UNIQUE INDEX org_units_workspace_id_kind_name_key ON public.org_units USING btree (workspace_id, kind, name)|valid:true|ready:true|live:true",
+        "index:org_units_workspace_id_status_idx": "CREATE INDEX org_units_workspace_id_status_idx ON public.org_units USING btree (workspace_id, status)|valid:true|ready:true|live:true",
+        "index:org_unit_members_unit_id_user_id_key": "CREATE UNIQUE INDEX org_unit_members_unit_id_user_id_key ON public.org_unit_members USING btree (unit_id, user_id)|valid:true|ready:true|live:true",
+        "index:org_unit_members_workspace_id_user_id_idx": "CREATE INDEX org_unit_members_workspace_id_user_id_idx ON public.org_unit_members USING btree (workspace_id, user_id)|valid:true|ready:true|live:true",
         "constraint:org_units.org_units_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE",
         "constraint:org_units.org_units_parent_id_fkey": "FOREIGN KEY (parent_id) REFERENCES org_units(id) ON UPDATE CASCADE ON DELETE RESTRICT",
         "constraint:org_unit_members.org_unit_members_unit_id_fkey": "FOREIGN KEY (unit_id) REFERENCES org_units(id) ON UPDATE CASCADE ON DELETE CASCADE"
@@ -859,8 +879,8 @@
       "rollbackSql": "DROP INDEX IF EXISTS \"owner_daily_brief_preferences_workspace_id_user_id_key\"; DROP INDEX IF EXISTS \"owner_daily_brief_preferences_enabled_idx\"; DROP TABLE IF EXISTS \"owner_daily_brief_preferences\";",
       "definitions": {
         "table:owner_daily_brief_preferences": "id uuid NOT NULL gen_random_uuid(); workspace_id uuid NOT NULL; user_id uuid NOT NULL; enabled boolean NOT NULL false; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; updated_at timestamp(3) without time zone NOT NULL",
-        "index:owner_daily_brief_preferences_workspace_id_user_id_key": "CREATE UNIQUE INDEX owner_daily_brief_preferences_workspace_id_user_id_key ON public.owner_daily_brief_preferences USING btree (workspace_id, user_id)",
-        "index:owner_daily_brief_preferences_enabled_idx": "CREATE INDEX owner_daily_brief_preferences_enabled_idx ON public.owner_daily_brief_preferences USING btree (enabled)"
+        "index:owner_daily_brief_preferences_workspace_id_user_id_key": "CREATE UNIQUE INDEX owner_daily_brief_preferences_workspace_id_user_id_key ON public.owner_daily_brief_preferences USING btree (workspace_id, user_id)|valid:true|ready:true|live:true",
+        "index:owner_daily_brief_preferences_enabled_idx": "CREATE INDEX owner_daily_brief_preferences_enabled_idx ON public.owner_daily_brief_preferences USING btree (enabled)|valid:true|ready:true|live:true"
       }
     },
     {
@@ -893,8 +913,8 @@
       "rollbackSql": "ALTER TABLE \"owner_read_tokens\" DROP CONSTRAINT IF EXISTS \"owner_read_tokens_workspace_id_fkey\"; DROP INDEX IF EXISTS \"owner_read_tokens_token_hash_key\"; DROP INDEX IF EXISTS \"owner_read_tokens_workspace_id_idx\"; DROP TABLE IF EXISTS \"owner_read_tokens\";",
       "definitions": {
         "table:owner_read_tokens": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; token_hash text NOT NULL; scopes text[] NULL; created_by_id uuid NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; expires_at timestamp(3) without time zone NOT NULL; last_used_at timestamp(3) without time zone NULL; revoked_at timestamp(3) without time zone NULL",
-        "index:owner_read_tokens_token_hash_key": "CREATE UNIQUE INDEX owner_read_tokens_token_hash_key ON public.owner_read_tokens USING btree (token_hash)",
-        "index:owner_read_tokens_workspace_id_idx": "CREATE INDEX owner_read_tokens_workspace_id_idx ON public.owner_read_tokens USING btree (workspace_id)",
+        "index:owner_read_tokens_token_hash_key": "CREATE UNIQUE INDEX owner_read_tokens_token_hash_key ON public.owner_read_tokens USING btree (token_hash)|valid:true|ready:true|live:true",
+        "index:owner_read_tokens_workspace_id_idx": "CREATE INDEX owner_read_tokens_workspace_id_idx ON public.owner_read_tokens USING btree (workspace_id)|valid:true|ready:true|live:true",
         "constraint:owner_read_tokens.owner_read_tokens_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE"
       }
     },

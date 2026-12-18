@@ -30,6 +30,7 @@ import { RELAXABLE_DEFAULT_EXPRS, scanTriggerGuardFile, scanWithExceptions } fro
 export const BATCH_SIZE_CAP = 10;
 /** A schemaVersion 2 manifest may carry one reviewed pending chain of up to this many migrations (exact pending-set / resumable-suffix rules unchanged). */
 export const BATCH_SIZE_CAP_V2 = 25;
+const FUNCTION_DEFINITION_PATTERN = /^sha256:[0-9a-f]{64}\|secdef:(true|false)\|config:[^|]*\|returns:[a-z_ ]+\|lang:[a-z_]+$/;
 export const EXCEPTION_KINDS = ["LITERAL_DEFAULT_EXPR", "VALIDATED_CONSTRAINT", "DROP_CHAIN_INDEX", "PLPGSQL_TRIGGER_GUARD"];
 export const MAX_ROW_CEILING = 100000;
 export const MANIFEST_DIR = ".claude/production-migration-batches";
@@ -79,7 +80,7 @@ function validateExceptions(mig, at, errors) {
     LITERAL_DEFAULT_EXPR: ["kind", "statementSha256", "expr", "justification"],
     VALIDATED_CONSTRAINT: ["kind", "statementSha256", "table", "maxRows", "justification"],
     DROP_CHAIN_INDEX: ["kind", "statementSha256", "index", "justification"],
-    PLPGSQL_TRIGGER_GUARD: ["kind", "requiresFunctions", "justification"],
+    PLPGSQL_TRIGGER_GUARD: ["kind", "requiresFunctions", "requiredFunctionDefinitions", "justification"],
   };
   for (const [j, x] of mig.exceptions.entries()) {
     const ax = `${at}.exceptions[${j}]`;
@@ -99,6 +100,10 @@ function validateExceptions(mig, at, errors) {
     if (x.kind === "PLPGSQL_TRIGGER_GUARD") {
       if (mig.exceptions.length !== 1) errors.push(`${ax}: a PLPGSQL_TRIGGER_GUARD migration carries no other exception`);
       if (!Array.isArray(x.requiresFunctions) || x.requiresFunctions.some((f) => typeof f !== "string" || !IDENT_PATTERN.test(f))) errors.push(`${ax}.requiresFunctions must be an array of function names`);
+      else if (!isObj(x.requiredFunctionDefinitions) || [...Object.keys(x.requiredFunctionDefinitions)].sort().join() !== [...x.requiresFunctions].sort().join()
+        || Object.values(x.requiredFunctionDefinitions).some((d) => typeof d !== "string" || !FUNCTION_DEFINITION_PATTERN.test(d))) {
+        errors.push(`${ax}.requiredFunctionDefinitions must give the reviewed definition (sha256 of body, security-definer flag, search_path, return type, language) of exactly each required function`);
+      }
     }
   }
 }
@@ -129,7 +134,7 @@ export function validateManifestShape(m, expectedBatchId) {
         errors.push(`${at} must be an object`);
         continue;
       }
-      for (const k of Object.keys(mig)) if (!["name", "sha256", "creates", "rollbackSql", ...(v2 ? ["exceptions", "recoveryClass", "definitions"] : [])].includes(k)) errors.push(`${at} has unexpected field '${k}'`);
+      for (const k of Object.keys(mig)) if (!["name", "sha256", "creates", "rollbackSql", ...(v2 ? ["exceptions", "recoveryClass", "definitions", "definitionChanges"] : [])].includes(k)) errors.push(`${at} has unexpected field '${k}'`);
       if (typeof mig.name !== "string" || !MIGRATION_NAME_PATTERN.test(mig.name)) errors.push(`${at}.name is malformed`);
       else {
         if (seen.has(mig.name)) errors.push(`${at}.name '${mig.name}' is duplicated`);
@@ -159,6 +164,13 @@ export function validateManifestShape(m, expectedBatchId) {
       checkNames(c.triggers ?? [], `${at}.creates.triggers`, ["table", "name"], errors);
       for (const x of c.triggers ?? []) for (const f of ["table", "name"]) if (typeof x?.[f] !== "string" || !IDENT_PATTERN.test(x[f])) errors.push(`${at}.creates.triggers has a malformed ${f}`);
       if (v2) validateExceptions(mig, at, errors);
+      if (mig.definitionChanges !== undefined) {
+        if (!isObj(mig.definitionChanges)) errors.push(`${at}.definitionChanges must be an object`);
+        else for (const [k, list] of Object.entries(mig.definitionChanges)) {
+          if (!Array.isArray(list) || list.length === 0) { errors.push(`${at}.definitionChanges['${k.slice(0, 40)}'] must be a non-empty array`); continue; }
+          for (const ch of list) if (!isObj(ch) || Object.keys(ch).sort().join() !== "after,definition" || typeof ch.after !== "string" || !MIGRATION_NAME_PATTERN.test(ch.after) || typeof ch.definition !== "string" || ch.definition.length === 0 || ch.definition.length > 4000) errors.push(`${at}.definitionChanges['${k.slice(0, 40)}'] has a malformed entry`);
+        }
+      }
       if (mig.definitions !== undefined) {
         if (!isObj(mig.definitions) || Object.keys(mig.definitions).length === 0) errors.push(`${at}.definitions must be a non-empty object when present`);
         else for (const [k, v] of Object.entries(mig.definitions)) if (typeof v !== "string" || v.length === 0 || v.length > 4000 || !/^(table|column|index|constraint|function|trigger|type):/.test(k)) errors.push(`${at}.definitions has a malformed entry '${k.slice(0, 40)}'`);
@@ -271,15 +283,43 @@ export function checkBatchFiles(manifest, local) {
 export function checkDefinitionCompleteness(manifest) {
   const failures = [];
   if (manifest.schemaVersion !== 2) return failures;
-  const dropped = droppedIndexNames(manifest);
-  for (const mig of manifest.migrations) {
-    const want = expectedDefinitionKeys(mig, dropped);
+  const idx = new Map(manifest.migrations.map((m, i) => [m.name, i]));
+  for (const [ci, mig] of manifest.migrations.entries()) {
+    const want = expectedDefinitionKeys(mig);
     const have = Object.keys(mig.definitions ?? {}).sort();
     if (JSON.stringify(want) !== JSON.stringify(have)) {
       failures.push({ code: "MANIFEST_DEFINITIONS_INCOMPLETE", detail: `${mig.name}: declared definitions [${have.length}] do not match the created objects [${want.length}] one-to-one` });
     }
+    for (const [k, list] of Object.entries(mig.definitionChanges ?? {})) {
+      let last = ci;
+      if (!want.includes(k)) failures.push({ code: "MANIFEST_DEFINITIONS_INCOMPLETE", detail: `${mig.name}: definitionChanges names '${k}', which this migration does not create` });
+      for (const ch of list) {
+        const at = idx.get(ch.after);
+        if (at === undefined || at <= last) failures.push({ code: "MANIFEST_DEFINITIONS_INCOMPLETE", detail: `${mig.name}: definitionChanges '${k}' must follow the migrations in order, each after a later migration of this manifest` });
+        else last = at;
+      }
+    }
   }
   return failures;
+}
+
+/** Index name -> position of the migration that drops it. */
+export function droppedIndexPositions(manifest) {
+  const out = new Map();
+  for (const [i, m] of manifest.migrations.entries()) for (const x of m.exceptions ?? []) if (x.kind === "DROP_CHAIN_INDEX") out.set(x.index, i);
+  return out;
+}
+
+/**
+ * The reviewed definition of one object as it must stand when the first `phase` migrations of the manifest are applied: the definition recorded
+ * right after its creating migration, replaced by the latest later change recorded by a migration that is itself among the applied ones.
+ */
+export function expectedDefinition(manifest, creatorIndex, key, phase) {
+  const mig = manifest.migrations[creatorIndex];
+  let want = mig.definitions?.[key];
+  const idx = new Map(manifest.migrations.map((m, i) => [m.name, i]));
+  for (const ch of mig.definitionChanges?.[key] ?? []) if (idx.get(ch.after) < phase) want = ch.definition;
+  return want;
 }
 
 /** Index names a later migration of the manifest drops (they exist only transiently inside the chain). */
@@ -503,12 +543,11 @@ export function definitionKey(kind, o) {
   }
 }
 
-/** Every definition key a migration must declare: one per created object (a chain index dropped later is verified absent instead). */
-export function expectedDefinitionKeys(mig, dropped = new Set()) {
+/** Every definition key a migration must declare: one per created object, including a chain index a later migration drops (it must match until then). */
+export function expectedDefinitionKeys(mig) {
   const keys = [];
   for (const kind of ["tables", "columns", "indexes", "types", "constraints", "functions", "triggers"]) {
     for (const o of mig.creates[kind] ?? []) {
-      if (kind === "indexes" && dropped.has(o.name)) continue;
       keys.push(definitionKey(kind, o));
     }
   }
@@ -542,8 +581,11 @@ export async function readObjectDefinition(client, kind, o) {
       return r.rowCount > 0 ? r.rows.map((x) => `${x.name} ${x.type} ${x.notnull ? "NOT NULL" : "NULL"} ${x.dflt ?? ""}`.trim()).join("; ") : null;
     }
     case "indexes": {
-      const r = await client.query("SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = $1 AND indexname = $2", [o.table, o.name]);
-      return r.rowCount === 1 ? r.rows[0].indexdef : null;
+      const r = await client.query(
+        "SELECT i.indexdef, x.indisvalid AS valid, x.indisready AS ready, x.indislive AS live FROM pg_indexes i JOIN pg_namespace n ON n.nspname = i.schemaname JOIN pg_class c ON c.relname = i.indexname AND c.relnamespace = n.oid JOIN pg_index x ON x.indexrelid = c.oid WHERE i.schemaname = 'public' AND i.tablename = $1 AND i.indexname = $2",
+        [o.table, o.name]
+      );
+      return r.rowCount === 1 ? `${r.rows[0].indexdef}|valid:${r.rows[0].valid}|ready:${r.rows[0].ready}|live:${r.rows[0].live}` : null;
     }
     case "constraints": {
       const r = await client.query(
@@ -554,10 +596,10 @@ export async function readObjectDefinition(client, kind, o) {
     }
     case "triggers": {
       const r = await client.query(
-        "SELECT pg_get_triggerdef(g.oid) AS d FROM pg_trigger g JOIN pg_class t ON t.oid = g.tgrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE NOT g.tgisinternal AND n.nspname = 'public' AND t.relname = $1 AND g.tgname = $2",
+        "SELECT pg_get_triggerdef(g.oid) AS d, g.tgenabled AS en FROM pg_trigger g JOIN pg_class t ON t.oid = g.tgrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE NOT g.tgisinternal AND n.nspname = 'public' AND t.relname = $1 AND g.tgname = $2",
         [o.table, o.name]
       );
-      return r.rowCount === 1 ? r.rows[0].d : null;
+      return r.rowCount === 1 ? `${r.rows[0].d}|enabled:${r.rows[0].en}` : null;
     }
     case "functions": {
       const r = await client.query(
@@ -590,35 +632,40 @@ export async function findPreexistingObjects(client, migrations) {
   return found;
 }
 
-/** Post-mutation: every expected object of the whole batch exists with the declared nullability / uniqueness. */
-export async function findMissingObjects(client, migrations, manifest = { migrations }) {
+/**
+ * Every expected object of the first `phase` migrations of the batch exists with its reviewed definition AND its protection in effect
+ * (index valid/ready/live, trigger enabled, constraint validated; all part of the canonical definition). Used twice with the same code:
+ * post-mutation with phase = the whole batch, and before any further mutation with phase = the migrations already applied (a resumed run).
+ * Phase-aware: an index created and later dropped by the chain must EXIST with its definition until the dropping migration is applied and
+ * must be ABSENT afterwards; any other object whose definition legitimately evolves later is compared with the definition valid at that phase.
+ */
+export async function findMissingObjects(client, migrations, manifest = { migrations }, phase = manifest.migrations.length) {
   const missing = [];
-  const dropped = droppedIndexNames(manifest);
+  const dropPos = droppedIndexPositions(manifest);
   const validatedTables = new Set();
   for (const mig of migrations) for (const x of mig.exceptions ?? []) if (x.kind === "VALIDATED_CONSTRAINT") validatedTables.add(x.table);
-  for (const mig of migrations) {
+  for (const [mi, mig] of manifest.migrations.slice(0, phase).entries()) {
     for (const kind of KINDS) {
       for (const o of mig.creates[kind] ?? []) {
-        // An index created and then deliberately dropped by a later migration of the same chain is verified ABSENT below, not present.
-        if (kind === "indexes" && dropped.has(o.name)) continue;
+        const gone = kind === "indexes" && dropPos.has(o.name) && dropPos.get(o.name) < phase;
         const r = await objectExists(client, kind, o);
         const label = `${mig.name}: ${kind} ${typeof o === "string" ? o : JSON.stringify(o)}`;
+        if (gone) {
+          if (r.exists) missing.push(`${label} should have been dropped by the chain but still exists`);
+          continue;
+        }
         if (!r.exists) missing.push(`${label} is missing`);
         else if (kind === "columns" && o.nullable !== undefined && r.nullable !== o.nullable) missing.push(`${label} nullability differs`);
         else if (kind === "indexes" && o.unique !== undefined && r.unique !== Boolean(o.unique)) missing.push(`${label} uniqueness differs`);
         else if (kind === "constraints" && validatedTables.has(o.table) && r.validated === false) missing.push(`${label} is not validated`);
         else if (mig.definitions) {
-          const want = mig.definitions[definitionKey(kind, o)];
+          const want = expectedDefinition(manifest, mi, definitionKey(kind, o), phase);
           const have = await readObjectDefinition(client, kind, o);
           if (want === undefined) missing.push(`${label} has no declared definition`);
-          else if (have !== want) missing.push(`${label} definition differs from the reviewed definition`);
+          else if (have !== want) missing.push(`${label} definition or protection state differs from the reviewed definition`);
         }
       }
     }
-  }
-  for (const name of dropped) {
-    const r = await client.query("SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'i' AND c.relname = $1", [name]);
-    if (r.rowCount > 0) missing.push(`index ${name} should have been dropped by the chain but still exists`);
   }
   return missing;
 }
@@ -650,7 +697,9 @@ export async function checkExceptionPreconditions(client, pendingMigs) {
       }
       if (x.kind === "PLPGSQL_TRIGGER_GUARD") {
         for (const fn of x.requiresFunctions) {
-          if (!(await objectExists(client, "functions", fn)).exists) problems.push(`${mig.name}: required function ${fn} does not exist`);
+          const have = await readObjectDefinition(client, "functions", fn);
+          if (have === null) problems.push(`${mig.name}: required function ${fn} does not exist`);
+          else if (have !== x.requiredFunctionDefinitions?.[fn]) problems.push(`${mig.name}: required function ${fn} differs from the reviewed definition (body, security-definer flag, search_path, return type or language)`);
         }
       }
     }
@@ -768,6 +817,11 @@ async function main() {
       const c = classifyBatchLedger({ manifest, rows, local });
       if (!c.ok) return { c };
       const pendingMigs = manifest.migrations.filter((m) => c.pending.includes(m.name));
+      const phase = manifest.migrations.filter((m) => c.appliedPrefix.includes(m.name)).length;
+      if (phase > 0) {
+        const bad = await findMissingObjects(client, manifest.migrations.slice(0, phase), manifest, phase);
+        if (bad.length) return { c: { ok: false, verdict: "APPLIED_PREFIX_DEFINITION_MISMATCH", detail: bad.join("; ") } };
+      }
       const pre = await findPreexistingObjects(client, pendingMigs);
       if (pre.length) return { c: { ok: false, verdict: "OBJECT_ALREADY_EXISTS", detail: pre.join("; ") } };
       const exc = await checkExceptionPreconditions(client, pendingMigs);

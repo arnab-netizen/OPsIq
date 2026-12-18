@@ -430,24 +430,166 @@ describe("[db] complete chain — hostile refusals before any mutation", () => {
     // 1. CHECK constraint keeps its name and validated flag but a weaker predicate
     await q(dv, 'ALTER TABLE "owner_approval_requests" DROP CONSTRAINT "owner_approval_requests_amount_nonneg"');
     await q(dv, 'ALTER TABLE "owner_approval_requests" ADD CONSTRAINT "owner_approval_requests_amount_nonneg" CHECK (true)');
-    expectDrift(/definition differs from the reviewed definition/);
+    expectDrift(/differs from the reviewed definition/);
     await q(dv, 'ALTER TABLE "owner_approval_requests" DROP CONSTRAINT "owner_approval_requests_amount_nonneg"');
     await q(dv, 'ALTER TABLE "owner_approval_requests" ADD CONSTRAINT "owner_approval_requests_amount_nonneg" CHECK ("amount_cents" IS NULL OR "amount_cents" >= 0)');
     expect(gate(w4, dv, "postverify").status).toBe(0);
     // 2. column default changed
     await q(dv, 'ALTER TABLE "delegated_tasks" ALTER COLUMN "depends_on_package_keys" SET DEFAULT ARRAY[\'x\']::TEXT[]');
-    expectDrift(/definition differs from the reviewed definition/);
+    expectDrift(/differs from the reviewed definition/);
     await q(dv, 'ALTER TABLE "delegated_tasks" ALTER COLUMN "depends_on_package_keys" SET DEFAULT ARRAY[]::TEXT[]');
     expect(gate(w4, dv, "postverify").status).toBe(0);
     // 3. guard function rewritten to a no-op (still exists, trigger still attached)
     const body = (await q<{ src: string }>(dv, "SELECT prosrc AS src FROM pg_proc WHERE proname = 'outcome_learning_fact_chain_check'"))[0].src;
     await q(dv, "CREATE OR REPLACE FUNCTION outcome_learning_fact_chain_check() RETURNS TRIGGER AS $f$ BEGIN RETURN NEW; END; $f$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp");
-    expectDrift(/outcome_learning_fact_chain_check.*definition differs|definition differs/);
+    expectDrift(/functions outcome_learning_fact_chain_check.*differs from the reviewed definition/);
     await q(dv, `CREATE OR REPLACE FUNCTION outcome_learning_fact_chain_check() RETURNS TRIGGER AS $f$${body}$f$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp`);
     expect(gate(w4, dv, "postverify").status).toBe(0);
     // 4. a reviewed index recreated with different columns under the same name
     await q(dv, 'DROP INDEX "org_unit_members_workspace_id_user_id_idx"');
     await q(dv, 'CREATE INDEX "org_unit_members_workspace_id_user_id_idx" ON "org_unit_members"("user_id")');
-    expectDrift(/definition differs from the reviewed definition/);
+    expectDrift(/differs from the reviewed definition/);
   }, 900_000);
+});
+
+describe("[db] complete chain — the applied prefix is verified against reviewed definitions BEFORE any further migration (phase-aware)", () => {
+  const names = REAL.migrations.map((m) => m.name);
+  const idxOf = (n: string) => names.indexOf(n);
+  const CREATOR = "20261212120000_delegated_task_process_link"; // creates the index a later migration drops
+  const DROPPER = "20261212130000_delegated_task_work_packages";
+  const DROPPED_INDEX = "delegated_tasks_workspace_id_process_execution_task_key_key";
+  const template: Record<number, string> = {};
+  const wd: Record<number, string> = {};
+
+  /** A database that has the first k chain migrations applied by the real deploy; the rest of the chain is present as pending files. */
+  const prefixTemplate = async (k: number) => {
+    const db = await cloneDb(`pfx${k}`);
+    const w = chainWorkdir(k);
+    const d = prisma(w, db, ["migrate", "deploy"]);
+    expect(d.status, d.stdout + d.stderr).toBe(0);
+    for (const m of REAL.migrations.slice(k)) addMigration(w, m.name, null);
+    template[k] = db;
+    wd[k] = w;
+  };
+  const fromPrefix = async (k: number, label: string) => {
+    const name = `chain_${label}_${process.pid}_${Date.now() % 1e9}`;
+    await admin.query(`CREATE DATABASE ${name} TEMPLATE ${template[k]}`);
+    created.push(name);
+    return name;
+  };
+  const ledgerCount = async (db: string) => (await ledger(db)).length;
+  const refused = async (k: number, label: string, tamper: (db: string) => Promise<void>, why: RegExp) => {
+    const db = await fromPrefix(k, label);
+    await tamper(db);
+    const before = await ledgerCount(db);
+    const r = gate(wd[k], db, "preflight");
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    expect(r.code).toBe("APPLIED_PREFIX_DEFINITION_MISMATCH");
+    expect(r.stderr).toMatch(why);
+    // a failed preflight performs no mutation: the ledger is untouched and the pending objects were not created
+    expect(await ledgerCount(db)).toBe(before);
+    expect(await tableExists(db, "org_units")).toBe(false);
+  };
+
+  beforeAll(async () => {
+    expect(idxOf(DROPPER)).toBe(idxOf(CREATOR) + 1);
+    await prefixTemplate(12);
+    await prefixTemplate(idxOf(CREATOR) + 1); // interrupted immediately BEFORE the DROP_CHAIN_INDEX migration
+    await prefixTemplate(idxOf(DROPPER) + 1); // interrupted immediately AFTER it
+  }, 1_800_000);
+
+  it("a correct ledger with a weakened applied-prefix constraint is refused before any further migration runs", async () => {
+    const c = (REAL.migrations[0].creates.constraints as { table: string; name: string }[])[0];
+    await refused(12, "weakcon", async (db) => {
+      await q(db, `ALTER TABLE "${c.table}" DROP CONSTRAINT "${c.name}"`);
+      await q(db, `ALTER TABLE "${c.table}" ADD CONSTRAINT "${c.name}" CHECK (true)`);
+    }, /constraint/);
+  }, 600_000);
+
+  it("an altered applied-prefix trigger function is refused", async () => {
+    await refused(12, "weakfn", async (db) => {
+      await q(db, "CREATE OR REPLACE FUNCTION outcome_learning_fact_chain_check() RETURNS TRIGGER AS $f$ BEGIN RETURN NEW; END; $f$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp");
+    }, /functions outcome_learning_fact_chain_check.*differs from the reviewed definition/);
+  }, 600_000);
+
+  it("a changed applied-prefix column default, and a changed applied-prefix index definition, are refused", async () => {
+    // delegated_tasks.depends_on_package_keys (ARRAY[]::TEXT[] default) is added by the DROP_CHAIN_INDEX migration, so it is in the applied prefix after it
+    await refused(idxOf(DROPPER) + 1, "weakdef", async (db) => {
+      await q(db, 'ALTER TABLE "delegated_tasks" ALTER COLUMN "depends_on_package_keys" DROP DEFAULT');
+    }, /column/);
+    const ix = (REAL.migrations[1].creates.indexes as { table: string; name: string }[])[0];
+    await refused(12, "weakidx", async (db) => {
+      await q(db, `DROP INDEX "${ix.name}"`);
+      await q(db, `CREATE INDEX "${ix.name}" ON "${ix.table}" (id)`);
+    }, /index/);
+  }, 600_000);
+
+  it("a disabled guard trigger and an invalid index cannot pass: the definition is intact but the protection is not in effect", async () => {
+    await refused(12, "trgoff", async (db) => {
+      await q(db, 'ALTER TABLE "outcome_learning_facts" DISABLE TRIGGER outcome_learning_facts_append_only');
+    }, /trigger/);
+    const ix = (REAL.migrations[1].creates.indexes as { table: string; name: string }[])[0];
+    await refused(12, "idxbad", async (db) => {
+      await q(db, "UPDATE pg_index SET indisvalid = false WHERE indexrelid = ('public.' || quote_ident($1))::regclass", [ix.name]);
+    }, /index/);
+  }, 600_000);
+
+  it("after a complete run a disabled guard trigger or an invalid index fails post-verification", async () => {
+    const db = await cloneDb("effective");
+    const w = chainWorkdir(23);
+    expect(prisma(w, db, ["migrate", "deploy"]).status).toBe(0);
+    expect(gate(w, db, "postverify").status).toBe(0);
+    await q(db, 'ALTER TABLE "outcome_learning_facts" DISABLE TRIGGER outcome_learning_facts_chain');
+    let r = gate(w, db, "postverify");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/trigger/);
+    await q(db, 'ALTER TABLE "outcome_learning_facts" ENABLE TRIGGER outcome_learning_facts_chain');
+    const ix = (REAL.migrations[1].creates.indexes as { name: string }[])[0];
+    await q(db, "UPDATE pg_index SET indisvalid = false WHERE indexrelid = ('public.' || quote_ident($1))::regclass", [ix.name]);
+    r = gate(w, db, "postverify");
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/index/);
+  }, 900_000);
+
+  it("a legitimate interruption immediately BEFORE the DROP_CHAIN_INDEX migration resumes (the index must still exist) and completes", async () => {
+    const k = idxOf(CREATOR) + 1;
+    const db = await fromPrefix(k, "before");
+    expect((await q(db, "SELECT 1 FROM pg_indexes WHERE indexname = $1", [DROPPED_INDEX])).length).toBe(1);
+    const r = gate(wd[k], db, "preflight");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/^BATCH_MODE=RESUME$/m);
+    expect(prisma(wd[k], db, ["migrate", "deploy"]).status).toBe(0);
+    expect(gate(wd[k], db, "postverify").status).toBe(0);
+    expect(await ledgerCount(db)).toBe(216);
+  }, 900_000);
+
+  it("a legitimate interruption immediately AFTER it resumes (the index must be gone) and completes", async () => {
+    const k = idxOf(DROPPER) + 1;
+    const db = await fromPrefix(k, "after");
+    expect((await q(db, "SELECT 1 FROM pg_indexes WHERE indexname = $1", [DROPPED_INDEX])).length).toBe(0);
+    const r = gate(wd[k], db, "preflight");
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/^BATCH_MODE=RESUME$/m);
+    expect(prisma(wd[k], db, ["migrate", "deploy"]).status).toBe(0);
+    expect(gate(wd[k], db, "postverify").status).toBe(0);
+  }, 900_000);
+
+  it("phase-awareness cuts both ways: before the drop the index MUST exist; after it, it must NOT", async () => {
+    await refused(idxOf(CREATOR) + 1, "missidx", async (db) => {
+      await q(db, `DROP INDEX "${DROPPED_INDEX}"`);
+    }, new RegExp(DROPPED_INDEX));
+    await refused(idxOf(DROPPER) + 1, "resurrect", async (db) => {
+      await q(db, `CREATE UNIQUE INDEX "${DROPPED_INDEX}" ON "delegated_tasks"("workspace_id","process_execution_task_key")`);
+    }, new RegExp(DROPPED_INDEX));
+  }, 600_000);
+
+  it("a fresh chain refuses a weakened or replaced pre-existing guard dependency function (same name, different body or security config)", async () => {
+    const db = await cloneDb("depfn");
+    const w = chainWorkdir(23);
+    await q(db, "CREATE OR REPLACE FUNCTION owner_outcome_persistence_append_only() RETURNS TRIGGER AS $f$ BEGIN RETURN NEW; END; $f$ LANGUAGE plpgsql");
+    const r = gate(w, db, "preflight");
+    expect(r.status).toBe(1);
+    expect(r.code).toBe("EXCEPTION_PRECONDITION_FAILED");
+    expect(r.stderr).toMatch(/owner_outcome_persistence_append_only.*reviewed definition/);
+  }, 600_000);
 });

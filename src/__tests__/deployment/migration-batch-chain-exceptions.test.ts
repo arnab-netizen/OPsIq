@@ -276,3 +276,48 @@ describe("owner-required safeguards: exact limits, version isolation, statement 
     expect(JSON.stringify(real)).not.toMatch(/md5/i);
   });
 });
+
+describe("existing guard dependency and phase-aware definitions are part of the reviewed manifest", () => {
+  const bad = (mut: (m: Manifest) => void) => {
+    const m = clone(real);
+    mut(m);
+    return batch.validateManifestShape(m, BATCH_ID);
+  };
+  const guard = () => real.migrations.find((m) => m.name === "20261207010001_outcome_learning_facts_guards")!;
+  it("PLPGSQL_TRIGGER_GUARD pins the reviewed definition of each required function (body hash, security-definer, search_path, return type, language)", () => {
+    const x = guard().exceptions![0] as unknown as { requiredFunctionDefinitions: Record<string, string>; requiresFunctions: string[] };
+    expect(Object.keys(x.requiredFunctionDefinitions)).toEqual(x.requiresFunctions);
+    expect(x.requiredFunctionDefinitions.owner_outcome_persistence_append_only).toMatch(/^sha256:[0-9a-f]{64}\|secdef:false\|config:search_path=pg_catalog, public, pg_temp\|returns:trigger\|lang:plpgsql$/);
+    expect(bad((m) => { delete (m.migrations[4].exceptions![0] as Record<string, unknown>).requiredFunctionDefinitions; }).ok).toBe(false);
+    expect(bad((m) => { (m.migrations[4].exceptions![0] as unknown as { requiredFunctionDefinitions: Record<string, string> }).requiredFunctionDefinitions.other_fn = "sha256:" + "0".repeat(64) + "|secdef:false|config:|returns:trigger|lang:plpgsql"; }).ok).toBe(false);
+    expect(bad((m) => { (m.migrations[4].exceptions![0] as unknown as { requiredFunctionDefinitions: Record<string, string> }).requiredFunctionDefinitions.owner_outcome_persistence_append_only = "anything"; }).ok).toBe(false);
+  });
+  it("the dropped chain index has a reviewed definition (it must match until its dropping migration) and later legitimate changes are recorded in order", () => {
+    const creator = real.migrations.find((m) => m.name === "20261212120000_delegated_task_process_link") as unknown as { definitions: Record<string, string> };
+    expect(creator.definitions["index:delegated_tasks_workspace_id_process_execution_task_key_key"]).toMatch(/\|valid:true\|ready:true\|live:true$/);
+    const withChanges = real.migrations.filter((m) => (m as unknown as { definitionChanges?: object }).definitionChanges);
+    expect(withChanges.length).toBeGreaterThan(0);
+    const m = clone(real);
+    const w = m.migrations.find((x) => (x as unknown as { definitionChanges?: Record<string, { after: string }[]> }).definitionChanges)! as unknown as { name: string; definitionChanges: Record<string, { after: string; definition: string }[]> };
+    const k = Object.keys(w.definitionChanges)[0];
+    w.definitionChanges[k][0].after = w.name; // not later than its own creator
+    expect(batch.checkDefinitionCompleteness(m).length).toBeGreaterThan(0);
+  });
+  it("every trigger definition carries its enablement state and every index its validity, readiness and liveness", () => {
+    const all = real.migrations.flatMap((m) => Object.entries((m as unknown as { definitions?: Record<string, string> }).definitions ?? {}));
+    const trg = all.filter(([k]) => k.startsWith("trigger:"));
+    const idx = all.filter(([k]) => k.startsWith("index:"));
+    expect(trg.length).toBeGreaterThan(0);
+    for (const [, v] of trg) expect(v).toMatch(/\|enabled:O$/);
+    for (const [, v] of idx) expect(v).toMatch(/\|valid:true\|ready:true\|live:true$/);
+  });
+  it("phase-aware expectation: a later change applies only once the migration that made it is part of the applied prefix", () => {
+    const i = real.migrations.findIndex((m) => (m as unknown as { definitionChanges?: object }).definitionChanges);
+    const mig = real.migrations[i] as unknown as { definitions: Record<string, string>; definitionChanges: Record<string, { after: string; definition: string }[]> };
+    const key = Object.keys(mig.definitionChanges)[0];
+    const afterIdx = real.migrations.findIndex((m) => m.name === mig.definitionChanges[key][0].after);
+    expect(batch.expectedDefinition(real, i, key, afterIdx)).toBe(mig.definitions[key]); // changing migration not applied yet
+    expect(batch.expectedDefinition(real, i, key, afterIdx + 1)).toBe(mig.definitionChanges[key][0].definition);
+  });
+});
+

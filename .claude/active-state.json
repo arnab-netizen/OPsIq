@@ -629,5 +629,16 @@
       "owner_only": "any connector that moves money or posts to a ledger is an external financial transaction/expenditure: owner authorization required; not started."
     },
     "stage8_recovery": "docs/opsiq/status/STAGE8_CONTRACT_RECOVERY_2026-12-17.md (PARTIAL: reconstructed; original text not recovered; ratification owner-only)"
+  },
+  "gate2_pr750_corrective": {
+    "status": "LOCAL_PROVEN corrective candidate; NOT pushed (owner push authorization requested)",
+    "pr_head_ci_green": "6deca1a60d9dd47f9c2cb74883b552ef47bece51 (run 50329516795)",
+    "findings": [
+      "preflight did not verify applied-prefix definitions",
+      "trigger enablement / index validity not verified",
+      "guard dependency function pinned by existence only",
+      "docs described whole-file guard exception as statement-pinned"
+    ],
+    "next": "owner corrective-push authorization for PR750; then continue isolated Stage 7 probe, finance/budget execution, recovery readiness"
   }
 }
