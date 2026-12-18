@@ -29,7 +29,10 @@ describe("next.config.ts — security headers", () => {
 
   it("sets Referrer-Policy", () => {
     expect(src).toContain("Referrer-Policy");
-    expect(src).toContain("strict-origin-when-cross-origin");
+    // Origin-only, same-origin included: a full-URL Referer reaches the same-origin analytics script/beacon
+    // requests (token-bearing pages included) under "strict-origin-when-cross-origin".
+    expect(src).toContain('key: "Referrer-Policy", value: "strict-origin"');
+    expect(src).not.toContain('value: "strict-origin-when-cross-origin"');
   });
 
   it("sets Permissions-Policy", () => {

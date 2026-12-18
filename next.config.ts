@@ -123,7 +123,10 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Origin-only on every request, same-origin included. "strict-origin-when-cross-origin" sends the full
+          // path and query string on same-origin requests, which includes the first-party /_vercel/insights/*
+          // script and beacon requests on every page (including token-bearing /verify-email and /reset-password).
+          { key: "Referrer-Policy", value: "strict-origin" },
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
