@@ -29,6 +29,7 @@
  *
  * Pure, side-effect-free, no database access.
  */
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -193,8 +194,10 @@ const QNAME = `(?:"public"\\.|public\\.)?(${IDENT})`;
 
 /** Strip quoting from an identifier: "Name" -> Name, bare names fold to lower case (PostgreSQL rule). */
 export function unquoteIdent(raw) {
-  if (raw.startsWith('"')) return raw.slice(1, -1).replace(/""/g, '"');
-  return raw.toLowerCase();
+  // PostgreSQL silently truncates every identifier to 63 bytes (NAMEDATALEN-1); the lexer guarantees ASCII here, so 63 characters.
+  // The derived object name must be the name PostgreSQL really stores, or the manifest and the post-migration verification would name an object that never exists.
+  const name = raw.startsWith('"') ? raw.slice(1, -1).replace(/""/g, '"') : raw.toLowerCase();
+  return name.length > 63 ? name.slice(0, 63) : name;
 }
 
 /** Replace quoted identifiers by the token ID so keyword scanning never trips on a table or column named like a keyword. */
@@ -273,12 +276,25 @@ function takeDefaultExpr(after) {
   return { expr: after.slice(0, i).trim(), rest: after.slice(i) };
 }
 
-/** Violations of the literal-only DEFAULT rule in a statement view (quoted identifiers already replaced by ID). */
-function defaultViolations(view) {
+/**
+ * The ONLY non-literal DEFAULT expressions a reviewed, statement-pinned exception may admit (see exceptions in scanWithExceptions). Both are
+ * constants of the statement they appear in: an empty typed array literal (immutable) and the built-in pg_catalog uuid generator on a table the
+ * same statement creates (no rewrite of existing rows). Nothing else can be admitted by an exception.
+ */
+export const RELAXABLE_DEFAULT_EXPRS = Object.freeze(["ARRAY[]::TEXT[]", "gen_random_uuid()"]);
+const normExpr = (e) => e.replace(/\s+/g, "").toUpperCase();
+
+/** Violations of the literal-only DEFAULT rule in a statement view (quoted identifiers already replaced by ID). relax.defaultExpr admits one exact expression. */
+function defaultViolations(view, relax) {
   const bad = [];
   for (const m of view.matchAll(/\bDEFAULT\b/gi)) {
     const { expr } = takeDefaultExpr(view.slice(m.index + m[0].length).trimStart());
-    if (!LITERAL_DEFAULT.test(expr)) bad.push(`DEFAULT '${expr.slice(0, 40)}' is not a literal`);
+    if (LITERAL_DEFAULT.test(expr)) continue;
+    if (relax?.defaultExpr && normExpr(expr) === normExpr(relax.defaultExpr)) {
+      relax.used.add("defaultExpr");
+      continue;
+    }
+    bad.push(`DEFAULT '${expr.slice(0, 40)}' is not a literal`);
   }
   return bad;
 }
@@ -358,7 +374,7 @@ function maskQuoted(s) {
 }
 
 /** Parse an ADD COLUMN / CREATE TABLE column definition (after the column name): <type> then only NOT NULL / NULL / DEFAULT <literal>. */
-function parseColumnDefinition(def) {
+function parseColumnDefinition(def, relax) {
   const masked = maskQuoted(def);
   const split = masked.search(/\b(?:NOT\s+NULL|NULL|DEFAULT)\b/i);
   const typePart = (split < 0 ? def : def.slice(0, split)).trim();
@@ -384,7 +400,10 @@ function parseColumnDefinition(def) {
     m = rest.match(/^DEFAULT\b/i);
     if (m) {
       const { expr, rest: after } = takeDefaultExpr(rest.slice(m[0].length).trimStart());
-      if (!LITERAL_DEFAULT.test(expr)) return { ok: false, reason: `DEFAULT '${expr.slice(0, 40)}' is not a literal` };
+      if (!LITERAL_DEFAULT.test(expr)) {
+        if (relax?.defaultExpr && normExpr(expr) === normExpr(relax.defaultExpr)) relax.used.add("defaultExpr");
+        else return { ok: false, reason: `DEFAULT '${expr.slice(0, 40)}' is not a literal` };
+      }
       hasDefault = true;
       rest = after;
       continue;
@@ -426,7 +445,7 @@ const IDN = "(?:ID|[A-Za-z_][A-Za-z0-9_]*)";
  * inline column constraints, EXCLUDE, DEFERRABLE, MATCH ... Every element is either a column "<name> <allow-listed type> [NOT NULL|NULL|DEFAULT literal]..."
  * or a table constraint (PRIMARY KEY / UNIQUE column list, FOREIGN KEY ... REFERENCES t(cols) [ON DELETE|UPDATE action], CHECK (call-free)).
  */
-function parseCreateTable(stmt) {
+function parseCreateTable(stmt, relax) {
   const head = stmt.match(new RegExp(`^CREATE\\s+TABLE\\s+${QNAME}\\s*\\(`, "i"));
   if (!head) return { ok: false, reason: "CREATE TABLE must be exactly `CREATE TABLE <name> ( ... )` (no IF NOT EXISTS, TEMP/UNLOGGED, AS, PARTITION, INHERITS, LIKE, WITH, TABLESPACE, USING, ON COMMIT)" };
   const open = head[0].length - 1;
@@ -452,7 +471,7 @@ function parseCreateTable(stmt) {
     }
     const col = el.match(new RegExp(`^(${IDENT})\\s+(.+)$`, "i"));
     if (!col) return { ok: false, reason: `CREATE TABLE: element '${el.slice(0, 60)}' is not a column definition` };
-    const parsed = parseColumnDefinition(col[2]);
+    const parsed = parseColumnDefinition(col[2], relax);
     if (!parsed.ok) return { ok: false, reason: `CREATE TABLE column ${col[1]}: ${parsed.reason}` };
     columns++;
   }
@@ -464,12 +483,20 @@ function parseCreateTable(stmt) {
  * Classify one sanitized statement. Returns { ok:true, creates:{...} } or { ok:false, reason, statement }.
  * ctx.createdTables: tables created earlier in the same file (their constraints need no NOT VALID).
  */
-export function classifyStatement(stmt, ctx = { createdTables: new Set() }) {
+export function classifyStatement(stmt, ctx = { createdTables: new Set() }, relax) {
   if (!balanced(stmt)) return rejected(stmt, "unbalanced parentheses");
+  // Exception DROP_CHAIN_INDEX: exactly `DROP INDEX <the one pinned index>` and nothing else (the manifest layer separately proves the index is
+  // created by an EARLIER migration of the same ordered chain, so no pre-existing production object is ever dropped).
+  if (relax?.dropIndex) {
+    const d = stmt.match(new RegExp(`^DROP\\s+INDEX\\s+${QNAME}$`, "i"));
+    if (!d || unquoteIdent(d[1]) !== relax.dropIndex) return rejected(stmt, `the DROP_CHAIN_INDEX exception admits exactly DROP INDEX ${relax.dropIndex}`);
+    relax.used.add("dropIndex");
+    return { ok: true, creates: {}, drops: { indexes: [relax.dropIndex] } };
+  }
   const keywordView = withoutQuotedIdents(stmt).replace(REFERENTIAL_ACTION, " REFACTION ");
   const forbidden = keywordView.match(FORBIDDEN_KEYWORD);
   if (forbidden) return rejected(stmt, `forbidden keyword '${forbidden[0].toUpperCase()}'`);
-  const defaults = defaultViolations(keywordView);
+  const defaults = defaultViolations(keywordView, relax);
   if (defaults.length) return rejected(stmt, defaults[0]);
   for (const body of checkBodies(keywordView)) {
     if (hasFunctionCall(body)) return rejected(stmt, "function call inside a CHECK constraint");
@@ -477,7 +504,7 @@ export function classifyStatement(stmt, ctx = { createdTables: new Set() }) {
 
   let m;
   if (/^CREATE\s+TABLE\b/i.test(stmt)) {
-    const ct = parseCreateTable(stmt);
+    const ct = parseCreateTable(stmt, relax);
     if (!ct.ok) return rejected(stmt, ct.reason);
     ctx.createdTables.add(ct.table);
     return { ok: true, creates: { tables: [ct.table] } };
@@ -509,7 +536,7 @@ export function classifyStatement(stmt, ctx = { createdTables: new Set() }) {
     for (const action of splitTopLevelCommas(m[2])) {
       const col = action.match(new RegExp(`^ADD\\s+COLUMN\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(${IDENT})\\s+(.+)$`, "i"));
       if (col) {
-        const parsed = parseColumnDefinition(col[2]);
+        const parsed = parseColumnDefinition(col[2], relax);
         if (!parsed.ok) return rejected(stmt, `ADD COLUMN ${col[1]}: ${parsed.reason}`);
         if (parsed.notNull && !parsed.hasDefault) {
           return rejected(stmt, `ADD COLUMN ${col[1]} is NOT NULL without a DEFAULT (would fail or rewrite existing rows)`);
@@ -520,7 +547,9 @@ export function classifyStatement(stmt, ctx = { createdTables: new Set() }) {
       const con = action.match(new RegExp(`^ADD\\s+CONSTRAINT\\s+(${IDENT})\\s+(FOREIGN\\s+KEY|CHECK)\\b(.*)$`, "i"));
       if (con) {
         const needsNotValid = !ctx.createdTables.has(table);
-        if (needsNotValid && !/\bNOT\s+VALID\s*$/i.test(con[3])) {
+        const notValid = /\bNOT\s+VALID\s*$/i.test(con[3]);
+        if (needsNotValid && !notValid && relax?.validatedConstraintTable === table) relax.used.add("validatedConstraint");
+        else if (needsNotValid && !notValid) {
           return rejected(stmt, `ADD CONSTRAINT ${con[1]} on existing table '${table}' must be NOT VALID (no validation scan under lock)`);
         }
         creates.constraints.push({ table, name: unquoteIdent(con[1]) });
@@ -574,6 +603,168 @@ export function scanAdditiveOnly(sql) {
     for (const key of Object.keys(creates)) creates[key].push(...(r.creates[key] ?? []));
   }
   return { ok: violations.length === 0, statements: statements.length, violations, creates };
+}
+
+// ─── reviewed, statement-pinned exceptions (schemaVersion 2 batch manifests only) ─────────────────────────────────────────────────────────────
+
+export const sha256Text = (t) => createHash("sha256").update(t).digest("hex");
+
+/** sha256 of one normalized statement as scanAdditiveOnly sees it (comments stripped, strings masked to ?, whitespace collapsed). */
+export const statementSha256 = (normalizedStatement) => sha256Text(normalizedStatement);
+
+/** The normalized statements of a migration, in order, with their hashes (for authoring and reviewing a manifest). Throws AdditiveScanError on an unlexable file. */
+export function normalizedStatements(sql) {
+  return splitStatements(sanitizeSql(sql)).map((statement) => ({ statement, sha256: statementSha256(statement) }));
+}
+
+export const STATEMENT_EXCEPTION_KINDS = Object.freeze(["LITERAL_DEFAULT_EXPR", "VALIDATED_CONSTRAINT", "DROP_CHAIN_INDEX"]);
+
+/**
+ * Additive scan with explicit, statement-pinned exceptions. Each exception is bound to ONE normalized statement by sha256 and admits exactly ONE
+ * relaxation of ONE rule for that statement; every other rule still applies to it, and every other statement is scanned unchanged. An exception
+ * that matches no statement, matches a statement that did not need it, or is duplicated is itself a violation (fail closed: no standing pre-approval).
+ *   LITERAL_DEFAULT_EXPR   { statementSha256, expr }   expr in RELAXABLE_DEFAULT_EXPRS
+ *   VALIDATED_CONSTRAINT   { statementSha256, table }  admits ADD CONSTRAINT ... without NOT VALID on that table (runtime row ceiling is a separate preflight)
+ *   DROP_CHAIN_INDEX       { statementSha256, index }  admits exactly `DROP INDEX <index>` (the manifest layer proves an earlier migration creates it)
+ * Returns { ok, statements, violations, creates, drops, applied } and never throws.
+ */
+export function scanWithExceptions(sql, exceptions = []) {
+  let norm;
+  try {
+    norm = normalizedStatements(sql);
+  } catch (e) {
+    if (e instanceof AdditiveScanError) return { ok: false, statements: 0, violations: [{ statement: "", reason: `${e.code}: ${e.message}` }], creates: EMPTY(), drops: { indexes: [] }, applied: [] };
+    throw e;
+  }
+  if (norm.length === 0) return { ok: false, statements: 0, violations: [{ statement: "", reason: "NO_STATEMENTS: the migration contains no executable statement" }], creates: EMPTY(), drops: { indexes: [] }, applied: [] };
+  const violations = [];
+  const creates = EMPTY();
+  const drops = { indexes: [] };
+  const applied = [];
+  const ctx = { createdTables: new Set() };
+  const byHash = new Map();
+  for (const x of exceptions) {
+    if (!STATEMENT_EXCEPTION_KINDS.includes(x.kind)) {
+      violations.push({ statement: "", reason: `exception kind '${x.kind}' is not a statement exception` });
+      continue;
+    }
+    if (byHash.has(x.statementSha256)) violations.push({ statement: "", reason: `more than one exception pins statement ${x.statementSha256}` });
+    byHash.set(x.statementSha256, x);
+  }
+  const matched = new Set();
+  for (const { statement, sha256 } of norm) {
+    const x = byHash.get(sha256);
+    let relax;
+    if (x) {
+      matched.add(sha256);
+      relax = { used: new Set() };
+      if (x.kind === "LITERAL_DEFAULT_EXPR") {
+        if (!RELAXABLE_DEFAULT_EXPRS.includes(x.expr)) {
+          violations.push({ statement: statement.slice(0, 160), reason: `exception expr '${x.expr}' is not in RELAXABLE_DEFAULT_EXPRS` });
+          continue;
+        }
+        relax.defaultExpr = x.expr;
+      } else if (x.kind === "VALIDATED_CONSTRAINT") relax.validatedConstraintTable = x.table;
+      else relax.dropIndex = x.index;
+    }
+    const r = classifyStatement(statement, ctx, relax);
+    if (!r.ok) {
+      violations.push({ statement: r.statement, reason: r.reason });
+      continue;
+    }
+    if (x) {
+      const need = x.kind === "LITERAL_DEFAULT_EXPR" ? "defaultExpr" : x.kind === "VALIDATED_CONSTRAINT" ? "validatedConstraint" : "dropIndex";
+      if (!relax.used.has(need)) {
+        violations.push({ statement: statement.slice(0, 160), reason: `exception ${x.kind} was not needed by the statement it pins (stale or over-broad exception)` });
+        continue;
+      }
+      applied.push({ kind: x.kind, statementSha256: sha256 });
+    }
+    for (const key of Object.keys(creates)) creates[key].push(...(r.creates[key] ?? []));
+    drops.indexes.push(...(r.drops?.indexes ?? []));
+  }
+  for (const h of byHash.keys()) if (!matched.has(h)) violations.push({ statement: "", reason: `exception pins statement ${h}, which is not in this migration` });
+  return { ok: violations.length === 0, statements: norm.length, violations, creates, drops, applied };
+}
+
+// ─── reviewed procedural guard file (exception PLPGSQL_TRIGGER_GUARD, whole-file, schemaVersion 2 only) ───────────────────────────────────────
+
+const GUARD_IDENT = "[a-z_][a-z0-9_]*";
+
+/**
+ * A migration consisting ONLY of trigger-guard objects: `CREATE FUNCTION f() RETURNS TRIGGER AS $$ ... $$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp`
+ * and `CREATE TRIGGER t BEFORE|AFTER <INSERT|UPDATE|DELETE ...> ON "table" FOR EACH ROW EXECUTE FUNCTION f()`. Creating a plpgsql function executes
+ * none of its body, so no body statement runs at migration time (the body's behaviour is pinned by the migration sha256 and reviewed by a person);
+ * the only plain `$$` allowed is the function-body delimiter, no tagged dollar quoting, no other statement kind. Same hard lexical refusals as the
+ * additive lexer outside the body (control chars, bare CR, NUL, backslash, non-ASCII, escape strings). Returns { ok, violations, creates:{functions,triggers}, callees }.
+ */
+export function scanTriggerGuardFile(sql) {
+  const fail = (reason) => ({ ok: false, violations: [{ statement: "", reason }], creates: { functions: [], triggers: [] }, callees: [] });
+  if (typeof sql !== "string") return fail("NOT_TEXT");
+  if (sql.includes("\u0000")) return fail("NUL_BYTE");
+  if (/[\u0001-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(sql) || /\r(?!\n)/.test(sql)) return fail("CONTROL_CHAR: control character or bare carriage return");
+  const statements = [];
+  let cur = "";
+  let i = 0;
+  const n = sql.length;
+  while (i < n) {
+    const c = sql[i];
+    if (c === "-" && sql[i + 1] === "-") {
+      while (i < n && sql[i] !== "\n" && sql[i] !== "\r") i++;
+      cur += " ";
+      continue;
+    }
+    if (c === "/" && sql[i + 1] === "*") return fail("BLOCK_COMMENT: block comments are not allowed in a guard file");
+    if (c === "'") return fail("QUOTE: this file shape allows no string literal outside the function body");
+    if (c === '"') {
+      const q = /^"[a-z_][a-z0-9_]*"/.exec(sql.slice(i));
+      if (!q) return fail("QUOTE: only a plain lower-case quoted identifier is allowed outside the function body");
+      cur += q[0];
+      i += q[0].length;
+      continue;
+    }
+    if (c === "\\") return fail("BACKSLASH: outside the function body");
+    if (c === "$") {
+      if (sql[i + 1] !== "$") return fail("DOLLAR_QUOTE: only the plain $$ function-body delimiter is allowed");
+      const end = sql.indexOf("$$", i + 2);
+      if (end < 0) return fail("UNTERMINATED_BODY");
+      const body = sql.slice(i + 2, end);
+      if (body.includes("\\u0000")) return fail("NUL_BYTE");
+      cur += "$$BODY$$";
+      i = end + 2;
+      continue;
+    }
+    if (c.charCodeAt(0) > 127) return fail("NON_ASCII outside the function body");
+    if (c === ";") {
+      statements.push(cur.replace(/\s+/g, " ").trim());
+      cur = "";
+      i++;
+      continue;
+    }
+    cur += c;
+    i++;
+  }
+  if (cur.trim().length > 0) return fail("a statement is not terminated by a semicolon");
+  const stmts = statements.filter((s) => s.length > 0);
+  if (stmts.length === 0) return fail("NO_STATEMENTS");
+  const creates = { functions: [], triggers: [] };
+  const callees = [];
+  const violations = [];
+  for (const st of stmts) {
+    let m = st.match(new RegExp(`^CREATE FUNCTION (${GUARD_IDENT})\\(\\) RETURNS TRIGGER AS \\$\\$BODY\\$\\$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp$`, "i"));
+    if (m) {
+      creates.functions.push(m[1].toLowerCase());
+      continue;
+    }
+    m = st.match(new RegExp(`^CREATE TRIGGER (${GUARD_IDENT}) (?:BEFORE|AFTER) (?:INSERT|UPDATE|DELETE)(?: OR (?:INSERT|UPDATE|DELETE))* ON ("[a-z_][a-z0-9_]*"|${GUARD_IDENT}) FOR EACH ROW EXECUTE FUNCTION (${GUARD_IDENT})\\(\\)$`, "i"));
+    if (m) {
+      creates.triggers.push({ table: m[2].replace(/"/g, "").toLowerCase(), name: m[1].toLowerCase() });
+      callees.push(m[3].toLowerCase());
+      continue;
+    }
+    violations.push({ statement: st.slice(0, 160), reason: "statement is not an allowed CREATE FUNCTION ... RETURNS TRIGGER or CREATE TRIGGER ... FOR EACH ROW EXECUTE FUNCTION" });
+  }
+  return { ok: violations.length === 0, violations, creates, callees };
 }
 
 function main() {

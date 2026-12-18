@@ -1,0 +1,1006 @@
+{
+  "schemaVersion": 2,
+  "batchId": "2026-12-17-complete-pending-chain-23",
+  "description": "Brings production from the 193-migration ledger (through 20261119140000_subscription_stripe_subscription_created_at) to main's complete 216-migration chain in one reviewed, ordered, checksum-pinned run: the 23 pending migrations 20261206000000 .. 20261217010000. Sixteen are purely additive; seven carry explicit statement-pinned exceptions or the reviewed trigger-guard form. See docs/opsiq/status/GATE2_COMPLETE_MIGRATION_PACKAGE_2026-12-17.md.",
+  "ledgerAnchor": {
+    "count": 193,
+    "sha256": "633630d1ea76f700f26ec986ba14a98b09b8f1135bde695381478d045411305d"
+  },
+  "migrations": [
+    {
+      "name": "20261206000000_finance_verification_separation_of_duty",
+      "sha256": "78a4516a3510cc3d2726e9283758d5bbd3b2f812d0f93e8d5f8f912b17e3cc91",
+      "creates": {
+        "columns": [
+          {
+            "table": "owner_finance_actions",
+            "column": "completed_by_actor_id",
+            "nullable": true
+          },
+          {
+            "table": "owner_finance_verifications",
+            "column": "recorded_by_actor_id",
+            "nullable": true
+          },
+          {
+            "table": "owner_finance_verifications",
+            "column": "independence",
+            "nullable": true
+          },
+          {
+            "table": "owner_finance_verifications",
+            "column": "self_attest_reason",
+            "nullable": true
+          }
+        ],
+        "constraints": [
+          {
+            "table": "owner_finance_verifications",
+            "name": "owner_finance_verifications_independence_check"
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"owner_finance_verifications\" DROP CONSTRAINT IF EXISTS \"owner_finance_verifications_independence_check\"; ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"completed_by_actor_id\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"recorded_by_actor_id\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"independence\"; ALTER TABLE \"owner_finance_verifications\" DROP COLUMN IF EXISTS \"self_attest_reason\";",
+      "definitions": {
+        "column:owner_finance_actions.completed_by_actor_id": "uuid|NULL|",
+        "column:owner_finance_verifications.recorded_by_actor_id": "uuid|NULL|",
+        "column:owner_finance_verifications.independence": "text|NULL|",
+        "column:owner_finance_verifications.self_attest_reason": "text|NULL|",
+        "constraint:owner_finance_verifications.owner_finance_verifications_independence_check": "CHECK (((independence IS NULL) OR (independence = ANY (ARRAY['INDEPENDENT'::text, 'SELF_ATTESTED'::text])))) NOT VALID [NOT VALIDATED]"
+      }
+    },
+    {
+      "name": "20261206010000_engagement_experiments",
+      "sha256": "0ab6bbb953cd0cf0c06d75774785e485645a033dae431c66f48ed619e7deb7c2",
+      "creates": {
+        "tables": [
+          "engagement_experiments"
+        ],
+        "indexes": [
+          {
+            "table": "engagement_experiments",
+            "name": "engagement_experiments_workspace_id_engagement_id_idx",
+            "unique": false
+          },
+          {
+            "table": "engagement_experiments",
+            "name": "engagement_experiments_workspace_id_status_idx",
+            "unique": false
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "DROP INDEX IF EXISTS \"engagement_experiments_workspace_id_engagement_id_idx\"; DROP INDEX IF EXISTS \"engagement_experiments_workspace_id_status_idx\"; DROP TABLE IF EXISTS \"engagement_experiments\";",
+      "definitions": {
+        "table:engagement_experiments": "id text NOT NULL; workspace_id uuid NOT NULL; engagement_id uuid NOT NULL; status text NOT NULL; name text NOT NULL; document jsonb NOT NULL; linked_decision_id text NULL; linked_action_id text NULL; linked_recommendation_id text NULL; created_by text NOT NULL; version integer NOT NULL 1; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; updated_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
+        "index:engagement_experiments_workspace_id_engagement_id_idx": "CREATE INDEX engagement_experiments_workspace_id_engagement_id_idx ON public.engagement_experiments USING btree (workspace_id, engagement_id)|valid:true|ready:true|live:true",
+        "index:engagement_experiments_workspace_id_status_idx": "CREATE INDEX engagement_experiments_workspace_id_status_idx ON public.engagement_experiments USING btree (workspace_id, status)|valid:true|ready:true|live:true"
+      }
+    },
+    {
+      "name": "20261206020000_proof_process_task_link",
+      "sha256": "f71acd848bb0b6da80053b1c1ad14adaf3f5ac7c9f38081f604fb53c1389c8b5",
+      "creates": {
+        "columns": [
+          {
+            "table": "proofs",
+            "column": "process_execution_task_id",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "table": "proofs",
+            "name": "proofs_workspace_id_process_execution_task_id_idx",
+            "unique": false
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "DROP INDEX IF EXISTS \"proofs_workspace_id_process_execution_task_id_idx\"; ALTER TABLE \"proofs\" DROP COLUMN IF EXISTS \"process_execution_task_id\";",
+      "definitions": {
+        "column:proofs.process_execution_task_id": "uuid|NULL|",
+        "index:proofs_workspace_id_process_execution_task_id_idx": "CREATE INDEX proofs_workspace_id_process_execution_task_id_idx ON public.proofs USING btree (workspace_id, process_execution_task_id)|valid:true|ready:true|live:true"
+      }
+    },
+    {
+      "name": "20261207010000_outcome_learning_facts",
+      "sha256": "ab3a3487a14629f1bab23bb0e84983c804b2742783a3564af4549a0f0b729bbe",
+      "creates": {
+        "tables": [
+          "outcome_learning_facts"
+        ],
+        "indexes": [
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_supersedes_id_key",
+            "unique": true
+          },
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_workspace_id_outcome_id_fact_key_idx",
+            "unique": false
+          },
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_workspace_id_business_id_idx",
+            "unique": false
+          },
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_chain_root_key",
+            "unique": true
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "DROP INDEX IF EXISTS \"outcome_learning_facts_supersedes_id_key\"; DROP INDEX IF EXISTS \"outcome_learning_facts_workspace_id_outcome_id_fact_key_idx\"; DROP INDEX IF EXISTS \"outcome_learning_facts_workspace_id_business_id_idx\"; DROP INDEX IF EXISTS \"outcome_learning_facts_chain_root_key\"; DROP TABLE IF EXISTS \"outcome_learning_facts\";",
+      "definitions": {
+        "table:outcome_learning_facts": "id uuid NOT NULL; workspace_id uuid NOT NULL; business_id uuid NOT NULL; outcome_id text NOT NULL; task_key text NOT NULL; fact_key text NOT NULL; value text NOT NULL; provenance text NOT NULL; attested_by_id uuid NOT NULL; evidence_ref text NOT NULL; uncertainty text NULL; supersedes_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
+        "index:outcome_learning_facts_supersedes_id_key": "CREATE UNIQUE INDEX outcome_learning_facts_supersedes_id_key ON public.outcome_learning_facts USING btree (supersedes_id)|valid:true|ready:true|live:true",
+        "index:outcome_learning_facts_workspace_id_outcome_id_fact_key_idx": "CREATE INDEX outcome_learning_facts_workspace_id_outcome_id_fact_key_idx ON public.outcome_learning_facts USING btree (workspace_id, outcome_id, fact_key)|valid:true|ready:true|live:true",
+        "index:outcome_learning_facts_workspace_id_business_id_idx": "CREATE INDEX outcome_learning_facts_workspace_id_business_id_idx ON public.outcome_learning_facts USING btree (workspace_id, business_id)|valid:true|ready:true|live:true",
+        "index:outcome_learning_facts_chain_root_key": "CREATE UNIQUE INDEX outcome_learning_facts_chain_root_key ON public.outcome_learning_facts USING btree (workspace_id, outcome_id, fact_key) WHERE (supersedes_id IS NULL)|valid:true|ready:true|live:true"
+      }
+    },
+    {
+      "name": "20261207010001_outcome_learning_facts_guards",
+      "sha256": "b9bdc45dacaa980b578fd392802753a942f2bfad2840d7c93ee7b7f59fab8002",
+      "creates": {
+        "functions": [
+          "outcome_learning_fact_chain_check"
+        ],
+        "triggers": [
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_chain"
+          },
+          {
+            "table": "outcome_learning_facts",
+            "name": "outcome_learning_facts_append_only"
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "kind": "PLPGSQL_TRIGGER_GUARD",
+          "requiresFunctions": [
+            "owner_outcome_persistence_append_only"
+          ],
+          "justification": "Trigger guards on outcome_learning_facts, a table created earlier in this chain and empty until the application writes to it. CREATE FUNCTION/TRIGGER executes none of the body at migration time; the pre-existing append-only function is verified present in production before the batch.",
+          "requiredFunctionDefinitions": {
+            "owner_outcome_persistence_append_only": "sha256:46bdb563a58feb8f30dea4349be472dff53b6825a96b06524eb2f3a826d81964|secdef:false|config:search_path=pg_catalog, public, pg_temp|returns:trigger|lang:plpgsql"
+          }
+        }
+      ],
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "DROP TRIGGER IF EXISTS \"outcome_learning_facts_chain\" ON \"outcome_learning_facts\"; DROP TRIGGER IF EXISTS \"outcome_learning_facts_append_only\" ON \"outcome_learning_facts\"; DROP FUNCTION IF EXISTS outcome_learning_fact_chain_check();",
+      "definitions": {
+        "function:outcome_learning_fact_chain_check": "sha256:fc2a9eb069ef39e4b75eff1666324e0e38ea9615e31aa188371c1fd1cdbb4199|secdef:false|config:search_path=pg_catalog, public, pg_temp|returns:trigger|lang:plpgsql",
+        "trigger:outcome_learning_facts.outcome_learning_facts_chain": "CREATE TRIGGER outcome_learning_facts_chain BEFORE INSERT ON public.outcome_learning_facts FOR EACH ROW EXECUTE FUNCTION outcome_learning_fact_chain_check()|enabled:O",
+        "trigger:outcome_learning_facts.outcome_learning_facts_append_only": "CREATE TRIGGER outcome_learning_facts_append_only BEFORE DELETE OR UPDATE ON public.outcome_learning_facts FOR EACH ROW EXECUTE FUNCTION owner_outcome_persistence_append_only()|enabled:O"
+      }
+    },
+    {
+      "name": "20261212010000_workspace_invitations",
+      "sha256": "7c6a2056a7496e9328b1dbd3692a9d08c049c8a893938a4905d16b55011a6dac",
+      "creates": {
+        "tables": [
+          "workspace_invitations"
+        ],
+        "indexes": [
+          {
+            "table": "workspace_invitations",
+            "name": "workspace_invitations_token_hash_key",
+            "unique": true
+          },
+          {
+            "table": "workspace_invitations",
+            "name": "workspace_invitations_workspace_id_status_idx",
+            "unique": false
+          },
+          {
+            "table": "workspace_invitations",
+            "name": "workspace_invitations_workspace_id_email_idx",
+            "unique": false
+          },
+          {
+            "table": "workspace_invitations",
+            "name": "workspace_invitations_expires_at_idx",
+            "unique": false
+          },
+          {
+            "table": "workspace_invitations",
+            "name": "workspace_invitations_one_pending_per_email",
+            "unique": true
+          }
+        ],
+        "constraints": [
+          {
+            "table": "workspace_invitations",
+            "name": "workspace_invitations_workspace_id_fkey"
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"workspace_invitations\" DROP CONSTRAINT IF EXISTS \"workspace_invitations_workspace_id_fkey\"; DROP INDEX IF EXISTS \"workspace_invitations_token_hash_key\"; DROP INDEX IF EXISTS \"workspace_invitations_workspace_id_status_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_workspace_id_email_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_expires_at_idx\"; DROP INDEX IF EXISTS \"workspace_invitations_one_pending_per_email\"; DROP TABLE IF EXISTS \"workspace_invitations\";",
+      "definitions": {
+        "table:workspace_invitations": "id uuid NOT NULL; workspace_id uuid NOT NULL; email text NOT NULL; role text NOT NULL; invited_by_id uuid NOT NULL; token_hash text NOT NULL; status text NOT NULL 'PENDING'::text; expires_at timestamp(3) without time zone NOT NULL; send_count integer NOT NULL 0; last_sent_at timestamp(3) without time zone NULL; accepted_at timestamp(3) without time zone NULL; accepted_user_id uuid NULL; revoked_at timestamp(3) without time zone NULL; revoked_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; updated_at timestamp(3) without time zone NOT NULL",
+        "index:workspace_invitations_token_hash_key": "CREATE UNIQUE INDEX workspace_invitations_token_hash_key ON public.workspace_invitations USING btree (token_hash)|valid:true|ready:true|live:true",
+        "index:workspace_invitations_workspace_id_status_idx": "CREATE INDEX workspace_invitations_workspace_id_status_idx ON public.workspace_invitations USING btree (workspace_id, status)|valid:true|ready:true|live:true",
+        "index:workspace_invitations_workspace_id_email_idx": "CREATE INDEX workspace_invitations_workspace_id_email_idx ON public.workspace_invitations USING btree (workspace_id, email)|valid:true|ready:true|live:true",
+        "index:workspace_invitations_expires_at_idx": "CREATE INDEX workspace_invitations_expires_at_idx ON public.workspace_invitations USING btree (expires_at)|valid:true|ready:true|live:true",
+        "index:workspace_invitations_one_pending_per_email": "CREATE UNIQUE INDEX workspace_invitations_one_pending_per_email ON public.workspace_invitations USING btree (workspace_id, email) WHERE (status = 'PENDING'::text)|valid:true|ready:true|live:true",
+        "constraint:workspace_invitations.workspace_invitations_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      }
+    },
+    {
+      "name": "20261212020000_user_mfa",
+      "sha256": "82721d4c65ec5d4aa15d320f2775d54558429cbdbce261a4b9cacc08e3d8c109",
+      "creates": {
+        "tables": [
+          "user_mfa_factors",
+          "user_recovery_codes",
+          "mfa_login_challenges"
+        ],
+        "columns": [
+          {
+            "table": "sessions",
+            "column": "mfa_verified_at",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "table": "user_mfa_factors",
+            "name": "user_mfa_factors_user_id_key",
+            "unique": true
+          },
+          {
+            "table": "user_recovery_codes",
+            "name": "user_recovery_codes_user_id_code_hash_key",
+            "unique": true
+          },
+          {
+            "table": "mfa_login_challenges",
+            "name": "mfa_login_challenges_token_hash_key",
+            "unique": true
+          },
+          {
+            "table": "mfa_login_challenges",
+            "name": "mfa_login_challenges_user_id_idx",
+            "unique": false
+          },
+          {
+            "table": "mfa_login_challenges",
+            "name": "mfa_login_challenges_expires_at_idx",
+            "unique": false
+          }
+        ],
+        "constraints": [
+          {
+            "table": "user_mfa_factors",
+            "name": "user_mfa_factors_user_id_fkey"
+          },
+          {
+            "table": "user_recovery_codes",
+            "name": "user_recovery_codes_user_id_fkey"
+          },
+          {
+            "table": "mfa_login_challenges",
+            "name": "mfa_login_challenges_user_id_fkey"
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"user_mfa_factors\" DROP CONSTRAINT IF EXISTS \"user_mfa_factors_user_id_fkey\"; ALTER TABLE \"user_recovery_codes\" DROP CONSTRAINT IF EXISTS \"user_recovery_codes_user_id_fkey\"; ALTER TABLE \"mfa_login_challenges\" DROP CONSTRAINT IF EXISTS \"mfa_login_challenges_user_id_fkey\"; DROP INDEX IF EXISTS \"user_mfa_factors_user_id_key\"; DROP INDEX IF EXISTS \"user_recovery_codes_user_id_code_hash_key\"; DROP INDEX IF EXISTS \"mfa_login_challenges_token_hash_key\"; DROP INDEX IF EXISTS \"mfa_login_challenges_user_id_idx\"; DROP INDEX IF EXISTS \"mfa_login_challenges_expires_at_idx\"; ALTER TABLE \"sessions\" DROP COLUMN IF EXISTS \"mfa_verified_at\"; DROP TABLE IF EXISTS \"mfa_login_challenges\"; DROP TABLE IF EXISTS \"user_recovery_codes\"; DROP TABLE IF EXISTS \"user_mfa_factors\";",
+      "definitions": {
+        "table:user_mfa_factors": "id uuid NOT NULL; user_id uuid NOT NULL; secret_cipher text NOT NULL; status text NOT NULL 'PENDING'::text; last_used_step integer NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; confirmed_at timestamp(3) without time zone NULL",
+        "table:user_recovery_codes": "id uuid NOT NULL; user_id uuid NOT NULL; code_hash text NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
+        "table:mfa_login_challenges": "id uuid NOT NULL; user_id uuid NOT NULL; token_hash text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; attempts integer NOT NULL 0; used_at timestamp(3) without time zone NULL; ip_address text NULL; user_agent text NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
+        "column:sessions.mfa_verified_at": "timestamp(3) without time zone|NULL|",
+        "index:user_mfa_factors_user_id_key": "CREATE UNIQUE INDEX user_mfa_factors_user_id_key ON public.user_mfa_factors USING btree (user_id)|valid:true|ready:true|live:true",
+        "index:user_recovery_codes_user_id_code_hash_key": "CREATE UNIQUE INDEX user_recovery_codes_user_id_code_hash_key ON public.user_recovery_codes USING btree (user_id, code_hash)|valid:true|ready:true|live:true",
+        "index:mfa_login_challenges_token_hash_key": "CREATE UNIQUE INDEX mfa_login_challenges_token_hash_key ON public.mfa_login_challenges USING btree (token_hash)|valid:true|ready:true|live:true",
+        "index:mfa_login_challenges_user_id_idx": "CREATE INDEX mfa_login_challenges_user_id_idx ON public.mfa_login_challenges USING btree (user_id)|valid:true|ready:true|live:true",
+        "index:mfa_login_challenges_expires_at_idx": "CREATE INDEX mfa_login_challenges_expires_at_idx ON public.mfa_login_challenges USING btree (expires_at)|valid:true|ready:true|live:true",
+        "constraint:user_mfa_factors.user_mfa_factors_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "constraint:user_recovery_codes.user_recovery_codes_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "constraint:mfa_login_challenges.mfa_login_challenges_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      }
+    },
+    {
+      "name": "20261212030000_workspace_locations",
+      "sha256": "3918c76c1f8be0fb7a0d1c1daf7b73f782b1eecfecc84f9d9fe5507afcf35eea",
+      "creates": {
+        "tables": [
+          "workspace_locations",
+          "membership_location_scopes"
+        ],
+        "columns": [
+          {
+            "table": "delegated_tasks",
+            "column": "location_id",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "table": "workspace_locations",
+            "name": "workspace_locations_workspace_id_name_key",
+            "unique": true
+          },
+          {
+            "table": "workspace_locations",
+            "name": "workspace_locations_workspace_id_status_idx",
+            "unique": false
+          },
+          {
+            "table": "membership_location_scopes",
+            "name": "membership_location_scopes_user_id_location_id_key",
+            "unique": true
+          },
+          {
+            "table": "membership_location_scopes",
+            "name": "membership_location_scopes_workspace_id_location_id_idx",
+            "unique": false
+          }
+        ],
+        "constraints": [
+          {
+            "table": "workspace_locations",
+            "name": "workspace_locations_workspace_id_fkey"
+          },
+          {
+            "table": "membership_location_scopes",
+            "name": "membership_location_scopes_location_id_fkey"
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"workspace_locations\" DROP CONSTRAINT IF EXISTS \"workspace_locations_workspace_id_fkey\"; ALTER TABLE \"membership_location_scopes\" DROP CONSTRAINT IF EXISTS \"membership_location_scopes_location_id_fkey\"; DROP INDEX IF EXISTS \"workspace_locations_workspace_id_name_key\"; DROP INDEX IF EXISTS \"workspace_locations_workspace_id_status_idx\"; DROP INDEX IF EXISTS \"membership_location_scopes_user_id_location_id_key\"; DROP INDEX IF EXISTS \"membership_location_scopes_workspace_id_location_id_idx\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"location_id\"; DROP TABLE IF EXISTS \"membership_location_scopes\"; DROP TABLE IF EXISTS \"workspace_locations\";",
+      "definitions": {
+        "table:workspace_locations": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; status text NOT NULL 'ACTIVE'::text; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; archived_at timestamp(3) without time zone NULL",
+        "table:membership_location_scopes": "id uuid NOT NULL; workspace_id uuid NOT NULL; user_id uuid NOT NULL; location_id uuid NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
+        "column:delegated_tasks.location_id": "uuid|NULL|",
+        "index:workspace_locations_workspace_id_name_key": "CREATE UNIQUE INDEX workspace_locations_workspace_id_name_key ON public.workspace_locations USING btree (workspace_id, name)|valid:true|ready:true|live:true",
+        "index:workspace_locations_workspace_id_status_idx": "CREATE INDEX workspace_locations_workspace_id_status_idx ON public.workspace_locations USING btree (workspace_id, status)|valid:true|ready:true|live:true",
+        "index:membership_location_scopes_user_id_location_id_key": "CREATE UNIQUE INDEX membership_location_scopes_user_id_location_id_key ON public.membership_location_scopes USING btree (user_id, location_id)|valid:true|ready:true|live:true",
+        "index:membership_location_scopes_workspace_id_location_id_idx": "CREATE INDEX membership_location_scopes_workspace_id_location_id_idx ON public.membership_location_scopes USING btree (workspace_id, location_id)|valid:true|ready:true|live:true",
+        "constraint:workspace_locations.workspace_locations_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "constraint:membership_location_scopes.membership_location_scopes_location_id_fkey": "FOREIGN KEY (location_id) REFERENCES workspace_locations(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      },
+      "definitionChanges": {
+        "table:workspace_locations": [
+          {
+            "after": "20261212090000_location_business_link",
+            "definition": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; status text NOT NULL 'ACTIVE'::text; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; archived_at timestamp(3) without time zone NULL; business_id uuid NULL"
+          }
+        ]
+      }
+    },
+    {
+      "name": "20261212040000_delegated_task_authority_inputs",
+      "sha256": "6184fbc11e43d3527b4c42dac579842349544fe2fed4a88aa9c5f2442d4f3e0e",
+      "creates": {
+        "columns": [
+          {
+            "table": "delegated_tasks",
+            "column": "task_type",
+            "nullable": true
+          },
+          {
+            "table": "delegated_tasks",
+            "column": "amount_cents",
+            "nullable": true
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"task_type\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"amount_cents\";",
+      "definitions": {
+        "column:delegated_tasks.task_type": "text|NULL|",
+        "column:delegated_tasks.amount_cents": "bigint|NULL|"
+      }
+    },
+    {
+      "name": "20261212050000_user_passkeys",
+      "sha256": "eba53c09f0ffa4f65eb7914ac790713d3436fcff2bf180ed4a1bff979dd53755",
+      "creates": {
+        "tables": [
+          "user_passkeys",
+          "passkey_challenges"
+        ],
+        "indexes": [
+          {
+            "table": "user_passkeys",
+            "name": "user_passkeys_credential_id_key",
+            "unique": true
+          },
+          {
+            "table": "user_passkeys",
+            "name": "user_passkeys_user_id_idx",
+            "unique": false
+          },
+          {
+            "table": "passkey_challenges",
+            "name": "passkey_challenges_user_id_purpose_idx",
+            "unique": false
+          },
+          {
+            "table": "passkey_challenges",
+            "name": "passkey_challenges_expires_at_idx",
+            "unique": false
+          }
+        ],
+        "constraints": [
+          {
+            "table": "user_passkeys",
+            "name": "user_passkeys_user_id_fkey"
+          },
+          {
+            "table": "passkey_challenges",
+            "name": "passkey_challenges_user_id_fkey"
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"user_passkeys\" DROP CONSTRAINT IF EXISTS \"user_passkeys_user_id_fkey\"; ALTER TABLE \"passkey_challenges\" DROP CONSTRAINT IF EXISTS \"passkey_challenges_user_id_fkey\"; DROP INDEX IF EXISTS \"user_passkeys_credential_id_key\"; DROP INDEX IF EXISTS \"user_passkeys_user_id_idx\"; DROP INDEX IF EXISTS \"passkey_challenges_user_id_purpose_idx\"; DROP INDEX IF EXISTS \"passkey_challenges_expires_at_idx\"; DROP TABLE IF EXISTS \"passkey_challenges\"; DROP TABLE IF EXISTS \"user_passkeys\";",
+      "definitions": {
+        "table:user_passkeys": "id uuid NOT NULL; user_id uuid NOT NULL; credential_id text NOT NULL; public_key bytea NOT NULL; counter integer NOT NULL 0; transports text[] NULL; device_type text NULL; backed_up boolean NOT NULL false; name text NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; last_used_at timestamp(3) without time zone NULL; revoked_at timestamp(3) without time zone NULL",
+        "table:passkey_challenges": "id uuid NOT NULL; user_id uuid NOT NULL; purpose text NOT NULL; challenge text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
+        "index:user_passkeys_credential_id_key": "CREATE UNIQUE INDEX user_passkeys_credential_id_key ON public.user_passkeys USING btree (credential_id)|valid:true|ready:true|live:true",
+        "index:user_passkeys_user_id_idx": "CREATE INDEX user_passkeys_user_id_idx ON public.user_passkeys USING btree (user_id)|valid:true|ready:true|live:true",
+        "index:passkey_challenges_user_id_purpose_idx": "CREATE INDEX passkey_challenges_user_id_purpose_idx ON public.passkey_challenges USING btree (user_id, purpose)|valid:true|ready:true|live:true",
+        "index:passkey_challenges_expires_at_idx": "CREATE INDEX passkey_challenges_expires_at_idx ON public.passkey_challenges USING btree (expires_at)|valid:true|ready:true|live:true",
+        "constraint:user_passkeys.user_passkeys_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "constraint:passkey_challenges.passkey_challenges_user_id_fkey": "FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      },
+      "definitionChanges": {
+        "table:passkey_challenges": [
+          {
+            "after": "20261212080000_passkey_challenge_binding",
+            "definition": "id uuid NOT NULL; user_id uuid NOT NULL; purpose text NOT NULL; challenge text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; binding_hash text NULL"
+          }
+        ]
+      }
+    },
+    {
+      "name": "20261212060000_scim_tokens",
+      "sha256": "d28e797e6095756c593ad57559c5971f42bed6fcb3583e156d8c688c671e6eb7",
+      "creates": {
+        "tables": [
+          "scim_tokens"
+        ],
+        "indexes": [
+          {
+            "table": "scim_tokens",
+            "name": "scim_tokens_token_hash_key",
+            "unique": true
+          },
+          {
+            "table": "scim_tokens",
+            "name": "scim_tokens_workspace_id_idx",
+            "unique": false
+          }
+        ],
+        "constraints": [
+          {
+            "table": "scim_tokens",
+            "name": "scim_tokens_workspace_id_fkey"
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"scim_tokens\" DROP CONSTRAINT IF EXISTS \"scim_tokens_workspace_id_fkey\"; DROP INDEX IF EXISTS \"scim_tokens_token_hash_key\"; DROP INDEX IF EXISTS \"scim_tokens_workspace_id_idx\"; DROP TABLE IF EXISTS \"scim_tokens\";",
+      "definitions": {
+        "table:scim_tokens": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; token_hash text NOT NULL; created_by_id uuid NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; last_used_at timestamp(3) without time zone NULL; revoked_at timestamp(3) without time zone NULL",
+        "index:scim_tokens_token_hash_key": "CREATE UNIQUE INDEX scim_tokens_token_hash_key ON public.scim_tokens USING btree (token_hash)|valid:true|ready:true|live:true",
+        "index:scim_tokens_workspace_id_idx": "CREATE INDEX scim_tokens_workspace_id_idx ON public.scim_tokens USING btree (workspace_id)|valid:true|ready:true|live:true",
+        "constraint:scim_tokens.scim_tokens_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      }
+    },
+    {
+      "name": "20261212080000_passkey_challenge_binding",
+      "sha256": "283218c3d880da89af2a3130200ec8aeb4854f9a96d8d670e4c5e7dcd86f62e7",
+      "creates": {
+        "columns": [
+          {
+            "table": "passkey_challenges",
+            "column": "binding_hash",
+            "nullable": true
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"passkey_challenges\" DROP COLUMN IF EXISTS \"binding_hash\";",
+      "definitions": {
+        "column:passkey_challenges.binding_hash": "text|NULL|"
+      }
+    },
+    {
+      "name": "20261212090000_location_business_link",
+      "sha256": "614a16e8fb41611c072ac9fe57c4f997e5e32bc57832babeea344140a92e04c1",
+      "creates": {
+        "columns": [
+          {
+            "table": "workspace_locations",
+            "column": "business_id",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "table": "workspace_locations",
+            "name": "workspace_locations_business_id_idx",
+            "unique": false
+          }
+        ],
+        "constraints": [
+          {
+            "table": "workspace_locations",
+            "name": "workspace_locations_business_id_fkey"
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "kind": "VALIDATED_CONSTRAINT",
+          "statementSha256": "72986f52e29482899667f90cdcfef698e5e2e5e8abde88689196b33e4660e47d",
+          "table": "workspace_locations",
+          "maxRows": 0,
+          "justification": "workspace_locations is created by 20261212030000 earlier in this same chain and holds no row; the FK is validated against an empty table (and the new nullable column) so no scan cost or failure is possible."
+        }
+      ],
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"workspace_locations\" DROP CONSTRAINT IF EXISTS \"workspace_locations_business_id_fkey\"; DROP INDEX IF EXISTS \"workspace_locations_business_id_idx\"; ALTER TABLE \"workspace_locations\" DROP COLUMN IF EXISTS \"business_id\";",
+      "definitions": {
+        "column:workspace_locations.business_id": "uuid|NULL|",
+        "index:workspace_locations_business_id_idx": "CREATE INDEX workspace_locations_business_id_idx ON public.workspace_locations USING btree (business_id)|valid:true|ready:true|live:true",
+        "constraint:workspace_locations.workspace_locations_business_id_fkey": "FOREIGN KEY (business_id) REFERENCES owner_businesses(id) ON UPDATE CASCADE ON DELETE RESTRICT"
+      }
+    },
+    {
+      "name": "20261212100000_workspace_sso",
+      "sha256": "11ffe1491a19255cdac5d55937591b229cb4202eba20e5628bcc84b0f9de0fc4",
+      "creates": {
+        "tables": [
+          "workspace_sso_configs",
+          "sso_login_states",
+          "user_sso_identities"
+        ],
+        "indexes": [
+          {
+            "table": "workspace_sso_configs",
+            "name": "workspace_sso_configs_workspace_id_key",
+            "unique": true
+          },
+          {
+            "table": "sso_login_states",
+            "name": "sso_login_states_state_hash_key",
+            "unique": true
+          },
+          {
+            "table": "sso_login_states",
+            "name": "sso_login_states_expires_at_idx",
+            "unique": false
+          },
+          {
+            "table": "user_sso_identities",
+            "name": "user_sso_identities_workspace_id_issuer_subject_key",
+            "unique": true
+          },
+          {
+            "table": "user_sso_identities",
+            "name": "user_sso_identities_workspace_id_user_id_issuer_key",
+            "unique": true
+          }
+        ],
+        "constraints": [
+          {
+            "table": "workspace_sso_configs",
+            "name": "workspace_sso_configs_workspace_id_fkey"
+          },
+          {
+            "table": "sso_login_states",
+            "name": "sso_login_states_workspace_id_fkey"
+          },
+          {
+            "table": "user_sso_identities",
+            "name": "user_sso_identities_workspace_id_fkey"
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"workspace_sso_configs\" DROP CONSTRAINT IF EXISTS \"workspace_sso_configs_workspace_id_fkey\"; ALTER TABLE \"sso_login_states\" DROP CONSTRAINT IF EXISTS \"sso_login_states_workspace_id_fkey\"; ALTER TABLE \"user_sso_identities\" DROP CONSTRAINT IF EXISTS \"user_sso_identities_workspace_id_fkey\"; DROP INDEX IF EXISTS \"workspace_sso_configs_workspace_id_key\"; DROP INDEX IF EXISTS \"sso_login_states_state_hash_key\"; DROP INDEX IF EXISTS \"sso_login_states_expires_at_idx\"; DROP INDEX IF EXISTS \"user_sso_identities_workspace_id_issuer_subject_key\"; DROP INDEX IF EXISTS \"user_sso_identities_workspace_id_user_id_issuer_key\"; DROP TABLE IF EXISTS \"user_sso_identities\"; DROP TABLE IF EXISTS \"sso_login_states\"; DROP TABLE IF EXISTS \"workspace_sso_configs\";",
+      "definitions": {
+        "table:workspace_sso_configs": "id uuid NOT NULL; workspace_id uuid NOT NULL; issuer text NOT NULL; client_id text NOT NULL; client_secret_enc text NOT NULL; enabled boolean NOT NULL false; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; updated_at timestamp(3) without time zone NOT NULL",
+        "table:sso_login_states": "id uuid NOT NULL; workspace_id uuid NOT NULL; state_hash text NOT NULL; nonce text NOT NULL; code_verifier_enc text NOT NULL; expires_at timestamp(3) without time zone NOT NULL; used_at timestamp(3) without time zone NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; browser_binding_hash text NOT NULL; config_binding text NOT NULL; link_user_id uuid NULL",
+        "table:user_sso_identities": "id uuid NOT NULL; workspace_id uuid NOT NULL; user_id uuid NOT NULL; issuer text NOT NULL; subject text NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; last_login_at timestamp(3) without time zone NULL",
+        "index:workspace_sso_configs_workspace_id_key": "CREATE UNIQUE INDEX workspace_sso_configs_workspace_id_key ON public.workspace_sso_configs USING btree (workspace_id)|valid:true|ready:true|live:true",
+        "index:sso_login_states_state_hash_key": "CREATE UNIQUE INDEX sso_login_states_state_hash_key ON public.sso_login_states USING btree (state_hash)|valid:true|ready:true|live:true",
+        "index:sso_login_states_expires_at_idx": "CREATE INDEX sso_login_states_expires_at_idx ON public.sso_login_states USING btree (expires_at)|valid:true|ready:true|live:true",
+        "index:user_sso_identities_workspace_id_issuer_subject_key": "CREATE UNIQUE INDEX user_sso_identities_workspace_id_issuer_subject_key ON public.user_sso_identities USING btree (workspace_id, issuer, subject)|valid:true|ready:true|live:true",
+        "index:user_sso_identities_workspace_id_user_id_issuer_key": "CREATE UNIQUE INDEX user_sso_identities_workspace_id_user_id_issuer_key ON public.user_sso_identities USING btree (workspace_id, user_id, issuer)|valid:true|ready:true|live:true",
+        "constraint:workspace_sso_configs.workspace_sso_configs_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "constraint:sso_login_states.sso_login_states_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "constraint:user_sso_identities.user_sso_identities_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      }
+    },
+    {
+      "name": "20261212120000_delegated_task_process_link",
+      "sha256": "c0bc25e064617871dfa8351ee961796cc383d76dd67121658b27a0a2871501bb",
+      "creates": {
+        "columns": [
+          {
+            "table": "delegated_tasks",
+            "column": "process_execution_task_key",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "table": "delegated_tasks",
+            "name": "delegated_tasks_workspace_id_process_execution_task_key_key",
+            "unique": true
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "DROP INDEX IF EXISTS \"delegated_tasks_workspace_id_process_execution_task_key_key\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"process_execution_task_key\";",
+      "definitions": {
+        "column:delegated_tasks.process_execution_task_key": "text|NULL|",
+        "index:delegated_tasks_workspace_id_process_execution_task_key_key": "CREATE UNIQUE INDEX delegated_tasks_workspace_id_process_execution_task_key_key ON public.delegated_tasks USING btree (workspace_id, process_execution_task_key)|valid:true|ready:true|live:true"
+      }
+    },
+    {
+      "name": "20261212130000_delegated_task_work_packages",
+      "sha256": "7f5050ce54396a0cd97369209241ed8d89fa6fbb875dd247e2838f437c32ca5a",
+      "creates": {
+        "columns": [
+          {
+            "table": "delegated_tasks",
+            "column": "work_package_key",
+            "nullable": false
+          },
+          {
+            "table": "delegated_tasks",
+            "column": "depends_on_package_keys",
+            "nullable": false
+          },
+          {
+            "table": "work_orders",
+            "column": "plan",
+            "nullable": true
+          },
+          {
+            "table": "work_orders",
+            "column": "plan_hash",
+            "nullable": true
+          }
+        ],
+        "indexes": [
+          {
+            "table": "delegated_tasks",
+            "name": "delegated_tasks_workspace_id_process_execution_task_key_work_pa",
+            "unique": true
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "kind": "LITERAL_DEFAULT_EXPR",
+          "statementSha256": "ec28069775ee4ebb463a7388e8d7b5a6c59b1b58b76245dd1c900174d8ce2c62",
+          "expr": "ARRAY[]::TEXT[]",
+          "justification": "The new column's default is the empty typed array constant ARRAY[]::TEXT[]: immutable, stored as a constant (no table rewrite, no per-row evaluation); the table holds at most one row in production."
+        },
+        {
+          "kind": "DROP_CHAIN_INDEX",
+          "statementSha256": "78df81f4a5f6bd64cd4140c86b2c7370df0b6529f9068b5e72f038866b6e8876",
+          "index": "delegated_tasks_workspace_id_process_execution_task_key_key",
+          "justification": "Drops the narrower unique index created by 20261212120000 earlier in this same chain (it never exists in production before the chain) and the next statement recreates the unique constraint with work_package_key added; no production object or data is removed."
+        }
+      ],
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "DROP INDEX IF EXISTS \"delegated_tasks_workspace_id_process_execution_task_key_work_pa\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"work_package_key\"; ALTER TABLE \"delegated_tasks\" DROP COLUMN IF EXISTS \"depends_on_package_keys\"; ALTER TABLE \"work_orders\" DROP COLUMN IF EXISTS \"plan\"; ALTER TABLE \"work_orders\" DROP COLUMN IF EXISTS \"plan_hash\"; -- also: CREATE UNIQUE INDEX \"delegated_tasks_workspace_id_process_execution_task_key_key\" ON \"delegated_tasks\"(\"workspace_id\",\"process_execution_task_key\") (restores the dropped narrower index) after removing the new one.",
+      "definitions": {
+        "column:delegated_tasks.work_package_key": "text|NOT NULL|''::text",
+        "column:delegated_tasks.depends_on_package_keys": "text[]|NOT NULL|ARRAY[]::text[]",
+        "column:work_orders.plan": "jsonb|NULL|",
+        "column:work_orders.plan_hash": "text|NULL|",
+        "index:delegated_tasks_workspace_id_process_execution_task_key_work_pa": "CREATE UNIQUE INDEX delegated_tasks_workspace_id_process_execution_task_key_work_pa ON public.delegated_tasks USING btree (workspace_id, process_execution_task_key, work_package_key)|valid:true|ready:true|live:true"
+      }
+    },
+    {
+      "name": "20261212140000_org_units",
+      "sha256": "30b45077a841784db8f3e3a5ad67e61d2b80a4ece77d2f184dc43f2250a46c20",
+      "creates": {
+        "tables": [
+          "org_units",
+          "org_unit_members"
+        ],
+        "indexes": [
+          {
+            "table": "org_units",
+            "name": "org_units_workspace_id_kind_name_key",
+            "unique": true
+          },
+          {
+            "table": "org_units",
+            "name": "org_units_workspace_id_status_idx",
+            "unique": false
+          },
+          {
+            "table": "org_unit_members",
+            "name": "org_unit_members_unit_id_user_id_key",
+            "unique": true
+          },
+          {
+            "table": "org_unit_members",
+            "name": "org_unit_members_workspace_id_user_id_idx",
+            "unique": false
+          }
+        ],
+        "constraints": [
+          {
+            "table": "org_units",
+            "name": "org_units_workspace_id_fkey"
+          },
+          {
+            "table": "org_units",
+            "name": "org_units_parent_id_fkey"
+          },
+          {
+            "table": "org_unit_members",
+            "name": "org_unit_members_unit_id_fkey"
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "kind": "LITERAL_DEFAULT_EXPR",
+          "statementSha256": "db4196ed5466e41c1e744572c59b03398ee63b9fdd4c3f2b7782ef89ef087bb9",
+          "expr": "ARRAY[]::TEXT[]",
+          "justification": "serves_business_ids defaults to the empty typed array constant ARRAY[]::TEXT[] on a table this statement creates; no existing row exists to rewrite."
+        }
+      ],
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"org_units\" DROP CONSTRAINT IF EXISTS \"org_units_workspace_id_fkey\"; ALTER TABLE \"org_units\" DROP CONSTRAINT IF EXISTS \"org_units_parent_id_fkey\"; ALTER TABLE \"org_unit_members\" DROP CONSTRAINT IF EXISTS \"org_unit_members_unit_id_fkey\"; DROP INDEX IF EXISTS \"org_units_workspace_id_kind_name_key\"; DROP INDEX IF EXISTS \"org_units_workspace_id_status_idx\"; DROP INDEX IF EXISTS \"org_unit_members_unit_id_user_id_key\"; DROP INDEX IF EXISTS \"org_unit_members_workspace_id_user_id_idx\"; DROP TABLE IF EXISTS \"org_unit_members\"; DROP TABLE IF EXISTS \"org_units\";",
+      "definitions": {
+        "table:org_units": "id uuid NOT NULL; workspace_id uuid NOT NULL; kind text NOT NULL; name text NOT NULL; parent_id uuid NULL; business_id uuid NULL; shared_service boolean NOT NULL false; serves_business_ids text[] NULL ARRAY[]::text[]; legal_details jsonb NULL; status text NOT NULL 'ACTIVE'::text; created_by_id uuid NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; archived_at timestamp(3) without time zone NULL",
+        "table:org_unit_members": "id uuid NOT NULL; workspace_id uuid NOT NULL; unit_id uuid NOT NULL; user_id uuid NOT NULL; is_lead boolean NOT NULL false; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP",
+        "index:org_units_workspace_id_kind_name_key": "CREATE UNIQUE INDEX org_units_workspace_id_kind_name_key ON public.org_units USING btree (workspace_id, kind, name)|valid:true|ready:true|live:true",
+        "index:org_units_workspace_id_status_idx": "CREATE INDEX org_units_workspace_id_status_idx ON public.org_units USING btree (workspace_id, status)|valid:true|ready:true|live:true",
+        "index:org_unit_members_unit_id_user_id_key": "CREATE UNIQUE INDEX org_unit_members_unit_id_user_id_key ON public.org_unit_members USING btree (unit_id, user_id)|valid:true|ready:true|live:true",
+        "index:org_unit_members_workspace_id_user_id_idx": "CREATE INDEX org_unit_members_workspace_id_user_id_idx ON public.org_unit_members USING btree (workspace_id, user_id)|valid:true|ready:true|live:true",
+        "constraint:org_units.org_units_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE",
+        "constraint:org_units.org_units_parent_id_fkey": "FOREIGN KEY (parent_id) REFERENCES org_units(id) ON UPDATE CASCADE ON DELETE RESTRICT",
+        "constraint:org_unit_members.org_unit_members_unit_id_fkey": "FOREIGN KEY (unit_id) REFERENCES org_units(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      }
+    },
+    {
+      "name": "20261213150000_approval_amount",
+      "sha256": "634e28a925cc1b61aa17c7e21f9faa81310884c1fdbe6748794c344d888fae1a",
+      "creates": {
+        "columns": [
+          {
+            "table": "owner_approval_requests",
+            "column": "amount_cents",
+            "nullable": true
+          }
+        ],
+        "constraints": [
+          {
+            "table": "owner_approval_requests",
+            "name": "owner_approval_requests_amount_nonneg"
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "kind": "VALIDATED_CONSTRAINT",
+          "statementSha256": "188f2bb72ba43d73338b35298f9307f0adca313409ebdc969e7de19bd4f04424",
+          "table": "owner_approval_requests",
+          "maxRows": 1000,
+          "justification": "CHECK on the nullable column added by the previous statement of this file, so every existing row is NULL and satisfies it; owner_approval_requests holds 0 rows in production, and the preflight refuses the batch above 1000 rows."
+        }
+      ],
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"owner_approval_requests\" DROP CONSTRAINT IF EXISTS \"owner_approval_requests_amount_nonneg\"; ALTER TABLE \"owner_approval_requests\" DROP COLUMN IF EXISTS \"amount_cents\";",
+      "definitions": {
+        "column:owner_approval_requests.amount_cents": "bigint|NULL|",
+        "constraint:owner_approval_requests.owner_approval_requests_amount_nonneg": "CHECK (((amount_cents IS NULL) OR (amount_cents >= 0)))"
+      }
+    },
+    {
+      "name": "20261213160000_session_mfa_method",
+      "sha256": "a4fb7cf5e69c306297b1da028ca76f95a4ad030f504c16b88e48f0b39a29235a",
+      "creates": {
+        "columns": [
+          {
+            "table": "sessions",
+            "column": "mfa_method",
+            "nullable": true
+          }
+        ],
+        "constraints": [
+          {
+            "table": "sessions",
+            "name": "sessions_mfa_method_check"
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "kind": "VALIDATED_CONSTRAINT",
+          "statementSha256": "98cfd4c2dbdec28ab95f8bb2aa9569937622adfb6fcf662d849cc98fcea01f2d",
+          "table": "sessions",
+          "maxRows": 5000,
+          "justification": "CHECK on the nullable column added by the previous statement of this file, so every existing session row is NULL and satisfies it; sessions holds 210 rows in production and the preflight refuses the batch above 5000 rows so the scan under lock stays brief."
+        }
+      ],
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"sessions\" DROP CONSTRAINT IF EXISTS \"sessions_mfa_method_check\"; ALTER TABLE \"sessions\" DROP COLUMN IF EXISTS \"mfa_method\";",
+      "definitions": {
+        "column:sessions.mfa_method": "text|NULL|",
+        "constraint:sessions.sessions_mfa_method_check": "CHECK (((mfa_method IS NULL) OR (mfa_method = ANY (ARRAY['totp'::text, 'passkey'::text]))))"
+      }
+    },
+    {
+      "name": "20261216000000_owner_daily_brief_preference",
+      "sha256": "70bdedcde853b995de293fe2fac49ddb505cec3dd09055050f4da01f6f363f48",
+      "creates": {
+        "tables": [
+          "owner_daily_brief_preferences"
+        ],
+        "indexes": [
+          {
+            "table": "owner_daily_brief_preferences",
+            "name": "owner_daily_brief_preferences_workspace_id_user_id_key",
+            "unique": true
+          },
+          {
+            "table": "owner_daily_brief_preferences",
+            "name": "owner_daily_brief_preferences_enabled_idx",
+            "unique": false
+          }
+        ]
+      },
+      "exceptions": [
+        {
+          "kind": "LITERAL_DEFAULT_EXPR",
+          "statementSha256": "4595c5ef468fa96a636245b63a1bbbfe9ed2b2d23870efed09ee4faf98a318da",
+          "expr": "gen_random_uuid()",
+          "justification": "gen_random_uuid() is the built-in pg_catalog generator used as the primary-key default of a table this very statement creates; it never touches existing rows."
+        }
+      ],
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "DROP INDEX IF EXISTS \"owner_daily_brief_preferences_workspace_id_user_id_key\"; DROP INDEX IF EXISTS \"owner_daily_brief_preferences_enabled_idx\"; DROP TABLE IF EXISTS \"owner_daily_brief_preferences\";",
+      "definitions": {
+        "table:owner_daily_brief_preferences": "id uuid NOT NULL gen_random_uuid(); workspace_id uuid NOT NULL; user_id uuid NOT NULL; enabled boolean NOT NULL false; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; updated_at timestamp(3) without time zone NOT NULL",
+        "index:owner_daily_brief_preferences_workspace_id_user_id_key": "CREATE UNIQUE INDEX owner_daily_brief_preferences_workspace_id_user_id_key ON public.owner_daily_brief_preferences USING btree (workspace_id, user_id)|valid:true|ready:true|live:true",
+        "index:owner_daily_brief_preferences_enabled_idx": "CREATE INDEX owner_daily_brief_preferences_enabled_idx ON public.owner_daily_brief_preferences USING btree (enabled)|valid:true|ready:true|live:true"
+      }
+    },
+    {
+      "name": "20261216010000_owner_read_tokens",
+      "sha256": "7545fb3e0e91af8f96725b9dac56f7b8c7969979299c6d71e528ed37d38af137",
+      "creates": {
+        "tables": [
+          "owner_read_tokens"
+        ],
+        "indexes": [
+          {
+            "table": "owner_read_tokens",
+            "name": "owner_read_tokens_token_hash_key",
+            "unique": true
+          },
+          {
+            "table": "owner_read_tokens",
+            "name": "owner_read_tokens_workspace_id_idx",
+            "unique": false
+          }
+        ],
+        "constraints": [
+          {
+            "table": "owner_read_tokens",
+            "name": "owner_read_tokens_workspace_id_fkey"
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"owner_read_tokens\" DROP CONSTRAINT IF EXISTS \"owner_read_tokens_workspace_id_fkey\"; DROP INDEX IF EXISTS \"owner_read_tokens_token_hash_key\"; DROP INDEX IF EXISTS \"owner_read_tokens_workspace_id_idx\"; DROP TABLE IF EXISTS \"owner_read_tokens\";",
+      "definitions": {
+        "table:owner_read_tokens": "id uuid NOT NULL; workspace_id uuid NOT NULL; name text NOT NULL; token_hash text NOT NULL; scopes text[] NULL; created_by_id uuid NOT NULL; created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; expires_at timestamp(3) without time zone NOT NULL; last_used_at timestamp(3) without time zone NULL; revoked_at timestamp(3) without time zone NULL",
+        "index:owner_read_tokens_token_hash_key": "CREATE UNIQUE INDEX owner_read_tokens_token_hash_key ON public.owner_read_tokens USING btree (token_hash)|valid:true|ready:true|live:true",
+        "index:owner_read_tokens_workspace_id_idx": "CREATE INDEX owner_read_tokens_workspace_id_idx ON public.owner_read_tokens USING btree (workspace_id)|valid:true|ready:true|live:true",
+        "constraint:owner_read_tokens.owner_read_tokens_workspace_id_fkey": "FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON UPDATE CASCADE ON DELETE CASCADE"
+      }
+    },
+    {
+      "name": "20261217000000_process_task_approval_binding",
+      "sha256": "d924659bf15c58b23c6a93836872c527bc40853d600726616c29ba24585c60fe",
+      "creates": {
+        "columns": [
+          {
+            "table": "process_execution_tasks",
+            "column": "approved_exposure_cents",
+            "nullable": true
+          },
+          {
+            "table": "process_execution_tasks",
+            "column": "approved_at",
+            "nullable": true
+          },
+          {
+            "table": "process_execution_tasks",
+            "column": "approved_by_user_id",
+            "nullable": true
+          },
+          {
+            "table": "process_execution_tasks",
+            "column": "approval_binding_hash",
+            "nullable": true
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"process_execution_tasks\" DROP COLUMN IF EXISTS \"approved_exposure_cents\"; ALTER TABLE \"process_execution_tasks\" DROP COLUMN IF EXISTS \"approved_at\"; ALTER TABLE \"process_execution_tasks\" DROP COLUMN IF EXISTS \"approved_by_user_id\"; ALTER TABLE \"process_execution_tasks\" DROP COLUMN IF EXISTS \"approval_binding_hash\";",
+      "definitions": {
+        "column:process_execution_tasks.approved_exposure_cents": "bigint|NULL|",
+        "column:process_execution_tasks.approved_at": "timestamp(3) without time zone|NULL|",
+        "column:process_execution_tasks.approved_by_user_id": "uuid|NULL|",
+        "column:process_execution_tasks.approval_binding_hash": "text|NULL|"
+      }
+    },
+    {
+      "name": "20261217010000_governed_action_exposure",
+      "sha256": "a7cc5509d9dcc334d686951178e9e33a461da060a475d916a6736b3a0d9635e2",
+      "creates": {
+        "columns": [
+          {
+            "table": "owner_finance_actions",
+            "column": "exposure_cents",
+            "nullable": true
+          },
+          {
+            "table": "owner_finance_actions",
+            "column": "exposure_recorded_by",
+            "nullable": true
+          },
+          {
+            "table": "owner_finance_actions",
+            "column": "exposure_recorded_at",
+            "nullable": true
+          },
+          {
+            "table": "owner_budget_actions",
+            "column": "exposure_cents",
+            "nullable": true
+          },
+          {
+            "table": "owner_budget_actions",
+            "column": "exposure_recorded_by",
+            "nullable": true
+          },
+          {
+            "table": "owner_budget_actions",
+            "column": "exposure_recorded_at",
+            "nullable": true
+          }
+        ]
+      },
+      "recoveryClass": "FORWARD_REPAIR_SAFE",
+      "rollbackSql": "ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"exposure_cents\"; ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"exposure_recorded_by\"; ALTER TABLE \"owner_finance_actions\" DROP COLUMN IF EXISTS \"exposure_recorded_at\"; ALTER TABLE \"owner_budget_actions\" DROP COLUMN IF EXISTS \"exposure_cents\"; ALTER TABLE \"owner_budget_actions\" DROP COLUMN IF EXISTS \"exposure_recorded_by\"; ALTER TABLE \"owner_budget_actions\" DROP COLUMN IF EXISTS \"exposure_recorded_at\";",
+      "definitions": {
+        "column:owner_finance_actions.exposure_cents": "bigint|NULL|",
+        "column:owner_finance_actions.exposure_recorded_by": "uuid|NULL|",
+        "column:owner_finance_actions.exposure_recorded_at": "timestamp(3) without time zone|NULL|",
+        "column:owner_budget_actions.exposure_cents": "bigint|NULL|",
+        "column:owner_budget_actions.exposure_recorded_by": "uuid|NULL|",
+        "column:owner_budget_actions.exposure_recorded_at": "timestamp(3) without time zone|NULL|"
+      }
+    }
+  ]
+}
