@@ -32,24 +32,38 @@ const secondaryCta =
   "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-border bg-background text-foreground hover:bg-muted h-12 px-6 text-base rounded-lg";
 
 /**
- * The full product direction with its availability stated per item. "Available today" lists only what the sections
- * above already claim (diagnosis, ranking, recommended action, recorded outcome); everything else is labelled
- * in development and carries no date, price or promise. Moving an item to "available" needs production evidence.
+ * The platform map: the full owner-controlled system with the availability of each area stated explicitly.
+ *  - "available": usable in the free beta today (live, not marked Preview in the product, and exercised in production).
+ *  - "preview": a surface that exists inside the beta and is labelled Preview there, or that is only partly usable.
+ *  - "development": not usable yet. No dates, prices or promises. Moving an item to a higher status needs production evidence.
+ * Listing the whole direction is deliberate (the initial segment is not the limit of the product); the status tag is what
+ * keeps the page honest. Each item names only domains that exist as concepts in the product.
  */
-const AVAILABLE_TODAY = [
-  "A structured diagnosis of Money, Sales or Operations from the numbers you enter",
-  "Findings ranked by severity and urgency, each with the evidence and reason behind it",
-  "A recommended action with an owner role and a timeframe",
-  "A record of what actually happened, kept separate from what was predicted",
+type CapabilityStatus = "available" | "preview" | "development";
+const CAPABILITIES: { status: CapabilityStatus; title: string; body: string }[] = [
+  { status: "available", title: "Business diagnosis", body: "Money, Sales and Operations findings ranked by severity, each with the evidence behind it." },
+  { status: "available", title: "Decision priority", body: "One main target at a time, with why it comes first and what is still missing." },
+  { status: "available", title: "Evidence and trust", body: "Every finding shows the number behind it; missing data is shown as a gap, never hidden." },
+  { status: "available", title: "Outcome record", body: "What you decided and what actually happened, kept separate from what was predicted." },
+  { status: "preview", title: "Work execution and proof", body: "Assign a task to a role, require proof of completion, then review it." },
+  { status: "preview", title: "Customers, sales and growth", body: "Customer records, marketing campaigns and growth moves." },
+  { status: "preview", title: "Procurement, vendors and compliance", body: "Purchase orders, vendors, licences, permits and deadlines." },
+  { status: "preview", title: "Recovery, strategy and startup", body: "Turnaround plans, option checks (hire, buy, price, expand) and startup tools." },
+  { status: "development", title: "Financial governance and cash protection", body: "Limits and safeguards on spending and cash." },
+  { status: "development", title: "Staff accountability and training", body: "SOPs, training and measured follow-through by staff." },
+  { status: "development", title: "Remote and multi-location ownership", body: "One owner view across sites, people and routines." },
+  { status: "development", title: "Governed automation and learning", body: "Routine, authorised work done within limits you set; verified outcomes improve future advice." },
 ];
-const IN_DEVELOPMENT = [
-  "Financial governance and cash-protection controls",
-  "Delegated work with staff execution, evidence and accountability",
-  "Procurement, inventory, equipment, compliance and risk",
-  "Remote and multi-location ownership",
-  "Governed automation within limits you set",
-  "Measured reduction in owner workload",
-];
+const CAPABILITY_LABEL: Record<CapabilityStatus, string> = {
+  available: "Available today",
+  preview: "Preview in the beta",
+  development: "In development",
+};
+const CAPABILITY_BADGE: Record<CapabilityStatus, "success-accessible" | "warning-accessible" | "muted-accessible"> = {
+  available: "success-accessible",
+  preview: "warning-accessible",
+  development: "muted-accessible",
+};
 
 /** "How OpsIQ works" — the real loop: every domain diagnosis follows this order today. */
 const HOW_IT_WORKS = [
@@ -205,125 +219,156 @@ export default function LandingPage({
     <main className="flex min-h-screen flex-col bg-background text-foreground">
       <PublicSiteHeader admissionMode={admissionMode} />
 
-      {/* Hero + product proof, side by side at desktop so the proof is visible without scrolling
-          (a first-time visitor sees the claim and the evidence for it in the same screen).
-          Stacks to a single column at mobile, proof second so the proposition and CTA lead. */}
-      <section className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 items-center gap-12 px-6 py-12 lg:grid-cols-2 lg:py-16">
-        <div className="text-center lg:text-left">
-          <p className="mb-4 inline-flex items-center rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
+      {/* Hero: outcome headline, one primary action, and the real product screen in the first view. The copy is a
+          hypothesis (owner directive), not a proven winner. Text stays short so the product is visible on a phone
+          without scrolling past a wall of type. */}
+      <section className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-6 px-4 pb-6 pt-4 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:pb-12 lg:pt-10">
+        <div>
+          <p className="inline-flex items-center rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
             <PublicBetaText field="heroBadge" initialMode={admissionMode} />
           </p>
-          <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
-            Diagnose your business. Know your next move.
+          <h1 className="mt-3 font-display text-[1.7rem] font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+            Know what to fix first. Turn decisions into results.
           </h1>
-          <p className="mt-6 text-lg text-muted-foreground">
-            OpsIQ reads your business numbers, tells you what needs attention and why, and gives
-            you an ordered plan for what to do next — then keeps track of what actually happened.
+          <p className="mt-2 text-[15px] leading-snug text-muted-foreground sm:mt-3 sm:text-lg">
+            One owner-controlled system for business intelligence, financial governance, work execution, evidence and
+            accountability &mdash; built to reduce how much of your business runs through you.
           </p>
-          <p className="mt-4 text-sm font-medium text-foreground" data-testid="landing-audience">
-            Built for small and mid-size service business owners who need to know what deserves
-            attention first.
-          </p>
-          <div className="mt-8 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row lg:justify-start">
-            <PublicBetaCta triggerClassName={`${primaryCta} w-full sm:w-auto`} initialMode={admissionMode} />
-            <PublicLink href="/login" className={`${secondaryCta} w-full sm:w-auto`}>
-              Sign in
-            </PublicLink>
+          <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-5 sm:gap-3">
+            <PublicBetaCta triggerClassName={`${primaryCta} min-h-11 px-5`} initialMode={admissionMode} />
+            <Link href="#how" className={`${secondaryCta} min-h-11 px-5`}>
+              See how it works
+            </Link>
           </div>
+          <p className="mt-3 text-xs text-muted-foreground sm:text-sm" data-testid="landing-audience">
+            Starting with small and mid-size service businesses, so you can see what deserves attention first.{" "}
+            <PublicLink href="/agency" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
+              Try the free diagnostic, no sign-up
+            </PublicLink>
+            .
+          </p>
         </div>
 
-        {/* Product proof: a compact, honest walk through the real decision loop, using a
-            clearly-labeled fictional example so it can never be mistaken for a real customer. */}
-        <div className="rounded-xl border border-border bg-background p-6 shadow-sm" data-testid="landing-product-proof">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Illustrative example &middot; not a real customer
-          </p>
-          <p className="mt-1 font-display text-sm font-semibold text-foreground">
-            Riverside Bakery (example business)
-          </p>
-
-          <ol className="mt-5 flex flex-col gap-4">
-            <li className="border-l-2 pl-4" style={{ borderColor: "var(--border)" }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Business signal
-              </p>
-              <p className="mt-0.5 text-sm text-foreground">
-                Latest financial snapshot: cash on hand down, overdue receivables up.
-              </p>
-            </li>
-            <li className="border-l-2 pl-4" style={{ borderColor: "var(--accent-ink)" }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Finding
-              </p>
-              <p className="mt-0.5 text-sm text-foreground">
-                Overdue receivables now exceed 45 days of revenue.
-              </p>
-            </li>
-            <li className="border-l-2 pl-4" style={{ borderColor: "var(--accent-ink)" }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Why it matters
-              </p>
-              <p className="mt-0.5 text-sm text-foreground">
-                A sustained cash-survival risk, not just a slow month.
-              </p>
-            </li>
-            <li className="border-l-2 pl-4" style={{ borderColor: "var(--destructive)" }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Priority
-              </p>
-              <p className="mt-0.5">
-                <Badge variant="destructive-accessible">Critical &middot; highest priority this cycle</Badge>
-              </p>
-            </li>
-            <li className="border-l-2 pl-4" style={{ borderColor: "var(--accent-ink)" }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Recommended action
-              </p>
-              <p className="mt-0.5 text-sm text-foreground">
-                Call the top 3 overdue accounts. Owner &middot; this week.
-              </p>
-            </li>
-            <li className="border-l-2 pl-4" style={{ borderColor: "var(--success-text)" }}>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                Evidence &amp; verification
-              </p>
-              <p className="mt-0.5 text-sm text-foreground">
-                Tied to the business&rsquo;s own receivables data. The owner checks what happened and
-                records the outcome &mdash; OpsIQ doesn&rsquo;t detect payment automatically.
-              </p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      {/* Real-product proof: one unaltered screenshot of the shipped Owner Home (rectangular crop only),
-          using a fictional demo business. Image-led on purpose; the surrounding copy stays minimal.
-          Art direction: below 640px the same screen, captured at a real 390px viewport, is used so the
-          text stays readable; desktop keeps the original capture. */}
-      <section className="mx-auto w-full max-w-6xl px-6 py-6" data-testid="landing-real-product">
-        <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
-          See what OpsIQ gives an owner
-        </h2>
-        <p className="mx-auto mt-3 max-w-2xl text-center text-sm text-muted-foreground">
-          A real OpsIQ screen using fictional demo data: the issue that deserves attention first,
-          why it matters, and the next action.
-        </p>
-        <figure className="mt-5">
-          <div className="aspect-[1170/1506] overflow-hidden rounded-xl border border-border bg-background shadow-sm sm:aspect-[1440/632]">
+        {/* Real-product proof: one unaltered screenshot of the shipped Owner Home (rectangular crop only), fictional demo
+            business. Below 640px the same screen, captured at a real 390px viewport, is used so the text stays readable;
+            the container is height-capped on small screens so the page does not become a wall of image. */}
+        <figure data-testid="landing-real-product" className="min-w-0">
+          <div className="max-h-[300px] overflow-hidden rounded-xl border border-border bg-background shadow-sm sm:max-h-[420px] lg:mx-auto lg:max-h-[520px] lg:max-w-[460px]">
             <picture>
               <source media="(max-width: 639px)" srcSet={proofMobile.srcSet} sizes="100vw" />
-              <img {...proofDesktop} alt={PROOF_ALT} className="h-full w-full object-cover object-top" />
+              <source media="(min-width: 1024px)" srcSet={proofMobile.srcSet} sizes="460px" />
+              <img {...proofDesktop} alt={PROOF_ALT} className="h-auto w-full object-cover object-top" />
             </picture>
           </div>
-          <figcaption className="mt-3 text-center text-sm font-medium text-foreground">
-            Fictional demo business &middot; no customer data
+          <figcaption className="mt-2 text-xs font-medium text-muted-foreground">
+            Fictional demo business &middot; no customer data. A real OpsIQ screen using fictional demo data.
           </figcaption>
         </figure>
       </section>
 
+      {/* How it works: the real loop beside a clearly-labelled illustrative example. */}
+      <section id="how" className="mx-auto w-full max-w-6xl scroll-mt-16 px-4 py-8 sm:px-6" data-testid="landing-how-it-works">
+        <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">How OpsIQ works</h2>
+        <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          From the numbers you already have to a decision, an action and a verified result &mdash; the same order every time.
+        </p>
+        <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          <ol className="grid grid-cols-1 gap-3">
+            {HOW_IT_WORKS.map((item, i) => (
+              <li key={item.title} className="flex gap-3 rounded-lg border border-border bg-background p-4 text-left">
+                <span aria-hidden="true" className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                  {i + 1}
+                </span>
+                <div>
+                  <h3 className="text-base font-semibold">{item.title}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{item.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          {/* Illustration, not a demonstration of live data: a clearly-labelled fictional business walked through the real
+              decision loop so it can never be mistaken for a customer result. */}
+          <div className="rounded-xl border border-border bg-background p-5 shadow-sm" data-testid="landing-product-proof">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Illustrative example &middot; not a real customer
+            </p>
+            <p className="mt-1 font-display text-sm font-semibold text-foreground">Riverside Bakery (example business)</p>
+            <ol className="mt-4 flex flex-col gap-3">
+              <li className="border-l-2 pl-4" style={{ borderColor: "var(--border)" }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Business signal</p>
+                <p className="mt-0.5 text-sm text-foreground">Latest financial snapshot: cash on hand down, overdue receivables up.</p>
+              </li>
+              <li className="border-l-2 pl-4" style={{ borderColor: "var(--accent-ink)" }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Finding</p>
+                <p className="mt-0.5 text-sm text-foreground">Overdue receivables now exceed 45 days of revenue.</p>
+              </li>
+              <li className="border-l-2 pl-4" style={{ borderColor: "var(--accent-ink)" }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Why it matters</p>
+                <p className="mt-0.5 text-sm text-foreground">A sustained cash-survival risk, not just a slow month.</p>
+              </li>
+              <li className="border-l-2 pl-4" style={{ borderColor: "var(--destructive)" }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Priority</p>
+                <p className="mt-0.5">
+                  <Badge variant="destructive-accessible">Critical &middot; highest priority this cycle</Badge>
+                </p>
+              </li>
+              <li className="border-l-2 pl-4" style={{ borderColor: "var(--accent-ink)" }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Recommended action</p>
+                <p className="mt-0.5 text-sm text-foreground">Call the top 3 overdue accounts. Owner &middot; this week.</p>
+              </li>
+              <li className="border-l-2 pl-4" style={{ borderColor: "var(--success-text)" }}>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Evidence &amp; verification</p>
+                <p className="mt-0.5 text-sm text-foreground">
+                  Tied to the business&rsquo;s own receivables data. The owner checks what happened and records the
+                  outcome &mdash; OpsIQ doesn&rsquo;t detect payment automatically.
+                </p>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      {/* The platform map: the whole owner-controlled system with availability stated per area. Informational only: no
+          buttons, so CTA counts are unaffected. */}
+      <section id="platform" className="mx-auto w-full max-w-6xl scroll-mt-16 px-4 py-8 sm:px-6" data-testid="landing-direction">
+        <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+          One owner-controlled system, built step by step
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
+          OpsIQ is being built to connect business intelligence, financial governance, work execution, evidence,
+          accountability and continuous improvement in one system. Owner-controlled does not mean owner-executed:
+          material decisions stay with you, and routine authorised work is meant to be delegated safely. Each area below
+          says plainly whether you can use it today.
+        </p>
+        <div className="mt-6 grid grid-cols-1 gap-3 lg:grid-cols-3">
+          {(["available", "preview", "development"] as const).map((status) => (
+            <div
+              key={status}
+              className="rounded-lg border border-border bg-background p-4 text-left"
+              data-testid={status === "available" ? "landing-available-today" : status === "preview" ? "landing-preview" : "landing-in-development"}
+            >
+              <Badge variant={CAPABILITY_BADGE[status]}>{CAPABILITY_LABEL[status]}</Badge>
+              <ul className="mt-3 flex flex-col gap-3">
+                {CAPABILITIES.filter((c) => c.status === status).map((c) => (
+                  <li key={c.title}>
+                    <h3 className="text-sm font-semibold">{c.title}</h3>
+                    <p className="mt-0.5 text-sm text-muted-foreground">{c.body}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          &ldquo;Preview&rdquo; means the screen exists in the beta and is labelled Preview there; it may be incomplete.
+          &ldquo;In development&rdquo; items are not available to use yet. No dates, prices or outcomes are promised for them.
+        </p>
+      </section>
+
       {/* Input -> output, plus three short differentiators. Replaces the earlier
           "without/with a diagnosis" bridge so the page does not get longer. */}
-      <section className="mx-auto w-full max-w-4xl px-6 py-10" data-testid="landing-input-output">
+      <section className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6" data-testid="landing-input-output">
         <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
           What you bring, and what you get
         </h2>
@@ -345,49 +390,37 @@ export default function LandingPage({
         </ul>
       </section>
 
-      {/* Product direction with explicit availability. Informational only: no buttons, so CTA counts are unaffected. */}
-      <section className="mx-auto w-full max-w-4xl px-6 py-10" data-testid="landing-direction">
-        <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
-          One owner-controlled system, built step by step
-        </h2>
-        <p className="mx-auto mt-4 max-w-2xl text-center text-sm text-muted-foreground">
-          OpsIQ is being built to connect business intelligence, financial governance, work execution, evidence,
-          accountability and continuous improvement in one system. Owner-controlled does not mean owner-executed:
-          material decisions stay with you, and routine authorised work is meant to be delegated safely. What you can
-          use today and what is not available yet are listed separately.
-        </p>
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="rounded-lg border border-border bg-background p-5" data-testid="landing-available-today">
-            <h3 className="text-sm font-semibold">Available in the free beta today</h3>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-foreground">
-              {AVAILABLE_TODAY.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          </div>
-          <div className="rounded-lg border border-border bg-background p-5" data-testid="landing-in-development">
-            <h3 className="text-sm font-semibold">In development &mdash; not available to use yet</h3>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-foreground">
-              {IN_DEVELOPMENT.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-            <p className="mt-3 text-xs text-muted-foreground">
-              No dates, prices or outcomes are promised for these. They are listed so you know the direction, not to
-              suggest they are available.
+      {/* A route to experience the product's reasoning without registering. Reuses the existing /agency decision
+          diagnostic (a pre-filled example that runs in the browser) and the calculators; nothing is a new engine and
+          nothing here collects data. */}
+      <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6" data-testid="landing-try-without-signup">
+        <div className="rounded-xl border border-border bg-background p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
+          <div>
+            <h2 className="font-display text-xl font-bold tracking-tight sm:text-2xl">See it work before you sign up</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Run the free decision diagnostic with example numbers, or use a calculator. They run in your browser; no
+              account, nothing saved.
             </p>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-3 sm:mt-0 sm:flex-none">
+            <PublicLink href="/agency" className={`${secondaryCta} min-h-11 px-5`}>
+              Try the diagnostic
+            </PublicLink>
+            <PublicLink href="/tools" className={`${secondaryCta} min-h-11 px-5`}>
+              Calculators
+            </PublicLink>
           </div>
         </div>
       </section>
 
       {/* Getting started — the real first-run sequence, not the ongoing diagnosis loop below. Purely
           informational: no buttons here, so CTA counts elsewhere on the page are unaffected. */}
-      <section className="mx-auto w-full max-w-6xl px-6 py-12" data-testid="landing-getting-started">
+      <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6" data-testid="landing-getting-started">
         <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
           How you get started
         </h2>
-        <ol className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          <li className="rounded-lg border border-border bg-background p-6 text-left shadow-sm">
+        <ol className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <li className="rounded-lg border border-border bg-background p-4 text-left shadow-sm">
             <span className="font-display text-sm font-semibold text-muted-foreground">01</span>
             <h3 className="mt-1 text-base font-semibold">
               <PublicBetaSwitch open="Create a free account" invite="Request beta access" initialMode={admissionMode} />
@@ -401,7 +434,7 @@ export default function LandingPage({
             </p>
           </li>
           {GETTING_STARTED_STEPS.map((item, i) => (
-            <li key={item.title} className="rounded-lg border border-border bg-background p-6 text-left shadow-sm">
+            <li key={item.title} className="rounded-lg border border-border bg-background p-4 text-left shadow-sm">
               <span className="font-display text-sm font-semibold text-muted-foreground">
                 {String(i + 2).padStart(2, "0")}
               </span>
@@ -413,7 +446,7 @@ export default function LandingPage({
       </section>
 
       {/* Why now: independent context, clearly separated from OpsIQ's own interpretation. */}
-      <section className="mx-auto w-full max-w-4xl px-6 py-12" data-testid="landing-why-now">
+      <section className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6" data-testid="landing-why-now">
         <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
           Why this matters now
         </h2>
@@ -450,28 +483,10 @@ export default function LandingPage({
         </div>
       </section>
 
-      {/* How OpsIQ works — the real loop, in order. Four short steps, not a feature grid. */}
-      <section className="mx-auto w-full max-w-6xl px-6 py-12" data-testid="landing-how-it-works">
-        <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
-          How OpsIQ works
-        </h2>
-        <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-5">
-          {HOW_IT_WORKS.map((item, i) => (
-            <li key={item.title} className="rounded-lg border border-border bg-background p-6 text-left shadow-sm">
-              <span className="font-display text-sm font-semibold text-muted-foreground">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <h3 className="mt-1 text-base font-semibold">{item.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">{item.body}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
       {/* Resources — compact, newest-first teaser; no performance/popularity claims, just the
           guide's own title and description. Full list and canonical URLs live at /resources. */}
       {recentResources.length > 0 && (
-        <section className="mx-auto w-full max-w-4xl px-6 py-12" data-testid="landing-resources-teaser">
+        <section className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6" data-testid="landing-resources-teaser">
           <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
             Resources for business owners
           </h2>
@@ -499,7 +514,7 @@ export default function LandingPage({
       )}
 
       {/* Evidence & trust — concrete, verifiable product behavior, not generic assurance copy. */}
-      <section className="mx-auto w-full max-w-6xl px-6 py-12">
+      <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6">
         <h2 className="text-center font-display text-2xl font-bold tracking-tight sm:text-3xl">
           Why trust what it tells you
         </h2>
@@ -514,7 +529,7 @@ export default function LandingPage({
       </section>
 
       {/* Final CTA */}
-      <section className="mx-auto w-full max-w-6xl px-6 py-12 text-center">
+      <section className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 text-center">
         <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
           See what OpsIQ finds in your business.
         </h2>
@@ -528,7 +543,7 @@ export default function LandingPage({
 
       {/* Small, secondary disambiguation notice -- must not visually compete with the Final CTA
           above it (muted, small text, no button styling). */}
-      <section className="mx-auto w-full max-w-2xl px-6 pb-12 text-center">
+      <section className="mx-auto w-full max-w-2xl px-4 pb-8 sm:px-6 text-center">
         <p className="text-sm text-muted-foreground">
           <strong>Looking for a different OpsIQ?</strong> There are several unrelated products
           that also go by &quot;OpsIQ.&quot; We&apos;re not affiliated with any of them.{" "}

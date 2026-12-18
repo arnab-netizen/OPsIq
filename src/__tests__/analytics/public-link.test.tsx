@@ -67,8 +67,16 @@ describe("public → login boundary on the real header", () => {
     expect(screen.getByRole("link", { name: /opsiq home/i }).getAttribute("data-soft-nav")).toBeNull();
     // the calculator hub is deliberately NOT Clarity-eligible (its calculators take payroll and client figures), so the
     // header link into it is a full-document navigation too; public-to-public navigation into eligible pages stays client-side
-    const calculators = screen.getByRole("link", { name: /calculators/i });
-    expect(calculators.getAttribute("href")).toBe("/tools");
-    expect(calculators.getAttribute("data-soft-nav")).toBeNull();
+    // The header renders the link twice (desktop row and the below-md menu); every copy must behave the same.
+    const calculatorLinks = screen.getAllByRole("link", { name: /calculators/i });
+    expect(calculatorLinks.length).toBeGreaterThan(0);
+    for (const calculators of calculatorLinks) {
+      expect(calculators.getAttribute("href")).toBe("/tools");
+      expect(calculators.getAttribute("data-soft-nav")).toBeNull();
+    }
+    // Section anchors back to the homepage are full-document too: "/" redirects signed-in visitors into the app.
+    for (const anchor of screen.getAllByRole("link", { name: /how it works|platform/i })) {
+      expect(anchor.getAttribute("data-soft-nav")).toBeNull();
+    }
   });
 });

@@ -192,7 +192,7 @@ export function ClarityConsent({ projectId }: { projectId: string }) {
         type="button"
         data-testid="analytics-preferences-floating"
         onClick={() => setPanelOpen(true)}
-        className="fixed bottom-2 left-2 z-40 inline-flex min-h-11 items-center rounded-md border border-border bg-background px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="mx-auto my-2 inline-flex min-h-11 items-center rounded-md border border-border bg-background px-3 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Analytics preferences
       </button>
@@ -203,14 +203,14 @@ export function ClarityConsent({ projectId }: { projectId: string }) {
     <section
       aria-labelledby="analytics-consent-title"
       data-testid="analytics-consent"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background px-4 py-4 shadow-lg sm:px-6"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background px-4 py-3 shadow-lg sm:px-6 sm:py-4"
     >
       <div className="mx-auto flex max-w-4xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-sm text-foreground">
-          <h2 id="analytics-consent-title" className="font-semibold">
+        <div className="text-xs text-foreground sm:text-sm">
+          <h2 id="analytics-consent-title" className="text-sm font-semibold">
             Help us improve the OpsIQ website?
           </h2>
-          <p className="mt-1 text-muted-foreground">
+          <p className="mt-0.5 text-muted-foreground">
             Optional. If you allow it, Microsoft Clarity records how you click, scroll and move between our public pages, with
             text and form input masked. It never runs once you sign in. Declining changes nothing about how you use OpsIQ.{" "}
             <a href="/privacy#analytics" className="text-[var(--primary-text)] underline">

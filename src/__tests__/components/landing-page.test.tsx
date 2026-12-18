@@ -113,7 +113,7 @@ describe("LandingPage — structure and CTAs", () => {
     expect(hrefs).not.toContain("/signup");
   });
 
-  it("shows exactly three 'Request beta access' triggers (header, hero, final CTA) and 'Sign in' everywhere it appeared before", () => {
+  it("shows exactly three 'Request beta access' triggers (header, hero, final CTA); 'Sign in' is in the header and the final CTA (the hero carries one primary action plus 'See how it works')", () => {
     const { container } = render(<LandingPage admissionMode="INVITE_ONLY" />);
     const triggers = Array.from(container.querySelectorAll("button")).filter(
       (b) => b.textContent === "Request beta access"
@@ -122,7 +122,7 @@ describe("LandingPage — structure and CTAs", () => {
     expect(container.textContent ?? "").not.toMatch(/start free/i);
 
     const signInLinks = Array.from(container.querySelectorAll("a")).filter((a) => a.textContent === "Sign in");
-    expect(signInLinks).toHaveLength(3);
+    expect(signInLinks).toHaveLength(2);
   });
 
   it("mentions Money, Sales, and Operations by name (the real, shipped decision domains) and no others", () => {
@@ -133,12 +133,21 @@ describe("LandingPage — structure and CTAs", () => {
     expect(text).toMatch(/Operations/);
   });
 
-  it("never mentions Preview/Coming-Soon capabilities (Recovery, Strategy, Marketing, AI Copilot, Integrations) as public homepage claims", () => {
-    const { container } = render(<LandingPage />);
-    const text = container.textContent ?? "";
-    for (const label of ["Recovery", "Strategy", "Marketing", "AI Copilot"]) {
-      expect(text).not.toMatch(new RegExp(`\\b${label}\\b`));
+  it("names Preview/in-development capabilities only inside the availability map, each under an explicit status label; AI Copilot and Integrations are never claimed", () => {
+    // Owner directive 2026-12-18: the page must represent the whole owner-controlled vision while separating what is
+    // available from what is not. Recovery/Strategy/Marketing may therefore be named, but ONLY as a labelled Preview item.
+    const { container, getByTestId } = render(<LandingPage />);
+    const clone = container.cloneNode(true) as HTMLElement;
+    clone.querySelector('[data-testid="landing-direction"]')?.remove();
+    const outside = clone.textContent ?? "";
+    for (const label of ["Recovery", "Strategy", "Marketing", "AI Copilot", "Integrations"]) {
+      expect(outside).not.toMatch(new RegExp(`\\b${label}\\b`));
     }
+    const inside = getByTestId("landing-direction").textContent ?? "";
+    expect(inside).not.toMatch(/AI Copilot|Integrations/);
+    const preview = Array.from(container.querySelectorAll('[data-testid="landing-preview"]')).map((n) => n.textContent ?? "");
+    expect(preview.some((t) => /Recovery, strategy and startup/.test(t) && /Preview in the beta/.test(t))).toBe(true);
+    expect(preview.some((t) => /Customers, sales and growth/.test(t) && /Preview in the beta/.test(t))).toBe(true);
   });
 });
 
@@ -226,7 +235,11 @@ describe("LandingPage — PwC-backed 'why now' and OpsIQ response", () => {
 describe("LandingPage — P1 conversion clarity", () => {
   it("states the audience near the hero, using the public positioning wording", () => {
     const { getByTestId } = render(<LandingPage />);
-    expect(getByTestId("landing-audience").textContent).toMatch(/small and mid-size service business owners/i);
+    const text = getByTestId("landing-audience").textContent ?? "";
+    expect(text).toMatch(/small and mid-size service businesses/i);
+    // The initial segment is a starting point, never presented as the permanent limit of the product.
+    expect(text).toMatch(/^Starting with/);
+    expect(text).not.toMatch(/only|built for|designed for|limited to/i);
   });
 
   it("states the beta is free, controlled and by invitation, with no timeline or instant-access promise", () => {
@@ -275,11 +288,12 @@ describe("LandingPage — real-product proof block", () => {
     const text = getByTestId("landing-real-product").textContent ?? "";
     expect(text).toMatch(/Fictional demo business · no customer data/);
     expect(text).toMatch(/fictional demo data/i);
+    expect(text).toMatch(/real OpsIQ screen/i);
   });
 
   it("keeps the protected elements: headline, Riverside example, PwC section, loop, input/output", () => {
     const { container, getByTestId } = render(<LandingPage />);
-    expect(container.textContent ?? "").toMatch(/Diagnose your business\. Know your next move\./);
+    expect(container.textContent ?? "").toMatch(/Know what to fix first\. Turn decisions into results\./);
     expect(getByTestId("landing-product-proof").textContent).toMatch(/Riverside Bakery/);
     expect(getByTestId("landing-why-now")).toBeTruthy();
     expect(getByTestId("landing-input-output")).toBeTruthy();
@@ -340,11 +354,15 @@ describe("LandingPage — inline text links are distinguishable without colour a
 
 describe("LandingPage — product direction states availability per item", () => {
   it("separates what is available today from what is in development, with no dates, prices or guarantees", () => {
-    const { getByTestId } = render(<LandingPage />);
-    const today = getByTestId("landing-available-today").textContent ?? "";
-    const later = getByTestId("landing-in-development").textContent ?? "";
+    const { getByTestId, getAllByTestId } = render(<LandingPage />);
+    const joined = (id: string) => getAllByTestId(id).map((n) => n.textContent ?? "").join(" | ");
+    const today = joined("landing-available-today");
+    const later = joined("landing-in-development");
+    getByTestId("landing-direction");
     expect(today).toMatch(/diagnosis/i);
-    expect(later).toMatch(/not available to use yet/i);
+    expect(today).toMatch(/Available today/);
+    expect(later).toMatch(/In development/);
+    expect(getByTestId("landing-direction").textContent ?? "").toMatch(/not available to use yet/i);
     expect(later).toMatch(/Financial governance/);
     // Nothing in development may appear in the "available today" list.
     expect(today).not.toMatch(/financial governance|delegat|multi-location|automation|workload/i);

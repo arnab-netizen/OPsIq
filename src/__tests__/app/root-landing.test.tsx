@@ -159,7 +159,7 @@ describe("LandingPage content", () => {
     const { container } = render(<LandingPage />);
     const h1 = container.querySelector("h1");
     expect(h1).not.toBeNull();
-    expect(h1?.textContent ?? "").toMatch(/next move/i);
+    expect(h1?.textContent ?? "").toMatch(/know what to fix first/i);
     expect(container.textContent ?? "").toMatch(/diagnosis/i);
   });
 
@@ -200,15 +200,16 @@ describe("LandingPage content", () => {
   it("introduces no Product Hunt copy or asset dependency", () => {
     const { container } = render(<LandingPage />);
     expect(container.textContent ?? "").not.toMatch(/product hunt/i);
-    // The landing page renders exactly two images: the real OpsIQ brand logo (header) and the one
-    // real-product screenshot (fictional demo data). No Product-Hunt-specific badge/screenshot
+    // The landing page renders exactly three images: the OpsIQ brand logo in its light and dark-theme variants
+    // (header; CSS shows one) and the one real-product screenshot (fictional demo data). No Product-Hunt-specific badge/screenshot
     // asset, and no script tags.
     const imgs = container.querySelectorAll("img");
-    expect(imgs.length).toBe(2);
+    expect(imgs.length).toBe(3);
     // The logo is an image-only link to "/" -- its alt text is the link's sole accessible
     // name, so it must describe the destination ("home"), not just restate the brand.
     expect(imgs[0].getAttribute("alt")).toBe("OpsIQ home");
-    expect(imgs[1].getAttribute("src") ?? "").toContain("opsiq-owner-priority-demo.png");
+    expect(decodeURIComponent(imgs[1].getAttribute("src") ?? "")).toContain("opsiq-logo-on-dark.png");
+    expect(imgs[2].getAttribute("src") ?? "").toContain("opsiq-owner-priority-demo.png");
     expect(container.querySelectorAll("script").length).toBe(0);
   });
 });
