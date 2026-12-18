@@ -184,3 +184,95 @@ describe("checkBatchFiles refuses every unauthorized or over-broad exception", (
     expect(r.creates.indexes[0].name).toHaveLength(63);
   });
 });
+
+describe("owner-required safeguards: exact limits, version isolation, statement identity and parsing boundaries", () => {
+  const withCount = (n: number) => {
+    const m = clone(real);
+    let k = 0;
+    while (m.migrations.length < n) m.migrations.push({ ...clone(m.migrations[0]), name: `20271231${String(100000 + k++)}_filler`, exceptions: undefined });
+    return batch.validateManifestShape(m, BATCH_ID).errors.join(" | ");
+  };
+  it("the 25-migration limit is strictly enforced: 25 is not refused for size, 26 is", () => {
+    expect(withCount(25)).not.toMatch(/exceeds the cap/);
+    expect(withCount(26)).toMatch(/exceeds the cap of 25/);
+  });
+  it("schemaVersion 1 behaves as before: exceptions, recoveryClass, definitions and the new object kinds are all refused, and the cap stays 10", () => {
+    for (const mut of [
+      (m: Manifest) => { m.migrations[0].exceptions = [{ kind: "LITERAL_DEFAULT_EXPR", statementSha256: "a".repeat(64), expr: "ARRAY[]::TEXT[]", justification: "x".repeat(60) }]; },
+      (m: Manifest) => { m.migrations[0].recoveryClass = "FORWARD_REPAIR_SAFE"; },
+      (m: Manifest) => { (m.migrations[0] as Record<string, unknown>).definitions = { "table:x": "y" }; },
+    ]) {
+      const m = clone(real);
+      m.schemaVersion = 1;
+      mut(m);
+      const r = batch.validateManifestShape(m, BATCH_ID);
+      expect(r.ok).toBe(false);
+      expect(r.errors.join(" | ")).toMatch(/unexpected field|exceptions|cap of 10/);
+    }
+  });
+  it("an exception pins the exact statement: any alteration of the statement text (even a harmless-looking one) invalidates it", () => {
+    const n = "20261213150000_approval_amount";
+    const original = sqlOf(n);
+    const altered = original.replace(/(ALTER TABLE "owner_approval_requests" ADD CONSTRAINT[^;]*);/, "$1 NOT VALID;");
+    const exc = real.migrations.find((m) => m.name === n)!.exceptions!;
+    // the pinned hash no longer matches any statement of the altered file, so the exception is refused, not silently re-applied
+    const r = scan.scanWithExceptions(altered, clone(exc));
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r.violations)).toMatch(/not in this migration|unused|no statement/i);
+    const r2 = scan.scanWithExceptions(original.replaceAll("owner_approval_requests", "owner_approval_requests2"), clone(exc));
+    expect(r2.ok).toBe(false);
+  });
+  it("an approved exception cannot carry unreviewed SQL: appending a second statement to the pinned migration fails the scan", () => {
+    const n = "20261216000000_owner_daily_brief_preference";
+    const exc = real.migrations.find((m) => m.name === n)!.exceptions!;
+    const r = scan.scanWithExceptions(`${sqlOf(n)}\nDROP TABLE "sessions";\n`, clone(exc));
+    expect(r.ok).toBe(false);
+  });
+  it("duplicate, malformed and unexpected exception entries are refused", () => {
+    const n = "20261213150000_approval_amount";
+    const i = real.migrations.findIndex((m) => m.name === n);
+    const dup = clone(real);
+    dup.migrations[i].exceptions!.push(clone(dup.migrations[i].exceptions![0]));
+    expect((batch.checkBatchFiles(dup, local) as { detail: string }[]).length).toBeGreaterThan(0);
+    const mal = clone(real);
+    (mal.migrations[i].exceptions![0] as Record<string, unknown>).maxRows = -1;
+    expect(batch.validateManifestShape(mal, BATCH_ID).ok).toBe(false);
+  });
+  it("statement parsing: semicolons inside comments and string literals do not split or hide statements; dollar quoting is refused by the general scanner (fail closed)", () => {
+    const sql = [
+      "-- a comment; with a semicolon; DROP TABLE x;",
+      "/* block; comment; DROP TABLE y; */",
+      "CREATE TABLE \"t\" (\"id\" TEXT NOT NULL, \"n\" TEXT DEFAULT 'a;b;DROP TABLE z');",
+      "CREATE INDEX \"i\" ON \"t\"(\"id\");",
+    ].join("\n");
+    const st = scan.normalizedStatements(sql) as { statement: string }[];
+    expect(st).toHaveLength(2);
+    expect(st[0].statement).toMatch(/^CREATE TABLE/);
+    expect(st[1].statement).toMatch(/^CREATE INDEX/);
+    expect(st.some((x) => /DROP TABLE/.test(x.statement))).toBe(false);
+    expect(() => scan.normalizedStatements("CREATE FUNCTION f() RETURNS TRIGGER AS $$ BEGIN RETURN NEW; END; $$ LANGUAGE plpgsql;")).toThrow(/dollar quoting/);
+  });
+  it("dollar-quoted function bodies are accepted only by the whole-file trigger-guard lexer, which keeps semicolons inside the body and rejects a statement smuggled after it", () => {
+    const fn = "CREATE FUNCTION f() RETURNS TRIGGER AS $$ BEGIN RAISE EXCEPTION 'x; DROP TABLE q;'; RETURN NEW; END; $$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp;";
+    expect(scan.scanTriggerGuardFile(fn).ok).toBe(true);
+    expect(scan.scanTriggerGuardFile(`${fn}\nDROP TABLE "sessions";`).ok).toBe(false);
+    expect(scan.scanTriggerGuardFile(`${fn} /* c; */ -- d;\nCREATE INDEX "i" ON "t"("c");`).ok).toBe(false);
+  });
+  it("a destructive statement hidden after a comment or inside the same line as an approved statement is still scanned", () => {
+    const r = scan.scanAdditiveOnly('CREATE INDEX "i" ON "t"("c"); /* ok */ DROP TABLE "t";');
+    expect(r.ok).toBe(false);
+  });
+  it("every schemaVersion 2 migration declares a reviewed definition for each object it creates, one-to-one", () => {
+    expect(batch.checkDefinitionCompleteness(real)).toEqual([]);
+    const m = clone(real);
+    delete (m.migrations[0] as Record<string, unknown>).definitions;
+    expect(batch.checkDefinitionCompleteness(m).length).toBeGreaterThan(0);
+    const extra = clone(real);
+    (extra.migrations[1] as unknown as { definitions: Record<string, string> }).definitions["table:smuggled"] = "x";
+    expect(batch.checkDefinitionCompleteness(extra).length).toBeGreaterThan(0);
+  });
+  it("the SHA-256 ledger anchor is the authoritative field; the manifest carries no MD5", () => {
+    expect(real.ledgerAnchor.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(real)).not.toMatch(/md5/i);
+  });
+});

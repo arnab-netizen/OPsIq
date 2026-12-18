@@ -15,7 +15,7 @@
   "ledger": "docs/opsiq/status/REMAINING_STAGE_ACCEPTANCE.yaml",
   "ledger_status": "PENDING - four evidence fields null for factory-stage-7-closure; an integrity validator passing against a PENDING ledger is not completion",
   "main_sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
-  "main_sha_note": "PR #748 merged by owner-authorised exact-SHA merge (head 7fd8b5f4209426b4255c10403bf7b11c24f9f97e, base 8e9ad2956221a230cb82e14745568dd87fdab98f). Financial slice evidence: LOCAL_PROVEN + CI_PROVEN (PR run 50122411928, five checks green on exact head); post-merge Main Integration 50140820858 and DB Verification (LANE_B, use_neon_secrets=false) 50140904228 were dispatched by the owner on the exact merge SHA and were in_progress at 2026-12-17T19:48Z - result NOT yet recorded. NOT hosted-proven, NOT real-business-proven.",
+  "main_sha_note": "PR #748 merged by owner-authorised exact-SHA merge (head 7fd8b5f4209426b4255c10403bf7b11c24f9f97e, base 8e9ad2956221a230cb82e14745568dd87fdab98f). Financial slice evidence: LOCAL_PROVEN + CI_PROVEN (PR run 50122411928, five checks green on exact head); post-merge Main Integration 50140820858 and DB Verification (LANE_B, use_neon_secrets=false) 50140904228 on the exact merge SHA both completed/success (verified via Actions API). Evidence level CI_PROVEN. NOT hosted-proven, NOT real-business-proven; Stage 7 not closed.",
   "production": {
     "deployment": "dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 built from c807a485 (release/* commit, not on main)",
     "migration_ledger": "193 rows, newest 20261119140000_subscription_stripe_subscription_created_at, 0 unfinished (re-read 2026-12-09 after M1)"
@@ -55,7 +55,7 @@
     "Gate 2 execution approvals",
     "stage7-evidence-signing environment hardening; AI_BOUNDARY_ATTESTED_SHA; I4/I5/I10 acceptance-account decision"
   ],
-  "next_action": "Record post-merge run results (50140820858, 50140904228) via the Actions API once complete (state-only commit, no CI). Present the consolidated Gate 2 candidate (local commit 3a33220d0) for owner decision D1-D5; do not push, dispatch CI, merge, migrate or deploy without exact-SHA owner authority.",
+  "next_action": "Finish final validation of the Gate 2 candidate (claude/r6-gate2-package), freeze, record full SHA/tree/main/diff, add deployment suppression for the new branch, push once, open ONE PR, verify automatic CI on the exact SHA, present a separate exact-SHA merge decision (no merge, no production migration).",
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
@@ -91,7 +91,9 @@
         "run_id": 50140820858,
         "workflow": "Main Integration",
         "sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
-        "status_when_checked": "in_progress"
+        "status_when_checked": "completed",
+        "conclusion": "success",
+        "verified_via": "Actions API, head_sha equals merge SHA"
       },
       {
         "run_id": 50140904228,
@@ -99,10 +101,12 @@
         "lane": "LANE_B",
         "use_neon_secrets": false,
         "sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
-        "status_when_checked": "in_progress"
+        "status_when_checked": "completed",
+        "conclusion": "success",
+        "verified_via": "Actions API, head_sha equals merge SHA"
       }
     ],
-    "note": "owner-dispatched; not duplicated; results to be recorded from the Actions API"
+    "note": "Both owner-dispatched post-merge runs completed/success on 4d3f0ed9 (integration evidence: CI_PROVEN, not hosted/real-business). No CI active."
   },
   "competitive_directive_2026-12-15": {
     "deliverable": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md (section: Claude Duet competitive register)",

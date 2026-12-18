@@ -129,7 +129,7 @@ export function validateManifestShape(m, expectedBatchId) {
         errors.push(`${at} must be an object`);
         continue;
       }
-      for (const k of Object.keys(mig)) if (!["name", "sha256", "creates", "rollbackSql", ...(v2 ? ["exceptions", "recoveryClass"] : [])].includes(k)) errors.push(`${at} has unexpected field '${k}'`);
+      for (const k of Object.keys(mig)) if (!["name", "sha256", "creates", "rollbackSql", ...(v2 ? ["exceptions", "recoveryClass", "definitions"] : [])].includes(k)) errors.push(`${at} has unexpected field '${k}'`);
       if (typeof mig.name !== "string" || !MIGRATION_NAME_PATTERN.test(mig.name)) errors.push(`${at}.name is malformed`);
       else {
         if (seen.has(mig.name)) errors.push(`${at}.name '${mig.name}' is duplicated`);
@@ -159,6 +159,10 @@ export function validateManifestShape(m, expectedBatchId) {
       checkNames(c.triggers ?? [], `${at}.creates.triggers`, ["table", "name"], errors);
       for (const x of c.triggers ?? []) for (const f of ["table", "name"]) if (typeof x?.[f] !== "string" || !IDENT_PATTERN.test(x[f])) errors.push(`${at}.creates.triggers has a malformed ${f}`);
       if (v2) validateExceptions(mig, at, errors);
+      if (mig.definitions !== undefined) {
+        if (!isObj(mig.definitions) || Object.keys(mig.definitions).length === 0) errors.push(`${at}.definitions must be a non-empty object when present`);
+        else for (const [k, v] of Object.entries(mig.definitions)) if (typeof v !== "string" || v.length === 0 || v.length > 4000 || !/^(table|column|index|constraint|function|trigger|type):/.test(k)) errors.push(`${at}.definitions has a malformed entry '${k.slice(0, 40)}'`);
+      }
       const total = ["tables", "columns", "indexes", "types", "constraints", "functions", "triggers"].reduce((a, k) => a + (c[k]?.length ?? 0), 0);
       if (total === 0) errors.push(`${at}.creates lists no object`);
     }
@@ -257,6 +261,22 @@ export function checkBatchFiles(manifest, local) {
     }
     if (canonicalCreates(scan.creates) !== canonicalCreates(mig.creates)) {
       failures.push({ code: "MANIFEST_OBJECTS_MISMATCH", detail: `${mig.name}: the objects the SQL creates differ from the manifest's creates list` });
+    }
+  }
+  failures.push(...checkDefinitionCompleteness(manifest));
+  return failures;
+}
+
+/** A schemaVersion 2 manifest must declare a reviewed definition for EVERY object it creates, and nothing else (fail closed). */
+export function checkDefinitionCompleteness(manifest) {
+  const failures = [];
+  if (manifest.schemaVersion !== 2) return failures;
+  const dropped = droppedIndexNames(manifest);
+  for (const mig of manifest.migrations) {
+    const want = expectedDefinitionKeys(mig, dropped);
+    const have = Object.keys(mig.definitions ?? {}).sort();
+    if (JSON.stringify(want) !== JSON.stringify(have)) {
+      failures.push({ code: "MANIFEST_DEFINITIONS_INCOMPLETE", detail: `${mig.name}: declared definitions [${have.length}] do not match the created objects [${want.length}] one-to-one` });
     }
   }
   return failures;
@@ -469,6 +489,92 @@ export async function objectExists(client, kind, o) {
   }
 }
 
+/** Canonical key of one created object inside a migration's `definitions` map. */
+export function definitionKey(kind, o) {
+  switch (kind) {
+    case "tables": return `table:${o}`;
+    case "columns": return `column:${o.table}.${o.column}`;
+    case "indexes": return `index:${o.name}`;
+    case "types": return `type:${o}`;
+    case "constraints": return `constraint:${o.table}.${o.name}`;
+    case "functions": return `function:${o}`;
+    case "triggers": return `trigger:${o.table}.${o.name}`;
+    default: throw new Error(`unknown object kind ${kind}`);
+  }
+}
+
+/** Every definition key a migration must declare: one per created object (a chain index dropped later is verified absent instead). */
+export function expectedDefinitionKeys(mig, dropped = new Set()) {
+  const keys = [];
+  for (const kind of ["tables", "columns", "indexes", "types", "constraints", "functions", "triggers"]) {
+    for (const o of mig.creates[kind] ?? []) {
+      if (kind === "indexes" && dropped.has(o.name)) continue;
+      keys.push(definitionKey(kind, o));
+    }
+  }
+  return keys.sort();
+}
+
+const COLUMN_DEF_SQL =
+  "SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull AS notnull, pg_get_expr(d.adbin, d.adrelid) AS dflt " +
+  "FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum " +
+  "WHERE n.nspname = 'public' AND c.relname = $1 AND a.attnum > 0 AND NOT a.attisdropped AND ($2::text IS NULL OR a.attname = $2) ORDER BY a.attnum";
+
+/**
+ * The ACTUAL catalog definition of one object, as a canonical string (fixed queries, bound parameters, read-only):
+ *   column      type | NOT NULL/NULL | default expression
+ *   table       the ordered "name type notnull default" of every column
+ *   index       pg_get_indexdef  (columns, uniqueness, method, predicate)
+ *   constraint  pg_get_constraintdef + validated flag
+ *   trigger     pg_get_triggerdef (timing, events, level, function)
+ *   function    sha256 of the body text + security-definer flag + proconfig (search_path) + return type + language
+ *   type        the ordered enum labels
+ * Returns null when the object does not exist.
+ */
+export async function readObjectDefinition(client, kind, o) {
+  switch (kind) {
+    case "columns": {
+      const r = await client.query(COLUMN_DEF_SQL, [o.table, o.column]);
+      return r.rowCount === 1 ? `${r.rows[0].type}|${r.rows[0].notnull ? "NOT NULL" : "NULL"}|${r.rows[0].dflt ?? ""}` : null;
+    }
+    case "tables": {
+      const r = await client.query(COLUMN_DEF_SQL, [o, null]);
+      return r.rowCount > 0 ? r.rows.map((x) => `${x.name} ${x.type} ${x.notnull ? "NOT NULL" : "NULL"} ${x.dflt ?? ""}`.trim()).join("; ") : null;
+    }
+    case "indexes": {
+      const r = await client.query("SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = $1 AND indexname = $2", [o.table, o.name]);
+      return r.rowCount === 1 ? r.rows[0].indexdef : null;
+    }
+    case "constraints": {
+      const r = await client.query(
+        "SELECT pg_get_constraintdef(c.oid) AS d, c.convalidated AS v FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE n.nspname = 'public' AND t.relname = $1 AND c.conname = $2",
+        [o.table, o.name]
+      );
+      return r.rowCount === 1 ? `${r.rows[0].d}${r.rows[0].v ? "" : " [NOT VALIDATED]"}` : null;
+    }
+    case "triggers": {
+      const r = await client.query(
+        "SELECT pg_get_triggerdef(g.oid) AS d FROM pg_trigger g JOIN pg_class t ON t.oid = g.tgrelid JOIN pg_namespace n ON n.oid = t.relnamespace WHERE NOT g.tgisinternal AND n.nspname = 'public' AND t.relname = $1 AND g.tgname = $2",
+        [o.table, o.name]
+      );
+      return r.rowCount === 1 ? r.rows[0].d : null;
+    }
+    case "functions": {
+      const r = await client.query(
+        "SELECT p.prosrc AS src, p.prosecdef AS sd, p.proconfig AS cfg, format_type(p.prorettype, NULL) AS ret, l.lanname AS lang FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_language l ON l.oid = p.prolang WHERE n.nspname = 'public' AND p.proname = $1",
+        [o]
+      );
+      return r.rowCount === 1 ? `sha256:${sha256Hex(r.rows[0].src)}|secdef:${r.rows[0].sd}|config:${(r.rows[0].cfg ?? []).join(",")}|returns:${r.rows[0].ret}|lang:${r.rows[0].lang}` : null;
+    }
+    case "types": {
+      const r = await client.query("SELECT e.enumlabel AS l FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typname = $1 ORDER BY e.enumsortorder", [o]);
+      return r.rowCount > 0 ? r.rows.map((x) => x.l).join(",") : null;
+    }
+    default:
+      throw new Error(`unknown object kind ${kind}`);
+  }
+}
+
 const KINDS = ["tables", "columns", "indexes", "types", "constraints", "functions", "triggers"];
 
 /** Pre-mutation: none of the objects a pending migration will create may already exist (a ghost object would fail it mid-batch). */
@@ -501,6 +607,12 @@ export async function findMissingObjects(client, migrations, manifest = { migrat
         else if (kind === "columns" && o.nullable !== undefined && r.nullable !== o.nullable) missing.push(`${label} nullability differs`);
         else if (kind === "indexes" && o.unique !== undefined && r.unique !== Boolean(o.unique)) missing.push(`${label} uniqueness differs`);
         else if (kind === "constraints" && validatedTables.has(o.table) && r.validated === false) missing.push(`${label} is not validated`);
+        else if (mig.definitions) {
+          const want = mig.definitions[definitionKey(kind, o)];
+          const have = await readObjectDefinition(client, kind, o);
+          if (want === undefined) missing.push(`${label} has no declared definition`);
+          else if (have !== want) missing.push(`${label} definition differs from the reviewed definition`);
+        }
       }
     }
   }

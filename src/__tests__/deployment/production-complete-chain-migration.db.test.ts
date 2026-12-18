@@ -415,4 +415,39 @@ describe("[db] complete chain — hostile refusals before any mutation", () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/should have been dropped/);
   }, 900_000);
+
+  it("post-verification compares ACTUAL definitions, not existence: a weakened CHECK, a changed default, a rewritten guard function and a changed index all fail", async () => {
+    const dv = await cloneDb("defdrift");
+    const w4 = chainWorkdir(23);
+    expect(prisma(w4, dv, ["migrate", "deploy"]).status).toBe(0);
+    expect(gate(w4, dv, "postverify").status).toBe(0);
+    const expectDrift = (what: RegExp) => {
+      const r = gate(w4, dv, "postverify");
+      expect(r.status).toBe(1);
+      expect(r.code).toBe("POST_BATCH_VERIFICATION_FAILED");
+      expect(r.stderr).toMatch(what);
+    };
+    // 1. CHECK constraint keeps its name and validated flag but a weaker predicate
+    await q(dv, 'ALTER TABLE "owner_approval_requests" DROP CONSTRAINT "owner_approval_requests_amount_nonneg"');
+    await q(dv, 'ALTER TABLE "owner_approval_requests" ADD CONSTRAINT "owner_approval_requests_amount_nonneg" CHECK (true)');
+    expectDrift(/definition differs from the reviewed definition/);
+    await q(dv, 'ALTER TABLE "owner_approval_requests" DROP CONSTRAINT "owner_approval_requests_amount_nonneg"');
+    await q(dv, 'ALTER TABLE "owner_approval_requests" ADD CONSTRAINT "owner_approval_requests_amount_nonneg" CHECK ("amount_cents" IS NULL OR "amount_cents" >= 0)');
+    expect(gate(w4, dv, "postverify").status).toBe(0);
+    // 2. column default changed
+    await q(dv, 'ALTER TABLE "delegated_tasks" ALTER COLUMN "depends_on_package_keys" SET DEFAULT ARRAY[\'x\']::TEXT[]');
+    expectDrift(/definition differs from the reviewed definition/);
+    await q(dv, 'ALTER TABLE "delegated_tasks" ALTER COLUMN "depends_on_package_keys" SET DEFAULT ARRAY[]::TEXT[]');
+    expect(gate(w4, dv, "postverify").status).toBe(0);
+    // 3. guard function rewritten to a no-op (still exists, trigger still attached)
+    const body = (await q<{ src: string }>(dv, "SELECT prosrc AS src FROM pg_proc WHERE proname = 'outcome_learning_fact_chain_check'"))[0].src;
+    await q(dv, "CREATE OR REPLACE FUNCTION outcome_learning_fact_chain_check() RETURNS TRIGGER AS $f$ BEGIN RETURN NEW; END; $f$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp");
+    expectDrift(/outcome_learning_fact_chain_check.*definition differs|definition differs/);
+    await q(dv, `CREATE OR REPLACE FUNCTION outcome_learning_fact_chain_check() RETURNS TRIGGER AS $f$${body}$f$ LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp`);
+    expect(gate(w4, dv, "postverify").status).toBe(0);
+    // 4. a reviewed index recreated with different columns under the same name
+    await q(dv, 'DROP INDEX "org_unit_members_workspace_id_user_id_idx"');
+    await q(dv, 'CREATE INDEX "org_unit_members_workspace_id_user_id_idx" ON "org_unit_members"("user_id")');
+    expectDrift(/definition differs from the reviewed definition/);
+  }, 900_000);
 });
