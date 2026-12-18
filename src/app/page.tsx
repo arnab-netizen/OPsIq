@@ -10,14 +10,14 @@ import LandingPage from "@/components/landing/LandingPage";
 export const dynamic = "force-dynamic";
 
 const SITE_URL = "https://opsiq.solutions";
-const OG_TITLE = "OpsIQ - Diagnose your business. Know your next move.";
+const OG_TITLE = "OpsIQ - Know what to fix first. Turn decisions into results.";
 const OG_DESCRIPTION =
-  "OpsIQ reads your business numbers, tells you what needs attention and why, and gives you an ordered plan for what to do next. Free beta, no card required.";
+  "OpsIQ reads your business numbers, shows what needs attention first and why, helps you decide what to do next, and lets you verify the result. Free beta, no credit card required.";
 // Describes what /public/og-image.png actually shows (verified against the real file): the
-// OpsIQ wordmark, the "Free beta · no credit card required" badge, the headline, and the
-// opsiq.solutions footer text -- not marketing copy invented for this purpose.
+// OpsIQ logo, the "Free beta · no credit card required" badge, the headline, a real OpsIQ screen
+// captioned as fictional demo data, and the opsiq.solutions footer text.
 const OG_IMAGE_ALT =
-  "OpsIQ wordmark with the headline \"Diagnose your business. Know your next move,\" a free beta badge, and the opsiq.solutions URL.";
+  "OpsIQ logo with the headline \"Know what to fix first. Turn decisions into results.\", a free beta badge, a real OpsIQ screen shown with fictional demo data, and the opsiq.solutions URL.";
 
 export const metadata: Metadata = {
   title: OG_TITLE,

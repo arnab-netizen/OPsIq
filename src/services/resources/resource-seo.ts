@@ -26,7 +26,7 @@ export const DEFAULT_SOCIAL_IMAGE = {
   url: "/og-image.png",
   width: 1200,
   height: 630,
-  alt: "OpsIQ wordmark with the headline \"Diagnose your business. Know your next move,\" a free beta badge, and the opsiq.solutions URL.",
+  alt: "OpsIQ logo with the headline \"Know what to fix first. Turn decisions into results.\", a free beta badge, a real OpsIQ screen shown with fictional demo data, and the opsiq.solutions URL.",
 } as const;
 
 export function resourcePath(slug: string): string {

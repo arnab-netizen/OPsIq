@@ -3,6 +3,7 @@ import { PublicSiteHeader } from "@/components/landing/PublicSiteHeader";
 
 export const metadata = {
   title: "About OpsIQ",
+  alternates: { canonical: "https://opsiq.solutions/about" },
   description:
     "OpsIQ reads your business's day-to-day numbers, tells you what needs attention and why, and gives you one prioritized, explained action at a time.",
 };

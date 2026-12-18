@@ -4,6 +4,7 @@ import { PUBLIC_GRACE_DAYS_COPY, PUBLIC_PLAN_NAME, PUBLIC_PRICE_DISPLAY } from "
 
 export const metadata = {
   title: "Pricing | OpsIQ",
+  alternates: { canonical: "https://opsiq.solutions/pricing" },
   description: "OpsIQ is currently a free beta with no credit card required. One paid plan is planned; paid plans have not opened and no price has been announced.",
 };
 
