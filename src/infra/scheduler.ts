@@ -180,6 +180,7 @@ interface ClaimedTaskRow {
   max_attempts: number;
   workspace_id: string | null;
   previous_status: string;
+  scheduled_for: Date;
 }
 
 function isUniqueViolation(err: unknown): boolean {
@@ -450,8 +451,10 @@ export class DatabaseSchedulerProvider implements SchedulerProvider {
       WHERE t."id" = "to_claim"."id"
       RETURNING
         t."id", t."task_name", t."payload", t."attempts", t."max_attempts",
-        t."workspace_id", "to_claim"."previous_status"
+        t."workspace_id", "to_claim"."previous_status", t."scheduled_for"
     `;
+    // RETURNING order follows the join plan, not the CTE's ORDER BY: restore oldest-first execution.
+    claimed.sort((a: ClaimedTaskRow, b: ClaimedTaskRow) => a.scheduled_for.getTime() - b.scheduled_for.getTime() || (a.id < b.id ? -1 : 1));
 
     // A claimed batch runs sequentially, so a task late in the batch waits while earlier handlers
     // run. Its lease must be kept alive from the moment it was claimed, not from when it starts.
@@ -505,7 +508,7 @@ export class DatabaseSchedulerProvider implements SchedulerProvider {
       WHERE t."id" = "to_claim"."id"
       RETURNING
         t."id", t."task_name", t."payload", t."attempts", t."max_attempts",
-        t."workspace_id", "to_claim"."previous_status"
+        t."workspace_id", "to_claim"."previous_status", t."scheduled_for"
     `;
     if (claimed.length === 0) return false;
     const lease = this.beginLease(claimed[0]);
