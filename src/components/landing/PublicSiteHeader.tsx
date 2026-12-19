@@ -19,7 +19,7 @@ const NAV_LINK =
 
 export function PublicSiteHeader({ admissionMode = null }: { admissionMode?: string | null } = {}) {
   return (
-    <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-2 sm:px-6">
+    <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-2 sm:px-6">
       <PublicLink href="/" className="inline-flex min-h-11 shrink-0 items-center">
         <Image src="/opsiq-logo.png" alt="OpsIQ home" width={1864} height={541} priority className="h-8 w-auto sm:h-9 dark:hidden" />
         <Image src="/opsiq-logo-on-dark.png" alt="OpsIQ home" width={1864} height={541} className="hidden h-8 w-auto sm:h-9 dark:block" />
@@ -38,7 +38,7 @@ export function PublicSiteHeader({ admissionMode = null }: { admissionMode?: str
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md border border-border px-3 text-sm text-foreground [&::-webkit-details-marker]:hidden">
             Menu
           </summary>
-          <nav aria-label="Site sections" className="absolute right-0 z-30 mt-1 flex w-56 flex-col rounded-lg border border-border bg-background p-2 shadow-lg">
+          <nav aria-label="Site sections" className="absolute right-0 z-30 mt-1 flex w-56 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-background p-2 shadow-lg">
             <PublicLink href="/#how" className={`${NAV_LINK} px-2`}>How it works</PublicLink>
             <PublicLink href="/#platform" className={`${NAV_LINK} px-2`}>Platform</PublicLink>
             <PublicLink href="/tools" className={`${NAV_LINK} px-2`}>Calculators</PublicLink>

@@ -53,7 +53,8 @@ export function PublicBetaText({ field, initialMode = null }: { field: PublicBet
 }
 
 /**
- * Renders `open` under OPEN_BETA, `invite` under INVITE_ONLY and WAITLIST (a request-access flow), `closed` under CLOSED
+ * Renders `open` under OPEN_BETA, `invite` under INVITE_ONLY, `waitlist` under WAITLIST (defaults to `invite`: both are a
+ * request-access flow), `closed` under CLOSED
  * (defaults to `neutral`) and `neutral` for everything else (initial render, fetch failure, timeout, invalid value).
  * `neutral` is required on purpose: a caller must write mode-neutral wording, because "unknown" must never be shown as
  * a specific mode. `initialMode` lets a server-rendered page pass down its already-resolved mode for the first paint.
@@ -63,17 +64,20 @@ export function PublicBetaSwitch({
   invite,
   neutral,
   closed,
+  waitlist,
   initialMode = null,
 }: {
   open: React.ReactNode;
   invite: React.ReactNode;
   neutral: React.ReactNode;
   closed?: React.ReactNode;
+  waitlist?: React.ReactNode;
   initialMode?: string | null;
 }) {
   const { kind } = presentationForAdmissionMode(usePublicAdmissionMode(initialMode));
   if (kind === "OPEN_BETA") return <>{open}</>;
-  if (kind === "INVITE_ONLY" || kind === "WAITLIST") return <>{invite}</>;
+  if (kind === "INVITE_ONLY") return <>{invite}</>;
+  if (kind === "WAITLIST") return <>{waitlist ?? invite}</>;
   if (kind === "CLOSED") return <>{closed ?? neutral}</>;
   return <>{neutral}</>;
 }

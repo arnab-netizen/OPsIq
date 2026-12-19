@@ -139,14 +139,25 @@ describe("SignupPage — admission-mode wording", () => {
     expect(screen.queryByText(/open beta/i)).toBeNull();
   });
 
-  it("shows a mode-neutral closed notice (not 'open beta registration is closed') when the form is disabled", async () => {
+  it("CLOSED shows an explicit registration-closed notice (not 'open beta registration is closed') and no form claim", async () => {
     mockBetaStatus({ enabled: false, admissionMode: "CLOSED" });
     render(<SignupPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/beta registration isn.t open right now/i)).toBeTruthy();
+      expect(screen.getByText(/registration is closed to new sign-ups right now/i)).toBeTruthy();
     });
     expect(screen.queryByText(/open beta/i)).toBeNull();
+    expect(screen.queryByText(/waitlist/i)).toBeNull();
+  });
+
+  it("WAITLIST shows waitlist guidance, not the closed wording", async () => {
+    mockBetaStatus({ enabled: false, admissionMode: "WAITLIST" });
+    render(<SignupPage />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/new sign-ups are on a waitlist right now/i)).toBeTruthy();
+    });
+    expect(screen.queryByText(/registration is closed/i)).toBeNull();
   });
 });
 

@@ -205,7 +205,7 @@ describe.skipIf(SKIP)("[db] root route admission-mode read under max:1 pool star
   );
 
   it(
-    "getPublicBetaPresentation() also fails closed to the INVITE_ONLY copy (never OPEN_BETA) under the same starvation",
+    "getPublicBetaPresentation() also fails to the mode-NEUTRAL unresolved copy (never OPEN_BETA, never a specific mode) under the same starvation",
     async () => {
       assertLocalUrl();
       const pool = goColdWithShortTimeoutPool();
@@ -222,9 +222,11 @@ describe.skipIf(SKIP)("[db] root route admission-mode read under max:1 pool star
       // The unresolved presentation never opens registration and never uses
       // the open-beta "Start free" copy -- a starved/failed read must never
       // silently present OPEN_BETA to a real visitor. Its CTA stays the
-      // controlled request-access flow; direct sign-up needs OPEN_BETA positively established.
+      // neutral "Check beta access" link to /beta (a failed read must not claim invite-only, waitlist or closed either);
+      // direct sign-up needs OPEN_BETA positively established.
       expect(presentation.openRegistration).toBe(false);
-      expect(presentation.primaryCtaLabel).toBe("Request beta access");
+      expect(presentation.kind).toBe("UNRESOLVED");
+      expect(presentation.primaryCtaLabel).toBe("Check beta access");
 
       await holderDone;
     },

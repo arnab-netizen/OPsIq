@@ -61,7 +61,7 @@ describe("/beta first paint matches the real, server-resolved admission mode", (
     expect(text).toMatch(/could not confirm the current ones/i);
     expect(text).not.toMatch(/requires an invitation/i);
     expect(text).not.toMatch(/You can create an account/);
-    expect(text).not.toMatch(/paused for now/i);
+    expect(text).not.toMatch(/closed to new sign-ups/i);
     // A working navigation exists without JavaScript: plain links, not buttons.
     expect(container.querySelector('a[href="/signup"]')).not.toBeNull();
     expect(container.querySelector('a[href="mailto:support@opsiq.solutions"]')).not.toBeNull();
@@ -70,15 +70,16 @@ describe("/beta first paint matches the real, server-resolved admission mode", (
   it("WAITLIST shows the request-access guidance (a request is accepted), never the open-registration claim", async () => {
     getPublicAdmissionModeMock.mockResolvedValue("WAITLIST");
     const { container } = render(await BetaNoticePage());
-    expect(container.textContent).toMatch(/requires an invitation or a place on the list/i);
+    expect(container.textContent).toMatch(/New sign-ups are on a waitlist/i);
+    expect(container.textContent).not.toMatch(/requires an invitation/i);
     expect(container.textContent).not.toMatch(/You can create an account/);
     expect(container.textContent).toContain(presentationForAdmissionMode("WAITLIST").betaNoticeHeading);
   });
 
-  it("CLOSED says new sign-ups are paused and does not offer sign-up or a request form", async () => {
+  it("CLOSED says registration is closed and does not offer sign-up or a request form", async () => {
     getPublicAdmissionModeMock.mockResolvedValue("CLOSED");
     const { container } = render(await BetaNoticePage());
-    expect(container.textContent).toMatch(/New sign-ups are paused for now/);
+    expect(container.textContent).toMatch(/Registration is closed to new sign-ups for now/);
     expect(container.textContent).not.toMatch(/You can create an account/);
     expect(container.textContent).not.toMatch(/requires an invitation/i);
   });
@@ -96,5 +97,29 @@ describe("/beta first paint matches the real, server-resolved admission mode", (
     await BetaNoticePage();
 
     expect(getPublicAdmissionModeMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("/beta has a meaningful next step without JavaScript and never loops back only to itself", () => {
+  it.each(["INVITE_ONLY", "WAITLIST", "CLOSED", null, "bogus"])("%s: offers a working mailto: path (no JS needed)", async (mode) => {
+    getPublicAdmissionModeMock.mockResolvedValue(mode);
+    const { container } = render(await BetaNoticePage());
+    expect(container.querySelector('a[href="mailto:support@opsiq.solutions"]')).not.toBeNull();
+    // No link from /beta back to /beta (a self-loop).
+    expect(container.querySelector('main a[href="/beta"]')).toBeNull();
+  });
+  it("request-flow states say the homepage form needs JavaScript and point to email as the alternative", async () => {
+    for (const mode of ["INVITE_ONLY", "WAITLIST"]) {
+      getPublicAdmissionModeMock.mockResolvedValue(mode);
+      const { container, unmount } = render(await BetaNoticePage());
+      expect(container.textContent).toMatch(/needs JavaScript; email works without it/);
+      unmount();
+    }
+  });
+  it("CLOSED does not advertise a request form or homepage request flow", async () => {
+    getPublicAdmissionModeMock.mockResolvedValue("CLOSED");
+    const { container } = render(await BetaNoticePage());
+    expect(container.textContent).not.toMatch(/request form/i);
+    expect(container.querySelector('main a[href="/"]')?.textContent ?? "").not.toMatch(/homepage/i);
   });
 });

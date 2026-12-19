@@ -40,32 +40,43 @@ export default async function BetaNoticePage() {
                   <PublicLink href="/signup" className="text-[var(--primary-text)] hover:underline">
                     /signup
                   </PublicLink>
-                  , subject to the beta&rsquo;s capacity limit. If registration is full or paused, the
+                  , subject to the beta&rsquo;s capacity limit. If registration is full or closed, the
                   signup page will say so.{" "}
                 </>
               }
               invite={
                 <>
-                  Access currently requires an invitation or a place on the list. If you don&rsquo;t have one, you can
-                  request beta access from the{" "}
+                  Access currently requires an invitation. To ask for access, email{" "}
+                  <a href="mailto:support@opsiq.solutions" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
+                    support@opsiq.solutions
+                  </a>, or use the request form on the{" "}
                   <PublicLink href="/" className="text-[var(--primary-text)] hover:underline">
                     homepage
                   </PublicLink>{" "}
-                  or by emailing{" "}
-                  <a href="mailto:support@opsiq.solutions" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
-                    support@opsiq.solutions
-                  </a>
-                  . Submitting a request does not guarantee access; we follow up by email if you&rsquo;re selected. If
-                  you&rsquo;ve been invited, you can complete your account at{" "}
+                  (the form needs JavaScript; email works without it). Submitting a request does not guarantee access; we
+                  follow up by email if you&rsquo;re selected. If you&rsquo;ve been invited, complete your account at{" "}
                   <PublicLink href="/signup" className="text-[var(--primary-text)] hover:underline">
                     /signup
                   </PublicLink>
                   .{" "}
                 </>
               }
+              waitlist={
+                <>
+                  New sign-ups are on a waitlist. To ask for a place, email{" "}
+                  <a href="mailto:support@opsiq.solutions" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
+                    support@opsiq.solutions
+                  </a>, or use the request form on the{" "}
+                  <PublicLink href="/" className="text-[var(--primary-text)] hover:underline">
+                    homepage
+                  </PublicLink>{" "}
+                  (the form needs JavaScript; email works without it). Submitting a request does not guarantee a place; we
+                  follow up by email as places open.{" "}
+                </>
+              }
               closed={
                 <>
-                  New sign-ups are paused for now. Existing accounts can still sign in. To ask about access, email{" "}
+                  Registration is closed to new sign-ups for now. Existing accounts can still sign in. To ask about access, email{" "}
                   <a href="mailto:support@opsiq.solutions" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
                     support@opsiq.solutions
                   </a>
@@ -74,15 +85,14 @@ export default async function BetaNoticePage() {
               }
               neutral={
                 <>
-                  Access options can change, and we could not confirm the current ones just now. The{" "}
+                  Access options can change, and we could not confirm the current ones just now. To check, email{" "}
+                  <a href="mailto:support@opsiq.solutions" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
+                    support@opsiq.solutions
+                  </a> or try the{" "}
                   <PublicLink href="/signup" className="text-[var(--primary-text)] hover:underline">
                     sign-up page
                   </PublicLink>{" "}
-                  shows the current guidance and the server checks every sign-up; you can also email{" "}
-                  <a href="mailto:support@opsiq.solutions" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
-                    support@opsiq.solutions
-                  </a>
-                  .{" "}
+                  (it needs JavaScript; the server checks every sign-up).{" "}
                 </>
               }
             />

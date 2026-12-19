@@ -99,15 +99,17 @@ const CLOSED_PRESENTATION: PublicBetaPresentation = {
   kind: "CLOSED",
   openRegistration: false,
   requestFlow: false,
-  primaryCtaLabel: "Check beta access",
+  // Explicitly distinct from UNRESOLVED ("Check beta access"): the mode is KNOWN to be closed, so the label says so.
+  // It stays a link to the server-rendered /beta page, which explains the state and the next step (sign in, or email).
+  primaryCtaLabel: "Registration closed",
   primaryCtaHref: "/beta",
-  heroBadge: "Free beta · no credit card · new sign-ups paused",
-  supportingCopy: "New sign-ups are paused for now. Existing accounts can still sign in.",
-  offerDescription: "Free beta (new sign-ups paused), no credit card required",
-  aboutSentence: "Currently free, in beta with new sign-ups paused, no credit card required.",
-  resourceLine: "Free during the beta (new sign-ups paused), no credit card required.",
-  betaPhrase: "a free beta that is currently paused to new sign-ups",
-  betaNoticeHeading: "OpsIQ is in beta; new sign-ups are paused",
+  heroBadge: "Free beta · no credit card · registration closed",
+  supportingCopy: "Registration is closed to new sign-ups for now. Existing accounts can still sign in.",
+  offerDescription: "Free beta (registration closed), no credit card required",
+  aboutSentence: "Currently free, in beta with registration closed to new sign-ups, no credit card required.",
+  resourceLine: "Free during the beta (registration closed), no credit card required.",
+  betaPhrase: "a free beta that is currently closed to new sign-ups",
+  betaNoticeHeading: "OpsIQ is in beta; registration is closed",
 };
 
 /**

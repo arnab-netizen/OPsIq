@@ -36,7 +36,13 @@ describe("presentation mapping (display only)", () => {
       expect(p.requestFlow).toBe(true);
       expect(p.primaryCtaLabel).toBe("Request beta access");
     }
-    for (const m of ["CLOSED", "garbage", "open_beta", "", null, undefined, 7, {}]) {
+    const closed = presentationForAdmissionMode("CLOSED");
+    expect(closed.openRegistration).toBe(false);
+    expect(closed.requestFlow).toBe(false);
+    expect(closed.primaryCtaLabel).toBe("Registration closed"); // a KNOWN state, never the unresolved "Check beta access"
+    expect(closed.primaryCtaHref).toBe("/beta");
+    expect(closed.supportingCopy).toMatch(/closed to new sign-ups/);
+    for (const m of ["garbage", "open_beta", "", null, undefined, 7, {}]) {
       const p = presentationForAdmissionMode(m as never);
       expect(p.openRegistration).toBe(false);
       expect(p.requestFlow).toBe(false);

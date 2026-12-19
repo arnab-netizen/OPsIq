@@ -179,7 +179,10 @@ export default function SignupPage() {
 
         {betaEnabled === false && (
           <div className="rounded bg-muted p-3 text-sm text-foreground">
-            Beta registration isn&rsquo;t open right now. Please check back soon.
+            {admissionMode === "WAITLIST"
+              ? "New sign-ups are on a waitlist right now. Request a place from the homepage or the beta notice; we follow up by email as places open."
+              : "Registration is closed to new sign-ups right now. Existing accounts can still sign in."}{" "}
+            <Link href="/beta" className="text-[var(--primary-text)] underline">Beta notice</Link>
           </div>
         )}
 

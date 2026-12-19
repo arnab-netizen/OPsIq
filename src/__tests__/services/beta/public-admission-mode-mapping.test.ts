@@ -87,7 +87,7 @@ describe("public-presentation.service.ts admission-mode row mapping", () => {
     await expect(getPublicAdmissionMode()).resolves.toBe("INVITE_ONLY");
   });
 
-  it("a thrown error (acquisition timeout, backstop, connection error, anything) fails closed to null / INVITE_ONLY, never throws to the caller", async () => {
+  it("a thrown error (acquisition timeout, backstop, connection error, anything) fails to null / the mode-neutral unresolved presentation, never throws to the caller", async () => {
     const { withRawStatementTimeout } = await import("@/lib/db");
     (withRawStatementTimeout as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("simulated failure"));
 
@@ -97,6 +97,7 @@ describe("public-presentation.service.ts admission-mode row mapping", () => {
     await expect(getPublicAdmissionMode()).resolves.toBeNull();
     const presentation = await getPublicBetaPresentation();
     expect(presentation.openRegistration).toBe(false);
-    expect(presentation.primaryCtaLabel).toBe("Request beta access");
+    expect(presentation.kind).toBe("UNRESOLVED");
+    expect(presentation.primaryCtaLabel).toBe("Check beta access");
   });
 });

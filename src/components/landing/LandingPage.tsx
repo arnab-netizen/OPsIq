@@ -254,12 +254,13 @@ export default function LandingPage({
 
         {/* Real-product proof: one unaltered screenshot of the shipped Owner Home (rectangular crop only), fictional demo
             business. Below 640px the same screen, captured at a real 390px viewport, is used so the text stays readable;
-            the container is height-capped on small screens so the page does not become a wall of image. */}
+            the container has a fixed height (or aspect ratio at sm) per breakpoint, so its size never depends on which art-directed
+            capture loads and the page does not shift (CLS) or become a wall of image. */}
         <figure data-testid="landing-real-product" className="min-w-0">
-          <div className="max-h-[300px] overflow-hidden rounded-xl border border-border bg-background shadow-sm sm:max-h-[420px] lg:mx-auto lg:max-h-[520px] lg:max-w-[460px]">
+          <div className="h-[300px] overflow-hidden rounded-xl border border-border bg-background shadow-sm sm:aspect-[1440/632] sm:h-auto lg:mx-auto lg:aspect-auto lg:h-[520px] lg:max-w-[460px]">
             <picture>
-              <source media="(max-width: 639px)" srcSet={proofMobile.srcSet} sizes="100vw" />
-              <source media="(min-width: 1024px)" srcSet={proofMobile.srcSet} sizes="460px" />
+              <source media="(max-width: 639px)" srcSet={proofMobile.srcSet} sizes="100vw" width={1170} height={1506} />
+              <source media="(min-width: 1024px)" srcSet={proofMobile.srcSet} sizes="460px" width={1170} height={1506} />
               <img {...proofDesktop} alt={PROOF_ALT} className="h-auto w-full object-cover object-top" />
             </picture>
           </div>
