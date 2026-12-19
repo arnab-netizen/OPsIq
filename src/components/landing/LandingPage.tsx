@@ -26,7 +26,7 @@ import { PublicSiteFooter } from "@/components/landing/PublicSiteFooter";
  */
 
 const primaryCta =
-  "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm h-12 px-6 text-base rounded-lg";
+  "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 bg-primary text-primary-foreground hover:bg-primary/90 dark:bg-blue-700 dark:text-white dark:hover:bg-blue-800 shadow-sm h-12 px-6 text-base rounded-lg";
 
 const secondaryCta =
   "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-border bg-background text-foreground hover:bg-muted h-12 px-6 text-base rounded-lg";
@@ -194,6 +194,18 @@ const { props: proofDesktop } = getImageProps({
   height: 632,
   quality: 90,
   sizes: "(min-width: 1152px) 1104px, 100vw",
+  // This capture is the page's largest contentful paint on every viewport: fetch it at high priority, not lazily.
+  preload: true,
+  fetchPriority: "high",
+});
+// Phones show only the top 300px of the 390px-wide capture, so they get a rectangular crop of just that part (smaller file).
+const { props: proofPhone } = getImageProps({
+  src: "/marketing/opsiq-owner-priority-demo-mobile-crop.png",
+  alt: PROOF_ALT,
+  width: 1170,
+  height: 912,
+  quality: 90,
+  sizes: "100vw",
 });
 const { props: proofMobile } = getImageProps({
   src: "/marketing/opsiq-owner-priority-demo-mobile.png",
@@ -259,7 +271,7 @@ export default function LandingPage({
         <figure data-testid="landing-real-product" className="min-w-0">
           <div className="h-[300px] overflow-hidden rounded-xl border border-border bg-background shadow-sm sm:aspect-[1440/632] sm:h-auto lg:mx-auto lg:aspect-auto lg:h-[520px] lg:max-w-[460px]">
             <picture>
-              <source media="(max-width: 639px)" srcSet={proofMobile.srcSet} sizes="100vw" width={1170} height={1506} />
+              <source media="(max-width: 639px)" srcSet={proofPhone.srcSet} sizes="100vw" width={1170} height={912} />
               <source media="(min-width: 1024px)" srcSet={proofMobile.srcSet} sizes="460px" width={1170} height={1506} />
               <img {...proofDesktop} alt={PROOF_ALT} className="h-auto w-full object-cover object-top" />
             </picture>
@@ -402,11 +414,14 @@ export default function LandingPage({
           <div>
             <h2 className="font-display text-xl font-bold tracking-tight sm:text-2xl">See it work before you sign up</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Run the free decision diagnostic with example numbers, or use a calculator. They run in your browser; no
-              account, nothing saved.
+              Walk through the seven-step cycle on real product screens with a fictional business, run the free decision
+              diagnostic with example numbers, or use a calculator. No account, nothing saved.
             </p>
           </div>
-          <div className="mt-4 flex flex-wrap gap-3 sm:mt-0 sm:flex-none">
+          <div className="mt-4 flex flex-wrap gap-3 sm:mt-0 sm:flex-1 sm:justify-end">
+            <PublicLink href="/demo" className={`${secondaryCta} min-h-11 px-5`} data-testid="landing-product-demo-link">
+              Product walkthrough
+            </PublicLink>
             <PublicLink href="/agency" className={`${secondaryCta} min-h-11 px-5`}>
               Try the diagnostic
             </PublicLink>

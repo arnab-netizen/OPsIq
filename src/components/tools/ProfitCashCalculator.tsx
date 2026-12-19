@@ -224,7 +224,7 @@ export function ProfitCashCalculator() {
           {rows.map(([label, value, tone]) => (
             <div key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 tabular-nums">
               <dt>{label}</dt>
-              <dd className={`font-semibold ${tone === "neg" ? "text-red-700" : tone === "pos" ? "text-emerald-700" : ""}`}>{value}</dd>
+              <dd className={`font-semibold ${tone === "neg" ? "text-red-700 dark:text-red-400" : tone === "pos" ? "text-emerald-700 dark:text-emerald-400" : ""}`}>{value}</dd>
             </div>
           ))}
         </dl>

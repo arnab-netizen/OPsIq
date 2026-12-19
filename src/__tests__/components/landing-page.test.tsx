@@ -311,8 +311,12 @@ describe("LandingPage — real-product proof art direction", () => {
     const block = getByTestId("landing-real-product");
     const source = block.querySelector("picture source");
     expect(source?.getAttribute("media")).toBe("(max-width: 639px)");
-    expect(decodeURIComponent(source?.getAttribute("srcset") ?? "")).toContain("opsiq-owner-priority-demo-mobile.png");
+    expect(decodeURIComponent(source?.getAttribute("srcset") ?? "")).toContain("opsiq-owner-priority-demo-mobile-crop.png");
     expect(decodeURIComponent(block.querySelector("img")?.getAttribute("src") ?? "")).toContain("opsiq-owner-priority-demo.png");
+    // The screenshot is the LCP element: it must not be lazy-loaded and must be fetched at high priority.
+    const img = block.querySelector("img");
+    expect(img?.getAttribute("loading")).not.toBe("lazy");
+    expect(img?.getAttribute("fetchpriority")).toBe("high");
     expect(block.textContent).toMatch(/Fictional demo business · no customer data/);
   });
 });

@@ -23,7 +23,7 @@ function robotsFor(rules: Rule[], path: string): string[] {
     .flatMap((r) => r.headers.filter((h) => h.key === "X-Robots-Tag").map((h) => h.value));
 }
 
-const PUBLIC = ["/", "/about", "/beta", "/pricing", "/privacy", "/terms", "/refund-policy", "/resources", "/resources/profitable-but-short-on-cash", "/tools", "/agency", "/firsttry-evidence", "/value", "/signup"];
+const PUBLIC = ["/", "/about", "/beta", "/pricing", "/privacy", "/terms", "/refund-policy", "/resources", "/resources/profitable-but-short-on-cash", "/tools", "/agency", "/demo", "/firsttry-evidence", "/value", "/signup"];
 const PRIVATE = ["/api/auth/signup", "/api/internal/cron/scheduler", "/dashboard", "/dashboard/x", "/admin/users", "/clients/1", "/owner/home", "/my-day", "/settings/security", "/onboarding", "/pay", "/login", "/forgot-password", "/reset-password", "/verify-email", "/resend-verification", "/accept-invite"];
 
 describe("indexing policy — production", () => {

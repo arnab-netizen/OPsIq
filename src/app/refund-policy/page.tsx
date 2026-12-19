@@ -12,12 +12,12 @@ const LINK = "text-[var(--primary-text)] underline underline-offset-2 hover:no-u
 export default function RefundPolicyPage() {
   return (
     <main className="mx-auto min-h-screen w-full max-w-2xl px-6 py-12 text-foreground">
-      <PublicLink href="/" className="text-sm text-[var(--primary-text)] hover:underline">
+      <PublicLink href="/" className="text-sm text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
         &larr; Back to OpsIQ
       </PublicLink>
       <h1 className="mt-6 text-3xl font-bold tracking-tight">Refund and cancellation policy</h1>
       <p className="mt-2 text-sm text-muted-foreground">Version {POLICY_VERSION}. Applies to the OpsIQ paid subscription.</p>
-      <p className="mt-2 rounded bg-muted p-3 text-xs text-muted-foreground">
+      <p className="mt-2 rounded bg-muted p-3 text-xs text-foreground">
         This page is written in plain language by the OpsIQ team. It has <strong>not been reviewed by a lawyer</strong>.
       </p>
 

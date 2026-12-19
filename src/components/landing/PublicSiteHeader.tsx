@@ -28,12 +28,13 @@ export function PublicSiteHeader({ admissionMode = null }: { admissionMode?: str
         <nav aria-label="Primary" className="hidden items-center gap-x-4 md:flex">
           <PublicLink href="/#how" className={NAV_LINK}>How it works</PublicLink>
           <PublicLink href="/#platform" className={NAV_LINK}>Platform</PublicLink>
+          <PublicLink href="/demo" className={NAV_LINK}>Demo</PublicLink>
           <PublicLink href="/tools" className={NAV_LINK}>Calculators</PublicLink>
           <Link href="/resources" className={NAV_LINK}>Resources</Link>
           <PublicLink href="/pricing" className={NAV_LINK}>Pricing</PublicLink>
         </nav>
         <PublicLink href="/login" className={`${NAV_LINK} whitespace-nowrap`}>Sign in</PublicLink>
-        <PublicBetaCta triggerClassName="hidden min-h-11 items-center whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90 sm:inline-flex" initialMode={admissionMode} />
+        <PublicBetaCta triggerClassName="hidden min-h-11 items-center whitespace-nowrap rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90 dark:bg-blue-700 dark:text-white sm:inline-flex" initialMode={admissionMode} />
         <details className="relative md:hidden">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md border border-border px-3 text-sm text-foreground [&::-webkit-details-marker]:hidden">
             Menu
@@ -41,6 +42,7 @@ export function PublicSiteHeader({ admissionMode = null }: { admissionMode?: str
           <nav aria-label="Site sections" className="absolute right-0 z-30 mt-1 flex w-56 max-w-[calc(100vw-2rem)] flex-col rounded-lg border border-border bg-background p-2 shadow-lg">
             <PublicLink href="/#how" className={`${NAV_LINK} px-2`}>How it works</PublicLink>
             <PublicLink href="/#platform" className={`${NAV_LINK} px-2`}>Platform</PublicLink>
+            <PublicLink href="/demo" className={`${NAV_LINK} px-2`}>Product demo</PublicLink>
             <PublicLink href="/tools" className={`${NAV_LINK} px-2`}>Calculators</PublicLink>
             <Link href="/resources" className={`${NAV_LINK} px-2`}>Resources</Link>
             <PublicLink href="/pricing" className={`${NAV_LINK} px-2`}>Pricing</PublicLink>

@@ -31,6 +31,7 @@ import NotFound from "@/app/not-found";
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   state.docs = [];
 });
 
@@ -91,8 +92,11 @@ describe("/resources/[slug]", () => {
 
   it("offers the existing beta-access modal from the article (inline CTA + closing CTA + header)", async () => {
     state.docs = [fixture];
+    // The request flow is only offered once the server confirms an INVITE_ONLY/WAITLIST mode; until then the page
+    // shows the neutral "Check beta access" link (covered by public-beta-cta-fallback.test.tsx).
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ enabled: true, admissionMode: "INVITE_ONLY" }), { status: 200 })));
     render(await ResourcePage(params("profitable-but-short-on-cash")));
-    const triggers = screen.getAllByRole("button", { name: "Request beta access" });
+    const triggers = await screen.findAllByRole("button", { name: "Request beta access" });
     expect(triggers).toHaveLength(3);
     fireEvent.click(triggers[1]);
     const dialog = screen.getByRole("dialog", { name: "Request beta access" });

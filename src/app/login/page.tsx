@@ -133,7 +133,7 @@ export default function LoginPage() {
             )
           )}
 
-          <Button type="submit" isLoading={loginMutation.isLoading} className="w-full">
+          <Button type="submit" isLoading={loginMutation.isLoading} className="w-full dark:bg-blue-700 dark:text-white dark:hover:bg-blue-800">
             Sign in
           </Button>
         </form>

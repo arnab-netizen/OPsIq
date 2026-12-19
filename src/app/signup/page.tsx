@@ -246,7 +246,7 @@ export default function SignupPage() {
               <Button
                 type="submit"
                 isLoading={loading}
-                className="w-full"
+                className="w-full dark:bg-blue-700 dark:text-white dark:hover:bg-blue-800"
                 disabled={betaEnabled !== true}
               >
                 Create Account

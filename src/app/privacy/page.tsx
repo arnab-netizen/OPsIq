@@ -14,14 +14,14 @@ const POLICY_VERSION = "2026-10-17";
 export default function PrivacyPage() {
   return (
     <main className="mx-auto min-h-screen w-full max-w-2xl px-6 py-12 text-foreground">
-      <PublicLink href="/" className="text-sm text-[var(--primary-text)] hover:underline">
+      <PublicLink href="/" className="text-sm text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">
         &larr; Back to OpsIQ
       </PublicLink>
       <h1 className="mt-6 text-3xl font-bold tracking-tight">Privacy</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         OpsIQ is currently in <PublicBetaText field="betaPhrase" />. Version {POLICY_VERSION}.
       </p>
-      <p className="mt-2 rounded bg-muted p-3 text-xs text-muted-foreground">
+      <p className="mt-2 rounded bg-muted p-3 text-xs text-foreground">
         This page is written in plain language by the OpsIQ team. It has{" "}
         <strong>not been reviewed by a lawyer</strong>.
       </p>
@@ -72,7 +72,7 @@ export default function PrivacyPage() {
           <p className="mt-2">
             <strong>Billing.</strong> If you subscribe to a paid plan, Paddle collects your payment details, billing
             name and address, and tax information and handles your payment as Merchant of Record under{" "}
-            <a href="https://www.paddle.com/legal/privacy" className="text-[var(--primary-text)] hover:underline">Paddle&rsquo;s privacy policy</a>.
+            <a href="https://www.paddle.com/legal/privacy" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Paddle&rsquo;s privacy policy</a>.
             OpsIQ receives and stores only Paddle&rsquo;s customer and subscription identifiers, your subscription status,
             plan, billing-period dates, and whether a cancellation is scheduled. OpsIQ never receives or stores your card number.
           </p>
@@ -192,8 +192,8 @@ export default function PrivacyPage() {
         <p>
           Because OpsIQ is in beta, this notice and the service may change. We&rsquo;ll keep this
           page updated as the product matures. See also{" "}
-          <Link href="/beta" className="text-[var(--primary-text)] hover:underline">the Beta notice</Link>{" "}
-          and <Link href="/terms" className="text-[var(--primary-text)] hover:underline">Terms</Link>.
+          <Link href="/beta" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">the Beta notice</Link>{" "}
+          and <Link href="/terms" className="text-[var(--primary-text)] underline underline-offset-2 hover:no-underline">Terms</Link>.
         </p>
       </div>
     </main>

@@ -11,7 +11,7 @@ import { CALC_CONFIGS, makeFmt, type EvalOutcome, type Tone } from "./configs";
  * Validation never turns a blank or unreadable value into 0, and results are withheld (not guessed) until every required
  * field is valid. Analytics receive only the calculator id (start/complete), never any value.
  */
-const TONE_CLASS: Record<Tone, string> = { pos: "text-emerald-700", neg: "text-red-700", warn: "text-amber-700", "": "" };
+const TONE_CLASS: Record<Tone, string> = { pos: "text-emerald-700 dark:text-emerald-400", neg: "text-red-700 dark:text-red-400", warn: "text-amber-700 dark:text-amber-400", "": "" };
 
 export function AgencyCalculator({ id }: { id: AgencyToolId }) {
   const config = CALC_CONFIGS[id];
@@ -141,7 +141,7 @@ export function AgencyCalculator({ id }: { id: AgencyToolId }) {
                   className={`mt-1 min-h-11 w-full rounded-md border bg-background px-3 py-2 tabular-nums ${showErr ? "border-red-600" : "border-border"}`}
                 />
                 {showErr && (
-                  <span id={errId} role="alert" className="mt-1 block text-xs font-normal text-red-700">
+                  <span id={errId} role="alert" className="mt-1 block text-xs font-normal text-red-700 dark:text-red-400">
                     {err ?? `${f.label}: enter numbers only.`}
                   </span>
                 )}
@@ -170,7 +170,7 @@ export function AgencyCalculator({ id }: { id: AgencyToolId }) {
                 : "Every required field needs a valid number before results are shown. Nothing has been calculated from the values as typed."}
             </span>
             {!allBlank && (
-              <ul className="mt-2 list-disc pl-5 text-xs text-red-700">
+              <ul className="mt-2 list-disc pl-5 text-xs text-red-700 dark:text-red-400">
                 {outcome.errors.slice(0, 6).map((e) => (
                   <li key={e}>{e}</li>
                 ))}

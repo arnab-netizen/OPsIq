@@ -60,7 +60,7 @@ const PUBLIC_SURFACE = [
  * clarity-policy.ts, and does not make the route Clarity-eligible. Adding an entry here requires the
  * verification test immediately below to keep passing for it.
  */
-const PUBLIC_NON_CLARITY_ROUTES: ReadonlySet<string> = new Set(["/agency", PROFIT_MARGIN_TOOL_PATH]);
+const PUBLIC_NON_CLARITY_ROUTES: ReadonlySet<string> = new Set(["/agency", "/demo", PROFIT_MARGIN_TOOL_PATH]);
 
 describe("verified exception: public, non-Clarity-eligible routes content may still link to", () => {
   it("every entry is a genuinely public page, not Clarity-eligible, not forbidden, and still forces full-document navigation", () => {

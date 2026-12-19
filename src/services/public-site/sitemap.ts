@@ -23,6 +23,7 @@ export function buildSitemap(resources: ResourceDocument[]): MetadataRoute.Sitem
     { url: absoluteUrl(PROFIT_MARGIN_TOOL_PATH), changeFrequency: "monthly", priority: 0.8 },
     ...AGENCY_TOOLS.map((t) => ({ url: absoluteUrl(t.path), changeFrequency: "monthly" as const, priority: 0.8 })),
     { url: absoluteUrl("/agency"), changeFrequency: "monthly", priority: 0.8 },
+    { url: absoluteUrl("/demo"), changeFrequency: "monthly", priority: 0.8 },
     { url: absoluteUrl(EVIDENCE_PATH), changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl(RESOURCES_PATH), changeFrequency: "monthly", priority: 0.7 },
     ...TOOLS.map((t) => ({ url: absoluteUrl(t.href), changeFrequency: "monthly" as const, priority: 0.6 })),
