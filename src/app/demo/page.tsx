@@ -38,7 +38,7 @@ export default function DemoPage() {
         </p>
         <p className="mt-4 max-w-3xl rounded-lg border border-border bg-muted p-3 text-sm text-foreground" data-testid="demo-fictional-notice">
           <strong>Fictional data.</strong> Every screen is a real OpsIQ screen captured from a disposable test copy of the product that holds one
-          invented business, {DEMO_BUSINESS_LABEL}. No customer data and no account details appear. Where a step could not be shown honestly, it says so.
+          invented business, {DEMO_BUSINESS_LABEL}, used by two synthetic local test identities (an owner and a manager). No customer data and no account details appear. Where a step could not be shown honestly, it says so.
         </p>
 
         <ol className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="The seven steps">
@@ -60,13 +60,18 @@ export default function DemoPage() {
                 {DEMO_AVAILABILITY_LABEL[s.availability]}
               </p>
               <p className="mt-3 max-w-3xl text-sm text-foreground">{s.statusNote}</p>
-              {s.image ? (
-                <figure className="mt-4">
-                  <div className="overflow-hidden rounded-xl border border-border shadow-sm">
-                    <Image src={s.image.src} alt={s.image.alt} width={s.image.width} height={s.image.height} sizes="(min-width: 1024px) 1024px, 100vw" quality={80} loading="lazy" className="h-auto w-full" />
-                  </div>
-                  <figcaption className="mt-2 text-xs text-muted-foreground">{s.caption} Fictional demo data.</figcaption>
-                </figure>
+              {s.images && s.images.length > 0 ? (
+                <div className="mt-4 space-y-6">
+                  {s.images.map((img) => (
+                    <figure key={img.src}>
+                      <div className="overflow-hidden rounded-xl border border-border shadow-sm">
+                        <Image src={img.src} alt={img.alt} width={img.width} height={img.height} sizes="(min-width: 1024px) 1024px, 100vw" quality={80} loading="lazy" className="h-auto w-full" />
+                      </div>
+                      <figcaption className="mt-2 text-xs text-muted-foreground">{img.caption ?? s.caption} Fictional demo data.</figcaption>
+                    </figure>
+                  ))}
+                  {s.images.some((img) => img.caption) ? <p className="text-sm text-foreground">{s.caption}</p> : null}
+                </div>
               ) : (
                 <p className="mt-4 rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground" data-testid="demo-not-shown">
                   {s.caption}

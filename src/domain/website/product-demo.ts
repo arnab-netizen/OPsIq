@@ -16,8 +16,17 @@ export interface DemoStep {
   readonly availability: DemoAvailability;
   readonly statusNote: string;
   readonly caption: string;
-  /** Path under /public. Absent when the step is not demonstrated with a real screen. */
-  readonly image?: { readonly src: string; readonly width: number; readonly height: number; readonly alt: string };
+  /** Real screens (paths under /public), each with its own caption. Absent when the step is not demonstrated. */
+  readonly images?: readonly DemoImage[];
+}
+
+export interface DemoImage {
+  readonly src: string;
+  readonly width: number;
+  readonly height: number;
+  readonly alt: string;
+  /** Specific to this screen; shown under it. */
+  readonly caption?: string;
 }
 
 export const DEMO_BUSINESS_LABEL = "Sunrise Laundry (example business)";
@@ -37,7 +46,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     availability: "available",
     statusNote: "You enter a few numbers and say how reliable they are. Estimates are accepted.",
     caption: "Revenue, costs and cash for the example laundry, entered as a good estimate for last month.",
-    image: { src: "/marketing/demo/demo-1-business-info.webp", width: 1280, height: 820, alt: "OpsIQ first-read form with example revenue, costs and cash for a fictional laundry, and a reliability choice." },
+    images: [{ src: "/marketing/demo/demo-1-business-info.webp", width: 1280, height: 820, alt: "OpsIQ first-read form with example revenue, costs and cash for a fictional laundry, and a reliability choice." }],
   },
   {
     id: "diagnosis",
@@ -47,7 +56,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     availability: "available",
     statusNote: "OpsIQ states what it can and cannot conclude. It does not guess missing figures.",
     caption: "With these numbers OpsIQ does not invent a money problem. It reports profit and margin, shows low data confidence and asks for the inputs it is missing.",
-    image: { src: "/marketing/demo/demo-2-diagnosis.webp", width: 1280, height: 820, alt: "OpsIQ first read showing the example laundry's profit, margin, low data confidence and a recommended data-completeness action." },
+    images: [{ src: "/marketing/demo/demo-2-diagnosis.webp", width: 1280, height: 820, alt: "OpsIQ first read showing the example laundry's profit, margin, low data confidence and a recommended data-completeness action." }],
   },
   {
     id: "evidence",
@@ -57,7 +66,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     availability: "available",
     statusNote: "Each finding lists the data used, the calculation, confidence, risk if ignored and how to verify it.",
     caption: "Evidence & Trust for the same example: source data, calculation, confidence and the missing inputs are explicit, and nothing is filled in by assumption.",
-    image: { src: "/marketing/demo/demo-3-evidence.webp", width: 1280, height: 760, alt: "OpsIQ Evidence and Trust page listing why a finding matters, the source data used, the calculation and a verification method." },
+    images: [{ src: "/marketing/demo/demo-3-evidence.webp", width: 1280, height: 760, alt: "OpsIQ Evidence and Trust page listing why a finding matters, the source data used, the calculation and a verification method." }],
   },
   {
     id: "prioritized-decision",
@@ -67,26 +76,33 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     availability: "available",
     statusNote: "One main target at a time, with the reason it outranks the others.",
     caption: "The main business target, why it comes first compared with the other finding, and the caution that the evidence is incomplete.",
-    image: { src: "/marketing/demo/demo-4-priority.webp", width: 1280, height: 760, alt: "OpsIQ Owner Home showing one main business target, why it comes first and a confidence label." },
+    images: [{ src: "/marketing/demo/demo-4-priority.webp", width: 1280, height: 760, alt: "OpsIQ Owner Home showing one main business target, why it comes first and a confidence label." }],
   },
   {
     id: "governed-execution",
     number: 5,
     title: "Governed execution",
     question: "Who does it, by when, with what proof?",
-    availability: "partial",
-    statusNote: "Work can be delegated with an owner, a deadline and the proof expected. Statuses include proof required, proof submitted and pending review.",
-    caption: "The Tasks screen of the example workspace. It is empty because no task was delegated in this example; the status filters show the states a delegated task moves through.",
-    image: { src: "/marketing/demo/demo-5-governed-execution.webp", width: 1280, height: 760, alt: "OpsIQ Tasks screen with status filters including proof required, proof submitted and pending review, and no tasks yet." },
+    availability: "available",
+    statusNote: "A task carries an owner role, a deadline and the proof it needs. Proof is submitted by one person and reviewed by a different one; the server refuses a self-review. The recommended action can also be assigned, started and completed from the Money screen.",
+    caption: "A fictional task created by the owner, proof submitted by a second signed-in identity (a manager), the proof accepted by the owner, and the task approved.",
+    images: [
+      { src: "/marketing/demo/demo-5a-proof-submitted.webp", width: 1280, height: 760, alt: "OpsIQ task page: a short-note proof has been submitted by the manager and is waiting for review.", caption: "The manager submits a short note as proof." },
+      { src: "/marketing/demo/demo-5b-proof-accepted.webp", width: 1280, height: 760, alt: "OpsIQ task page: proof review outcome Accepted, reviewed by the owner after submission by a different person.", caption: "A different person (the owner) reviews and accepts it. When the submitter tried to accept their own proof, the server refused." },
+      { src: "/marketing/demo/demo-5c-task-approved.webp", width: 1280, height: 760, alt: "OpsIQ task page showing the task approved with its accepted proof.", caption: "The owner approves the task. In this beta screen the two steps between submitting proof and approval (proof submitted, pending review) have no button, so they were set through the product's own status endpoint." },
+    ],
   },
   {
     id: "independent-verification",
     number: 6,
     title: "Independent verification",
     question: "Did it really happen?",
-    availability: "not-shown",
-    statusNote: "Verification by someone other than the person who did the work needs at least two people, so this walkthrough does not show a verified example.",
-    caption: "No screen is shown because none was captured. OpsIQ keeps this separation of duties, and it is not bypassed to produce a demo.",
+    availability: "available",
+    statusNote: "The owner completed the recommended action; a second identity then verified the result. Verification records the before and after values and says whether the metric improved.",
+    caption: "Verified by a manager who did not complete the action.",
+    images: [
+      { src: "/marketing/demo/demo-6-verified.webp", width: 1280, height: 760, alt: "OpsIQ Money screen: the completed recommendation shows Verified, improved, data confidence 45 to 55, with the diagnosis history and new proposals below.", caption: "Data confidence rose from 45 to 55 after receivables and payables were entered, and the next proposals appear (the new main target is Convert receivables to cash). The first verification attempt in this example was entered with the wrong goal direction and is recorded as such in the history; the corrected one is shown." },
+    ],
   },
   {
     id: "outcome-learning",
@@ -94,8 +110,11 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     title: "Outcome learning",
     question: "What happened afterwards?",
     availability: "partial",
-    statusNote: "Results tracks the decision, the commitment and later measurement. Learning candidates appear only after a verified outcome.",
-    caption: "Results for the example: the recommendation was accepted and every later check reads “Not checked yet”. No outcome is claimed because none has been measured.",
-    image: { src: "/marketing/demo/demo-7-outcomes.webp", width: 1280, height: 760, alt: "OpsIQ Results screen showing an accepted recommendation with later measurement steps marked not checked yet." },
+    statusNote: "Results tracks the decision, the commitment and later measurement. OpsIQ does not claim an outcome until a measurement window has passed, and learning candidates appear only after a verified outcome.",
+    caption: "After the action was completed, Results says execution is Completed and that the observation window is still open, so the outcome is not yet measurable and the recommendation is not yet eligible to learn from.",
+    images: [
+      { src: "/marketing/demo/demo-7a-results.webp", width: 1280, height: 1180, alt: "OpsIQ Results screen: execution Completed, measurement window open, outcome not measurable yet, not eligible to learn from.", caption: "Execution Completed; the window ends a week later, so nothing is claimed yet." },
+      { src: "/marketing/demo/demo-7b-learning.webp", width: 1280, height: 760, alt: "OpsIQ Learning Governance screen with no learning candidates yet.", caption: "Learning governance: no candidate exists yet, because none has a verified outcome." },
+    ],
   },
 ];

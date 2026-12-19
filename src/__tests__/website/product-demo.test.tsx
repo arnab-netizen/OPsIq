@@ -25,30 +25,38 @@ describe("public product walkthrough (/demo)", () => {
     ]);
   });
 
-  it("every shown screen exists on disk at its declared size; the step with no capture has no image and says so", async () => {
+  it("every shown screen exists on disk at its declared size; a step without a capture has no image and says so", async () => {
     for (const s of DEMO_STEPS) {
-      if (s.image) {
-        expect(existsSync(join(ROOT, "public", s.image.src)), s.id).toBe(true);
-        expect(s.image.alt.length, s.id).toBeGreaterThan(30);
+      if (s.images?.length) {
+        for (const img of s.images) {
+          expect(existsSync(join(ROOT, "public", img.src)), `${s.id} ${img.src}`).toBe(true);
+          expect(img.alt.length, img.src).toBeGreaterThan(30);
+        }
       } else {
         expect(s.availability, s.id).toBe("not-shown");
       }
     }
-    const verification = DEMO_STEPS.find((s) => s.id === "independent-verification")!;
-    expect(verification.image).toBeUndefined();
-    expect(verification.statusNote).toMatch(/at least two people/);
   });
 
-  it("renders the fictional-data notice, all seven steps and exactly one placeholder for the uncaptured step", async () => {
+  it("steps 5-7 are demonstrated with real captures; outcome learning stays honestly partial", () => {
+    const byId = Object.fromEntries(DEMO_STEPS.map((s) => [s.id, s]));
+    expect(byId["governed-execution"].images?.length).toBe(3);
+    expect(byId["independent-verification"].images?.length).toBe(1);
+    expect(byId["outcome-learning"].availability).toBe("partial");
+    expect(byId["outcome-learning"].caption).toMatch(/window is still open/);
+    expect(byId["governed-execution"].statusNote).toMatch(/server refuses a self-review/);
+  });
+
+  it("renders the fictional-data notice and all seven steps with their screens", async () => {
     const { default: DemoPage } = await import("@/app/demo/page");
     render(<DemoPage />);
     const notice = screen.getByTestId("demo-fictional-notice");
     expect(notice.textContent).toMatch(/Fictional data/);
     expect(notice.textContent).toMatch(/Sunrise Laundry \(example business\)/);
     for (let n = 1; n <= 7; n += 1) expect(screen.getByTestId(`demo-step-${n}`)).toBeTruthy();
-    expect(screen.getAllByTestId("demo-not-shown")).toHaveLength(1);
-    expect(within(screen.getByTestId("demo-step-1")).getByRole("img")).toBeTruthy();
-    expect(within(screen.getByTestId("demo-step-6")).queryByRole("img")).toBeNull();
+    expect(within(screen.getByTestId("demo-step-5")).getAllByRole("img")).toHaveLength(3);
+    expect(within(screen.getByTestId("demo-step-6")).getAllByRole("img")).toHaveLength(1);
+    expect(within(screen.getByTestId("demo-step-7")).getAllByRole("img")).toHaveLength(2);
   });
 
   it("claims no outcome and no registered-account detail in its copy", () => {

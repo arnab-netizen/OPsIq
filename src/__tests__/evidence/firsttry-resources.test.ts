@@ -58,7 +58,11 @@ describe("publication set", () => {
     const urls = buildSitemap([]).map((e) => e.url);
     expect(urls).toContain("https://opsiq.solutions/firsttry-evidence/resources");
     for (const g of GUIDES) expect(urls).toContain(`https://opsiq.solutions${g.href}`);
-    expect(urls.some((u) => /demo|downloads|screenshots/.test(u))).toBe(false);
+    // The FirstTry evidence demo, downloads and screenshots must stay out of the sitemap.
+    // The separate opsiq.solutions /demo product walkthrough is a distinct public page and is listed.
+    expect(urls.some((u) => /\/firsttry-evidence\/(demo|downloads|screenshots)/.test(u))).toBe(false);
+    expect(urls.some((u) => /downloads|screenshots/.test(u))).toBe(false);
+    expect(urls.filter((u) => /\/demo(\/|$)/.test(u))).toEqual(["https://opsiq.solutions/demo"]);
   });
   it("next.config rewrites give every static page a clean URL", () => {
     const cfg = fs.readFileSync(path.join(ROOT, "next.config.ts"), "utf8");
