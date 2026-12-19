@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { reportAnonymousProductEvent } from "@/lib/analytics/product-event-client";
 import { resolvePublicAdmissionKind } from "@/domain/beta/public-presentation";
+import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
 import { getAttributionSnapshot, sanitizeUtmTagsForTransport } from "@/lib/attribution/attribution-store";
 
 export const dynamic = "force-dynamic";
@@ -166,7 +167,7 @@ export default function SignupPage() {
           <div className="rounded bg-muted p-3 text-sm text-foreground">
             Creating an account needs JavaScript. Please turn it on, or read the{" "}
             <a href="/beta" className="underline">beta notice</a> or email{" "}
-            <a href="mailto:support@opsiq.solutions" className="underline">support@opsiq.solutions</a>.
+            <a href={CONTACT_MAILTO} className="underline">{CONTACT_EMAIL}</a>.
           </div>
         </noscript>
 

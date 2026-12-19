@@ -7,6 +7,7 @@
  * inconsistency with the homepage (src/app/page.tsx, which already resolves and passes
  * admissionMode) that this suite guards against regressing.
  */
+import { CONTACT_MAILTO } from "@/lib/contact";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 
@@ -64,7 +65,7 @@ describe("/beta first paint matches the real, server-resolved admission mode", (
     expect(text).not.toMatch(/closed to new sign-ups/i);
     // A working navigation exists without JavaScript: plain links, not buttons.
     expect(container.querySelector('a[href="/signup"]')).not.toBeNull();
-    expect(container.querySelector('a[href="mailto:support@opsiq.solutions"]')).not.toBeNull();
+    expect(container.querySelector(`a[href="${CONTACT_MAILTO}"]`)).not.toBeNull();
   });
 
   it("WAITLIST shows the request-access guidance (a request is accepted), never the open-registration claim", async () => {
@@ -104,7 +105,7 @@ describe("/beta has a meaningful next step without JavaScript and never loops ba
   it.each(["INVITE_ONLY", "WAITLIST", "CLOSED", null, "bogus"])("%s: offers a working mailto: path (no JS needed)", async (mode) => {
     getPublicAdmissionModeMock.mockResolvedValue(mode);
     const { container } = render(await BetaNoticePage());
-    expect(container.querySelector('a[href="mailto:support@opsiq.solutions"]')).not.toBeNull();
+    expect(container.querySelector(`a[href="${CONTACT_MAILTO}"]`)).not.toBeNull();
     // No link from /beta back to /beta (a self-loop).
     expect(container.querySelector('main a[href="/beta"]')).toBeNull();
   });
