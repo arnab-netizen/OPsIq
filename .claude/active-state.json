@@ -643,8 +643,8 @@
   },
   "financial_execution_candidate_2026-12-20": {
     "branch": "claude/finance-assignment-source",
-    "head": "8dca4f7719ff727b78038e3c8915b5d28788995a",
-    "tree": "c46a01fcff4a191e708a1df8ec513ca009f873d2",
+    "head": "c715acd7efba32a446ae9525bc3300ad55a315e1",
+    "tree": "b219369df56c05122b126dc0c9c0e3a9f43466ca",
     "base_main": "edc48e45ee355df91178e4f77bd23584ee3ddc96",
     "pushed": false,
     "ci_dispatched": false,
@@ -655,7 +655,16 @@
       "8dca4f771"
     ],
     "evidence_level": "LOCAL_PROVEN",
-    "local_verification": "tsc clean; build OK; lint:ratchet 0 changed-file errors; targeted regression 795 files 14265 pass; financial-execution-guard.db 11/11; full-suite earlier run residual failures fixed/confirmed local DB residue (beta_requests)",
-    "next_action": "owner decision on one consolidated push + one PR CI cycle; remaining: aggregate package binding limitation, UI acceptance evidence"
+    "local_verification": "financial-execution-guard.db 15/15; ai-mutation-boundary 5/5; regression 14090 pass; tsc clean; build OK; lint:ratchet PASS; playwright 61 7/7",
+    "next_action": "await owner decision on push; do not dispatch CI; continue Stage 7 / Stage 8 / pilot-prep independent work",
+    "expected_main": "edc48e45ee355df91178e4f77bd23584ee3ddc96",
+    "push_authorised": false,
+    "new_since_92a6b84e6": [
+      "durable FINANCIAL_ACTION process-task link",
+      "aggregate exposure + approval binding at plan/start/finalise",
+      "cancellation propagation + reassessment",
+      "owner Plan work packages control",
+      "Playwright flow 61 (7/7, loopback PG)"
+    ]
   }
 }
