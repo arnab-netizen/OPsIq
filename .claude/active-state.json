@@ -640,5 +640,22 @@
       "docs described whole-file guard exception as statement-pinned"
     ],
     "next": "owner corrective-push authorization for PR750; then continue isolated Stage 7 probe, finance/budget execution, recovery readiness"
+  },
+  "financial_execution_candidate_2026-12-20": {
+    "branch": "claude/finance-assignment-source",
+    "head": "8dca4f7719ff727b78038e3c8915b5d28788995a",
+    "tree": "c46a01fcff4a191e708a1df8ec513ca009f873d2",
+    "base_main": "edc48e45ee355df91178e4f77bd23584ee3ddc96",
+    "pushed": false,
+    "ci_dispatched": false,
+    "commits": [
+      "3f811195e",
+      "17578a3e9",
+      "70ed500ee",
+      "8dca4f771"
+    ],
+    "evidence_level": "LOCAL_PROVEN",
+    "local_verification": "tsc clean; build OK; lint:ratchet 0 changed-file errors; targeted regression 795 files 14265 pass; financial-execution-guard.db 11/11; full-suite earlier run residual failures fixed/confirmed local DB residue (beta_requests)",
+    "next_action": "owner decision on one consolidated push + one PR CI cycle; remaining: aggregate package binding limitation, UI acceptance evidence"
   }
 }
