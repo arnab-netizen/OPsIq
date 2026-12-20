@@ -1,0 +1,83 @@
+/**
+ * Execution-time authority for a finance or budget action (reuse of the existing authority records; nothing new is stored).
+ *
+ * A check made before a transaction does not carry to its commit, so every material execution boundary (start, complete) of the
+ * authoritative finance/budget action re-validates, INSIDE the transition's transaction with the source row locked, that:
+ *  - the delegate is still the action's assignee, holds an OPEN delegation for it and is still an active member of the workspace
+ *    (membership row share-locked until commit: a concurrent removal is ordered after this execution, never between check and commit);
+ *  - the action's authoritative exposure is within the delegate's CURRENT delegated authority (authorityLimits) — unknown exposure is
+ *    never converted to zero: a delegate with a money cap cannot be shown within it by an unknown exposure;
+ *  - the latest approval request raised for the action (if any) is APPROVED and its approved amount still covers the CURRENT exposure
+ *    (an exposure raised after approval, or established after an approval that carried an amount, needs a new approval).
+ * Standing-instruction authority keeps its own transactional revalidation (owner-approval-resolution.service).
+ *
+ * Also: process tasks and finance/budget actions share a free-text id namespace. A process-task key equal to a finance/budget action id
+ * is refused on the generic path, so the canonical financial controls above can never be bypassed through process-task delegation.
+ */
+import { Prisma } from "@/generated/prisma/client";
+import { ConflictError, ForbiddenError } from "@/infra/errors";
+import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
+import { isUuid, lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
+
+export const FINANCIAL_EXECUTION_MATERIAL_STATUSES: ReadonlySet<string> = new Set(["in_progress", "completed"]);
+
+export class FinancialExecutionRefusedError extends ConflictError {
+  constructor(readonly reason: string, message: string) { super(message, { codes: [reason] }); }
+}
+
+export interface FinancialExecutionInput {
+  workspaceId: string;
+  actionId: string;
+  actorId: string;
+  toStatus: string;
+  /** Set when a restricted delegate (OWNER_EXECUTE_ASSIGNED) is executing; owner-level callers leave it unset. */
+  delegateActorId?: string;
+}
+
+export async function assertFinancialExecutionAuthorised(tx: Prisma.TransactionClient, i: FinancialExecutionInput): Promise<void> {
+  if (!FINANCIAL_EXECUTION_MATERIAL_STATUSES.has(i.toStatus)) return;
+  const source = await lockFinancialSource(tx, i.workspaceId, i.actionId);
+  if (!source) throw new FinancialExecutionRefusedError("FINANCIAL_SOURCE_MISSING", "The authoritative finance/budget action no longer exists in this workspace.");
+  if (source.status === "cancelled") throw new FinancialExecutionRefusedError("FINANCIAL_SOURCE_CANCELLED", "This action was cancelled; it cannot be executed.");
+
+  if (i.delegateActorId) {
+    const d = i.delegateActorId;
+    // The action's own assignee is the execution authority (held by the transition's compare-and-set). Where a delegation record exists
+    // for the action it must still be OPEN and name this delegate: a cancelled, completed or reassigned delegation ends the authority.
+    const records = await tx.ownerActionAssignment.findMany({ where: { workspaceId: i.workspaceId, actionId: i.actionId }, select: { assignedTo: true, status: true } });
+    if (records.length > 0 && !records.some((r) => (r.status === "ASSIGNED" || r.status === "STALLED") && r.assignedTo === d)) throw new ForbiddenError("This action is not currently delegated to you.");
+    const rows = await tx.$queryRaw<Array<{ role: string; allowed: string[] | null; limits: unknown }>>(Prisma.sql`SELECT role, allowed_task_types AS allowed, authority_limits AS limits FROM workspace_memberships WHERE workspace_id = ${i.workspaceId}::uuid AND user_id = ${d}::uuid AND is_active = true FOR SHARE`);
+    const m = rows[0];
+    if (!m) throw new FinancialExecutionRefusedError("DELEGATE_NOT_ACTIVE_MEMBER", "You are no longer an active member of this workspace.");
+    if (m.role !== "owner" && m.role !== "admin" && source.exposureCents === null) {
+      // A delegate whose authority is money-bounded cannot be shown to be within that bound by an unknown exposure (never read as zero).
+      const cap = (m.limits as { maxAmountCents?: unknown } | null)?.maxAmountCents;
+      if (cap !== undefined && cap !== null) throw new FinancialExecutionRefusedError("EXPOSURE_UNKNOWN", "This action's financial exposure has not been established, so it cannot be shown to be within your delegated spending authority.");
+    }
+    try { assertWithinDelegatedAuthority({ role: m.role, allowedTaskTypes: [], authorityLimits: m.limits }, null, source.exposureCents); }
+    catch { throw new FinancialExecutionRefusedError("EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY", "This action's exposure is outside your current delegated authority."); }
+  }
+
+  const latest = await tx.ownerApprovalRequest.findFirst({ where: { workspaceId: i.workspaceId, actionId: i.actionId }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true } });
+  if (latest) {
+    if (latest.status !== "APPROVED") throw new FinancialExecutionRefusedError("APPROVAL_NOT_GRANTED", `The latest approval request for this action is ${latest.status.toLowerCase()}; it cannot proceed until approved.`);
+    if (latest.amountCents !== null) {
+      if (source.exposureCents === null) throw new FinancialExecutionRefusedError("EXPOSURE_UNKNOWN", "The approval carried an amount but the action's exposure is not established; it needs a new approval.");
+      if (source.exposureCents > latest.amountCents) throw new FinancialExecutionRefusedError("EXPOSURE_EXCEEDS_APPROVAL", "The action's exposure now exceeds the approved amount; it needs a new approval.");
+    }
+  }
+}
+
+/** Refuse a generic process-task path whose key names a governed finance/budget action (the id namespaces are shared). */
+export async function assertTaskKeyNotFinancialSource(
+  client: { ownerFinanceAction: { findFirst(a: unknown): Promise<unknown> }; ownerBudgetAction: { findFirst(a: unknown): Promise<unknown> } },
+  workspaceId: string,
+  taskKey: string,
+): Promise<void> {
+  if (!isUuid(taskKey)) return;
+  const [f, b] = await Promise.all([
+    client.ownerFinanceAction.findFirst({ where: { id: taskKey, workspaceId }, select: { id: true } }),
+    client.ownerBudgetAction.findFirst({ where: { id: taskKey, workspaceId }, select: { id: true } }),
+  ]);
+  if (f || b) throw new FinancialExecutionRefusedError("FINANCIAL_ACTION_NOT_A_PROCESS_TASK", "This id is a governed finance/budget action; it is executed only through its canonical approval, assignment and execution path.");
+}

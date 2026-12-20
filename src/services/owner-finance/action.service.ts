@@ -19,6 +19,7 @@ import {
 import { enforceOwnerActionGates, MATERIAL_ACTION_STATUSES, StandingAuthorityLapsedError, recordStandingAuthorityBlock, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 import { revalidateStandingAuthority } from "@/services/owner-mode/owner-approval-resolution.service";
+import { assertFinancialExecutionAuthorised } from "@/services/owner-mode/financial-execution-guard.service";
 import { recordOutcome, closeOpenAssignmentForSource, followSourceAssignee } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { resolveCurrentSnapshotId } from "@/services/owner-finance/snapshot.service";
 import type { FinanceActionUpdateInput } from "@/domain/owner-finance/validation";
@@ -95,6 +96,7 @@ export async function updateFinanceAction(
     // assignment is closed — the completion and its delegation commit or roll back together.
     inTransaction: async (tx, row) => {
       if (input.status !== undefined && MATERIAL_ACTION_STATUSES.has(input.status)) {
+        await assertFinancialExecutionAuthorised(tx, { workspaceId, actionId, actorId, toStatus: input.status, delegateActorId: opts.expectedAssignee });
         const authority = await revalidateStandingAuthority({ workspaceId, subjectRef: actionId }, undefined, tx);
         if (authority.status === "lapsed") throw new StandingAuthorityLapsedError(authority.reason);
       }

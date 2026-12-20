@@ -16,6 +16,7 @@
  *   - Completing a correction/SOP/training/reassessment task opens a governed reassessment (idempotent).
  */
 
+import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
 import { recordProductEvent } from "@/services/analytics/product-events.service";
 import { emitAuditEvent , type AuditClient } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
@@ -142,6 +143,8 @@ export async function persistProcessExecutionRoutes(
   let created = 0, updated = 0, deduped = 0;
   for (const r of analysis.routes) {
     if (r.workspaceId !== workspaceId) continue; // isolation: never persist another workspace's route
+    // A route keyed by a governed finance/budget action id never becomes a process task (shared id namespace; canonical financial controls).
+    await assertTaskKeyNotFinancialSource(deps.db as never, workspaceId, r.taskKey);
     const existing = await deps.db.processExecutionTask.findFirst({ where: { workspaceId, taskKey: r.taskKey } });
     // Never disturb a task the owner has already advanced: once it leaves PROPOSED (started, approved, rejected,
     // delegated, blocked, parked for data, or completed) the persisted row is authoritative. Re-materialising the

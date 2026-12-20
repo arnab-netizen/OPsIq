@@ -11,11 +11,14 @@
  */
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma/client";
 import { getBusiness } from "@/services/founder-recovery/business.service";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { toAuditActor } from "@/domain/owner-budget/system-actor";
-import { NotFoundError, ValidationError } from "@/infra/errors";
+import { ConflictError, NotFoundError, ValidationError } from "@/infra/errors";
+import { hasEligibleIndependentVerifier, type VerifierEligibilityDb } from "@/services/workspace/verifier-eligibility.service";
+import { SeparationOfDutyViolationError } from "@/services/owner-mode/owner-outcome-verification.service";
 import {
   canTransition,
   isValidRecoveryStatus,
@@ -25,6 +28,7 @@ import {
 import { mapPlanActionToRow, OPEN_BUDGET_ACTION_STATUSES, classifyBudgetOutcome, budgetActionIntent } from "@/domain/owner-budget";
 import type { UpdatedOwnerPlan } from "@/domain/owner-budget";
 import { enforceOwnerActionGates, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
+import { assertFinancialExecutionAuthorised } from "@/services/owner-mode/financial-execution-guard.service";
 import { closeOpenAssignmentForSource, followSourceAssignee } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 
@@ -248,8 +252,9 @@ export async function updateBudgetAction(
     // Feed the budget OUTCOME LEARNING LOOP on completion: compare expected vs actual, classify outcome +
     // cause + disposition + confidence impact (pure), persist a FundedInitiativeOutcome (same store), stamp
     // the action, and audit. A recommendation that has failed before is escalated/blocked, not blindly repeated.
-    inTransaction: (completedNow || cancelledNow || input.assignedTo !== undefined)
+    inTransaction: (completedNow || cancelledNow || input.assignedTo !== undefined || input.status !== undefined)
       ? async (tx, row) => {
+          if (input.status !== undefined) await assertFinancialExecutionAuthorised(tx, { workspaceId, actionId, actorId, toStatus: input.status, delegateActorId: opts.expectedAssignee });
           if (input.assignedTo !== undefined && row.assignedTo !== action.assignedTo) {
             await followSourceAssignee(tx, { workspaceId, actorId, actionId, assignedTo: row.assignedTo ?? null });
           }
@@ -263,14 +268,22 @@ export async function updateBudgetAction(
           const priorFailures = await tx.fundedInitiativeOutcome.count({
             where: { workspaceId, businessId: action.businessId, initiativeLabel: label, outcome: "FAILED" },
           });
-          const expectedImpact = typeof input.expectedImpact === "number" ? input.expectedImpact : null;
+          // A delegate reports only what was measured. The expectation, an override and an external-factor claim shape how the result is
+          // judged, so they come from the owner/verifier, never from the person whose work is being judged.
+          const delegated = opts.expectedAssignee !== undefined;
+          const expectedImpact = !delegated && typeof input.expectedImpact === "number" ? input.expectedImpact : null;
           const actualImpact = typeof input.actualImpact === "number" ? input.actualImpact : null;
+          // A delegate's own report of the result is evidence submitted, not a verified outcome: it is recorded UNVERIFIED (never learned
+          // from) until a participant-independent verifier confirms it (verifyBudgetOutcome). An owner-recorded outcome keeps its rule.
+          const delegateReported = opts.expectedAssignee !== undefined;
+          const already = (await tx.fundedInitiativeOutcome.findMany({ where: { workspaceId, businessId: action.businessId, initiativeLabel: label }, select: { note: true } })).some((o) => parseOutcomeNote(o.note)?.actionId === actionId);
+          if (already) return;
           const learning = classifyBudgetOutcome({
-            outcomeVerified: actualImpact !== null,
+            outcomeVerified: actualImpact !== null && !delegateReported,
             expectedImpact,
             actualImpact,
-            overridden: input.ownerOverridden === true,
-            externalFactor: input.externalFactor === true,
+            overridden: !delegated && input.ownerOverridden === true,
+            externalFactor: !delegated && input.externalFactor === true,
             priorFailures,
           });
           await tx.fundedInitiativeOutcome.create({
@@ -282,7 +295,7 @@ export async function updateBudgetAction(
               expectedImpact, actualImpact,
               note: JSON.stringify({
                 actionId, disposition: learning.disposition, confidenceImpact: learning.confidenceImpact, priorFailures, reason: learning.reason,
-                completionNotes: input.completionNotes ?? null, externalFactor: input.externalFactor ?? null, ownerOverridden: input.ownerOverridden ?? null,
+                verification: delegateReported ? { state: "DELEGATE_REPORTED", reportedBy: actorId } : { state: "OWNER_RECORDED", recordedBy: actorId }, completionNotes: input.completionNotes ?? null, externalFactor: delegated ? null : input.externalFactor ?? null, ownerOverridden: delegated ? null : input.ownerOverridden ?? null,
               }),
               createdBy: actorId, updatedAt: new Date(),
             },
@@ -302,12 +315,13 @@ export async function updateBudgetAction(
 }
 
 /** The fields of a budget outcome record's note this service reads back (null when unparseable). */
-function parseOutcomeNote(note: string | null): { actionId?: string; externalFactor?: boolean | null; ownerOverridden?: boolean | null } | null {
+function parseOutcomeNote(note: string | null): { actionId?: string; verification?: { state?: string; reportedBy?: string }; externalFactor?: boolean | null; ownerOverridden?: boolean | null } | null {
   if (!note) return null;
   try {
     const v = JSON.parse(note) as Record<string, unknown>;
     return {
       actionId: typeof v.actionId === "string" ? v.actionId : undefined,
+      verification: typeof v.verification === "object" && v.verification !== null ? (v.verification as { state?: string; reportedBy?: string }) : undefined,
       externalFactor: typeof v.externalFactor === "boolean" ? v.externalFactor : null,
       ownerOverridden: typeof v.ownerOverridden === "boolean" ? v.ownerOverridden : null,
     };
@@ -318,5 +332,71 @@ function parseOutcomeNote(note: string | null): { actionId?: string; externalFac
 
 export async function listBudgetActions(workspaceId: string, businessId: string) {
   await getBusiness(businessId, workspaceId);
-  return db.ownerBudgetAction.findMany({ where: { workspaceId, businessId }, orderBy: { createdAt: "desc" } });
+  const rows = (await db.ownerBudgetAction.findMany({ where: { workspaceId, businessId }, orderBy: { createdAt: "desc" } })) as Array<{ id: string; title: string; status: string } & Record<string, unknown>>;
+  // The state of each completed action's outcome record (delegate-reported / owner-recorded / independently verified / self-attested),
+  // read from the existing outcome store so the owner always sees what the recorded outcome actually is.
+  const done = rows.filter((r) => r.status === "completed");
+  const state = new Map<string, string>();
+  if (done.length > 0) {
+    const outs = (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId, businessId, initiativeLabel: { in: done.map((r) => `budget-action:${r.title}`) } }, select: { note: true } })) as Array<{ note: string | null }>;
+    for (const o of outs) { const n = parseOutcomeNote(o.note); if (n?.actionId && n.verification?.state) state.set(n.actionId, n.verification.state); }
+  }
+  return rows.map((r) => ({ ...r, outcomeVerification: state.get(r.id) ?? null }));
+}
+
+/** The finance and budget actions currently delegated to this user, with only the fields an executing delegate needs (no exposure or other financial data). */
+export async function listMyDelegatedFinancialActions(workspaceId: string, userId: string) {
+  const open = ["assigned", "in_progress", "blocked"];
+  type Fin = { id: string; title: string; description: string; status: string; dueAt: Date | null; verificationMethod: string };
+  type Bud = { id: string; title: string; status: string; dueAt: Date | null; requiredProof: string; verificationMethod: string };
+  const [fin, bud] = await Promise.all([
+    db.ownerFinanceAction.findMany({ where: { workspaceId, assignedTo: userId, status: { in: open } }, orderBy: { dueAt: "asc" }, select: { id: true, title: true, description: true, status: true, dueAt: true, verificationMethod: true } }) as Promise<Fin[]>,
+    db.ownerBudgetAction.findMany({ where: { workspaceId, assignedTo: userId, status: { in: open } }, orderBy: { dueAt: "asc" }, select: { id: true, title: true, status: true, dueAt: true, requiredProof: true, verificationMethod: true } }) as Promise<Bud[]>,
+  ]);
+  return [
+    ...fin.map((a) => ({ kind: "finance" as const, id: a.id, title: a.title, description: a.description, status: a.status, dueAt: a.dueAt, requiredProof: null as string | null, verificationMethod: a.verificationMethod })),
+    ...bud.map((a) => ({ kind: "budget" as const, id: a.id, title: a.title, description: null as string | null, status: a.status, dueAt: a.dueAt, requiredProof: a.requiredProof, verificationMethod: a.verificationMethod })),
+  ];
+}
+
+/**
+ * Independent verification of a delegate-reported budget outcome. Reuses the existing outcome store and classifier: the recorded
+ * UNVERIFIED outcome is re-classified with the verifier's measured impact. Distinct states are kept in the outcome's own note:
+ * DELEGATE_REPORTED (evidence submitted) -> INDEPENDENTLY_VERIFIED, or SELF_ATTESTED when the only possible verifier took part in the
+ * execution and no eligible independent verifier exists (never presented as independent). A participant is refused while an
+ * independent verifier exists. Applied once (compare-and-set on the recorded row); learning is admitted only by the verified class.
+ */
+export async function verifyBudgetOutcome(actionId: string, input: { actualImpact: number; expectedImpact?: number }, actorId: string, workspaceId: string) {
+  const action = await db.ownerBudgetAction.findFirst({ where: { id: actionId, workspaceId } });
+  if (!action) throw new NotFoundError("OwnerBudgetAction", actionId);
+  if (action.status !== "completed") throw new ValidationError("Only a completed budget action's outcome can be verified.");
+  if (!Number.isFinite(input.actualImpact)) throw new ValidationError("A measured actual impact is required.");
+  const label = `budget-action:${action.title}`;
+  const rows = (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId, businessId: action.businessId, initiativeLabel: label } })) as Array<{ id: string; outcome: string; note: string | null; expectedImpact: number | null }>;
+  const row = rows.find((o) => parseOutcomeNote(o.note)?.actionId === actionId);
+  if (!row) throw new NotFoundError("FundedInitiativeOutcome", actionId);
+  const note = JSON.parse(row.note ?? "{}") as Record<string, unknown> & { verification?: { state?: string; reportedBy?: string } };
+  if (note.verification?.state !== "DELEGATE_REPORTED") throw new ValidationError("This outcome is not awaiting independent verification.");
+
+  const participants = new Set<string>();
+  if (note.verification.reportedBy) participants.add(note.verification.reportedBy);
+  for (const e of await db.auditEvent.findMany({ where: { workspaceId, entityId: actionId, eventName: AUDIT_EVENTS.OWNER_BUDGET_ACTION_UPDATED }, select: { actorId: true, payload: true } })) {
+    const st = (e.payload as { status?: string } | null)?.status;
+    if (e.actorId && (st === "in_progress" || st === "blocked" || st === "completed")) participants.add(e.actorId);
+  }
+  let state: "INDEPENDENTLY_VERIFIED" | "SELF_ATTESTED" = "INDEPENDENTLY_VERIFIED";
+  if (participants.has(actorId)) {
+    if (await hasEligibleIndependentVerifier(db as unknown as VerifierEligibilityDb, workspaceId, actorId)) throw new SeparationOfDutyViolationError();
+    state = "SELF_ATTESTED";
+  }
+  const priorFailures = await db.fundedInitiativeOutcome.count({ where: { workspaceId, businessId: action.businessId, initiativeLabel: label, outcome: "FAILED" } });
+  const learning = classifyBudgetOutcome({ outcomeVerified: true, expectedImpact: input.expectedImpact ?? row.expectedImpact, actualImpact: input.actualImpact, externalFactor: note.externalFactor === true, overridden: note.ownerOverridden === true, priorFailures });
+  const newNote = JSON.stringify({ ...note, disposition: learning.disposition, confidenceImpact: learning.confidenceImpact, reason: learning.reason, priorFailures, verification: { state, reportedBy: note.verification.reportedBy ?? null, verifiedBy: actorId, verifiedAt: new Date().toISOString() } });
+  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const res = await tx.fundedInitiativeOutcome.updateMany({ where: { id: row.id, workspaceId, note: row.note, outcome: row.outcome }, data: { outcome: learning.outcome, nextStep: learning.nextStep, safeForLearning: learning.safeForLearning && state === "INDEPENDENTLY_VERIFIED", actualImpact: input.actualImpact, ...(input.expectedImpact !== undefined ? { expectedImpact: input.expectedImpact } : {}), note: newNote } });
+    if (res.count !== 1) throw new ConflictError("This outcome was verified or changed concurrently; reload and retry.");
+    await tx.ownerBudgetAction.update({ where: { id: actionId }, data: { outcomeClass: learning.outcome } });
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.OWNER_BUDGET_INITIATIVE_CLOSED, actorId, workspaceId, entityType: "OwnerBudgetAction", entityId: actionId, payload: { businessId: action.businessId, outcome: learning.outcome, verification: state, reportedBy: note.verification?.reportedBy ?? null } }, tx);
+    return { outcome: learning.outcome, verification: state, safeForLearning: learning.safeForLearning && state === "INDEPENDENTLY_VERIFIED" };
+  });
 }

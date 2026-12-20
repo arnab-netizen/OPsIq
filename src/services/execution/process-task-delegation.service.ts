@@ -21,6 +21,7 @@
  *    named source evidence requirement is satisfied by a package that declared it (evidenceFor);
  *  - the business outcome is never auto-recorded.
  */
+import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
@@ -145,6 +146,7 @@ async function proofConfigMatches(workspaceId: string, row: PkgRow, p: PlanPacka
 }
 
 export async function planProcessWorkBreakdown(input: WorkBreakdownInput): Promise<{ packages: Array<AssignedTask & { key: string; alreadyDelegated: boolean }>; workOrderId: string | null }> {
+  await assertTaskKeyNotFinancialSource(db, input.workspaceId, input.taskKey);
   const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey }, select: { id: true, businessId: true, status: true, ownerVisibleSummary: true, costEstimate: true, requiredEvidence: true } })) as (SourceRow & { requiredEvidence: string[] }) | null;
   if (!src) throw new NotFoundError("ProcessExecutionTask", input.taskKey);
   const commitment = minorUnits(src.costEstimate);
@@ -245,6 +247,7 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   const dt = (await db.delegatedTask.findFirst({ where: { id: input.delegatedTaskId, workspaceId: input.workspaceId }, select: { processExecutionTaskKey: true } })) as { processExecutionTaskKey: string | null } | null;
   if (!dt || !dt.processExecutionTaskKey) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
   const taskKey = dt.processExecutionTaskKey;
+  await assertTaskKeyNotFinancialSource(db, input.workspaceId, taskKey);
   const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, businessId: true, status: true, costEstimate: true } })) as { id: string; businessId: string | null; status: string; costEstimate: { toString(): string } | null } | null;
   if (!src) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
   const rows = (await db.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];

@@ -1,0 +1,180 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Prisma rows are untyped here */
+/**
+ * Execution-time authority, independent verification and outcome learning for finance/budget actions (real PostgreSQL).
+ * Run: TEST_WITH_DB=true npx vitest run src/__tests__/owner-mode/financial-execution-guard.db.test.ts
+ */
+import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { randomUUID } from "crypto";
+import { db } from "@/lib/db";
+import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
+import { createFinancialSnapshot } from "@/services/owner-finance/snapshot.service";
+import { createCashflowSnapshot } from "@/services/owner-cashflow/snapshot.service";
+import { runFinanceDiagnosis } from "@/services/owner-finance/diagnosis.service";
+import { assignAction } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
+import { ROLES } from "@/domain/constants/roles";
+import { updateFinanceAction } from "@/services/owner-finance/action.service";
+import { updateBudgetAction, verifyBudgetOutcome } from "@/services/owner-budget/action-link.service";
+import { recordFinanceVerification } from "@/services/owner-finance/verification.service";
+import { bridgeVerificationToLearning } from "@/services/owner-finance/learning-bridge.service";
+import { planProcessWorkBreakdown } from "@/services/execution/process-task-delegation.service";
+import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () => {
+  const ws = randomUUID(); const other = randomUUID(); const biz = randomUUID(); const bizB = randomUUID(); const bizOther = randomUUID();
+  const owner = randomUUID(); const sup = randomUUID(); const staff = randomUUID(); const staff2 = randomUUID(); const outsider = randomUUID();
+  let cycleId = "";
+  const a = (o: Record<string, unknown>) => ({ workspaceId: ws, actorId: owner, idempotencyKey: randomUUID(), businessId: biz, assignedTo: staff, ...o }) as any;
+  const mkFinance = async (extra: Record<string, unknown> = {}) => {
+    const id = randomUUID();
+    await db.ownerFinanceAction.create({ data: { id, workspaceId: ws, businessId: biz, cycleId, recommendationCode: "REC_A", findingCode: "FC", title: "t", description: "d", ownerRole: "owner", status: "proposed", priorityScore: 5, effortScore: 5, expectedImpactScore: 5, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "m", expectedTimeframeDays: 7, updatedAt: new Date(), ...extra } });
+    return id;
+  };
+  const mkBudget = async (extra: Record<string, unknown> = {}) => {
+    const id = randomUUID();
+    await db.ownerBudgetAction.create({ data: { id, workspaceId: ws, businessId: biz, sourceKey: `k-${id}`, title: "t", decisionType: "REDUCE", accountableRole: "owner", reviewInDays: 7, requiredProof: "p", expectedFinancialImpact: "x", verificationMethod: "m", escalationPath: "e", status: "proposed", updatedAt: new Date(), ...extra } as any });
+    return id;
+  };
+
+  beforeAll(async () => {
+    for (const id of [ws, other]) { await db.workspace.create({ data: { id, name: "r", slug: `r-${id.slice(0, 8)}` } }); await db.clientAccount.create({ data: { id, name: "r", updatedAt: new Date() } }); }
+    for (const u of [owner, sup, staff, staff2, outsider]) await db.user.create({ data: { id: u, email: `${u}@example.com`, isActive: true, updatedAt: new Date() } });
+    for (const u of [owner, sup, staff, staff2]) await db.workspaceMembership.create({ data: { userId: u, workspaceId: ws, role: u === owner || u === sup ? "admin" : "member", isActive: true } });
+    for (const u of [owner, sup, staff, staff2]) await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: u, role: u === owner || u === sup ? ROLES.ADMIN_OR_PORTFOLIO_MANAGER : ROLES.ANALYST, scope: "workspace", scopeId: ws, isActive: true } });
+    await db.workspaceMembership.create({ data: { userId: outsider, workspaceId: other, role: "member", isActive: true } });
+    for (const [id, w] of [[biz, ws], [bizB, ws], [bizOther, other]] as const) await db.ownerBusiness.create({ data: { id, workspaceId: w, name: "b", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    const end = new Date(Date.now() - 40 * 86_400_000); const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const p = { periodStart: iso(new Date(end.getTime() - 20 * 86_400_000)), periodEnd: iso(end), currency: "INR" };
+    await createCashflowSnapshot(biz, { ...p, bankBalance: 0 } as any, owner, ws);
+    const snap = await createFinancialSnapshot(biz, { ...p, revenue: 100000, fixedCosts: 40000, variableCosts: 40000, discountAmount: 15000, cashOnHand: 50000 } as any, owner, ws);
+    cycleId = (await runFinanceDiagnosis(biz, snap.id, owner, ws)).id;
+  });
+  afterAll(async () => {
+    for (const m of ["ownerApprovalRequest", "ownerFinanceVerification", "ownerFinanceOutcomeSignal", "fundedInitiativeOutcome", "ownerActionAssignment", "ownerFinanceAction", "ownerBudgetAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: { in: [ws, other] } } }).catch(() => undefined);
+    await db.userRoleAssignment.deleteMany({ where: { scopeId: ws } });
+    await db.workspaceMembership.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
+  });
+
+  const setCap = (user: string, cap: number | null) => cap === null
+    ? db.$executeRaw`UPDATE workspace_memberships SET authority_limits = NULL WHERE workspace_id = ${ws}::uuid AND user_id = ${user}::uuid`
+    : db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: user }, data: { authorityLimits: { maxAmountCents: cap } as any } });
+  const setExposure = (kind: "f" | "b", id: string, cents: number | null) => (kind === "f" ? db.ownerFinanceAction : db.ownerBudgetAction as any).update({ where: { id }, data: { exposureCents: cents === null ? null : BigInt(cents) } });
+  const approval = (id: string, status: string, amountCents: number | null, at: Date) => db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: id, actionDomain: "finance", amountCents: amountCents === null ? null : BigInt(amountCents), requestedBy: staff, status, createdBy: staff, createdAt: at } as any });
+  const startAs = (id: string, who: string) => updateFinanceAction(id, { status: "in_progress" } as any, who, ws, { expectedAssignee: who });
+  const assigned = async (kind: "finance" | "budget", who = staff) => { const id = kind === "finance" ? await mkFinance() : await mkBudget(); await assignAction(a({ actionId: id, actionDomain: kind, assignedTo: who })); const upd = kind === "finance" ? updateFinanceAction : updateBudgetAction; await upd(id, { status: "assigned" } as any, owner, ws); return id; };
+
+  afterEach(async () => { await setCap(staff, null); });
+
+  it("delegate spending authority is checked at execution against the CURRENT exposure; unknown is never zero for a capped delegate", async () => {
+    await setCap(staff, 1000);
+    const id = await assigned("finance");
+    await expect(startAs(id, staff)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_UNKNOWN"] } });
+    await setExposure("f", id, 5000);
+    await expect(startAs(id, staff)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY"] } });
+    await setExposure("f", id, 500);
+    await expect(startAs(id, staff)).resolves.toBeDefined();
+    await setCap(staff, null);
+  });
+
+  it("maximum supported exposure (bigint) is compared exactly, not through lossy numbers", async () => {
+    await setCap(staff, 9_007_199_254_740_991);
+    const id = await assigned("finance");
+    await db.$executeRaw`UPDATE owner_finance_actions SET exposure_cents = 9223372036854775807 WHERE id = ${id}::uuid`;
+    await expect(startAs(id, staff)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY"] } });
+    await setCap(staff, null);
+  });
+
+  it("approval binding: the LATEST approval must be APPROVED and its amount must still cover the current exposure", async () => {
+    await setCap(staff, 1_000_000);
+    const id = await assigned("finance");
+    await setExposure("f", id, 100);
+    await approval(id, "PENDING", null, new Date(Date.now() - 3000));
+    await expect(startAs(id, staff)).rejects.toMatchObject({ details: { codes: ["APPROVAL_NOT_GRANTED"] } });
+    await approval(id, "APPROVED", 1000, new Date(Date.now() - 2000));
+    await setExposure("f", id, null);
+    await expect(startAs(id, staff)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_UNKNOWN"] } });
+    await setExposure("f", id, 2000);
+    await expect(startAs(id, staff)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_EXCEEDS_APPROVAL"] } });
+    await approval(id, "REJECTED", 5000, new Date(Date.now() - 1000));
+    await setExposure("f", id, 500);
+    await expect(startAs(id, staff)).rejects.toMatchObject({ details: { codes: ["APPROVAL_NOT_GRANTED"] } });
+    await approval(id, "APPROVED", 3000, new Date());
+    await setExposure("f", id, 2500);
+    await expect(startAs(id, staff)).resolves.toBeDefined();
+    await setCap(staff, null);
+  });
+
+  it("a delegate removed from the workspace, or whose delegation was closed, cannot execute", async () => {
+    const id = await assigned("finance", staff2);
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { isActive: false } });
+    await expect(startAs(id, staff2)).rejects.toMatchObject({ details: { codes: ["DELEGATE_NOT_ACTIVE_MEMBER"] } });
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { isActive: true } });
+    await db.ownerActionAssignment.updateMany({ where: { workspaceId: ws, actionId: id }, data: { status: "CANCELLED" } });
+    await expect(startAs(id, staff2)).rejects.toThrow(/not currently delegated/);
+  });
+
+  it("concurrent completions by the delegate apply exactly once (one outcome, one delegation closure)", async () => {
+    const id = await assigned("budget");
+    await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
+    const body = { status: "completed", completionNotes: "n", completionEvidence: ["e"], expectedImpact: 100, actualImpact: 100 } as any;
+    const r = await Promise.allSettled([1, 2, 3].map(() => updateBudgetAction(id, body, staff, ws, { expectedAssignee: staff })));
+    expect(r.some((x) => x.status === "fulfilled")).toBe(true);
+    const outs = (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws } })).filter((o) => (o.note ?? "").includes(id));
+    expect(outs).toHaveLength(1);
+  });
+
+  it("budget: a delegate's own report is UNVERIFIED (never learned from) until an independent verifier confirms; replay and self-verification fail", async () => {
+    const id = await assigned("budget");
+    await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
+    await updateBudgetAction(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"], expectedImpact: 100, actualImpact: 100 } as any, staff, ws, { expectedAssignee: staff });
+    const rec = async () => (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws } })).find((o) => (o.note ?? "").includes(id))!;
+    expect(await rec()).toMatchObject({ outcome: "UNVERIFIED", safeForLearning: false, expectedImpact: null }); // the delegate's own expectation is not accepted
+    await expect(verifyBudgetOutcome(id, { actualImpact: 100 }, staff, ws)).rejects.toBeDefined();
+    const v = await verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, owner, ws);
+    expect(v).toMatchObject({ outcome: "SUCCESS", verification: "INDEPENDENTLY_VERIFIED", safeForLearning: true });
+    expect(await rec()).toMatchObject({ outcome: "SUCCESS", safeForLearning: true });
+    await expect(verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).rejects.toBeDefined();
+    expect(await db.fundedInitiativeOutcome.count({ where: { workspaceId: ws, note: { contains: id } } })).toBe(1);
+  });
+
+  it("budget: concurrent independent verifications apply once", async () => {
+    const id = await assigned("budget");
+    await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
+    await updateBudgetAction(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"], expectedImpact: 10, actualImpact: 10 } as any, staff, ws, { expectedAssignee: staff });
+    const r = await Promise.allSettled([owner, owner, owner].map((u) => verifyBudgetOutcome(id, { actualImpact: 10, expectedImpact: 10 }, u, ws)));
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("finance: a delegate, an earlier assignee and a supervisor who moved it cannot verify it; an uninvolved owner is INDEPENDENT", async () => {
+    const id = await assigned("finance");
+    await updateFinanceAction(id, { status: "in_progress" } as any, sup, ws);
+    await updateFinanceAction(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"] } as any, staff, ws, { expectedAssignee: staff });
+    const input = { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15 } as any;
+    await expect(recordFinanceVerification(id, input, staff, ws)).rejects.toBeDefined();
+    await expect(recordFinanceVerification(id, input, sup, ws)).rejects.toBeDefined();
+    const ok = await recordFinanceVerification(id, input, owner, ws);
+    expect(ok.verification.independence).toBe("INDEPENDENT");
+  });
+
+  it("finance: no recorded completer fails closed (independence unproven, never INDEPENDENT)", async () => {
+    const id = await mkFinance({ status: "in_progress" });
+    const v = await recordFinanceVerification(id, { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15 } as any, owner, ws);
+    expect(v.verification.independence ?? null).toBeNull();
+  });
+
+  it("learning is never taken from a cancelled finance action", async () => {
+    const id = await mkFinance({ status: "in_progress" });
+    const v = await recordFinanceVerification(id, { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15 } as any, owner, ws);
+    await db.ownerFinanceOutcomeSignal.deleteMany({ where: { workspaceId: ws, verificationId: v.verification.id } });
+    await updateFinanceAction(id, { status: "cancelled" } as any, owner, ws);
+    expect(await bridgeVerificationToLearning(v.verification.id, ws, owner)).toMatchObject({ skipped: true, reason: "action_cancelled" });
+    expect(await db.ownerFinanceOutcomeSignal.count({ where: { workspaceId: ws, verificationId: v.verification.id } })).toBe(0);
+  });
+
+  it("the generic process-task path can never carry a governed financial action id", async () => {
+    const f = await mkFinance(); const b = await mkBudget();
+    await expect(assertTaskKeyNotFinancialSource(db as any, ws, f)).rejects.toMatchObject({ details: { codes: ["FINANCIAL_ACTION_NOT_A_PROCESS_TASK"] } });
+    await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey: b, packages: [] } as any)).rejects.toMatchObject({ details: { codes: ["FINANCIAL_ACTION_NOT_A_PROCESS_TASK"] } });
+    await expect(assertTaskKeyNotFinancialSource(db as any, ws, "some-process-task-key")).resolves.toBeUndefined();
+    await expect(assertTaskKeyNotFinancialSource(db as any, other, f)).resolves.toBeUndefined();
+  });
+});

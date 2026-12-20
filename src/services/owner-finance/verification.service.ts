@@ -8,7 +8,7 @@
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY } from "@/services/governance/operating-policy.service";
-import { assertVerificationSeparationOfDuty, SeparationOfDutyViolationError } from "@/services/owner-mode/owner-outcome-verification.service";
+import { SeparationOfDutyViolationError } from "@/services/owner-mode/owner-outcome-verification.service";
 import { hasEligibleIndependentVerifier, type VerifierEligibilityDb } from "@/services/workspace/verifier-eligibility.service";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
@@ -23,6 +23,21 @@ import { resolveCurrentSnapshotId } from "@/services/owner-finance/snapshot.serv
 import type { FinanceVerifyInput } from "@/domain/owner-finance/validation";
 import { currentEffectiveFinancialSnapshotQuery } from "@/services/owner-finance/financial-snapshot-selection";
 import { CURRENT_DIAGNOSIS_CYCLE_ORDER, currentEvidenceWhere } from "@/services/owner-spine/current-diagnosis-cycle";
+
+/** Identities that ACTED in executing a finance action (moved it through its execution statuses), from audit records only — being assigned, or holding a supervisory role, is not participation and is never inferred. */
+export async function resolveFinancialExecutionParticipants(
+  client: Pick<typeof db, "auditEvent">,
+  workspaceId: string,
+  actionId: string,
+): Promise<Set<string>> {
+  const ids = new Set<string>();
+  const evts = await client.auditEvent.findMany({ where: { workspaceId, entityId: actionId, eventName: AUDIT_EVENTS.OWNER_FINANCE_ACTION_UPDATED }, select: { actorId: true, payload: true } });
+  for (const e of evts) {
+    const st = (e.payload as { status?: string } | null)?.status;
+    if (e.actorId && (st === "in_progress" || st === "blocked" || st === "completed")) ids.add(e.actorId);
+  }
+  return ids;
+}
 
 export async function recordFinanceVerification(
   actionId: string,
@@ -68,12 +83,15 @@ export async function recordFinanceVerification(
   // while another eligible verifier exists. With none (sole operator) the verification is recorded as
   // SELF_ATTESTED, never INDEPENDENT. An unknown completer (legacy action) establishes no independence.
   const recorderActorId = action.completedByActorId ?? null;
+  // Anyone who took part in the execution (delegate, current or earlier assignee, whoever moved it through its execution statuses)
+  // is not independent of it — a supervisor who participated is not independent merely because of their role.
+  const participated = recorderActorId !== null && (await resolveFinancialExecutionParticipants(db, workspaceId, actionId)).has(actorId);
   let independence: "INDEPENDENT" | "SELF_ATTESTED" | null = null;
   let selfAttestReason: string | null = null;
   if (recorderActorId) {
-    if (recorderActorId === actorId) {
+    if (recorderActorId === actorId || participated) {
       if (await hasEligibleIndependentVerifier(db as unknown as VerifierEligibilityDb, workspaceId, actorId)) {
-        assertVerificationSeparationOfDuty(recorderActorId, actorId);
+        throw new SeparationOfDutyViolationError();
       }
       independence = "SELF_ATTESTED";
       selfAttestReason = "SOLE_OPERATOR_NO_ELIGIBLE_VERIFIER";
@@ -89,7 +107,7 @@ export async function recordFinanceVerification(
     select: { id: true },
   });
   if (mandatory && independence !== "INDEPENDENT") {
-    if (recorderActorId === actorId) throw new SeparationOfDutyViolationError();
+    if (recorderActorId === actorId || participated) throw new SeparationOfDutyViolationError();
     throw new ValidationError("Independent verification is required and the completing actor of this action is unknown.", {
       fieldErrors: [{ path: "independence", message: "Independence cannot be established for this action" }],
     });

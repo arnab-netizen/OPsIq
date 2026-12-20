@@ -51,6 +51,11 @@ vi.mock("@/services/owner-mode/owner-action-gate.service", async (orig) => ({
   enforceOwnerActionGates: (...a: unknown[]) => mockEnforceOwnerActionGates(...a),
   recordOwnerGateAssessment: (...a: unknown[]) => mockRecordOwnerGateAssessment(...a),
 }));
+// The execution-time authority guard is exercised against real PostgreSQL (owner-mode/financial-execution-guard.db.test.ts); this unit file mocks the DB.
+vi.mock("@/services/owner-mode/financial-execution-guard.service", async (orig) => ({
+  ...(await orig<typeof import("@/services/owner-mode/financial-execution-guard.service")>()),
+  assertFinancialExecutionAuthorised: vi.fn().mockResolvedValue(undefined),
+}));
 function allowedAssessment(input: { workspaceId: string; businessId: string | null; actionId: string; domain: string; toStatus: string }) {
   return { workspaceId: input.workspaceId, businessId: input.businessId, actionId: input.actionId, domain: input.domain, toStatus: input.toStatus, marginAbstention: null };
 }
