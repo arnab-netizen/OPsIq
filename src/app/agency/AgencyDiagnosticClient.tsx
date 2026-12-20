@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AGENCY_EXAMPLE_INPUT,
   AGENCY_INPUT_FIELDS,
@@ -20,6 +20,9 @@ const initialDraft = (): Draft =>
 export function AgencyDiagnosticClient() {
   const [draft, setDraft] = useState<Draft>(initialDraft);
   const [result, setResult] = useState<AgencyDiagnosticResult | null>(null);
+  // Bumped on every submit that produces a result, so the heading is focused again on a re-run with new figures.
+  const [resultSeq, setResultSeq] = useState(0);
+  const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
   // Funnel counters fire at most once per page mount; no form content is ever passed to them.
   const started = useRef(false);
   const completed = useRef(false);
@@ -37,12 +40,20 @@ export function AgencyDiagnosticClient() {
     ) as AgencyDiagnosticInput;
     const next = diagnoseAgency(parsed);
     setResult(next);
+    if (next.ok) setResultSeq((n) => n + 1);
     if (next.ok && !completed.current) {
       markStarted();
       completed.current = true;
       trackAgencyEvent("AGENCY_DIAGNOSTIC_COMPLETE");
     }
   }
+
+  // Reproduced in a real browser (1280x800): after submitting, the result rendered below the fold with focus left on the
+  // button and no scroll, so a keyboard or screen-reader user (and a desktop mouse user) saw nothing happen. Moving focus to
+  // the result heading scrolls it into view and announces it; it replaces the previous live-region announcement.
+  useEffect(() => {
+    if (resultSeq > 0) resultHeadingRef.current?.focus();
+  }, [resultSeq]);
 
   return (
     <div className="mt-8">
@@ -76,7 +87,7 @@ export function AgencyDiagnosticClient() {
         </div>
       </form>
 
-      <div aria-live="polite" className="mt-8">
+      <div className="mt-8">
         {result && !result.ok && (
           <ul className="list-disc space-y-1 pl-5 text-sm text-destructive" role="alert">
             {result.errors.map((e) => (
@@ -86,7 +97,7 @@ export function AgencyDiagnosticClient() {
         )}
         {result && result.ok && (
           <section aria-labelledby="priority-heading" className="rounded-lg border border-border p-5">
-            <h2 id="priority-heading" className="font-display text-xl font-bold">
+            <h2 id="priority-heading" ref={resultHeadingRef} tabIndex={-1} className="font-display text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {result.priority ? "Fix this first" : "No clear issue found"}
             </h2>
             <p className="mt-2 text-base leading-relaxed">{result.priority ? result.priority.why : result.noIssueMessage}</p>

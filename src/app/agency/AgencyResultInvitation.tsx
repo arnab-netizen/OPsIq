@@ -1,4 +1,4 @@
-import { PublicBetaCta } from "@/components/landing/PublicBetaCta";
+import { PublicBetaCta, PublicBetaSwitch } from "@/components/landing/PublicBetaCta";
 import { PRIMARY_CTA_CLASS } from "@/components/landing/cta-styles";
 
 /**
@@ -13,8 +13,15 @@ export function AgencyResultInvitation() {
       <p className="text-sm font-semibold">Optional: want this read from your real numbers over time?</p>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
         You do not need an account to use this tool, and nothing you entered here leaves your browser. If you would like OpsIQ to
-        keep an eye on your business numbers, you can ask for beta access below. That is a separate request that starts only if you
-        choose it.
+        keep an eye on your business numbers, you can{" "}
+        <PublicBetaSwitch
+          open="start free below"
+          invite="request beta access below"
+          waitlist="request a place on the waitlist below"
+          closed="read about beta access below"
+          neutral="check beta access below"
+        />
+        . That is a separate step that starts only if you choose it.
       </p>
       <div className="mt-3">
         <PublicBetaCta triggerClassName={`${PRIMARY_CTA_CLASS} w-full sm:w-auto`} />
