@@ -300,3 +300,17 @@ Serving production build `dpl_FoU8…` (`37370e28`) contains all funnel code (ma
 
 ## Correction 2026-11-20 (owner directive)
 All user accounts and beta requests that existed before 2026-11-20 were created by the owner for testing. Funnel, registration, activation or beta figures recorded in this ledger before that date are internal testing activity, not commercial evidence. Baseline reset: genuine customers 0, activations 0, retention 0, market validation and product-market fit NOT_ESTABLISHED. See `docs/opsiq/acquisition/COMMERCIAL_BASELINE.md`.
+
+## Update 2026-12-20: PR #752 successor (e946ca696) — scope closed, and what it does NOT close
+
+Closed by the successor (local evidence; CI result is recorded separately once the run completes): package start/resume revalidation of the linked financial source, in-transaction financial authority under source/approval row locks, canonical finance/budget completion convergence, participant exclusion from independent verification. Evidence level: LOCAL_PROVEN (+ CI_PROVEN only after the PR run is green at the exact SHA).
+
+Requirement carried forward (UX, `/work` page and the delegated-package surfaces; not fixed in the financial PR, never silently dropped):
+
+| Id | Requirement | Status | Dependency | Evidence | Next action |
+|---|---|---|---|---|---|
+| UX-W1 | `/work` "Assigned actions" shows raw action ids (e.g. `f1000000-…`) instead of the action title and exposure | OPEN | a read model for assigned-action titles; owner-language rule | screenshot from flow 61 run, 2026-12-20 | a separate UX slice; reuse the my-actions title source |
+| UX-W2 | `/work` package cards show raw statuses (`PROOF_REQUIRED`) and offer Acknowledge / Start / Mark done at once | OPEN | owner-language dictionary (UX-06 section H) | same | map statuses to owner language; show only the legal next step |
+| UX-W3 | Flow 61 drives package status, proof submission, proof review and finalisation through the same HTTP routes the pages use, not through page buttons | OPEN (documented limitation) | UX-W1/W2 | tests/browser/61-governed-financial-execution.spec.ts | extend the existing spec to the page controls once UX-W2 lands |
+
+Not closed by closing the three PR #752 findings (each stays in its existing authoritative register with its own status): system-wide tenant-isolation acceptance, production security acceptance, hosted authentication (owner-only `PRODUCTION_ACCEPTANCE_TOTP_SECRET`; GitHub environment settings unreadable from this session, HTTP 403), Stage 7 acceptance, Stage 8 contract ratification, billing lifecycle acceptance, commercial effectiveness, customer activation and retention, product-market fit, enterprise readiness, and main convergence with the R2.2 website release before the next core production deployment.

@@ -17,7 +17,8 @@ import { assignAction } from "@/services/owner-mode/owner-action-assignment-life
 import { ROLES } from "@/domain/constants/roles";
 import { updateFinanceAction } from "@/services/owner-finance/action.service";
 import { updateBudgetAction, verifyBudgetOutcome } from "@/services/owner-budget/action-link.service";
-import { resolveFinancialExecutionParticipants } from "@/services/owner-finance/verification.service";
+import { resolveFinancialExecutionParticipants, recordFinanceVerification } from "@/services/owner-finance/verification.service";
+import { bridgeVerificationToLearning } from "@/services/owner-finance/learning-bridge.service";
 import { planProcessWorkBreakdown, finalizeDelegatedProcessTask } from "@/services/execution/process-task-delegation.service";
 import { applyTaskTransition } from "@/services/execution/delegated-task.service";
 import { intakeProofSubmission } from "@/services/execution/proof-intake.service";
@@ -236,6 +237,17 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
           expect(v.verification).toBe("INDEPENDENTLY_VERIFIED");
           await expect(verifyBudgetOutcome(w.id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).rejects.toBeDefined(); // applied once
           expect((await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws, businessId: biz } })).filter((o) => JSON.parse(o.note ?? "{}").actionId === w.id)).toHaveLength(1);
+
+        } else {
+          // finance: the same lifecycle's verification — every package participant and the finalizer (recorded completer) are refused while an
+          // independent verifier exists; someone who took no part is INDEPENDENT; learning is admitted once and never duplicated.
+          const input = { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15 } as any;
+          for (const who of [staff, staff2, sup]) await expect(recordFinanceVerification(w.id, input, who, ws)).rejects.toBeDefined();
+          const ok = await recordFinanceVerification(w.id, input, owner, ws);
+          expect(ok.verification.independence).toBe("INDEPENDENT");
+          await bridgeVerificationToLearning(ok.verification.id, ws, owner);
+          expect(await bridgeVerificationToLearning(ok.verification.id, ws, owner)).toMatchObject({ skipped: true, reason: "already_recorded" });
+          expect(await db.ownerFinanceOutcomeSignal.count({ where: { workspaceId: ws, verificationId: ok.verification.id } })).toBe(1);
         }
       });
 
