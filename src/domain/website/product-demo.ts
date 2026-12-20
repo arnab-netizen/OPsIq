@@ -3,17 +3,19 @@
  *
  * Every screen shown here is an unaltered capture of the shipped owner workspace running against a disposable
  * database holding one invented business ("Sunrise Laundry (example business)"). A step that could not be
- * captured genuinely carries no image and says so; nothing is mocked up. Status labels use the same three
- * words as the homepage capability map.
+ * captured genuinely carries no image and says so; nothing is mocked up. Availability is never stated here
+ * separately: each step names the capabilities it demonstrates and its status is read from the single definition shared
+ * with the homepage capability map (src/domain/website/capability-availability.ts).
  */
-export type DemoAvailability = "available" | "partial" | "not-shown";
+import { CAPABILITY_STATUS_LABEL, getCapability, type CapabilityId, type CapabilityStatus } from "@/domain/website/capability-availability";
 
 export interface DemoStep {
   readonly id: string;
   readonly number: number;
   readonly title: string;
   readonly question: string;
-  readonly availability: DemoAvailability;
+  /** The capabilities this step demonstrates. Their status and label come from the shared availability definition. */
+  readonly capabilities: readonly CapabilityId[];
   readonly statusNote: string;
   readonly caption: string;
   /** Real screens (paths under /public), each with its own caption. Absent when the step is not demonstrated. */
@@ -31,11 +33,20 @@ export interface DemoImage {
 
 export const DEMO_BUSINESS_LABEL = "Sunrise Laundry (example business)";
 
-export const DEMO_AVAILABILITY_LABEL: Readonly<Record<DemoAvailability, string>> = {
-  available: "Available in the beta",
-  partial: "Available in the beta — nothing to show yet in this example",
-  "not-shown": "Not demonstrated here",
-};
+export interface DemoCapabilityStatus {
+  readonly id: CapabilityId;
+  readonly title: string;
+  readonly status: CapabilityStatus;
+  readonly label: string;
+}
+
+/** The status of every capability a step demonstrates, read from the shared definition (never stored on the step). */
+export function demoStepCapabilityStatuses(step: DemoStep): readonly DemoCapabilityStatus[] {
+  return step.capabilities.map((id) => {
+    const c = getCapability(id);
+    return { id, title: c.title, status: c.status, label: CAPABILITY_STATUS_LABEL[c.status] };
+  });
+}
 
 export const DEMO_STEPS: readonly DemoStep[] = [
   {
@@ -43,7 +54,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     number: 1,
     title: "Business information",
     question: "What does OpsIQ need to know?",
-    availability: "available",
+    capabilities: ["business-diagnosis"],
     statusNote: "You enter a few numbers and say how reliable they are. Estimates are accepted.",
     caption: "Revenue, costs and cash for the example laundry, entered as a good estimate for last month.",
     images: [{ src: "/marketing/demo/demo-1-business-info.webp", width: 1280, height: 820, alt: "OpsIQ first-read form with example revenue, costs and cash for a fictional laundry, and a reliability choice." }],
@@ -53,7 +64,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     number: 2,
     title: "Diagnosis",
     question: "What does the data say?",
-    availability: "available",
+    capabilities: ["business-diagnosis"],
     statusNote: "OpsIQ states what it can and cannot conclude. It does not guess missing figures.",
     caption: "With these numbers OpsIQ does not invent a money problem. It reports profit and margin, shows low data confidence and asks for the inputs it is missing.",
     images: [{ src: "/marketing/demo/demo-2-diagnosis.webp", width: 1280, height: 820, alt: "OpsIQ first read showing the example laundry's profit, margin, low data confidence and a recommended data-completeness action." }],
@@ -63,7 +74,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     number: 3,
     title: "Evidence",
     question: "Why should I believe it?",
-    availability: "available",
+    capabilities: ["evidence-and-trust"],
     statusNote: "Each finding lists the data used, the calculation, confidence, risk if ignored and how to verify it.",
     caption: "Evidence & Trust for the same example: source data, calculation, confidence and the missing inputs are explicit, and nothing is filled in by assumption.",
     images: [{ src: "/marketing/demo/demo-3-evidence.webp", width: 1280, height: 760, alt: "OpsIQ Evidence and Trust page listing why a finding matters, the source data used, the calculation and a verification method." }],
@@ -73,7 +84,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     number: 4,
     title: "Prioritized decision",
     question: "What comes first?",
-    availability: "available",
+    capabilities: ["decision-priority"],
     statusNote: "One main target at a time, with the reason it outranks the others.",
     caption: "The main business target, why it comes first compared with the other finding, and the caution that the evidence is incomplete.",
     images: [{ src: "/marketing/demo/demo-4-priority.webp", width: 1280, height: 760, alt: "OpsIQ Owner Home showing one main business target, why it comes first and a confidence label." }],
@@ -83,7 +94,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     number: 5,
     title: "Governed execution",
     question: "Who does it, by when, with what proof?",
-    availability: "available",
+    capabilities: ["work-execution-and-proof"],
     statusNote: "A task carries an owner role, a deadline and the proof it needs. Proof is submitted by one person and reviewed by a different one; the server refuses a self-review. The recommended action can also be assigned, started and completed from the Money screen.",
     caption: "A fictional task created by the owner, proof submitted by a second signed-in identity (a manager), the proof accepted by the owner, and the task approved.",
     images: [
@@ -97,7 +108,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     number: 6,
     title: "Independent verification",
     question: "Did it really happen?",
-    availability: "available",
+    capabilities: ["work-execution-and-proof"],
     statusNote: "The owner completed the recommended action; a second identity then verified the result. Verification records the before and after values and says whether the metric improved.",
     caption: "Verified by a manager who did not complete the action.",
     images: [
@@ -109,7 +120,7 @@ export const DEMO_STEPS: readonly DemoStep[] = [
     number: 7,
     title: "Outcome learning",
     question: "What happened afterwards?",
-    availability: "partial",
+    capabilities: ["outcome-record", "governed-automation-learning"],
     statusNote: "Results tracks the decision, the commitment and later measurement. OpsIQ does not claim an outcome until a measurement window has passed, and learning candidates appear only after a verified outcome.",
     caption: "After the action was completed, Results says execution is Completed and that the observation window is still open, so the outcome is not yet measurable and the recommendation is not yet eligible to learn from.",
     images: [

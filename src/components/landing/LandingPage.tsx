@@ -2,6 +2,7 @@ import { getImageProps } from "next/image";
 import Link from "next/link";
 import { PublicLink } from "@/components/navigation/PublicLink";
 import { Badge } from "@/ui/primitives";
+import { CAPABILITIES, CAPABILITY_STATUS_LABEL, type CapabilityStatus } from "@/domain/website/capability-availability";
 import { PublicBetaCta, PublicBetaText, PublicBetaSwitch } from "@/components/landing/PublicBetaCta";
 import { PublicSiteHeader } from "@/components/landing/PublicSiteHeader";
 import { PublicSiteFooter } from "@/components/landing/PublicSiteFooter";
@@ -31,34 +32,6 @@ const primaryCta =
 const secondaryCta =
   "inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-border bg-background text-foreground hover:bg-muted h-12 px-6 text-base rounded-lg";
 
-/**
- * The platform map: the full owner-controlled system with the availability of each area stated explicitly.
- *  - "available": usable in the free beta today (live, not marked Preview in the product, and exercised in production).
- *  - "preview": a surface that exists inside the beta and is labelled Preview there, or that is only partly usable.
- *  - "development": not usable yet. No dates, prices or promises. Moving an item to a higher status needs production evidence.
- * Listing the whole direction is deliberate (the initial segment is not the limit of the product); the status tag is what
- * keeps the page honest. Each item names only domains that exist as concepts in the product.
- */
-type CapabilityStatus = "available" | "preview" | "development";
-const CAPABILITIES: { status: CapabilityStatus; title: string; body: string }[] = [
-  { status: "available", title: "Business diagnosis", body: "Money, Sales and Operations findings ranked by severity, each with the evidence behind it." },
-  { status: "available", title: "Decision priority", body: "One main target at a time, with why it comes first and what is still missing." },
-  { status: "available", title: "Evidence and trust", body: "Every finding shows the number behind it; missing data is shown as a gap, never hidden." },
-  { status: "available", title: "Outcome record", body: "What you decided and what actually happened, kept separate from what was predicted." },
-  { status: "preview", title: "Work execution and proof", body: "Assign a task to a role, require proof of completion, then review it." },
-  { status: "preview", title: "Customers, sales and growth", body: "Customer records, marketing campaigns and growth moves." },
-  { status: "preview", title: "Procurement, vendors and compliance", body: "Purchase orders, vendors, licences, permits and deadlines." },
-  { status: "preview", title: "Recovery, strategy and startup", body: "Turnaround plans, option checks (hire, buy, price, expand) and startup tools." },
-  { status: "development", title: "Financial governance and cash protection", body: "Limits and safeguards on spending and cash." },
-  { status: "development", title: "Staff accountability and training", body: "SOPs, training and measured follow-through by staff." },
-  { status: "development", title: "Remote and multi-location ownership", body: "One owner view across sites, people and routines." },
-  { status: "development", title: "Governed automation and learning", body: "Routine, authorised work done within limits you set; verified outcomes improve future advice." },
-];
-const CAPABILITY_LABEL: Record<CapabilityStatus, string> = {
-  available: "Available today",
-  preview: "Preview in the beta",
-  development: "In development",
-};
 const CAPABILITY_BADGE: Record<CapabilityStatus, "success-accessible" | "warning-accessible" | "muted-accessible"> = {
   available: "success-accessible",
   preview: "warning-accessible",
@@ -364,10 +337,10 @@ export default function LandingPage({
               className="rounded-lg border border-border bg-background p-4 text-left"
               data-testid={status === "available" ? "landing-available-today" : status === "preview" ? "landing-preview" : "landing-in-development"}
             >
-              <Badge variant={CAPABILITY_BADGE[status]}>{CAPABILITY_LABEL[status]}</Badge>
+              <Badge variant={CAPABILITY_BADGE[status]}>{CAPABILITY_STATUS_LABEL[status]}</Badge>
               <ul className="mt-3 flex flex-col gap-3">
                 {CAPABILITIES.filter((c) => c.status === status).map((c) => (
-                  <li key={c.title}>
+                  <li key={c.id}>
                     <h3 className="text-sm font-semibold">{c.title}</h3>
                     <p className="mt-0.5 text-sm text-muted-foreground">{c.body}</p>
                   </li>
@@ -377,7 +350,7 @@ export default function LandingPage({
           ))}
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
-          &ldquo;Preview&rdquo; means the screen exists in the beta and is labelled Preview there; it may be incomplete.
+          &ldquo;Preview&rdquo; means the screen exists in the beta but may be incomplete and has not yet been shown working in routine production use; some are also labelled Preview inside the product.
           &ldquo;In development&rdquo; items are not available to use yet. No dates, prices or outcomes are promised for them.
         </p>
       </section>

@@ -6,7 +6,7 @@ import { PublicSiteHeader } from "@/components/landing/PublicSiteHeader";
 import { PublicSiteFooter } from "@/components/landing/PublicSiteFooter";
 import { DEFAULT_SOCIAL_IMAGE } from "@/services/resources/resource-seo";
 import { absoluteUrl } from "@/lib/site";
-import { DEMO_AVAILABILITY_LABEL, DEMO_BUSINESS_LABEL, DEMO_STEPS } from "@/domain/website/product-demo";
+import { DEMO_BUSINESS_LABEL, DEMO_STEPS, demoStepCapabilityStatuses } from "@/domain/website/product-demo";
 
 const PATH = "/demo";
 const TITLE = "OpsIQ Product Walkthrough: Real Screens, Example Business";
@@ -23,8 +23,8 @@ export const metadata: Metadata = {
 
 const STATUS_STYLE = {
   available: "border-emerald-700/40 text-emerald-900 dark:text-emerald-200",
-  partial: "border-amber-700/40 text-amber-900 dark:text-amber-200",
-  "not-shown": "border-border text-foreground",
+  preview: "border-amber-700/40 text-amber-900 dark:text-amber-200",
+  development: "border-border text-foreground",
 } as const;
 
 export default function DemoPage() {
@@ -56,9 +56,13 @@ export default function DemoPage() {
             <section key={s.id} id={s.id} className="scroll-mt-20" data-testid={`demo-step-${s.number}`}>
               <p className="text-sm font-medium text-muted-foreground">Step {s.number} of {DEMO_STEPS.length}</p>
               <h2 className="font-display mt-1 text-2xl font-bold tracking-tight">{s.title}: {s.question}</h2>
-              <p className={`mt-2 inline-block rounded-full border px-3 py-1 text-xs font-medium ${STATUS_STYLE[s.availability]}`}>
-                {DEMO_AVAILABILITY_LABEL[s.availability]}
-              </p>
+              <ul className="mt-2 flex flex-wrap gap-2" aria-label="Availability of what this step shows">
+                {demoStepCapabilityStatuses(s).map((c) => (
+                  <li key={c.id} className={`rounded-full border px-3 py-1 text-xs font-medium ${STATUS_STYLE[c.status]}`} data-testid={`demo-status-${c.status}`}>
+                    {c.title}: {c.label}
+                  </li>
+                ))}
+              </ul>
               <p className="mt-3 max-w-3xl text-sm text-foreground">{s.statusNote}</p>
               {s.images && s.images.length > 0 ? (
                 <div className="mt-4 space-y-6">
