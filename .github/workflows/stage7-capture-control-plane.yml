@@ -224,6 +224,9 @@ jobs:
           PROBE_BASE_URL: ${{ env.PROBE_BASE_URL }}
           PROBE_OWNER_EMAIL: ${{ secrets.PRODUCTION_ACCEPTANCE_EMAIL }}
           PROBE_OWNER_PASSWORD: ${{ secrets.PRODUCTION_ACCEPTANCE_PASSWORD }}
+          # Optional second factor for the DEDICATED acceptance identity only (never the personal owner's seed). Absent => an MFA-enrolled
+          # acceptance account fails closed (no session); a no-factor account is unaffected.
+          PROBE_OWNER_TOTP_SECRET: ${{ secrets.PRODUCTION_ACCEPTANCE_TOTP_SECRET }}
           PROBE_PILOT_ENTITY_ID: ${{ secrets.STAGE7_PILOT_ENTITY_ID }}
           PROBE_FOREIGN_WORKSPACE_ID: ${{ secrets.STAGE7_FOREIGN_WORKSPACE_ID }}
           PROBE_FOREIGN_ENTITY_ID: ${{ secrets.STAGE7_FOREIGN_ENTITY_ID }}
@@ -258,6 +261,9 @@ jobs:
           CLOSURE_SUBJECT_SHA: ${{ steps.verify_subject.outputs.subject_sha }}
           PROBE_OWNER_EMAIL: ${{ secrets.PRODUCTION_ACCEPTANCE_EMAIL }}
           PROBE_OWNER_PASSWORD: ${{ secrets.PRODUCTION_ACCEPTANCE_PASSWORD }}
+          # Optional second factor for the DEDICATED acceptance identity only (never the personal owner's seed). Absent => an MFA-enrolled
+          # acceptance account fails closed (no session); a no-factor account is unaffected.
+          PROBE_OWNER_TOTP_SECRET: ${{ secrets.PRODUCTION_ACCEPTANCE_TOTP_SECRET }}
           PROBE_PILOT_ENTITY_ID: ${{ secrets.STAGE7_PILOT_ENTITY_ID }}
           PROBE_FOREIGN_WORKSPACE_ID: ${{ secrets.STAGE7_FOREIGN_WORKSPACE_ID }}
           PROBE_FOREIGN_ENTITY_ID: ${{ secrets.STAGE7_FOREIGN_ENTITY_ID }}

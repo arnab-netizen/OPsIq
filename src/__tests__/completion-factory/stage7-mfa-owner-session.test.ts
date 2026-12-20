@@ -97,3 +97,42 @@ describe("Stage 7 probe helper: second-factor aware owner sign-in", () => {
     expect(dump).not.toContain(CHALLENGE);
   });
 });
+
+describe("Stage 7 capture workflows: second-factor input contract and parity", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const fs = require("node:fs") as typeof import("node:fs");
+  const read = (f: string) => fs.readFileSync(`.github/workflows/${f}`, "utf8");
+  const files = ["stage7-capture.yml", "stage7-capture-control-plane.yml"];
+  const MAPPING = "PROBE_OWNER_TOTP_SECRET: ${{ secrets.PRODUCTION_ACCEPTANCE_TOTP_SECRET }}";
+
+  it("both workflows supply the optional second-factor secret identically, to every step that receives the owner password", () => {
+    for (const f of files) {
+      const text = read(f);
+      const pw = text.split("PROBE_OWNER_PASSWORD:").length - 1;
+      const totp = text.split(MAPPING).length - 1;
+      expect(pw).toBeGreaterThan(0);
+      expect(totp).toBe(pw);
+    }
+  });
+
+  it("the second factor is optional: it is never a declared required input (an account without MFA keeps its contract)", () => {
+    for (const f of files) {
+      for (const line of read(f).split("\n").filter((l) => l.includes("required_inputs="))) expect(line).not.toContain("TOTP");
+    }
+  });
+
+  it("the secret is never interpolated into a run body or echoed", () => {
+    for (const f of files) {
+      const text = read(f);
+      expect(text).not.toMatch(/run:[^\n]*\$\{\{\s*secrets\.PRODUCTION_ACCEPTANCE_TOTP_SECRET/);
+      expect(text).not.toMatch(/echo[^\n]*(PROBE_OWNER_TOTP_SECRET|PRODUCTION_ACCEPTANCE_TOTP_SECRET)/);
+    }
+  });
+
+  it("the probes read the secret only from the environment and never log it", () => {
+    for (const f of ["s7-i4-auth-check.mjs", "s7-i5-boundary-check.mjs", "s7-i10-audit-check-lane-c.mjs", "lib/owner-session.mjs"]) {
+      const text = fs.readFileSync(`scripts/stage7-probes/${f}`, "utf8");
+      expect(text).not.toMatch(/console\.(log|error|warn)\([^)]*(TOTP|totpSecret|OWNER_TOTP_SECRET)/);
+    }
+  });
+});
