@@ -49,13 +49,15 @@ export default function PrivacyPage() {
             data needed to operate the service (IP address for rate-limiting and abuse
             prevention, session cookies, and error/crash reports); and, if you submit one, the
             content of any support or beta-feedback request you send us. If you request beta
-            access, we record the email and optional first name you enter plus, only if you
-            have chosen &ldquo;Allow analytics&rdquo; (see below), how you found
+            access, we record the email and optional first name you enter plus how you found
             OpsIQ: the campaign tags in the link you followed (utm_ parameters), the first OpsIQ
             page you opened in that browser tab and the page you requested access from (page
             paths only), and the domain of the external website that referred you (never its full
             address). Until you submit, these details stay in your browser tab&rsquo;s session
-            storage; they set no cookies and are not used for advertising. On our public pages
+            storage (this does not depend on the analytics choice described below); they set no cookies and are not used for advertising.
+            Separately, if you create an account and have chosen &ldquo;Allow analytics&rdquo;, the sign-up
+            form also sends the first and most recent campaign tags your browser saved (in local storage, until you
+            withdraw that choice) together with your sign-up. On our public pages
             only (the homepage, About, Beta notice, Privacy, Terms, and Resources pages), we also
             count page visits with Vercel Web Analytics: the page address (with any campaign tags,
             but no other link parameters), the referring website, and general browser, device,
@@ -68,8 +70,10 @@ export default function PrivacyPage() {
           <p className="mt-2">
             <strong>Anonymous button counts.</strong> When you click &ldquo;Start free&rdquo; or start
             filling in the sign-up form, your browser sends OpsIQ only the name of that event (nothing
-            about you or your business) and OpsIQ records it as an internal count. Your IP address is used
-            only to rate-limit these requests, as described above; it is not part of the count. This count is not part of the
+            about you or your business) and OpsIQ records it as an internal count. To limit abuse, your IP
+            address is used as a temporary rate-limit key in our database, separate from the count. Routine
+            cleanup deletes rate-limit records not updated for more than 7 days (the configured threshold); it runs
+            periodically while the service is active, so deletion is not guaranteed at exactly 7 days. This count is not part of the
             Clarity choice described below.
           </p>
           <p className="mt-2">

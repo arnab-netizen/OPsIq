@@ -182,9 +182,24 @@ describe("R2.2 privacy notice matches the implemented analytics policy", () => {
     expect(text).toMatch(/also covers Pricing, the product walkthrough, the evidence page, and the sign-up and sign-in pages/);
     expect(text).toMatch(/only utm_source, utm_medium and utm_campaign are kept, and only when the value is one of a fixed list of labels/);
   });
-  it("attribution is described as consent-gated, and the anonymous name-only events are disclosed", () => {
-    expect(text).toMatch(/only if you have chosen .?Allow analytics.? \(see below\), how you found OpsIQ/);
+  it("beta-request attribution is not described as consent-gated (BetaAccessCta uses acquisition-attribution, which has no consent check); sign-up attribution is", () => {
+    expect(text).toMatch(/plus how you found OpsIQ:/);
+    expect(text).not.toMatch(/only if you have chosen .?Allow analytics.? \(see below\), how you found/);
+    expect(text).toMatch(/this does not depend on the analytics choice described below/);
+    expect(text).toMatch(/if you create an account and have chosen .?Allow analytics.?, the sign-up form also sends the first and most recent campaign tags your browser saved \(in local storage, until you withdraw that choice\)/);
+    const acq = readFileSync(join(ROOT, "src/lib/attribution/acquisition-attribution.ts"), "utf8");
+    const store = readFileSync(join(ROOT, "src/lib/attribution/attribution-store.ts"), "utf8");
+    expect(acq).not.toMatch(/readConsent|CONSENT_STORAGE_KEY|parseAnalyticsConsent/);
+    expect(acq.includes("sessionStorage")).toBe(true);
+    expect(store).toMatch(/readConsent\(win\.localStorage\) !== "granted"/);
+  });
+  it("anonymous button counts disclose the raw-IP rate-limit key and the 7-day threshold without guaranteeing deletion time", () => {
     expect(text).toMatch(/Anonymous button counts/);
+    expect(text).toMatch(/your IP address is used as a temporary rate-limit key in our database, separate from the count/);
+    expect(text).toMatch(/not updated for more than 7 days \(the configured threshold\)/);
+    expect(text).toMatch(/deletion is not guaranteed at exactly 7 days/);
+    expect(readFileSync(join(ROOT, "src/app/api/product-events/route.ts"), "utf8")).toMatch(/`product-events:\$\{platformClientAddress\(request\)\}`/);
+    expect(readFileSync(join(ROOT, "src/services/production/safety-config.ts"), "utf8")).toMatch(/RATE_LIMIT_BUCKET_TTL_DAYS \|\| "7"/);
   });
 });
 
