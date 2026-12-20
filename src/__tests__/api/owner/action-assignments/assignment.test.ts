@@ -40,6 +40,12 @@ const {
   mockEmitAuditEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
+const mockTx = vi.hoisted(() => ({
+  $queryRaw: vi.fn().mockResolvedValue([]),
+  workspaceMembership: { findFirst: vi.fn().mockResolvedValue(null) },
+  ownerActionAssignment: { findFirst: mockFindFirst, create: mockCreate, update: mockUpdate },
+}));
+
 vi.mock("@/lib/db", () => ({
   db: {
     ownerActionAssignment: {
@@ -50,6 +56,9 @@ vi.mock("@/lib/db", () => ({
       updateMany: mockUpdateMany,
       count: mockCount,
     },
+    // assignAction/reassignAction run their finance/budget source check inside a transaction; none of these
+    // fixtures names a finance/budget action, so the source lookups resolve to "no source" and nothing else changes.
+    $transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(mockTx),
   },
 
   getDbInstance: vi.fn().mockResolvedValue({}),
