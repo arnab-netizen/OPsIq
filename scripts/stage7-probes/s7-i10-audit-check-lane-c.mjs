@@ -58,6 +58,8 @@
  * Exit 0 = PASS. Non-zero = FAIL. Observations on stdout.
  */
 
+import { signInOwner } from "./lib/owner-session.mjs";
+
 const DEFAULT_PRODUCTION_URL = "https://o-ps-iq.vercel.app";
 const DEPLOYMENT_ID = process.env.DEPLOYMENT_ID ?? "";
 const VERCEL_TOKEN = process.env.VERCEL_TOKEN ?? "";
@@ -174,35 +176,11 @@ async function resolveBaseUrl() {
   return DEFAULT_PRODUCTION_URL;
 }
 
-function extractSetCookieHeader(headers) {
-  if (typeof headers.getSetCookie === "function") return headers.getSetCookie();
-  const raw = headers.get("set-cookie");
-  return raw ? [raw] : [];
-}
-
-function parseCookieToken(headers, name = "opsiq_session") {
-  const cookies = extractSetCookieHeader(headers);
-  for (const header of cookies) {
-    const [nameVal] = header.split(";")[0].trim().split("=");
-    if (nameVal.trim() === name) {
-      return header.split(";")[0].split("=").slice(1).join("=").trim();
-    }
-  }
-  return null;
-}
-
 async function getOwnerSession(baseUrl) {
-  const res = await fetch(`${baseUrl}/api/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
-  });
-  if (res.status !== 200) {
-    throw new Error(`Login failed: HTTP ${res.status}`);
-  }
-  const token = parseCookieToken(res.headers);
-  if (!token) throw new Error("No session cookie after login");
-  return token;
+  // Second-factor aware (never bypasses MFA): throws unless a verified session was actually issued.
+  const r = await signInOwner(baseUrl, OWNER_EMAIL, OWNER_PASSWORD, { totpSecret: process.env.PROBE_OWNER_TOTP_SECRET ?? "" });
+  if (r.outcome !== "SESSION") throw new Error(`Login failed: ${r.outcome} (HTTP ${r.status})`);
+  return r.token;
 }
 
 function checkSixAttributionFields(event, index) {

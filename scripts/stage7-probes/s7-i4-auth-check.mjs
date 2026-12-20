@@ -52,12 +52,16 @@
  * Exit 0 = PASS. Non-zero = FAIL. Observations on stdout.
  */
 
+import { signInOwner } from "./lib/owner-session.mjs";
+
 const DEFAULT_PRODUCTION_URL = "https://o-ps-iq.vercel.app";
 const DEPLOYMENT_ID = process.env.DEPLOYMENT_ID ?? "";
 const VERCEL_TOKEN = process.env.VERCEL_TOKEN ?? "";
 const PROBE_BASE_URL_OVERRIDE = process.env.PROBE_BASE_URL ?? "";
 const OWNER_EMAIL = process.env.PROBE_OWNER_EMAIL ?? "";
 const OWNER_PASSWORD = process.env.PROBE_OWNER_PASSWORD ?? "";
+/** Optional: base32 authenticator secret of the designated owner. Needed only when the owner account has a second factor. */
+const OWNER_TOTP_SECRET = process.env.PROBE_OWNER_TOTP_SECRET ?? "";
 const FOREIGN_WORKSPACE_ID = process.env.PROBE_FOREIGN_WORKSPACE_ID ?? "";
 const FOREIGN_ENTITY_ID = process.env.PROBE_FOREIGN_ENTITY_ID ?? "";
 
@@ -125,15 +129,6 @@ function extractSetCookieHeader(headers) {
   return cookies;
 }
 
-function parseCookieToken(setCookieHeaders, cookieName = "opsiq_session") {
-  for (const header of setCookieHeaders) {
-    const parts = header.split(";")[0].trim();
-    const [name, value] = parts.split("=");
-    if (name.trim() === cookieName) return value?.trim() ?? null;
-  }
-  return null;
-}
-
 /** Authenticated GET helper — the session token never reaches the observation. */
 function authedGet(baseUrl, path, sessionToken) {
   return fetch(`${baseUrl}${path}`, {
@@ -148,33 +143,35 @@ async function testOwnerLogin(baseUrl) {
   const url = `${baseUrl}/api/auth/login`;
   console.log(`\nTest: owner login → ${url}`);
 
-  let res;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
-    });
-  } catch (err) {
-    fail("login_network_error", String(err));
+  // Second-factor aware sign-in (never bypasses MFA; fails closed when the factor cannot be redeemed).
+  const signIn = await signInOwner(baseUrl, OWNER_EMAIL, OWNER_PASSWORD, { totpSecret: OWNER_TOTP_SECRET });
+  record("login_http_status", signIn.status, signIn.status === 200);
+  if (signIn.mfa.required) {
+    // Observations exist only when the account actually has a second factor, so a no-factor account keeps its
+    // established verdict set. The password step alone must never yield a session; only the redeemed factor does.
+    record("login_second_factor_required", true, true);
+    record("login_second_factor_redeemed", signIn.mfa.redeemed, signIn.mfa.redeemed);
+  }
+  // A 200 login without a session cookie (no factor involved) is handled by the cookie checks below, as before.
+  const noCookieAfterPlainLogin = signIn.status === 200 && !signIn.mfa.required && signIn.outcome === "LOGIN_FAILED";
+  if (signIn.outcome !== "SESSION" && !noCookieAfterPlainLogin) {
+    fail("login_failed_body", { outcome: signIn.outcome, status: signIn.status });
     return null;
   }
-
-  record("login_http_status", res.status, res.status === 200);
-  if (res.status !== 200) {
-    let body;
-    try { body = await res.json(); } catch { body = null; }
-    fail("login_failed_body", body);
-    return null;
+  let body = { user: signIn.user };
+  if (signIn.mfa.required && !signIn.user) {
+    // MFA path: /api/auth/mfa/verify returns {success} only, so the identity is read from the verified session.
+    try {
+      const me = await authedGet(baseUrl, "/api/me", signIn.token);
+      const meBody = me.status === 200 ? await me.json() : null;
+      body = { user: meBody?.user && typeof meBody.user === "object" ? meBody.user : null };
+      record("login_identity_read_status", me.status, me.status === 200);
+    } catch {
+      fail("login_identity_read_error", "could not read /api/me with the verified session");
+      return null;
+    }
   }
-
-  let body;
-  try {
-    body = await res.json();
-  } catch {
-    fail("login_response_not_json", "Failed to parse login response");
-    return null;
-  }
+  const setCookies = signIn.setCookies;
 
   record("login_response_has_user", "user" in body, "user" in body);
 
@@ -191,8 +188,7 @@ async function testOwnerLogin(baseUrl) {
   record("login_response_user_has_email", returnedIsString, returnedIsString);
   record("login_response_user_matches_configured_owner", ownerIdentityMatches, ownerIdentityMatches);
 
-  const setCookies = extractSetCookieHeader(res.headers);
-  const sessionToken = parseCookieToken(setCookies);
+  const sessionToken = signIn.token;
   record("login_session_cookie_set", !!sessionToken, !!sessionToken);
 
   if (!sessionToken) {
