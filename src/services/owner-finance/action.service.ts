@@ -19,6 +19,7 @@ import {
 import { enforceOwnerActionGates, MATERIAL_ACTION_STATUSES, StandingAuthorityLapsedError, recordStandingAuthorityBlock, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 import { revalidateStandingAuthority } from "@/services/owner-mode/owner-approval-resolution.service";
+import { cancelLinkedWork, reassessAfterFinancialCancellation } from "@/services/owner-mode/financial-process-link.service";
 import { assertFinancialExecutionAuthorised } from "@/services/owner-mode/financial-execution-guard.service";
 import { recordOutcome, closeOpenAssignmentForSource, followSourceAssignee } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { resolveCurrentSnapshotId } from "@/services/owner-finance/snapshot.service";
@@ -109,6 +110,8 @@ export async function updateFinanceAction(
       }
       if (row.status === "cancelled" && action.status !== "cancelled") {
         await closeOpenAssignmentForSource(tx, { workspaceId, actorId, actionId, outcome: "CANCELLED", note: "The action was cancelled." });
+        await cancelLinkedWork(tx, { workspaceId, actorId, actionId, businessId: action.businessId });
+        await reassessAfterFinancialCancellation(tx, { workspaceId, actorId, actionId, businessId: action.businessId });
       }
     },
     audits: (row) => [

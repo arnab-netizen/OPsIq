@@ -28,6 +28,7 @@ import {
 import { mapPlanActionToRow, OPEN_BUDGET_ACTION_STATUSES, classifyBudgetOutcome, budgetActionIntent } from "@/domain/owner-budget";
 import type { UpdatedOwnerPlan } from "@/domain/owner-budget";
 import { enforceOwnerActionGates, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
+import { cancelLinkedWork, reassessAfterFinancialCancellation } from "@/services/owner-mode/financial-process-link.service";
 import { assertFinancialExecutionAuthorised } from "@/services/owner-mode/financial-execution-guard.service";
 import { closeOpenAssignmentForSource, followSourceAssignee } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
@@ -262,6 +263,8 @@ export async function updateBudgetAction(
           // The authoritative action closing closes its open delegation in the same transaction (completion or cancellation).
           if (cancelledNow) {
             await closeOpenAssignmentForSource(tx, { workspaceId, actorId, actionId, outcome: "CANCELLED", note: "The action was cancelled." });
+            await cancelLinkedWork(tx, { workspaceId, actorId, actionId, businessId: action.businessId });
+            await reassessAfterFinancialCancellation(tx, { workspaceId, actorId, actionId, businessId: action.businessId });
             return;
           }
           await closeOpenAssignmentForSource(tx, { workspaceId, actorId, actionId, outcome: "COMPLETED", note: "Completed through the action's own execution record." });

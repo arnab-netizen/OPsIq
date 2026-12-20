@@ -16,7 +16,9 @@ import { updateFinanceAction } from "@/services/owner-finance/action.service";
 import { updateBudgetAction, verifyBudgetOutcome } from "@/services/owner-budget/action-link.service";
 import { recordFinanceVerification } from "@/services/owner-finance/verification.service";
 import { bridgeVerificationToLearning } from "@/services/owner-finance/learning-bridge.service";
-import { planProcessWorkBreakdown } from "@/services/execution/process-task-delegation.service";
+import { planProcessWorkBreakdown, finalizeDelegatedProcessTask } from "@/services/execution/process-task-delegation.service";
+import { expandFinancialActionIntoProcessTask, financialTaskKey } from "@/services/owner-mode/financial-process-link.service";
+import { applyProcessExecutionAction } from "@/services/owner-mode/process-execution-bridge.service";
 import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () => {
@@ -49,7 +51,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
     cycleId = (await runFinanceDiagnosis(biz, snap.id, owner, ws)).id;
   });
   afterAll(async () => {
-    for (const m of ["ownerApprovalRequest", "ownerFinanceVerification", "ownerFinanceOutcomeSignal", "fundedInitiativeOutcome", "ownerActionAssignment", "ownerFinanceAction", "ownerBudgetAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: { in: [ws, other] } } }).catch(() => undefined);
+    for (const m of ["delegatedTask", "workOrder", "processExecutionTask", "ownerReassessmentEvent", "ownerApprovalRequest", "ownerFinanceVerification", "ownerFinanceOutcomeSignal", "fundedInitiativeOutcome", "ownerActionAssignment", "ownerFinanceAction", "ownerBudgetAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: { in: [ws, other] } } }).catch(() => undefined);
     await db.userRoleAssignment.deleteMany({ where: { scopeId: ws } });
     await db.workspaceMembership.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
   });
@@ -62,7 +64,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
   const startAs = (id: string, who: string) => updateFinanceAction(id, { status: "in_progress" } as any, who, ws, { expectedAssignee: who });
   const assigned = async (kind: "finance" | "budget", who = staff) => { const id = kind === "finance" ? await mkFinance() : await mkBudget(); await assignAction(a({ actionId: id, actionDomain: kind, assignedTo: who })); const upd = kind === "finance" ? updateFinanceAction : updateBudgetAction; await upd(id, { status: "assigned" } as any, owner, ws); return id; };
 
-  afterEach(async () => { await setCap(staff, null); });
+  afterEach(async () => { await setCap(staff, null); await setCap(staff2, null); await setCap(owner, null); });
 
   it("delegate spending authority is checked at execution against the CURRENT exposure; unknown is never zero for a capped delegate", async () => {
     await setCap(staff, 1000);
@@ -176,5 +178,74 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
     await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey: b, packages: [] } as any)).rejects.toMatchObject({ details: { codes: ["FINANCIAL_ACTION_NOT_A_PROCESS_TASK"] } });
     await expect(assertTaskKeyNotFinancialSource(db as any, ws, "some-process-task-key")).resolves.toBeUndefined();
     await expect(assertTaskKeyNotFinancialSource(db as any, other, f)).resolves.toBeUndefined();
+  });
+
+  // ── durable source-to-process-task link, work packages, aggregate exposure, cancellation propagation ──
+  const linked = async (kind: "finance" | "budget", cents: number | null) => {
+    const id = kind === "finance" ? await mkFinance() : await mkBudget();
+    if (cents !== null) await setExposure(kind === "finance" ? "f" : "b", id, cents);
+    return id;
+  };
+  // A multi-package plan must cover every evidence requirement of the task (existing validatePlan rule).
+  const withEvidence = async (taskKey: string, pk: Array<Record<string, unknown>>) => {
+    const t = await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey }, select: { requiredEvidence: true } });
+    return pk.map((x, i) => ({ ...x, evidenceFor: i === 0 ? t.requiredEvidence.slice(0, 1) : i === 1 ? t.requiredEvidence.slice(1) : [] })) as any;
+  };
+  const expand = (id: string) => expandFinancialActionIntoProcessTask({ workspaceId: ws, actorId: owner, actionId: id });
+
+  it("link: unknown exposure is refused (never zero); zero is a real amount; beyond the plan's exact range is refused; concurrent expansions yield ONE task", async () => {
+    await expect(expand(await linked("budget", null))).rejects.toThrow(/exposure/);
+    const zero = await expand(await linked("budget", 0));
+    expect(zero.created).toBe(true);
+    await expect(expand(await linked("finance", 0)).then(() => 0)).resolves.toBe(0);
+    const big = await linked("budget", 1); await db.$executeRaw`UPDATE owner_budget_actions SET exposure_cents = 100000000000000 WHERE id = ${big}::uuid`;
+    await expect(expand(big)).rejects.toThrow(/largest amount/);
+    const id = await linked("budget", 12345);
+    const r = await Promise.allSettled([expand(id), expand(id), expand(id)]);
+    expect(r.filter((x) => x.status === "fulfilled" && (x.value as { created: boolean }).created)).toHaveLength(1);
+    expect(await db.processExecutionTask.count({ where: { workspaceId: ws, taskKey: financialTaskKey(id) } })).toBe(1);
+    expect(String((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: financialTaskKey(id) } })).costEstimate)).toBe("123.45");
+  });
+
+  it("aggregate exposure: packages must add up to EXACTLY the action's exposure; a changed exposure blocks plan/start until re-planned; an approved/started plan is never silently changed", async () => {
+    await setCap(staff, 1_000_000); await setCap(staff2, 1_000_000); await setCap(owner, 1_000_000);
+    const id = await linked("budget", 10000);
+    const { taskKey } = await expand(id);
+    await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: [{ key: "a", assignedUserId: staff, amountCents: 6000 }, { key: "b", assignedUserId: staff2, amountCents: 3000 }] })).rejects.toThrow(/add up/);
+    await setExposure("b", id, 20000);
+    await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: [{ key: "a", assignedUserId: staff, amountCents: 10000 }, { key: "b", assignedUserId: staff2, amountCents: 0 }] })).rejects.toMatchObject({ details: { codes: ["EXPOSURE_CHANGED"] } });
+    await expect(applyProcessExecutionAction({ workspaceId: ws, taskKey, action: "START", actorId: owner, actorRole: "owner" } as any)).resolves.toMatchObject({ ok: false });
+    expect((await expand(id)).resynced).toBe(true); // untouched plan follows the exposure
+    const plan = [{ key: "a", assignedUserId: staff, amountCents: 12000 }, { key: "b", assignedUserId: staff2, amountCents: 8000 }];
+    const out = await planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: await withEvidence(taskKey, plan) });
+    expect(out.packages).toHaveLength(2);
+    await setExposure("b", id, 25000);
+    await expect(expand(id)).rejects.toMatchObject({ details: { codes: ["PLAN_ALREADY_COMMITTED"] } });
+    const pkg = await db.delegatedTask.findFirstOrThrow({ where: { workspaceId: ws, processExecutionTaskKey: taskKey } });
+    await expect(finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: pkg.id, actorId: owner, actorRole: "owner" })).rejects.toMatchObject({ details: { codes: ["EXPOSURE_CHANGED"] } });
+  });
+
+  it("an approval for another business or domain, or a lower amount, blocks the plan", async () => {
+    await setCap(staff, 1_000_000); await setCap(owner, 1_000_000);
+    const id = await linked("budget", 5000);
+    const { taskKey } = await expand(id);
+    await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: bizB, actionId: id, actionDomain: "budget", amountCents: BigInt(5000), requestedBy: staff, status: "APPROVED", createdBy: staff } as any });
+    await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: [{ key: "", assignedUserId: staff, amountCents: 5000 }] })).rejects.toMatchObject({ details: { codes: ["APPROVAL_SCOPE_MISMATCH"] } });
+  });
+
+  it("cancelling a finance or budget action cancels its plan, open packages and work order, and raises a reassessment atomically", async () => {
+    await setCap(staff, 1_000_000); await setCap(staff2, 1_000_000); await setCap(owner, 1_000_000);
+    for (const kind of ["budget", "finance"] as const) {
+      const id = await linked(kind, 9000);
+      const { taskKey } = await expand(id);
+      await planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: await withEvidence(taskKey, [{ key: "a", assignedUserId: staff, amountCents: 5000 }, { key: "b", assignedUserId: staff2, amountCents: 4000 }]) });
+      if (kind === "finance") await updateFinanceAction(id, { status: "cancelled" } as any, owner, ws); else await updateBudgetAction(id, { status: "cancelled" } as any, owner, ws);
+      expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey } })).status).toBe("REJECTED");
+      const pk = await db.delegatedTask.findMany({ where: { workspaceId: ws, processExecutionTaskKey: taskKey } });
+      expect(pk.length).toBe(2); expect(pk.every((p) => p.status === "CANCELLED")).toBe(true);
+      expect((await db.workOrder.findMany({ where: { workspaceId: ws, id: { in: pk.map((p) => p.workOrderId!).filter(Boolean) } } })).every((w) => w.status === "cancelled")).toBe(true);
+      expect(await db.ownerReassessmentEvent.count({ where: { workspaceId: ws, actionId: id, trigger: "execution_invalidation" } })).toBe(1);
+      await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: [{ key: "", assignedUserId: staff, amountCents: 9000 }] })).rejects.toBeDefined();
+    }
   });
 });

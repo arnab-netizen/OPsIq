@@ -715,6 +715,8 @@ export const AUDIT_EVENTS = {
   OWNER_ACTION_ASSIGNED: "owner.action_assigned",
   OWNER_ACTION_REASSIGNED: "owner.action_reassigned",
   OWNER_ACTION_OUTCOME_CLOSED: "owner.action_outcome_closed",
+  /** A material execution step of a finance/budget action passed its execution-time authority check; records the exposure basis (KNOWN | UNKNOWN_NON_SPENDING). */
+  OWNER_FINANCIAL_EXECUTION_AUTHORISED: "owner.financial_execution_authorised",
   OWNER_ACTION_STALL_DETECTED: "owner.action_stall_detected",
   OWNER_ACTION_APPROVAL_GRANTED: "owner.action_approval_granted",
 

@@ -16,6 +16,7 @@
  *   - Completing a correction/SOP/training/reassessment task opens a governed reassessment (idempotent).
  */
 
+import { financialLinkRefusal } from "@/services/owner-mode/financial-process-link.service";
 import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
 import { recordProductEvent } from "@/services/analytics/product-events.service";
 import { emitAuditEvent , type AuditClient } from "@/infra/audit";
@@ -510,6 +511,10 @@ export async function completeProcessTask(
   if (isApprovalFirst(task) && task.status !== "IN_PROGRESS") {
     return { ok: false, reason: "An owner-approval task must be approved and started before it can be completed.", code: "INVALID_TRANSITION" };
   }
+  {
+    const link = await financialLinkRefusal(deps.db as never, { workspaceId: input.workspaceId, sourceFamily: task.sourceFamily, sourceFindingKey: task.sourceFindingKey, businessId: task.businessId, costEstimate: task.costEstimate ?? null });
+    if (link) return { ok: false, reason: link.message, code: "UNAUTHORIZED" };
+  }
   const route = task.executionRoute as ExecutionRoute;
   if (NON_COMPLETABLE_ROUTES.has(route)) return { ok: false, reason: `A ${route} route cannot be completed — it is not an actionable task.`, code: "NEVER_AUTO" };
   if (task.approvalLevel === "OWNER_APPROVAL_REQUIRED" && input.actorRole !== "owner") {
@@ -882,6 +887,11 @@ export async function applyProcessExecutionAction(
   let startupFingerprintSessionId: string | null = null;
   let startupFingerprintAction: string | null = null;
 
+  if (input.action === "START" || input.action === "DELEGATE" || input.action === "APPROVE") {
+    // Work derived from a governed finance/budget action proceeds only while that action is open and its exposure still equals the commitment.
+    const link = await financialLinkRefusal(deps.db as never, { workspaceId: input.workspaceId, sourceFamily: task.sourceFamily, sourceFindingKey: task.sourceFindingKey, businessId: task.businessId, costEstimate: task.costEstimate ?? null });
+    if (link) return { ok: false, reason: link.message, code: "UNAUTHORIZED" };
+  }
   if (input.action === "START" || input.action === "DELEGATE") {
     const refusal = (await approvalRequestCoversExecution(deps.db, input.workspaceId, input.taskKey, task.costEstimate, undefined, task.businessId)) ?? (await standingAuthorityRefusal(deps.db, input.workspaceId, input.taskKey));
     if (refusal) return { ok: false, reason: refusal, code: "OWNER_APPROVAL_REQUIRED" };

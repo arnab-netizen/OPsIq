@@ -2134,6 +2134,13 @@
  },
  {
   "method": "POST",
+  "route": "/api/owner/financial-actions/[actionId]/plan",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "POST",
   "route": "/api/owner/finance/businesses/[businessId]/diagnoses",
   "classification": "FREE_FIRST_VALUE",
   "enforcement": "service:diagnosis-allowance"

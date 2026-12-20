@@ -15,6 +15,8 @@
  * is refused on the generic path, so the canonical financial controls above can never be bypassed through process-task delegation.
  */
 import { Prisma } from "@/generated/prisma/client";
+import { emitAuditEvent } from "@/infra/audit";
+import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, ForbiddenError } from "@/infra/errors";
 import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
 import { isUuid, lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
@@ -32,6 +34,24 @@ export interface FinancialExecutionInput {
   toStatus: string;
   /** Set when a restricted delegate (OWNER_EXECUTE_ASSIGNED) is executing; owner-level callers leave it unset. */
   delegateActorId?: string;
+}
+
+/** The latest approval request raised for the action must be about THIS action, business and domain, be APPROVED, and still cover the CURRENT exposure. Null = nothing refuses. */
+export async function approvalRefusal(
+  client: { ownerApprovalRequest: { findFirst(a: unknown): Promise<unknown> } },
+  i: { workspaceId: string; actionId: string; kind: "FINANCE" | "BUDGET"; businessId: string; exposureCents: bigint | null },
+): Promise<{ code: string; message: string } | null> {
+  const latest = (await client.ownerApprovalRequest.findFirst({ where: { workspaceId: i.workspaceId, actionId: i.actionId }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true, businessId: true, actionDomain: true } })) as { status: string; amountCents: bigint | null; businessId: string; actionDomain: string | null } | null;
+  if (!latest) return null;
+  const domain = latest.actionDomain?.toLowerCase() ?? null;
+  const domainOk = domain === null || (i.kind === "FINANCE" ? domain === "finance" || domain === "cashflow" : domain === "budget");
+  if (latest.businessId !== i.businessId || !domainOk) return { code: "APPROVAL_SCOPE_MISMATCH", message: "The approval on record was not given for this action's business and domain." };
+  if (latest.status !== "APPROVED") return { code: "APPROVAL_NOT_GRANTED", message: `The latest approval request for this action is ${latest.status.toLowerCase()}; it cannot proceed until approved.` };
+  if (latest.amountCents !== null) {
+    if (i.exposureCents === null) return { code: "EXPOSURE_UNKNOWN", message: "The approval carried an amount but the action's exposure is not established; it needs a new approval." };
+    if (i.exposureCents > latest.amountCents) return { code: "EXPOSURE_EXCEEDS_APPROVAL", message: "The action's exposure now exceeds the approved amount; it needs a new approval." };
+  }
+  return null;
 }
 
 export async function assertFinancialExecutionAuthorised(tx: Prisma.TransactionClient, i: FinancialExecutionInput): Promise<void> {
@@ -58,14 +78,12 @@ export async function assertFinancialExecutionAuthorised(tx: Prisma.TransactionC
     catch { throw new FinancialExecutionRefusedError("EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY", "This action's exposure is outside your current delegated authority."); }
   }
 
-  const latest = await tx.ownerApprovalRequest.findFirst({ where: { workspaceId: i.workspaceId, actionId: i.actionId }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true } });
-  if (latest) {
-    if (latest.status !== "APPROVED") throw new FinancialExecutionRefusedError("APPROVAL_NOT_GRANTED", `The latest approval request for this action is ${latest.status.toLowerCase()}; it cannot proceed until approved.`);
-    if (latest.amountCents !== null) {
-      if (source.exposureCents === null) throw new FinancialExecutionRefusedError("EXPOSURE_UNKNOWN", "The approval carried an amount but the action's exposure is not established; it needs a new approval.");
-      if (source.exposureCents > latest.amountCents) throw new FinancialExecutionRefusedError("EXPOSURE_EXCEEDS_APPROVAL", "The action's exposure now exceeds the approved amount; it needs a new approval.");
-    }
-  }
+  const refusal = await approvalRefusal(tx as never, { workspaceId: i.workspaceId, actionId: i.actionId, kind: source.kind, businessId: source.businessId, exposureCents: source.exposureCents });
+  if (refusal) throw new FinancialExecutionRefusedError(refusal.code, refusal.message);
+
+  // An unknown exposure is not zero: it is permitted here only as a NON-SPENDING execution and is recorded as such (work that commits money must
+  // first establish its exposure — see expandFinancialActionIntoProcessTask, which requires it).
+  await emitAuditEvent({ workspaceId: i.workspaceId, actorId: i.actorId, eventName: AUDIT_EVENTS.OWNER_FINANCIAL_EXECUTION_AUTHORISED, entityType: source.kind === "FINANCE" ? "OwnerFinanceAction" : "OwnerBudgetAction", entityId: i.actionId, payload: { toStatus: i.toStatus, delegate: i.delegateActorId ?? null, exposureBasis: source.exposureCents === null ? "UNKNOWN_NON_SPENDING" : "KNOWN", exposureCents: source.exposureCents === null ? null : source.exposureCents.toString() } }, tx);
 }
 
 /** Refuse a generic process-task path whose key names a governed finance/budget action (the id namespaces are shared). */

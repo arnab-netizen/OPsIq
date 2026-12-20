@@ -22,6 +22,7 @@
  *  - the business outcome is never auto-recorded.
  */
 import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+import { assertFinancialLinkCurrent } from "@/services/owner-mode/financial-process-link.service";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
@@ -147,8 +148,10 @@ async function proofConfigMatches(workspaceId: string, row: PkgRow, p: PlanPacka
 
 export async function planProcessWorkBreakdown(input: WorkBreakdownInput): Promise<{ packages: Array<AssignedTask & { key: string; alreadyDelegated: boolean }>; workOrderId: string | null }> {
   await assertTaskKeyNotFinancialSource(db, input.workspaceId, input.taskKey);
-  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey }, select: { id: true, businessId: true, status: true, ownerVisibleSummary: true, costEstimate: true, requiredEvidence: true } })) as (SourceRow & { requiredEvidence: string[] }) | null;
+  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey }, select: { id: true, businessId: true, status: true, ownerVisibleSummary: true, costEstimate: true, requiredEvidence: true, sourceFamily: true, sourceFindingKey: true } })) as (SourceRow & { requiredEvidence: string[]; sourceFamily: string; sourceFindingKey: string }) | null;
   if (!src) throw new NotFoundError("ProcessExecutionTask", input.taskKey);
+  const finLink = { workspaceId: input.workspaceId, sourceFamily: src.sourceFamily, sourceFindingKey: src.sourceFindingKey, businessId: src.businessId, costEstimate: src.costEstimate };
+  await assertFinancialLinkCurrent(db as never, finLink);
   const commitment = minorUnits(src.costEstimate);
   const plan: Plan = { taskKey: input.taskKey, commitment, packages: input.packages.map((p) => ({
     key: p.key ?? "", title: (p.title ?? src.ownerVisibleSummary).slice(0, 200), assignedUserId: p.assignedUserId, locationId: p.locationId ?? null,
@@ -185,6 +188,7 @@ export async function planProcessWorkBreakdown(input: WorkBreakdownInput): Promi
           const claimed = await claimProcessTaskForDelegation(tx, input.workspaceId, input.taskKey, new Date(), { flip: single });
           if ("error" in claimed) throw new BadRequestError(claimed.error);
           if (minorUnits(claimed.costEstimate) !== commitment || claimed.businessId !== src.businessId) throw new BadRequestError("The task changed while it was being delegated; reload and retry.");
+          await assertFinancialLinkCurrent(rawTx as never, { ...finLink, costEstimate: claimed.costEstimate });
           await assertBusinessEligibility(tx, input.workspaceId, claimed.businessId, p.assignedUserId, p.locationId);
         },
       });
@@ -213,6 +217,8 @@ async function activateWorkPlan(workspaceId: string, actorId: string, taskKey: s
     const claimed = await claimProcessTaskForDelegation(tx as never, workspaceId, taskKey, new Date());
     if ("error" in claimed) throw new BadRequestError(claimed.error);
     if (minorUnits(claimed.costEstimate) !== plan.commitment) throw new BadRequestError("The task changed while it was being planned; reload and retry.");
+    const fam = await tx.processExecutionTask.findFirst({ where: { workspaceId, taskKey }, select: { sourceFamily: true, sourceFindingKey: true, businessId: true, costEstimate: true } });
+    if (fam) await assertFinancialLinkCurrent(tx as never, { workspaceId, ...fam });
     const flipped = await tx.workOrder.updateMany({ where: { id: workOrderId, workspaceId, status: "PLANNING", planHash: hash }, data: { status: "ACTIVE", updatedAt: new Date() } });
     if (flipped.count !== 1) throw new BadRequestError("The work plan changed while it was being activated; reload and retry.");
     await emitAuditEvent({ eventName: AUDIT_EVENTS.TASK_ASSIGNED, actorId, workspaceId, entityType: "work_order", entityId: workOrderId, payload: { workPlanActivated: true, taskKey, planHash: hash, packages: plan.packages.map((p) => p.key) } }, tx as never);
@@ -248,8 +254,9 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   if (!dt || !dt.processExecutionTaskKey) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
   const taskKey = dt.processExecutionTaskKey;
   await assertTaskKeyNotFinancialSource(db, input.workspaceId, taskKey);
-  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, businessId: true, status: true, costEstimate: true } })) as { id: string; businessId: string | null; status: string; costEstimate: { toString(): string } | null } | null;
+  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, businessId: true, status: true, costEstimate: true, sourceFamily: true, sourceFindingKey: true } })) as { id: string; businessId: string | null; status: string; costEstimate: { toString(): string } | null; sourceFamily: string; sourceFindingKey: string } | null;
   if (!src) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
+  await assertFinancialLinkCurrent(db as never, { workspaceId: input.workspaceId, sourceFamily: src.sourceFamily, sourceFindingKey: src.sourceFindingKey, businessId: src.businessId, costEstimate: src.costEstimate });
   const rows = (await db.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];
   if (input.enforceActorScope) {
     // A supervisor may close only work inside their authorised scope: the reporting-line subtree of every assignee and,
