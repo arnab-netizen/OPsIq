@@ -35,6 +35,8 @@ async function main() {
   await assign(FX.owner.userId, "admin_or_portfolio_manager");
   await assign(FX.worker.userId, "analyst");
   await assign(FX.verifier.userId, "analyst");
+  // Re-runnable: clear outcomes recorded by a previous run so the actions start clean (the budget outcome store is keyed by the action's label).
+  await prisma.fundedInitiativeOutcome.deleteMany({ where: { workspaceId: FX_WORKSPACE_ID, initiativeLabel: { startsWith: "budget-action:SYNTHETIC" } } });
   for (const [id, title, exposure] of [[FX_ACTION_KNOWN, "SYNTHETIC: renegotiate the supplier terms", BigInt(FX_EXPOSURE_CENTS)], [FX_ACTION_UNKNOWN, "SYNTHETIC: review the subscription spend", null]] as const) {
     const data = { workspaceId: FX_WORKSPACE_ID, businessId: FX_BUSINESS_ID, sourceKey: `fx-${id}`, title, decisionType: "REDUCE", accountableRole: "owner", reviewInDays: 7, requiredProof: "supplier confirmation", expectedFinancialImpact: "SYNTHETIC", verificationMethod: "compare the next invoice", escalationPath: "owner", status: "assigned", assignedTo: FX.worker.userId, exposureCents: exposure, updatedAt: now };
     await prisma.ownerBudgetAction.upsert({ where: { id }, update: { status: "assigned", assignedTo: FX.worker.userId, exposureCents: exposure }, create: { id, ...data } });

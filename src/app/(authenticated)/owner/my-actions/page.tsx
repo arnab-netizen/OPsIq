@@ -45,7 +45,7 @@ export default function MyDelegatedActionsPage() {
       if (a.kind === "budget" && impact.trim() !== "" && Number.isFinite(Number(impact))) body.actualImpact = Number(impact);
     }
     setBusy(true); setError(null);
-    try { await api(`/api/owner/${a.kind}/actions/${a.id}/execute`, { method: "PATCH", body: JSON.stringify(body) }); setCompleting(null); setNotes(""); setEvidence(""); setImpact(""); await load(); }
+    try { await api(a.kind === "finance" ? `/api/owner/finance/actions/${a.id}/execute` : `/api/owner/budget/actions/${a.id}/execute`, { method: "PATCH", body: JSON.stringify(body) }); setCompleting(null); setNotes(""); setEvidence(""); setImpact(""); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Could not update the action"); }
     finally { setBusy(false); }
   }

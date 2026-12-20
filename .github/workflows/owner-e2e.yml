@@ -83,6 +83,8 @@ jobs:
         run: npx tsx scripts/seed-e2e-phase4.ts
       - name: Seed Phase 5 Startup Mode fixtures
         run: npx tsx scripts/seed-e2e-phase5.ts
+      - name: Seed delegated financial execution fixtures (synthetic, isolated workspace)
+        run: npx tsx scripts/seed-e2e-financial-execution.ts
       - name: Start app
         run: |
           PORT=3001 npm run start > /tmp/app.log 2>&1 &
@@ -110,6 +112,7 @@ jobs:
           tests/browser/54-owner-phase3-execution-loop.spec.ts
           tests/browser/55-owner-phase4-bos-panel.spec.ts
           tests/browser/56-startup-mode-journey.spec.ts
+          tests/browser/61-governed-financial-execution.spec.ts
           --project=chromium
       - name: Print Playwright failures + app log
         if: always()
