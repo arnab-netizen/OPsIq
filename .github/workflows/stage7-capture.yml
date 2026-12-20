@@ -271,6 +271,9 @@ jobs:
           PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
           PROBE_OWNER_EMAIL: ${{ secrets.PRODUCTION_ACCEPTANCE_EMAIL }}
           PROBE_OWNER_PASSWORD: ${{ secrets.PRODUCTION_ACCEPTANCE_PASSWORD }}
+          # Optional second factor for the DEDICATED acceptance identity only (never the personal owner's seed). Absent => an MFA-enrolled
+          # acceptance account fails closed (no session); a no-factor account is unaffected.
+          PROBE_OWNER_TOTP_SECRET: ${{ secrets.PRODUCTION_ACCEPTANCE_TOTP_SECRET }}
           # Deployment-dashboard credential for S7-I1. Presence only; never printed.
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           # Stage 7 boundary/audit fixtures. Record and workspace identifiers, carried as
@@ -344,6 +347,9 @@ jobs:
           DATABASE_DIRECT_URL: ${{ steps.contract.outputs.lane == 'LANE_C' && secrets.PRODUCTION_DATABASE_URL || '' }}
           PROBE_OWNER_EMAIL: ${{ secrets.PRODUCTION_ACCEPTANCE_EMAIL }}
           PROBE_OWNER_PASSWORD: ${{ secrets.PRODUCTION_ACCEPTANCE_PASSWORD }}
+          # Optional second factor for the DEDICATED acceptance identity only (never the personal owner's seed). Absent => an MFA-enrolled
+          # acceptance account fails closed (no session); a no-factor account is unaffected.
+          PROBE_OWNER_TOTP_SECRET: ${{ secrets.PRODUCTION_ACCEPTANCE_TOTP_SECRET }}
           # Stage 7 boundary/audit fixtures — see the preflight step. S7-I4 and S7-I5
           # need a record in a workspace the designated owner is NOT in to evidence
           # cross-workspace rejection at all; S7-I5 and S7-I10 need the governed pilot

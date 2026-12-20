@@ -9,7 +9,8 @@
       "claude/r6-pr-a-schema-release": false,
       "claude/r6-integration-candidate": false,
       "claude/r6-financial-successor": false,
-      "claude/r6-gate2-package": false
+      "claude/r6-gate2-package": false,
+      "claude/stage7-mfa-probes": false
     }
   },
   "crons": [

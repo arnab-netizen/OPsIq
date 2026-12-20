@@ -58,6 +58,8 @@
  * Exit 0 = PASS. Non-zero = FAIL. Observations on stdout.
  */
 
+import { signInOwner } from "./lib/owner-session.mjs";
+
 const DEFAULT_PRODUCTION_URL = "https://o-ps-iq.vercel.app";
 const DEPLOYMENT_ID = process.env.DEPLOYMENT_ID ?? "";
 const VERCEL_TOKEN = process.env.VERCEL_TOKEN ?? "";
@@ -108,24 +110,6 @@ async function resolveBaseUrl() {
     } catch { /* fall through */ }
   }
   return DEFAULT_PRODUCTION_URL;
-}
-
-function extractSetCookieHeader(headers) {
-  if (typeof headers.getSetCookie === "function") {
-    return headers.getSetCookie();
-  }
-  const raw = headers.get("set-cookie");
-  return raw ? [raw] : [];
-}
-
-function parseCookieToken(setCookieHeaders, name = "opsiq_session") {
-  for (const header of setCookieHeaders) {
-    const [nameVal] = header.split(";")[0].trim().split("=");
-    if (nameVal.trim() === name) {
-      return header.split(";")[0].split("=").slice(1).join("=").trim();
-    }
-  }
-  return null;
 }
 
 // Patterns that indicate a secret was leaked
@@ -183,18 +167,9 @@ function containsRawErrorDetail(bodyStr) {
 }
 
 async function getOwnerSession(baseUrl) {
-  try {
-    const res = await fetch(`${baseUrl}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: OWNER_EMAIL, password: OWNER_PASSWORD }),
-    });
-    if (res.status !== 200) return null;
-    const setCookies = extractSetCookieHeader(res.headers);
-    return parseCookieToken(setCookies);
-  } catch {
-    return null;
-  }
+  // Second-factor aware (never bypasses MFA): returns null unless a verified session was actually issued.
+  const r = await signInOwner(baseUrl, OWNER_EMAIL, OWNER_PASSWORD, { totpSecret: process.env.PROBE_OWNER_TOTP_SECRET ?? "" });
+  return r.outcome === "SESSION" ? r.token : null;
 }
 
 function authedGet(baseUrl, path, sessionToken) {
