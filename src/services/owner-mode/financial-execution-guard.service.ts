@@ -19,6 +19,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, ForbiddenError } from "@/infra/errors";
 import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
+import { classifyFinancialCommitment } from "@/domain/owner-mode/financial-action-commitment";
 import { isUuid, lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
 
 export const FINANCIAL_EXECUTION_MATERIAL_STATUSES: ReadonlySet<string> = new Set(["in_progress", "completed"]);
@@ -69,10 +70,10 @@ export async function assertFinancialExecutionAuthorised(tx: Prisma.TransactionC
     const rows = await tx.$queryRaw<Array<{ role: string; allowed: string[] | null; limits: unknown }>>(Prisma.sql`SELECT role, allowed_task_types AS allowed, authority_limits AS limits FROM workspace_memberships WHERE workspace_id = ${i.workspaceId}::uuid AND user_id = ${d}::uuid AND is_active = true FOR SHARE`);
     const m = rows[0];
     if (!m) throw new FinancialExecutionRefusedError("DELEGATE_NOT_ACTIVE_MEMBER", "You are no longer an active member of this workspace.");
-    if (m.role !== "owner" && m.role !== "admin" && source.exposureCents === null) {
-      // A delegate whose authority is money-bounded cannot be shown to be within that bound by an unknown exposure (never read as zero).
-      const cap = (m.limits as { maxAmountCents?: unknown } | null)?.maxAmountCents;
-      if (cap !== undefined && cap !== null) throw new FinancialExecutionRefusedError("EXPOSURE_UNKNOWN", "This action's financial exposure has not been established, so it cannot be shown to be within your delegated spending authority.");
+    if (m.role !== "owner" && source.exposureCents === null && classifyFinancialCommitment(source.kind, source.classificationCode) !== "NON_COMMITTING") {
+      // An unknown exposure on an action that is not authoritatively classified as non-committing is an unknown financial commitment: a
+      // delegate's authority cannot be shown to cover it (unknown is never zero, and the absence of a spending limit is not a classification).
+      throw new FinancialExecutionRefusedError("EXPOSURE_UNKNOWN", "This action's financial exposure has not been established and it is not classified as non-spending, so it cannot be shown to be within your delegated authority.");
     }
     try { assertWithinDelegatedAuthority({ role: m.role, allowedTaskTypes: [], authorityLimits: m.limits }, null, source.exposureCents); }
     catch { throw new FinancialExecutionRefusedError("EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY", "This action's exposure is outside your current delegated authority."); }
@@ -81,9 +82,9 @@ export async function assertFinancialExecutionAuthorised(tx: Prisma.TransactionC
   const refusal = await approvalRefusal(tx as never, { workspaceId: i.workspaceId, actionId: i.actionId, kind: source.kind, businessId: source.businessId, exposureCents: source.exposureCents });
   if (refusal) throw new FinancialExecutionRefusedError(refusal.code, refusal.message);
 
-  // An unknown exposure is not zero: it is permitted here only as a NON-SPENDING execution and is recorded as such (work that commits money must
-  // first establish its exposure — see expandFinancialActionIntoProcessTask, which requires it).
-  await emitAuditEvent({ workspaceId: i.workspaceId, actorId: i.actorId, eventName: AUDIT_EVENTS.OWNER_FINANCIAL_EXECUTION_AUTHORISED, entityType: source.kind === "FINANCE" ? "OwnerFinanceAction" : "OwnerBudgetAction", entityId: i.actionId, payload: { toStatus: i.toStatus, delegate: i.delegateActorId ?? null, exposureBasis: source.exposureCents === null ? "UNKNOWN_NON_SPENDING" : "KNOWN", exposureCents: source.exposureCents === null ? null : source.exposureCents.toString() } }, tx);
+  // An unknown exposure is not zero. It reaches here only for (a) an action authoritatively classified NON_COMMITTING, or (b) the owner's own decision;
+  // both are recorded as such. Work that commits money must first establish its exposure — see expandFinancialActionIntoProcessTask, which requires it.
+  await emitAuditEvent({ workspaceId: i.workspaceId, actorId: i.actorId, eventName: AUDIT_EVENTS.OWNER_FINANCIAL_EXECUTION_AUTHORISED, entityType: source.kind === "FINANCE" ? "OwnerFinanceAction" : "OwnerBudgetAction", entityId: i.actionId, payload: { toStatus: i.toStatus, delegate: i.delegateActorId ?? null, exposureBasis: source.exposureCents !== null ? "KNOWN" : classifyFinancialCommitment(source.kind, source.classificationCode) === "NON_COMMITTING" ? "UNKNOWN_CLASSIFIED_NON_COMMITTING" : "UNKNOWN_OWNER_DECISION", exposureCents: source.exposureCents === null ? null : source.exposureCents.toString() } }, tx);
 }
 
 /** Refuse a generic process-task path whose key names a governed finance/budget action (the id namespaces are shared). */

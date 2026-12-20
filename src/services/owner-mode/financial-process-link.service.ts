@@ -18,13 +18,16 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, ValidationError } from "@/infra/errors";
-import { exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
+import { approvalBindingHash, evaluateApprovalBinding, exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
 import { approvalRefusal } from "@/services/owner-mode/financial-execution-guard.service";
 import { lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
 import { createReassessmentEvent } from "@/services/owner-mode/reassessment-event.service";
 
 export const FINANCIAL_TASK_FAMILY = "FINANCIAL_ACTION";
-export const financialTaskKey = (actionId: string): string => `financial-action:${actionId}`;
+/** Only this service may create a task of this family or under this key prefix; every other task writer must refuse them (source impersonation). */
+export const FINANCIAL_TASK_KEY_PREFIX = "financial-action:";
+export const isFinancialLinkIdentity = (family: string, taskKey: string): boolean => family === FINANCIAL_TASK_FAMILY || taskKey.startsWith(FINANCIAL_TASK_KEY_PREFIX);
+export const financialTaskKey = (actionId: string): string => `${FINANCIAL_TASK_KEY_PREFIX}${actionId}`;
 /** ProcessExecutionTask.costEstimate is Decimal(14,2): the largest exposure it can carry exactly, in minor units. */
 export const MAX_TASK_EXPOSURE_CENTS = BigInt("99999999999999");
 
@@ -32,10 +35,14 @@ export class FinancialLinkRefusedError extends ConflictError {
   constructor(readonly reason: string, message: string) { super(message, { codes: [reason] }); }
 }
 
+/** Bind the plan to the exposure and identity it was made under (reuses the process-task approval-binding columns; no migration). */
+function bindingOf(exposureCents: bigint, t: { workspaceId: string; businessId: string | null; taskKey: string; executionRoute: string; approvalLevel: string; requiredEvidence: string[] }, actorId: string) {
+  return { approvedExposureCents: exposureCents, approvedAt: new Date(), approvedByUserId: actorId, approvalBindingHash: approvalBindingHash({ ...t, costEstimate: null }, exposureCents) };
+}
 const centsToDecimal = (c: bigint): string => `${c / BigInt(100)}.${(c % BigInt(100)).toString().padStart(2, "0")}`;
 
 export interface LinkedTaskFacts { workspaceId: string; sourceFamily: string; sourceFindingKey: string; businessId: string | null; costEstimate: { toString(): string } | null }
-type Reader = { ownerFinanceAction: { findFirst(a: unknown): Promise<unknown> }; ownerBudgetAction: { findFirst(a: unknown): Promise<unknown> }; ownerApprovalRequest: { findFirst(a: unknown): Promise<unknown> } };
+type Reader = { processExecutionTask: { findFirst(a: unknown): Promise<unknown> }; ownerFinanceAction: { findFirst(a: unknown): Promise<unknown> }; ownerBudgetAction: { findFirst(a: unknown): Promise<unknown> }; ownerApprovalRequest: { findFirst(a: unknown): Promise<unknown> } };
 
 /** Null when the task is not financially linked or is current; otherwise the reason it must not proceed. Unknown exposure is never zero. */
 export async function financialLinkRefusal(client: Reader, task: LinkedTaskFacts): Promise<{ code: string; message: string } | null> {
@@ -43,7 +50,8 @@ export async function financialLinkRefusal(client: Reader, task: LinkedTaskFacts
   const where = { id: task.sourceFindingKey, workspaceId: task.workspaceId };
   const sel = { select: { businessId: true, status: true, exposureCents: true } };
   const fin = (await client.ownerFinanceAction.findFirst({ where, ...sel })) as { businessId: string; status: string; exposureCents: bigint | null } | null;
-  const bud = fin ? null : ((await client.ownerBudgetAction.findFirst({ where, ...sel })) as { businessId: string; status: string; exposureCents: bigint | null } | null);
+  const bud = (await client.ownerBudgetAction.findFirst({ where, ...sel })) as { businessId: string; status: string; exposureCents: bigint | null } | null;
+  if (fin && bud) return { code: "AMBIGUOUS_SOURCE", message: "This action id names both a finance and a budget action; the work cannot be bound to a single source." };
   const src = fin ?? bud;
   if (!src || (task.businessId !== null && src.businessId !== task.businessId)) return { code: "FINANCIAL_SOURCE_MISSING", message: "The finance/budget action this work belongs to no longer exists in this business." };
   if (src.status === "cancelled" || src.status === "completed") return { code: "FINANCIAL_SOURCE_CLOSED", message: `The finance/budget action this work belongs to is ${src.status}.` };
@@ -52,6 +60,12 @@ export async function financialLinkRefusal(client: Reader, task: LinkedTaskFacts
   try { committed = exposureCentsFromCostEstimate(task.costEstimate); } catch { committed = null; }
   if (committed === null) return { code: "COMMITMENT_UNKNOWN", message: "This work's committed amount is not recorded." };
   if (committed !== src.exposureCents) return { code: "EXPOSURE_CHANGED", message: "The action's exposure changed after this work was planned; the owner must re-plan it." };
+  // The task is bound, through the EXISTING approval-binding contract, to the exposure, route, level, evidence requirements, business and
+  // source identity it was planned under: any later change to those invalidates the plan until the owner plans again.
+  const row = (await client.processExecutionTask.findFirst({ where: { workspaceId: task.workspaceId, taskKey: financialTaskKey(task.sourceFindingKey) }, select: { workspaceId: true, businessId: true, taskKey: true, sourceFamily: true, sourceFindingKey: true, executionRoute: true, approvalLevel: true, requiredEvidence: true, costEstimate: true, approvedExposureCents: true, approvedAt: true, approvedByUserId: true, approvalBindingHash: true } })) as (Parameters<typeof evaluateApprovalBinding>[0] & Parameters<typeof evaluateApprovalBinding>[1] & { sourceFamily: string; sourceFindingKey: string }) | null;
+  if (!row || row.sourceFamily !== FINANCIAL_TASK_FAMILY || row.sourceFindingKey !== task.sourceFindingKey) return { code: "FINANCIAL_SOURCE_MISSING", message: "The financial work is not bound to its source action." };
+  const binding = evaluateApprovalBinding(row, row);
+  if (!binding.ok) return { code: binding.code, message: binding.reason };
   return approvalRefusal(client, { workspaceId: task.workspaceId, actionId: task.sourceFindingKey, kind: fin ? "FINANCE" : "BUDGET", businessId: src.businessId, exposureCents: src.exposureCents });
 }
 
@@ -84,12 +98,14 @@ export async function expandFinancialActionIntoProcessTask(input: { workspaceId:
     if (existing) {
       if (exposureCentsFromCostEstimate(existing.costEstimate) === source.exposureCents) return { taskId: existing.id, taskKey, created: false, resynced: false };
       if (!["PROPOSED", "ACKNOWLEDGED"].includes(existing.status)) throw new FinancialLinkRefusedError("PLAN_ALREADY_COMMITTED", `This plan is ${existing.status.toLowerCase()} at a different amount; cancel it and plan again rather than changing an approved commitment.`);
-      await tx.processExecutionTask.updateMany({ where: { id: existing.id, workspaceId, status: existing.status }, data: { costEstimate: cost, updatedAt: new Date() } });
+      await tx.processExecutionTask.updateMany({ where: { id: existing.id, workspaceId, status: existing.status }, data: { costEstimate: cost, ...bindingOf(source.exposureCents, existing, actorId), updatedAt: new Date() } });
       await emitAuditEvent({ workspaceId, actorId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_UPSERTED, entityType: "process_execution_task", entityId: existing.id, payload: { taskKey, financialActionId: actionId, exposureCents: source.exposureCents.toString(), resynced: true }, visibility: "internal" }, tx);
       return { taskId: existing.id, taskKey, created: false, resynced: true };
     }
     const id = randomUUID();
+    const identity = { workspaceId, businessId: source.businessId, taskKey, executionRoute: "CREATE_MANAGER_TASK", approvalLevel: "MANAGER_APPROVAL_REQUIRED", requiredEvidence: evidence };
     await tx.processExecutionTask.create({ data: {
+      ...bindingOf(source.exposureCents, identity, actorId),
       id, workspaceId, businessId: source.businessId, taskKey, sourceFamily: FINANCIAL_TASK_FAMILY, sourceFindingKey: actionId,
       executionRoute: "CREATE_MANAGER_TASK", actionOwner: "MANAGER", approvalLevel: "MANAGER_APPROVAL_REQUIRED", status: "PROPOSED",
       requiredEvidence: evidence, evidenceRefs: [], completionCriteria: `${a.title}: carried out within the approved amount, with the evidence above.`,
@@ -123,6 +139,12 @@ export async function cancelLinkedWork(tx: Prisma.TransactionClient, input: { wo
 
 /** Adaptive re-evaluation after a financial action is cancelled, written in the SAME transaction as the cancellation (no cancelled action without its reassessment). */
 export async function reassessAfterFinancialCancellation(tx: Prisma.TransactionClient, i: { workspaceId: string; actorId: string; businessId: string; actionId: string }): Promise<void> {
+  // The reassessment store references the workspace's client account. A workspace without one cannot hold a reassessment row (a foreign-key
+  // violation would abort the whole cancellation), so that case is made visible in the audit trail instead of failing the owner's cancel.
+  if (!(await tx.clientAccount.findFirst({ where: { id: i.workspaceId }, select: { id: true } }))) {
+    await emitAuditEvent({ workspaceId: i.workspaceId, actorId: i.actorId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_UPSERTED, entityType: "process_execution_task", entityId: i.actionId, payload: { financialActionId: i.actionId, reassessment: "NOT_RECORDED_NO_CLIENT_ACCOUNT" }, visibility: "internal" }, tx);
+    return;
+  }
   const deps = { db: { ownerReassessmentEvent: tx.ownerReassessmentEvent, auditEvent: tx.auditEvent, $transaction: <T,>(fn: (t: never) => Promise<T>) => fn(tx as never) }, uuid: () => randomUUID(), now: () => new Date() };
   await createReassessmentEvent({ workspaceId: i.workspaceId, businessId: i.businessId, trigger: "execution_invalidation", triggerDescription: "A governed finance/budget action was cancelled; dependent plans, priorities and review cadence must be re-evaluated.", actionId: i.actionId, actorId: i.actorId, invalidatedAssumptions: ["The cancelled action's expected effect"] }, deps as never);
 }

@@ -16,7 +16,7 @@
  *   - Completing a correction/SOP/training/reassessment task opens a governed reassessment (idempotent).
  */
 
-import { financialLinkRefusal } from "@/services/owner-mode/financial-process-link.service";
+import { financialLinkRefusal, isFinancialLinkIdentity } from "@/services/owner-mode/financial-process-link.service";
 import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
 import { recordProductEvent } from "@/services/analytics/product-events.service";
 import { emitAuditEvent , type AuditClient } from "@/infra/audit";
@@ -151,6 +151,9 @@ export async function persistProcessExecutionRoutes(
     // delegated, blocked, parked for data, or completed) the persisted row is authoritative. Re-materialising the
     // recomputed bridge over it would silently clobber an owner-driven transition (e.g. reset a delegate's owner).
     if (existing && existing.status !== "PROPOSED") { deduped++; continue; }
+    // The financial-action family and key namespace belong to financial-process-link.service alone: a recomputed finding can never create or
+    // rewrite a task that claims to be a governed finance/budget action's work.
+    if (isFinancialLinkIdentity(r.sourceFamily, r.taskKey)) { deduped++; continue; }
     const changed = !existing
       || existing.executionRoute !== r.executionRoute || existing.actionOwner !== r.actionOwner
       || existing.approvalLevel !== r.approvalLevel || existing.ownerVisibleSummary !== r.ownerVisibleSummary

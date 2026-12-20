@@ -64,6 +64,9 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
   const startAs = (id: string, who: string) => updateFinanceAction(id, { status: "in_progress" } as any, who, ws, { expectedAssignee: who });
   const assigned = async (kind: "finance" | "budget", who = staff) => { const id = kind === "finance" ? await mkFinance() : await mkBudget(); await assignAction(a({ actionId: id, actionDomain: kind, assignedTo: who })); const upd = kind === "finance" ? updateFinanceAction : updateBudgetAction; await upd(id, { status: "assigned" } as any, owner, ws); return id; };
 
+  // These flows exercise execution, verification and learning, not unknown exposure: the amount is established as zero (no money, so no spending cap is needed).
+  const assignedKnown = async (kind: "finance" | "budget") => { const id = await assigned(kind); await setExposure(kind === "finance" ? "f" : "b", id, 0); return id; };
+
   afterEach(async () => { await setCap(staff, null); await setCap(staff2, null); await setCap(owner, null); });
 
   it("delegate spending authority is checked at execution against the CURRENT exposure; unknown is never zero for a capped delegate", async () => {
@@ -115,7 +118,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
   });
 
   it("concurrent completions by the delegate apply exactly once (one outcome, one delegation closure)", async () => {
-    const id = await assigned("budget");
+    const id = await assignedKnown("budget");
     await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
     const body = { status: "completed", completionNotes: "n", completionEvidence: ["e"], expectedImpact: 100, actualImpact: 100 } as any;
     const r = await Promise.allSettled([1, 2, 3].map(() => updateBudgetAction(id, body, staff, ws, { expectedAssignee: staff })));
@@ -125,7 +128,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
   });
 
   it("budget: a delegate's own report is UNVERIFIED (never learned from) until an independent verifier confirms; replay and self-verification fail", async () => {
-    const id = await assigned("budget");
+    const id = await assignedKnown("budget");
     await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
     await updateBudgetAction(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"], expectedImpact: 100, actualImpact: 100 } as any, staff, ws, { expectedAssignee: staff });
     const rec = async () => (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws } })).find((o) => (o.note ?? "").includes(id))!;
@@ -139,7 +142,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
   });
 
   it("budget: concurrent independent verifications apply once", async () => {
-    const id = await assigned("budget");
+    const id = await assignedKnown("budget");
     await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
     await updateBudgetAction(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"], expectedImpact: 10, actualImpact: 10 } as any, staff, ws, { expectedAssignee: staff });
     const r = await Promise.allSettled([owner, owner, owner].map((u) => verifyBudgetOutcome(id, { actualImpact: 10, expectedImpact: 10 }, u, ws)));
@@ -147,7 +150,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
   });
 
   it("finance: a delegate, an earlier assignee and a supervisor who moved it cannot verify it; an uninvolved owner is INDEPENDENT", async () => {
-    const id = await assigned("finance");
+    const id = await assignedKnown("finance");
     await updateFinanceAction(id, { status: "in_progress" } as any, sup, ws);
     await updateFinanceAction(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"] } as any, staff, ws, { expectedAssignee: staff });
     const input = { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15 } as any;
@@ -247,5 +250,87 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
       expect(await db.ownerReassessmentEvent.count({ where: { workspaceId: ws, actionId: id, trigger: "execution_invalidation" } })).toBe(1);
       await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: [{ key: "", assignedUserId: staff, amountCents: 9000 }] })).rejects.toBeDefined();
     }
+  });
+
+  // ── bounded financial integrity checks: numeric range, authoritative classification, binding and identity ──
+  const rawExposure = (kind: "f" | "b", id: string, cents: string) => kind === "f"
+    ? db.$executeRawUnsafe(`UPDATE owner_finance_actions SET exposure_cents = ${cents} WHERE id = '${id}'::uuid`)
+    : db.$executeRawUnsafe(`UPDATE owner_budget_actions SET exposure_cents = ${cents} WHERE id = '${id}'::uuid`);
+  const taskCount = (id: string) => db.processExecutionTask.count({ where: { workspaceId: ws, taskKey: financialTaskKey(id) } });
+
+  it("numeric range: exact at the process-task maximum, a controlled refusal one minor unit above it and at the BIGINT maximum (no partial task), and direct execution is preserved", async () => {
+    const MAX = "99999999999999";
+    for (const c of [owner, staff, staff2]) await setCap(c, Number(MAX));
+    const atMax = await linked("budget", 1); await rawExposure("b", atMax, MAX);
+    const { taskKey } = await expand(atMax);
+    expect(String((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey } })).costEstimate)).toBe("999999999999.99");
+    const out = await planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: await withEvidence(taskKey, [{ key: "a", assignedUserId: staff, amountCents: 60000000000000 }, { key: "b", assignedUserId: staff2, amountCents: 39999999999999 }]) });
+    expect(out.packages).toHaveLength(2);
+    const pk = await db.delegatedTask.findMany({ where: { workspaceId: ws, processExecutionTaskKey: taskKey }, select: { amountCents: true } });
+    expect(pk.reduce((a, p) => a + (p.amountCents ?? BigInt(0)), BigInt(0))).toBe(BigInt(MAX)); // exact, no float rounding
+
+    for (const over of ["100000000000000", "9223372036854775807"]) {
+      const id = await linked("finance", 1); await rawExposure("f", id, over);
+      await expect(expand(id)).rejects.toThrow(/largest amount/);
+      expect(await taskCount(id)).toBe(0); // no partial task
+    }
+    // The direct (owner) execution of an action whose exposure no work plan can carry is unaffected.
+    const direct = await assigned("budget"); await rawExposure("b", direct, "9223372036854775807");
+    await expect(updateBudgetAction(direct, { status: "in_progress" } as any, owner, ws)).resolves.toBeDefined();
+    // ...but a money-bounded delegate is refused against it (exact BigInt comparison).
+    const capped = await assigned("budget"); await rawExposure("b", capped, "9223372036854775807");
+    await expect(updateBudgetAction(capped, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff })).rejects.toMatchObject({ details: { codes: ["EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY"] } });
+  });
+
+  it("unknown exposure: only an authoritatively NON-COMMITTING action may run with it; a committing, unclassified or unknown-code action is refused for any non-owner delegate", async () => {
+    const audit = (id: string) => db.auditEvent.findFirst({ where: { workspaceId: ws, entityId: id, eventName: "owner.financial_execution_authorised" }, orderBy: { occurredAt: "desc" } });
+    const mk = async (kind: "finance" | "budget", extra: Record<string, unknown>) => {
+      const id = kind === "finance" ? await mkFinance(extra) : await mkBudget(extra);
+      await assignAction(a({ actionId: id, actionDomain: kind, assignedTo: staff }));
+      await (kind === "finance" ? updateFinanceAction : updateBudgetAction)(id, { status: "assigned" } as any, owner, ws);
+      return id;
+    };
+    const run = (kind: "finance" | "budget", id: string, who = staff) => (kind === "finance" ? updateFinanceAction : updateBudgetAction)(id, { status: "in_progress" } as any, who, ws, { expectedAssignee: who });
+    // no spending limit is NOT a classification
+    for (const [kind, extra] of [["finance", { recommendationCode: "FINREC_REDUCE_FIXED_COST" }], ["finance", { recommendationCode: "REC_A" }], ["finance", { recommendationCode: "" }], ["budget", { decisionType: "REDUCE" }], ["budget", { decisionType: "INCREASE" }], ["budget", { decisionType: "SOMETHING_NEW" }]] as const) {
+      const id = await mk(kind, extra as any);
+      await expect(run(kind, id)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_UNKNOWN"] } });
+    }
+    // authoritative non-committing classifications run, audited as such
+    for (const [kind, extra] of [["finance", { recommendationCode: "FINREC_FIX_CURRENCY" }], ["budget", { decisionType: "INVESTIGATE" }]] as const) {
+      const id = await mk(kind, extra as any);
+      await expect(run(kind, id)).resolves.toBeDefined();
+      expect(((await audit(id))?.payload as { exposureBasis?: string } | null)?.exposureBasis).toBe("UNKNOWN_CLASSIFIED_NON_COMMITTING");
+    }
+    // a known exposure never depends on the classification
+    const known = await mk("budget", { decisionType: "REDUCE" }); await setExposure("b", known, 100);
+    await setCap(staff, 1000);
+    await expect(run("budget", known)).resolves.toBeDefined();
+  });
+
+  it("identity: an id present in BOTH finance and budget is ambiguous and refused everywhere; the financial family/key cannot be written by any other task writer", async () => {
+    const dup = randomUUID();
+    await mkFinance({ id: dup }); await mkBudget({ id: dup });
+    await expect(expand(dup)).rejects.toThrow(/ambiguous/);
+    expect(await taskCount(dup)).toBe(0);
+    await expect(assignAction(a({ actionId: dup, actionDomain: "finance", assignedTo: staff }))).rejects.toThrow(/ambiguous/);
+  });
+
+  it("binding: any change to the plan's exposure, route, level, evidence or business after planning blocks execution until re-planned", async () => {
+    await setCap(owner, 1_000_000); await setCap(staff, 1_000_000);
+    const tamper = async (data: Record<string, unknown>) => {
+      const id = await linked("budget", 7000); const { taskKey } = await expand(id);
+      await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey }, data: data as any });
+      await expect(applyProcessExecutionAction({ workspaceId: ws, taskKey, action: "START", actorId: owner, actorRole: "owner" } as any)).resolves.toMatchObject({ ok: false });
+    };
+    await tamper({ requiredEvidence: ["something else"] });
+    await tamper({ executionRoute: "CREATE_STAFF_TASK" });
+    await tamper({ approvalLevel: "AUTO_ALLOWED" });
+    await tamper({ businessId: bizB });
+    await tamper({ costEstimate: "1.00" });
+    // untouched, the same plan is current
+    const id = await linked("budget", 7000); const { taskKey } = await expand(id);
+    const t = await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey } });
+    expect(t.approvalBindingHash).toMatch(/^[0-9a-f]{64}$/); expect(t.approvedExposureCents).toBe(BigInt(7000));
   });
 });

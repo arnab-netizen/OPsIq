@@ -80,6 +80,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] autonomous operation on Finance: cor
     await createCashflowSnapshot(biz, { ...p, currency: "INR", bankBalance: 0 } as any, owner, ws);
     const snap = await createFinancialSnapshot(biz, { ...p, currency: "INR", revenue: 100000, fixedCosts: 40000, variableCosts: 40000, discountAmount: 15000, cashOnHand: 50000 } as any, owner, ws);
     const cycle = await runFinanceDiagnosis(biz, snap.id, owner, ws);
+    // These flows exercise delegation, proof and learning; the amount is established as zero so no spending cap or classification is in question.
+    await db.ownerFinanceAction.updateMany({ where: { cycleId: cycle.id }, data: { exposureCents: BigInt(0) } });
     const actions = await db.ownerFinanceAction.findMany({ where: { cycleId: cycle.id }, orderBy: { priorityScore: "desc" } });
     expect(actions.length).toBeGreaterThanOrEqual(3);
     const [A, B, C] = actions;

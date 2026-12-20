@@ -22,6 +22,7 @@
  *  - the business outcome is never auto-recorded.
  */
 import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+import { exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
 import { assertFinancialLinkCurrent } from "@/services/owner-mode/financial-process-link.service";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
@@ -64,9 +65,11 @@ interface Plan { taskKey: string; commitment: number; packages: PlanPackage[] }
 
 function minorUnits(c: { toString(): string } | null): number {
   if (c == null) return 0;
-  const n = Math.round(Number(c.toString()) * 100);
-  if (!Number.isSafeInteger(n) || n < 0) throw new BadRequestError("The task's cost estimate is not a valid amount.");
-  return n;
+  // Exact decimal -> minor units (no floating-point rounding); anything malformed, sub-cent, negative or beyond the safe integer range is refused.
+  let b: bigint | null;
+  try { b = exposureCentsFromCostEstimate(c); } catch { throw new BadRequestError("The task's cost estimate is not a valid amount."); }
+  if (b === null || b < BigInt(0) || b > BigInt(Number.MAX_SAFE_INTEGER)) throw new BadRequestError("The task's cost estimate is not a valid amount.");
+  return Number(b);
 }
 const PACKAGE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const sorted = (a: string[] | undefined) => [...new Set(a ?? [])].sort();

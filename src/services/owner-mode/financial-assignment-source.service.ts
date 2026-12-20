@@ -20,17 +20,21 @@ const BUDGET_DOMAINS = new Set(["budget"]);
 const CLOSED = new Set(["completed", "cancelled"]);
 
 export type FinancialSourceKind = "FINANCE" | "BUDGET";
-export interface FinancialSource { kind: FinancialSourceKind; businessId: string; status: string; exposureCents: bigint | null }
+export interface FinancialSource { kind: FinancialSourceKind; businessId: string; status: string; exposureCents: bigint | null; /** budget decisionType / finance recommendationCode: the action's own classification. */ classificationCode: string | null }
 
-interface Row { business_id: string; status: string; exposure_cents: bigint | null }
+interface FinRow { business_id: string; status: string; exposure_cents: bigint | null; code: string | null }
+interface BudRow { business_id: string; status: string; exposure_cents: bigint | null; code: string | null }
 
 /** The authoritative finance/budget action under this id in this workspace, row-locked; null when the id names neither. */
 export async function lockFinancialSource(tx: Prisma.TransactionClient, workspaceId: string, actionId: string): Promise<FinancialSource | null> {
   if (!UUID_RE.test(actionId)) return null;
-  const fin = await tx.$queryRaw<Row[]>`SELECT business_id, status, exposure_cents FROM owner_finance_actions WHERE id = ${actionId}::uuid AND workspace_id = ${workspaceId}::uuid FOR UPDATE`;
-  if (fin[0]) return { kind: "FINANCE", businessId: fin[0].business_id, status: fin[0].status, exposureCents: fin[0].exposure_cents };
-  const bud = await tx.$queryRaw<Row[]>`SELECT business_id, status, exposure_cents FROM owner_budget_actions WHERE id = ${actionId}::uuid AND workspace_id = ${workspaceId}::uuid FOR UPDATE`;
-  if (bud[0]) return { kind: "BUDGET", businessId: bud[0].business_id, status: bud[0].status, exposureCents: bud[0].exposure_cents };
+  const fin = await tx.$queryRaw<FinRow[]>`SELECT business_id, status, exposure_cents, recommendation_code AS code FROM owner_finance_actions WHERE id = ${actionId}::uuid AND workspace_id = ${workspaceId}::uuid FOR UPDATE`;
+  const bud = await tx.$queryRaw<BudRow[]>`SELECT business_id, status, exposure_cents, decision_type AS code FROM owner_budget_actions WHERE id = ${actionId}::uuid AND workspace_id = ${workspaceId}::uuid FOR UPDATE`;
+  // The two tables share one id namespace by convention only (random UUIDs). An id present in BOTH is an ambiguous identity: refuse it
+  // rather than silently choose the finance row (the financial work, approval and exposure are bound to exactly one source).
+  if (fin[0] && bud[0]) throw new ValidationError("This action id is ambiguous (it names both a finance and a budget action); it cannot be used for governed financial work.");
+  if (fin[0]) return { kind: "FINANCE", businessId: fin[0].business_id, status: fin[0].status, exposureCents: fin[0].exposure_cents, classificationCode: fin[0].code };
+  if (bud[0]) return { kind: "BUDGET", businessId: bud[0].business_id, status: bud[0].status, exposureCents: bud[0].exposure_cents, classificationCode: bud[0].code };
   return null;
 }
 
