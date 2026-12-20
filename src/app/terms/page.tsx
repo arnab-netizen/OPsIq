@@ -2,11 +2,13 @@ import { PublicLink } from "@/components/navigation/PublicLink";
 import Link from "next/link";
 import { PublicBetaText, PublicBetaSwitch } from "@/components/landing/PublicBetaCta";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
+import { buildPublicPageMetadata } from "@/lib/public-page-metadata";
 
-export const metadata = {
+export const metadata = buildPublicPageMetadata({
+  path: "/terms",
   title: "Terms | OpsIQ",
   description: "Beta terms for using OpsIQ.",
-};
+});
 
 const POLICY_VERSION = "2026-10-17";
 

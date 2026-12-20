@@ -17,8 +17,11 @@ describe("final positioning metadata", () => {
     expect(m[1]).not.toMatch(/guarantee|rank|AI recommend|autonomous|integrat|copilot/i);
   });
   it("pricing and about declare canonicals on the production host", () => {
-    expect(read("src/app/pricing/page.tsx")).toMatch(/canonical: "https:\/\/opsiq\.solutions\/pricing"/);
-    expect(read("src/app/about/page.tsx")).toMatch(/canonical: "https:\/\/opsiq\.solutions\/about"/);
+    // Canonicals are produced by buildPublicPageMetadata (absoluteUrl -> https://opsiq.solutions); the rendered values are
+    // asserted in src/__tests__/website/r22-corrections.test.tsx.
+    expect(read("src/app/pricing/page.tsx")).toMatch(/buildPublicPageMetadata\(\{\s*path: "\/pricing"/);
+    expect(read("src/app/about/page.tsx")).toMatch(/buildPublicPageMetadata\(\{\s*path: "\/about"/);
+    expect(read("src/lib/site.ts")).toMatch(/SITE_URL = "https:\/\/opsiq\.solutions"/);
   });
   it("share image is a 1200x630 PNG", () => {
     const b = readFileSync(join(process.cwd(), "public/og-image.png"));

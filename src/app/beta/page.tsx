@@ -3,13 +3,15 @@ import { PublicLink } from "@/components/navigation/PublicLink";
 import { PublicBetaText, PublicBetaSwitch } from "@/components/landing/PublicBetaCta";
 import { getPublicAdmissionMode } from "@/services/beta/public-presentation.service";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
+import { buildPublicPageMetadata } from "@/lib/public-page-metadata";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
+export const metadata = buildPublicPageMetadata({
+  path: "/beta",
   title: "Beta Notice | OpsIQ",
   description: "What to expect from the OpsIQ beta.",
-};
+});
 
 const POLICY_VERSION = "2026-09-17";
 

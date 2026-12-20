@@ -1,12 +1,13 @@
 import { PublicBetaText } from "@/components/landing/PublicBetaCta";
 import { PublicSiteHeader } from "@/components/landing/PublicSiteHeader";
+import { buildPublicPageMetadata } from "@/lib/public-page-metadata";
 
-export const metadata = {
+export const metadata = buildPublicPageMetadata({
+  path: "/about",
   title: "About OpsIQ",
-  alternates: { canonical: "https://opsiq.solutions/about" },
   description:
     "OpsIQ reads your business's day-to-day numbers, tells you what needs attention and why, and gives you one prioritized, explained action at a time.",
-};
+});
 
 export default function AboutPage() {
   return (

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { PublicLink } from "@/components/navigation/PublicLink";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
+import { buildPublicPageMetadata } from "@/lib/public-page-metadata";
 
-export const metadata = {
+export const metadata = buildPublicPageMetadata({
+  path: "/refund-policy",
   title: "Refund and cancellation policy | OpsIQ",
   description: "How to cancel an OpsIQ subscription and how refunds work.",
-};
+});
 
 const POLICY_VERSION = "2026-10-17";
 const LINK = "text-[var(--primary-text)] underline underline-offset-2 hover:no-underline [overflow-wrap:anywhere]";

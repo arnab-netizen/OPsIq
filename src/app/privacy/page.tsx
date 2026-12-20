@@ -4,11 +4,13 @@ import { PublicBetaText } from "@/components/landing/PublicBetaCta";
 import { AnalyticsPreferencesButton } from "@/components/analytics/AnalyticsPreferencesButton";
 import { resolveClarityProjectId } from "@/lib/analytics/clarity-policy";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
+import { buildPublicPageMetadata } from "@/lib/public-page-metadata";
 
-export const metadata = {
+export const metadata = buildPublicPageMetadata({
+  path: "/privacy",
   title: "Privacy | OpsIQ",
   description: "How OpsIQ handles your information during beta.",
-};
+});
 
 const POLICY_VERSION = "2026-10-17";
 
@@ -47,7 +49,8 @@ export default function PrivacyPage() {
             data needed to operate the service (IP address for rate-limiting and abuse
             prevention, session cookies, and error/crash reports); and, if you submit one, the
             content of any support or beta-feedback request you send us. If you request beta
-            access, we record the email and optional first name you enter plus how you found
+            access, we record the email and optional first name you enter plus, only if you
+            have chosen &ldquo;Allow analytics&rdquo; (see below), how you found
             OpsIQ: the campaign tags in the link you followed (utm_ parameters), the first OpsIQ
             page you opened in that browser tab and the page you requested access from (page
             paths only), and the domain of the external website that referred you (never its full
@@ -57,7 +60,17 @@ export default function PrivacyPage() {
             count page visits with Vercel Web Analytics: the page address (with any campaign tags,
             but no other link parameters), the referring website, and general browser, device,
             and country information. OpsIQ sets no cookies for this, sends it no name, email, or
-            account information, and does not record visits to signed-in pages.
+            account information, and does not record visits to signed-in pages. To be specific, this
+            page-visit count also covers Pricing, the product walkthrough, the evidence page, and the
+            sign-up and sign-in pages (page address only), and of the campaign tags only utm_source,
+            utm_medium and utm_campaign are kept, and only when the value is one of a fixed list of labels.
+          </p>
+          <p className="mt-2">
+            <strong>Anonymous button counts.</strong> When you click &ldquo;Start free&rdquo; or start
+            filling in the sign-up form, your browser sends OpsIQ only the name of that event (nothing
+            about you or your business) and OpsIQ records it as an internal count. Your IP address is used
+            only to rate-limit these requests, as described above; it is not part of the count. This count is not part of the
+            Clarity choice described below.
           </p>
           <p className="mt-2">
             <strong>Free tools and the agency diagnostic.</strong> The same Vercel Web Analytics also
@@ -82,8 +95,8 @@ export default function PrivacyPage() {
         <section id="analytics">
           <h2 className="font-semibold text-foreground">Optional analytics on our public pages (Microsoft Clarity)</h2>
           <p className="mt-1">
-            On our public pages only (the homepage, About, Beta notice, Privacy, Terms, Resources
-            and the free tools), and <strong>only if you choose &ldquo;Allow analytics&rdquo;</strong>,
+            On our public pages only (the homepage, About, Beta notice, Privacy, Terms, and the Resources
+            pages), and <strong>only if you choose &ldquo;Allow analytics&rdquo;</strong>,
             we use Microsoft Clarity, a behavioral analytics service run by Microsoft. If you allow
             it, Clarity records how you use the page, such as clicks, taps, scrolling, mouse
             movement, and the public pages you move between, so we can see where our website is
@@ -98,7 +111,8 @@ export default function PrivacyPage() {
             Nothing is sent to Clarity until you choose &ldquo;Allow analytics&rdquo;. Declining, or
             not choosing, does not prevent you from using OpsIQ. Clarity does <strong>not</strong>{" "}
             run on the signed-in OpsIQ product, the sign-in and sign-up pages, or any account,
-            admin, or dashboard page; links from our public pages to those pages open a fresh page
+            admin, or dashboard page, nor on the free calculators, the agency diagnostic, the product
+            walkthrough or Pricing; links from our public pages to those pages open a fresh page
             so that nothing carries over. We store only your choice (&ldquo;allowed&rdquo; or
             &ldquo;declined&rdquo;) in your browser; it contains no name, email, or business
             information. You can change your choice at any time

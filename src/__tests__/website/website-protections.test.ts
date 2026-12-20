@@ -62,8 +62,9 @@ describe("website protections (do not remove without an owner decision)", () => 
   it("keeps metadata and the social image", () => {
     expect(existsSync(join(ROOT, "public/og-image.png"))).toBe(true);
     expect(read("src/app/page.tsx")).toMatch(/Know what to fix first/);
-    expect(read("src/app/about/page.tsx")).toMatch(/canonical/);
-    expect(read("src/app/pricing/page.tsx")).toMatch(/canonical/);
+    expect(read("src/app/about/page.tsx")).toMatch(/buildPublicPageMetadata/);
+    expect(read("src/app/pricing/page.tsx")).toMatch(/buildPublicPageMetadata/);
+    expect(read("src/lib/public-page-metadata.ts")).toMatch(/canonical/);
   });
 
   it("keeps the no-JavaScript /beta next step (email first, no loop)", () => {
