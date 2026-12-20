@@ -54,11 +54,28 @@ export async function assertFinancialAssignmentSource(
   if (CLOSED.has(source.status)) throw new ValidationError(`This ${source.kind.toLowerCase()} action is ${source.status}; it can no longer be assigned.`);
   // Exposure is deliberately NOT required here: assignment is delegation of the work, not authority to spend. The authoritative exposure
   // is established and revalidated at approval and execution time (approval-routing / action-exposure), where a missing exposure refuses.
-  if (UUID_RE.test(i.assignedTo)) {
-    const member = await tx.workspaceMembership.findFirst({ where: { workspaceId: i.workspaceId, userId: i.assignedTo, isActive: true }, select: { id: true } });
-    if (!member) throw new ValidationError("The assignee is not an active member of this workspace.");
-  }
+  await assertFinancialAssignee(tx, i.workspaceId, i.assignedTo);
   const open = await tx.ownerActionAssignment.findFirst({ where: { workspaceId: i.workspaceId, actionId: i.actionId, status: { in: ["ASSIGNED", "STALLED"] }, idempotencyKey: { not: i.idempotencyKey } }, select: { id: true } });
   if (open) throw new ValidationError("This action already has an open assignment; reassign it instead of creating a second execution authority.");
   return source;
+}
+
+/** A finance/budget action is executed by a real user: the assignee must be a CURRENT active member of this workspace (a role label cannot execute it). */
+export async function assertFinancialAssignee(tx: Prisma.TransactionClient, workspaceId: string, assignedTo: string): Promise<void> {
+  if (!UUID_RE.test(assignedTo)) throw new ValidationError("A finance or budget action must be assigned to a workspace member, not a role label.");
+  const member = await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: assignedTo, isActive: true }, select: { id: true } });
+  if (!member) throw new ValidationError("The assignee is not an active member of this workspace.");
+}
+
+/**
+ * Keep the authoritative action's own assignee equal to its delegation record. Execution authority is read from the action
+ * (assertDelegateMayExecute), so without this a reassigned delegation would leave the previous assignee able to execute and the
+ * new one unable to. The source row is already locked by lockFinancialSource, so the status compare-and-set cannot lose.
+ */
+export async function syncFinancialSourceAssignee(tx: Prisma.TransactionClient, workspaceId: string, actionId: string, source: FinancialSource, assignedTo: string): Promise<void> {
+  const where = { id: actionId, workspaceId, status: source.status };
+  const res = source.kind === "FINANCE"
+    ? await tx.ownerFinanceAction.updateMany({ where, data: { assignedTo } })
+    : await tx.ownerBudgetAction.updateMany({ where, data: { assignedTo } });
+  if (res.count !== 1) throw new ValidationError("The action changed while it was being assigned; reload and retry.");
 }

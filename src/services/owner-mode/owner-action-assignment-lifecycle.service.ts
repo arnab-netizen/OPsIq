@@ -13,15 +13,15 @@ import type { Prisma } from "@/generated/prisma/client";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { NotFoundError, ValidationError } from "@/infra/errors";
-import { assertFinancialAssignmentSource, lockFinancialSource, isUuid } from "@/services/owner-mode/financial-assignment-source.service";
+import { assertFinancialAssignmentSource, assertFinancialAssignee, syncFinancialSourceAssignee, lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
 import { toAuditActor } from "@/domain/owner-budget/system-actor";
 
 // ─── Status / priority machine ───────────────────────────────────────────────
 
-export type AssignmentStatus = "ASSIGNED" | "COMPLETED" | "FAILED" | "STALLED";
+export type AssignmentStatus = "ASSIGNED" | "COMPLETED" | "FAILED" | "STALLED" | "CANCELLED";
 export type AssignmentPriority = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
 
-const VALID_STATUSES: AssignmentStatus[] = ["ASSIGNED", "COMPLETED", "FAILED", "STALLED"];
+const VALID_STATUSES: AssignmentStatus[] = ["ASSIGNED", "COMPLETED", "FAILED", "STALLED", "CANCELLED"];
 const VALID_PRIORITIES: AssignmentPriority[] = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
 
 const OUTCOME_STATUSES: AssignmentStatus[] = ["COMPLETED", "FAILED", "STALLED"];
@@ -163,9 +163,10 @@ export async function assignAction(input: AssignActionInput): Promise<PublicAssi
 
   const row = await db.$transaction(async (tx: Prisma.TransactionClient) => {
     // Finance/budget source: the authoritative action is locked and validated; other action ids are unchanged.
-    await assertFinancialAssignmentSource(tx, { workspaceId, businessId, actionId, actionDomain, assignedTo, idempotencyKey });
+    const source = await assertFinancialAssignmentSource(tx, { workspaceId, businessId, actionId, actionDomain, assignedTo, idempotencyKey });
     const replay = await tx.ownerActionAssignment.findFirst({ where: { workspaceId, idempotencyKey }, select: assignmentSelect });
     if (replay) return replay;
+    if (source) await syncFinancialSourceAssignee(tx, workspaceId, actionId, source, assignedTo);
     return tx.ownerActionAssignment.create({
       data: {
         workspaceId,
@@ -225,14 +226,12 @@ export async function reassignAction(input: ReassignActionInput): Promise<Public
     const source = await lockFinancialSource(tx, workspaceId, cur.actionId);
     if (source) {
       if (source.status === "completed" || source.status === "cancelled") throw new ValidationError(`This ${source.kind.toLowerCase()} action is ${source.status}; it can no longer be reassigned.`);
-      if (isUuid(assignedTo)) {
-        const member = await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: assignedTo, isActive: true }, select: { id: true } });
-        if (!member) throw new ValidationError("The assignee is not an active member of this workspace.");
-      }
+      await assertFinancialAssignee(tx, workspaceId, assignedTo);
     }
     // Compare-and-set on the status read above (extended unique where): a concurrent outcome record or reassignment makes this
     // fail closed instead of overwriting the newer state.
     try {
+      if (source) await syncFinancialSourceAssignee(tx, workspaceId, cur.actionId, source, assignedTo);
       const row = await tx.ownerActionAssignment.update({
         where: { id: assignmentId, status: "ASSIGNED" },
         data: {
@@ -328,6 +327,66 @@ async function fireActionFailedSignal(
     "@/services/owner-mode/stage3-signal-router.service"
   );
   await routeActionFailureSignal(workspaceId, actorId, assignmentId, businessId);
+}
+
+// ─── Source-driven closure ───────────────────────────────────────────────────
+
+/**
+ * Close the OPEN delegation (ASSIGNED or STALLED) of a finance/budget source action in the caller's transaction, when the
+ * authoritative action itself reaches a terminal state. The source stays the single truth: its completion or cancellation
+ * propagates here so a closed action can never keep an open delegation (stale execution authority, stall alerts, workload
+ * miscounts). Compare-and-set on the open status makes a concurrent outcome or replay a no-op. Returns whether a row closed.
+ */
+export async function closeOpenAssignmentForSource(
+  tx: Prisma.TransactionClient,
+  input: { workspaceId: string; actorId: string; actionId: string; outcome: "COMPLETED" | "CANCELLED"; note: string },
+): Promise<boolean> {
+  const open = await tx.ownerActionAssignment.findFirst({
+    where: { workspaceId: input.workspaceId, actionId: input.actionId, status: { in: ["ASSIGNED", "STALLED"] } },
+    select: { id: true, actionDomain: true, status: true },
+  });
+  if (!open) return false;
+  const res = await tx.ownerActionAssignment.updateMany({
+    where: { id: open.id, workspaceId: input.workspaceId, status: open.status },
+    data: { status: input.outcome, outcomeNote: input.note, updatedBy: input.actorId },
+  });
+  if (res.count !== 1) return false;
+  await emitAuditEvent({
+    workspaceId: input.workspaceId,
+    actorId: input.actorId,
+    eventName: AUDIT_EVENTS.OWNER_ACTION_OUTCOME_CLOSED,
+    entityType: "OwnerActionAssignment",
+    entityId: open.id,
+    payload: { outcome: input.outcome, actionId: input.actionId, actionDomain: open.actionDomain, closedBy: "SOURCE_ACTION" },
+  }, tx);
+  return true;
+}
+
+/**
+ * The reverse direction: the owner changed the AUTHORITATIVE action's assignee directly, so its open delegation follows
+ * (same transaction), keeping one execution authority. The new assignee must be a current active workspace member.
+ */
+export async function followSourceAssignee(
+  tx: Prisma.TransactionClient,
+  input: { workspaceId: string; actorId: string; actionId: string; assignedTo: string | null },
+): Promise<void> {
+  const open = await tx.ownerActionAssignment.findFirst({
+    where: { workspaceId: input.workspaceId, actionId: input.actionId, status: "ASSIGNED" },
+    select: { id: true, assignedTo: true },
+  });
+  if (!open || open.assignedTo === input.assignedTo) return;
+  if (input.assignedTo === null) throw new ValidationError("An action with an open delegation cannot be left without an assignee; reassign it instead.");
+  await assertFinancialAssignee(tx, input.workspaceId, input.assignedTo);
+  const res = await tx.ownerActionAssignment.updateMany({
+    where: { id: open.id, workspaceId: input.workspaceId, status: "ASSIGNED" },
+    data: { assignedTo: input.assignedTo, assignedById: input.actorId, reassignReason: "The authoritative action was reassigned.", updatedBy: input.actorId },
+  });
+  if (res.count !== 1) throw new ValidationError("The delegation changed concurrently; reload and retry.");
+  await emitAuditEvent({
+    workspaceId: input.workspaceId, actorId: input.actorId, eventName: AUDIT_EVENTS.OWNER_ACTION_REASSIGNED,
+    entityType: "OwnerActionAssignment", entityId: open.id,
+    payload: { assignedTo: input.assignedTo, previousAssignedTo: open.assignedTo, reason: "SOURCE_ACTION_REASSIGNED" },
+  }, tx);
 }
 
 // ─── Stall Detection Evaluator ───────────────────────────────────────────────

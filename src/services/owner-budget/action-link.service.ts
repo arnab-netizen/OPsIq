@@ -25,6 +25,7 @@ import {
 import { mapPlanActionToRow, OPEN_BUDGET_ACTION_STATUSES, classifyBudgetOutcome, budgetActionIntent } from "@/domain/owner-budget";
 import type { UpdatedOwnerPlan } from "@/domain/owner-budget";
 import { enforceOwnerActionGates, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
+import { closeOpenAssignmentForSource, followSourceAssignee } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 
 export interface SyncBudgetActionsInput {
@@ -146,7 +147,8 @@ export async function updateBudgetAction(
   actionId: string,
   input: UpdateBudgetActionInput,
   actorId: string,
-  workspaceId: string
+  workspaceId: string,
+  opts: { expectedAssignee?: string } = {},
 ) {
   const action = await db.ownerBudgetAction.findFirst({ where: { id: actionId, workspaceId } });
   if (!action) throw new NotFoundError("OwnerBudgetAction", actionId);
@@ -185,6 +187,7 @@ export async function updateBudgetAction(
   const data: Record<string, unknown> = {};
   const now = new Date();
   let completedNow = false;
+  let cancelledNow = false;
   let gateAssessment: OwnerGateAssessment | null = null;
 
   if (input.status !== undefined) {
@@ -221,6 +224,7 @@ export async function updateBudgetAction(
       intent: budgetActionIntent({ decisionType: action.decisionType, title: action.title }),
     });
     data.status = to;
+    cancelledNow = to === "cancelled" && from !== "cancelled";
   }
   if (input.assignedTo !== undefined) data.assignedTo = input.assignedTo;
   if (input.completionNotes !== undefined) data.completionNotes = input.completionNotes;
@@ -234,6 +238,7 @@ export async function updateBudgetAction(
   const guarded = await applyGuardedActionTransition<typeof action>({
     model: "ownerBudgetAction", entity: "OwnerBudgetAction", actionId, workspaceId, expectedStatus: action.status, data, request,
     gateAssessment,
+    ...(opts.expectedAssignee ? { expectedAssignee: opts.expectedAssignee } : {}),
     audits: (row) => [{
       eventName: AUDIT_EVENTS.OWNER_BUDGET_ACTION_UPDATED,
       actorId, workspaceId, entityType: "OwnerBudgetAction", entityId: actionId,
@@ -243,8 +248,18 @@ export async function updateBudgetAction(
     // Feed the budget OUTCOME LEARNING LOOP on completion: compare expected vs actual, classify outcome +
     // cause + disposition + confidence impact (pure), persist a FundedInitiativeOutcome (same store), stamp
     // the action, and audit. A recommendation that has failed before is escalated/blocked, not blindly repeated.
-    inTransaction: completedNow
-      ? async (tx) => {
+    inTransaction: (completedNow || cancelledNow || input.assignedTo !== undefined)
+      ? async (tx, row) => {
+          if (input.assignedTo !== undefined && row.assignedTo !== action.assignedTo) {
+            await followSourceAssignee(tx, { workspaceId, actorId, actionId, assignedTo: row.assignedTo ?? null });
+          }
+          if (!completedNow && !cancelledNow) return;
+          // The authoritative action closing closes its open delegation in the same transaction (completion or cancellation).
+          if (cancelledNow) {
+            await closeOpenAssignmentForSource(tx, { workspaceId, actorId, actionId, outcome: "CANCELLED", note: "The action was cancelled." });
+            return;
+          }
+          await closeOpenAssignmentForSource(tx, { workspaceId, actorId, actionId, outcome: "COMPLETED", note: "Completed through the action's own execution record." });
           const priorFailures = await tx.fundedInitiativeOutcome.count({
             where: { workspaceId, businessId: action.businessId, initiativeLabel: label, outcome: "FAILED" },
           });
