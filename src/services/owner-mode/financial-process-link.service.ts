@@ -18,6 +18,7 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, ValidationError } from "@/infra/errors";
+import { DelegatedTaskStatus } from "@/domain/execution/delegated-task";
 import { approvalBindingHash, evaluateApprovalBinding, exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
 import { approvalRefusal } from "@/services/owner-mode/financial-execution-guard.service";
 import { lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
@@ -45,8 +46,17 @@ export interface LinkedTaskFacts { workspaceId: string; sourceFamily: string; so
 type Reader = { processExecutionTask: { findFirst(a: unknown): Promise<unknown> }; ownerFinanceAction: { findFirst(a: unknown): Promise<unknown> }; ownerBudgetAction: { findFirst(a: unknown): Promise<unknown> }; ownerApprovalRequest: { findFirst(a: unknown): Promise<unknown> } };
 
 /** Null when the task is not financially linked or is current; otherwise the reason it must not proceed. Unknown exposure is never zero. */
-export async function financialLinkRefusal(client: Reader, task: LinkedTaskFacts): Promise<{ code: string; message: string } | null> {
+/** `inTransaction`: the caller is inside the transaction whose write relies on this answer — the source and approval rows are then locked for its duration. */
+export async function financialLinkRefusal(client: Reader, task: LinkedTaskFacts, opts: { inTransaction?: boolean } = {}): Promise<{ code: string; message: string } | null> {
   if (task.sourceFamily !== FINANCIAL_TASK_FAMILY) return null;
+  // Inside a transaction the validation and the write that relies on it must be one serialisation point: take the authoritative source row
+  // (exposure, status and cancellation all write it) and the latest approval row (a revocation or re-decision writes it) so a concurrent
+  // change waits for this transaction and what is read below cannot go stale before the caller commits. Outside a transaction (the default) this is a plain read.
+  const raw = client as unknown as { $queryRaw?: (q: unknown) => Promise<unknown> };
+  if (opts.inTransaction && typeof raw.$queryRaw === "function") {
+    try { await lockFinancialSource(client as unknown as Prisma.TransactionClient, task.workspaceId, task.sourceFindingKey); } catch { /* an ambiguous identity is reported below */ }
+    await raw.$queryRaw(Prisma.sql`SELECT id FROM owner_approval_requests WHERE workspace_id = ${task.workspaceId}::uuid AND action_id = ${task.sourceFindingKey} ORDER BY created_at DESC LIMIT 1 FOR SHARE`);
+  }
   const where = { id: task.sourceFindingKey, workspaceId: task.workspaceId };
   const sel = { select: { businessId: true, status: true, exposureCents: true } };
   const fin = (await client.ownerFinanceAction.findFirst({ where, ...sel })) as { businessId: string; status: string; exposureCents: bigint | null } | null;
@@ -69,8 +79,8 @@ export async function financialLinkRefusal(client: Reader, task: LinkedTaskFacts
   return approvalRefusal(client, { workspaceId: task.workspaceId, actionId: task.sourceFindingKey, kind: fin ? "FINANCE" : "BUDGET", businessId: src.businessId, exposureCents: src.exposureCents });
 }
 
-export async function assertFinancialLinkCurrent(client: Reader, task: LinkedTaskFacts): Promise<void> {
-  const r = await financialLinkRefusal(client, task);
+export async function assertFinancialLinkCurrent(client: Reader, task: LinkedTaskFacts, opts: { inTransaction?: boolean } = {}): Promise<void> {
+  const r = await financialLinkRefusal(client, task, opts);
   if (r) throw new FinancialLinkRefusedError(r.code, r.message);
 }
 
@@ -115,6 +125,99 @@ export async function expandFinancialActionIntoProcessTask(input: { workspaceId:
     await emitAuditEvent({ workspaceId, actorId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_UPSERTED, entityType: "process_execution_task", entityId: id, payload: { taskKey, financialActionId: actionId, exposureCents: source.exposureCents.toString(), created: true }, visibility: "internal" }, tx);
     return { taskId: id, taskKey, created: true, resynced: false };
   });
+}
+
+/**
+ * Start/resume of a delegated package of financial work: the linked task must still be bound to its source, and the packages that carry it
+ * (excluding cancelled ones) must still add up to exactly the authoritative exposure — a package amount can never be left standing after the
+ * commitment moved. Reuses the financial-link check; adds only the aggregate comparison.
+ */
+export async function assertFinancialPackageAuthority(tx: Prisma.TransactionClient, workspaceId: string, taskKey: string): Promise<void> {
+  const task = await tx.processExecutionTask.findFirst({ where: { workspaceId, taskKey }, select: { sourceFamily: true, sourceFindingKey: true, businessId: true, costEstimate: true, status: true } });
+  if (!task || task.sourceFamily !== FINANCIAL_TASK_FAMILY) throw new FinancialLinkRefusedError("FINANCIAL_SOURCE_MISSING", "The financial work is not bound to its source action.");
+  if (["REJECTED", "CANCELLED"].includes(task.status)) throw new FinancialLinkRefusedError("FINANCIAL_PLAN_CLOSED", `This financial plan is ${task.status.toLowerCase()}; its packages cannot be executed.`);
+  await assertFinancialLinkCurrent(tx as never, { workspaceId, ...task }, { inTransaction: true });
+  const pkgs = await tx.delegatedTask.findMany({ where: { workspaceId, processExecutionTaskKey: taskKey, status: { notIn: ["CANCELLED", "EXPIRED"] } }, select: { amountCents: true } });
+  const total = pkgs.reduce((a: bigint, p: { amountCents: bigint | null }) => a + (p.amountCents ?? BigInt(0)), BigInt(0));
+  if (total !== exposureCentsFromCostEstimate(task.costEstimate)) throw new FinancialLinkRefusedError("PACKAGE_TOTAL_CHANGED", "The work packages no longer add up to the action's committed exposure; the owner must re-plan.");
+}
+
+/**
+ * Delegated closure of financially linked work: the accepted package proofs feed the CANONICAL completion of the finance/budget action
+ * (its own transition, guards, audit and — for a budget action — its delegate-reported, not-yet-verified outcome record); the linked task is
+ * completed by that same transaction (completeLinkedWork). Idempotent: an action already completed is returned as such. The action must be
+ * assigned (or in progress / blocked): a never-assigned proposal has no execution authority to close.
+ */
+export async function completeFinancialActionFromDelegatedWork(input: { workspaceId: string; actorId: string; actionId: string; evidenceRefs: string[]; notes: string }): Promise<{ alreadyCompleted: boolean }> {
+  const { workspaceId, actorId, actionId } = input;
+  const [fin, bud] = await Promise.all([
+    db.ownerFinanceAction.findFirst({ where: { id: actionId, workspaceId }, select: { status: true } }),
+    db.ownerBudgetAction.findFirst({ where: { id: actionId, workspaceId }, select: { status: true } }),
+  ]);
+  if (fin && bud) throw new FinancialLinkRefusedError("AMBIGUOUS_SOURCE", "This action id names both a finance and a budget action; the work cannot be bound to a single source.");
+  const src = fin ?? bud;
+  if (!src) throw new FinancialLinkRefusedError("FINANCIAL_SOURCE_MISSING", "The finance/budget action this work belongs to no longer exists in this workspace.");
+  if (src.status === "completed") return { alreadyCompleted: true };
+  if (src.status === "cancelled") throw new FinancialLinkRefusedError("FINANCIAL_SOURCE_CLOSED", "The finance/budget action this work belongs to is cancelled.");
+  if (src.status === "proposed") throw new FinancialLinkRefusedError("ACTION_NOT_ASSIGNED", "Assign the finance/budget action before its delegated work is closed.");
+  const completion = { status: "completed" as const, completionNotes: input.notes, completionEvidence: input.evidenceRefs };
+  if (fin) {
+    const { updateFinanceAction } = await import("@/services/owner-finance/action.service");
+    if (src.status !== "in_progress") await updateFinanceAction(actionId, { status: "in_progress" }, actorId, workspaceId);
+    await updateFinanceAction(actionId, completion, actorId, workspaceId);
+  } else {
+    const { updateBudgetAction } = await import("@/services/owner-budget/action-link.service");
+    if (src.status !== "in_progress") await updateBudgetAction(actionId, { status: "in_progress" }, actorId, workspaceId, { deliveredByDelegatedWork: true });
+    await updateBudgetAction(actionId, completion, actorId, workspaceId, { deliveredByDelegatedWork: true });
+  }
+  return { alreadyCompleted: false };
+}
+
+/**
+ * Everyone who took part in executing the action through its delegated work packages: each package's current assignee and whoever
+ * started, blocked or submitted it. Independent verification must exclude all of them (the canonical completer is only the finaliser).
+ */
+export async function financialPackageParticipants(
+  client: { delegatedTask: { findMany(a: unknown): Promise<unknown> }; auditEvent: { findMany(a: unknown): Promise<unknown> } },
+  workspaceId: string,
+  actionId: string,
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  const pkgs = (await client.delegatedTask.findMany({ where: { workspaceId, processExecutionTaskKey: financialTaskKey(actionId) }, select: { id: true, assignedUserId: true } })) as Array<{ id: string; assignedUserId: string | null }>;
+  for (const p of pkgs) if (p.assignedUserId) out.add(p.assignedUserId);
+  if (pkgs.length === 0) return out;
+  const evts = (await client.auditEvent.findMany({ where: { workspaceId, entityType: "delegated_task", entityId: { in: pkgs.map((p) => p.id) }, eventName: AUDIT_EVENTS.TASK_STATUS_CHANGED }, select: { actorId: true, payload: true } })) as Array<{ actorId: string | null; payload: unknown }>;
+  for (const e of evts) {
+    const to = (e.payload as { toStatus?: string } | null)?.toStatus;
+    if (e.actorId && (to === "IN_PROGRESS" || to === "BLOCKED" || to === "PROOF_SUBMITTED" || to === "COMPLETED_PENDING_REVIEW")) out.add(e.actorId);
+  }
+  return out;
+}
+
+/**
+ * In the transaction that completes a finance/budget action: its linked process task (the work-plan projection) is completed with the
+ * action, never separately. Where the work was broken into packages, every package must be approved-complete with an accepted proof, so
+ * neither a delegate's direct completion nor a generic task completion can skip the required package proofs. Idempotent: a task that is
+ * already completed (or later) is left untouched; a cancelled one cannot be completed.
+ */
+export async function completeLinkedWork(tx: Prisma.TransactionClient, input: { workspaceId: string; actorId: string; actionId: string; evidenceRefs: string[] }): Promise<boolean> {
+  const taskKey = financialTaskKey(input.actionId);
+  const task = await tx.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, status: true, evidenceRefs: true } });
+  if (!task) return false;
+  const pkgs = await tx.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey, status: { not: "CANCELLED" } }, select: { id: true, status: true } });
+  if (task.status === "REJECTED") return true;
+  if (["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"].includes(task.status)) return true;
+  if (pkgs.some((p: { status: string }) => p.status !== DelegatedTaskStatus.APPROVED_COMPLETE)) throw new FinancialLinkRefusedError("PACKAGES_INCOMPLETE", "This action's work packages are not all approved complete, so the action cannot be completed yet.");
+  for (const p of pkgs as Array<{ id: string }>) {
+    const proof = await tx.proof.findFirst({ where: { taskId: p.id, workspaceId: input.workspaceId, status: "ACCEPTED" }, select: { id: true } });
+    if (!proof) throw new FinancialLinkRefusedError("PACKAGE_PROOF_MISSING", "A work package of this action has no accepted proof, so the action cannot be completed yet.");
+  }
+  const refs = Array.from(new Set([...(task.evidenceRefs ?? []), ...input.evidenceRefs]));
+  const now = new Date();
+  const won = await tx.processExecutionTask.updateMany({ where: { id: task.id, workspaceId: input.workspaceId, status: task.status }, data: { status: "COMPLETED", evidenceRefs: refs, completedByUserId: input.actorId, completedAt: now, updatedAt: now } });
+  if (won.count !== 1) throw new FinancialLinkRefusedError("WORK_CHANGED", "The linked work changed while the action was being completed; reload and retry.");
+  await emitAuditEvent({ workspaceId: input.workspaceId, actorId: input.actorId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_COMPLETED, entityType: "process_execution_task", entityId: task.id, payload: { taskKey, financialActionId: input.actionId, completedWithAction: true, evidenceCount: refs.length }, visibility: "internal" }, tx);
+  return true;
 }
 
 /**

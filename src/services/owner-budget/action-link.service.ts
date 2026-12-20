@@ -28,7 +28,7 @@ import {
 import { mapPlanActionToRow, OPEN_BUDGET_ACTION_STATUSES, classifyBudgetOutcome, budgetActionIntent } from "@/domain/owner-budget";
 import type { UpdatedOwnerPlan } from "@/domain/owner-budget";
 import { enforceOwnerActionGates, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
-import { cancelLinkedWork, reassessAfterFinancialCancellation } from "@/services/owner-mode/financial-process-link.service";
+import { cancelLinkedWork, completeLinkedWork, financialPackageParticipants, reassessAfterFinancialCancellation } from "@/services/owner-mode/financial-process-link.service";
 import { assertFinancialExecutionAuthorised } from "@/services/owner-mode/financial-execution-guard.service";
 import { closeOpenAssignmentForSource, followSourceAssignee } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
@@ -153,7 +153,8 @@ export async function updateBudgetAction(
   input: UpdateBudgetActionInput,
   actorId: string,
   workspaceId: string,
-  opts: { expectedAssignee?: string } = {},
+  /** `deliveredByDelegatedWork`: the completion closes work done by delegated packages, so its result is a delegate's report (never an owner-recorded, learnable outcome). */
+  opts: { expectedAssignee?: string; deliveredByDelegatedWork?: boolean } = {},
 ) {
   const action = await db.ownerBudgetAction.findFirst({ where: { id: actionId, workspaceId } });
   if (!action) throw new NotFoundError("OwnerBudgetAction", actionId);
@@ -267,18 +268,19 @@ export async function updateBudgetAction(
             await reassessAfterFinancialCancellation(tx, { workspaceId, actorId, actionId, businessId: action.businessId });
             return;
           }
+          await completeLinkedWork(tx, { workspaceId, actorId, actionId, evidenceRefs: Array.isArray(row.completionEvidence) ? (row.completionEvidence as unknown[]).filter((e): e is string => typeof e === "string") : [] });
           await closeOpenAssignmentForSource(tx, { workspaceId, actorId, actionId, outcome: "COMPLETED", note: "Completed through the action's own execution record." });
           const priorFailures = await tx.fundedInitiativeOutcome.count({
             where: { workspaceId, businessId: action.businessId, initiativeLabel: label, outcome: "FAILED" },
           });
           // A delegate reports only what was measured. The expectation, an override and an external-factor claim shape how the result is
           // judged, so they come from the owner/verifier, never from the person whose work is being judged.
-          const delegated = opts.expectedAssignee !== undefined;
+          const delegated = opts.expectedAssignee !== undefined || opts.deliveredByDelegatedWork === true;
           const expectedImpact = !delegated && typeof input.expectedImpact === "number" ? input.expectedImpact : null;
           const actualImpact = typeof input.actualImpact === "number" ? input.actualImpact : null;
           // A delegate's own report of the result is evidence submitted, not a verified outcome: it is recorded UNVERIFIED (never learned
           // from) until a participant-independent verifier confirms it (verifyBudgetOutcome). An owner-recorded outcome keeps its rule.
-          const delegateReported = opts.expectedAssignee !== undefined;
+          const delegateReported = delegated;
           const already = (await tx.fundedInitiativeOutcome.findMany({ where: { workspaceId, businessId: action.businessId, initiativeLabel: label }, select: { note: true } })).some((o) => parseOutcomeNote(o.note)?.actionId === actionId);
           if (already) return;
           const learning = classifyBudgetOutcome({
@@ -387,6 +389,7 @@ export async function verifyBudgetOutcome(actionId: string, input: { actualImpac
     const st = (e.payload as { status?: string } | null)?.status;
     if (e.actorId && (st === "in_progress" || st === "blocked" || st === "completed")) participants.add(e.actorId);
   }
+  for (const id of await financialPackageParticipants(db as never, workspaceId, actionId)) participants.add(id);
   let state: "INDEPENDENTLY_VERIFIED" | "SELF_ATTESTED" = "INDEPENDENTLY_VERIFIED";
   if (participants.has(actorId)) {
     if (await hasEligibleIndependentVerifier(db as unknown as VerifierEligibilityDb, workspaceId, actorId)) throw new SeparationOfDutyViolationError();

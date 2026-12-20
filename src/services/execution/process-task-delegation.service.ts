@@ -23,7 +23,7 @@
  */
 import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
 import { exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
-import { assertFinancialLinkCurrent } from "@/services/owner-mode/financial-process-link.service";
+import { assertFinancialLinkCurrent, completeFinancialActionFromDelegatedWork, FinancialLinkRefusedError, isFinancialLinkIdentity } from "@/services/owner-mode/financial-process-link.service";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
@@ -191,7 +191,7 @@ export async function planProcessWorkBreakdown(input: WorkBreakdownInput): Promi
           const claimed = await claimProcessTaskForDelegation(tx, input.workspaceId, input.taskKey, new Date(), { flip: single });
           if ("error" in claimed) throw new BadRequestError(claimed.error);
           if (minorUnits(claimed.costEstimate) !== commitment || claimed.businessId !== src.businessId) throw new BadRequestError("The task changed while it was being delegated; reload and retry.");
-          await assertFinancialLinkCurrent(rawTx as never, { ...finLink, costEstimate: claimed.costEstimate });
+          await assertFinancialLinkCurrent(rawTx as never, { ...finLink, costEstimate: claimed.costEstimate }, { inTransaction: true });
           await assertBusinessEligibility(tx, input.workspaceId, claimed.businessId, p.assignedUserId, p.locationId);
         },
       });
@@ -221,7 +221,7 @@ async function activateWorkPlan(workspaceId: string, actorId: string, taskKey: s
     if ("error" in claimed) throw new BadRequestError(claimed.error);
     if (minorUnits(claimed.costEstimate) !== plan.commitment) throw new BadRequestError("The task changed while it was being planned; reload and retry.");
     const fam = await tx.processExecutionTask.findFirst({ where: { workspaceId, taskKey }, select: { sourceFamily: true, sourceFindingKey: true, businessId: true, costEstimate: true } });
-    if (fam) await assertFinancialLinkCurrent(tx as never, { workspaceId, ...fam });
+    if (fam) await assertFinancialLinkCurrent(tx as never, { workspaceId, ...fam }, { inTransaction: true });
     const flipped = await tx.workOrder.updateMany({ where: { id: workOrderId, workspaceId, status: "PLANNING", planHash: hash }, data: { status: "ACTIVE", updatedAt: new Date() } });
     if (flipped.count !== 1) throw new BadRequestError("The work plan changed while it was being activated; reload and retry.");
     await emitAuditEvent({ eventName: AUDIT_EVENTS.TASK_ASSIGNED, actorId, workspaceId, entityType: "work_order", entityId: workOrderId, payload: { workPlanActivated: true, taskKey, planHash: hash, packages: plan.packages.map((p) => p.key) } }, tx as never);
@@ -259,7 +259,6 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   await assertTaskKeyNotFinancialSource(db, input.workspaceId, taskKey);
   const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, businessId: true, status: true, costEstimate: true, sourceFamily: true, sourceFindingKey: true } })) as { id: string; businessId: string | null; status: string; costEstimate: { toString(): string } | null; sourceFamily: string; sourceFindingKey: string } | null;
   if (!src) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
-  await assertFinancialLinkCurrent(db as never, { workspaceId: input.workspaceId, sourceFamily: src.sourceFamily, sourceFindingKey: src.sourceFindingKey, businessId: src.businessId, costEstimate: src.costEstimate });
   const rows = (await db.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];
   if (input.enforceActorScope) {
     // A supervisor may close only work inside their authorised scope: the reporting-line subtree of every assignee and,
@@ -284,6 +283,8 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   }
   if (REALLY_COMPLETED.has(src.status)) return { ok: true, taskId: src.id, reassessmentId: null, alreadyCompleted: true };
   if (src.status !== "IN_PROGRESS") return { ok: false, reason: `The task is ${src.status.toLowerCase()} and cannot be completed from delegated work.`, code: "INVALID_TRANSITION" };
+  // After the replay answer (a completed action is not "stale") and the scope checks: the linked financial source must still authorise the closure.
+  await assertFinancialLinkCurrent(db as never, { workspaceId: input.workspaceId, sourceFamily: src.sourceFamily, sourceFindingKey: src.sourceFindingKey, businessId: src.businessId, costEstimate: src.costEstimate });
   const incomplete = (reason: string): FinalizeResult => ({ ok: false, reason, code: "INVALID_TRANSITION" });
   let plan: Plan | null = null;
   const woId = rows.find((r) => r.workOrderId)?.workOrderId ?? null;
@@ -307,6 +308,16 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
     const covers = plan?.packages.find((p) => p.key === r.workPackageKey)?.evidenceFor ?? [];
     if (covers.length === 0) refs.push(`delegated-proof:${proof.id}`);
     else for (const item of covers) refs.push(`delegated-proof:${proof.id}#${item}`);
+  }
+  if (isFinancialLinkIdentity(src.sourceFamily, taskKey)) {
+    // Accepted package proofs feed the canonical finance/budget completion; the linked task is completed by that same transaction.
+    try {
+      const r = await completeFinancialActionFromDelegatedWork({ workspaceId: input.workspaceId, actorId: input.actorId, actionId: src.sourceFindingKey, evidenceRefs: refs, notes: `Executed via ${rows.length} delegated work package(s)` });
+      return { ok: true, taskId: src.id, reassessmentId: null, ...(r.alreadyCompleted ? { alreadyCompleted: true } : {}) };
+    } catch (e) {
+      if (e instanceof FinancialLinkRefusedError) return { ok: false, reason: e.message, code: e.reason === "PACKAGE_PROOF_MISSING" ? "EVIDENCE_REQUIRED" : "INVALID_TRANSITION" };
+      throw e;
+    }
   }
   return completeProcessTask({ workspaceId: input.workspaceId, businessId: src.businessId, actorId: input.actorId, actorRole: input.actorRole, taskKey, evidenceRefs: refs, outcomeNotes: `Executed via ${rows.length} delegated work package(s)` });
 }

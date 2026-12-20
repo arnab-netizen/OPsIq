@@ -1,0 +1,276 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Prisma rows are untyped here */
+/**
+ * Delegated work packages of governed finance/budget actions, on real PostgreSQL: start/resume revalidation of the linked financial source,
+ * transactional financial revalidation in the process-task bridge, and convergence of the delegated and direct completion paths onto the
+ * canonical action (one completion, one delegate-reported outcome, every participant excluded from independent verification).
+ * Run: TEST_WITH_DB=true npx vitest run src/__tests__/owner-mode/financial-delegated-lifecycle.db.test.ts
+ */
+import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { randomUUID } from "crypto";
+import pg from "pg";
+import { db } from "@/lib/db";
+import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
+import { createFinancialSnapshot } from "@/services/owner-finance/snapshot.service";
+import { createCashflowSnapshot } from "@/services/owner-cashflow/snapshot.service";
+import { runFinanceDiagnosis } from "@/services/owner-finance/diagnosis.service";
+import { assignAction } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
+import { ROLES } from "@/domain/constants/roles";
+import { updateFinanceAction } from "@/services/owner-finance/action.service";
+import { updateBudgetAction, verifyBudgetOutcome } from "@/services/owner-budget/action-link.service";
+import { resolveFinancialExecutionParticipants } from "@/services/owner-finance/verification.service";
+import { planProcessWorkBreakdown, finalizeDelegatedProcessTask } from "@/services/execution/process-task-delegation.service";
+import { applyTaskTransition } from "@/services/execution/delegated-task.service";
+import { intakeProofSubmission } from "@/services/execution/proof-intake.service";
+import { expandFinancialActionIntoProcessTask, financialTaskKey } from "@/services/owner-mode/financial-process-link.service";
+import { applyProcessExecutionAction } from "@/services/owner-mode/process-execution-bridge.service";
+import { TaskActorRole, DelegatedTaskStatus } from "@/domain/execution/delegated-task";
+
+describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidation, transactional authority, canonical convergence", () => {
+  const ws = randomUUID(); const biz = randomUUID();
+  const owner = randomUUID(); const sup = randomUUID(); const staff = randomUUID(); const staff2 = randomUUID();
+  let cycleId = "";
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const mkFinance = async () => { const id = randomUUID(); await db.ownerFinanceAction.create({ data: { id, workspaceId: ws, businessId: biz, cycleId, recommendationCode: "REC_A", findingCode: "FC", title: "t", description: "d", ownerRole: "owner", status: "proposed", priorityScore: 5, effortScore: 5, expectedImpactScore: 5, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "m", expectedTimeframeDays: 7, updatedAt: new Date() } }); return id; };
+  const mkBudget = async () => { const id = randomUUID(); await db.ownerBudgetAction.create({ data: { id, workspaceId: ws, businessId: biz, sourceKey: `k-${id}`, title: `t-${id.slice(0, 6)}`, decisionType: "REDUCE", accountableRole: "owner", reviewInDays: 7, requiredProof: "p", expectedFinancialImpact: "x", verificationMethod: "m", escalationPath: "e", status: "proposed", updatedAt: new Date() } as any }); return id; };
+  const upd = (kind: "finance" | "budget") => (kind === "finance" ? updateFinanceAction : updateBudgetAction) as any;
+  const setExposure = (kind: "finance" | "budget", id: string, cents: number) => ((kind === "finance" ? db.ownerFinanceAction : db.ownerBudgetAction) as any).update({ where: { id }, data: { exposureCents: BigInt(cents) } });
+  const model = (kind: "finance" | "budget") => (kind === "finance" ? db.ownerFinanceAction : db.ownerBudgetAction) as any;
+
+  /** An assigned (open delegation) action with a known exposure, planned into two packages (worker `staff` and `staff2`), both acknowledged. */
+  async function planned(kind: "finance" | "budget", cents = 10000) {
+    const id = kind === "finance" ? await mkFinance() : await mkBudget();
+    await assignAction({ workspaceId: ws, actorId: owner, idempotencyKey: randomUUID(), businessId: biz, actionId: id, actionDomain: kind, assignedTo: staff } as any);
+    await upd(kind)(id, { status: "assigned" }, owner, ws);
+    await setExposure(kind, id, cents);
+    const { taskKey } = await expandFinancialActionIntoProcessTask({ workspaceId: ws, actorId: owner, actionId: id });
+    const t = await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey }, select: { requiredEvidence: true } });
+    const out = await planProcessWorkBreakdown({ workspaceId: ws, actorId: owner, taskKey, packages: [
+      { key: "a", assignedUserId: staff, amountCents: cents - 4000, evidenceFor: t.requiredEvidence.slice(0, 1) },
+      { key: "b", assignedUserId: staff2, amountCents: 4000, evidenceFor: t.requiredEvidence.slice(1) },
+    ] as any });
+    await db.delegatedTask.updateMany({ where: { workspaceId: ws, processExecutionTaskKey: taskKey }, data: { status: DelegatedTaskStatus.ACKNOWLEDGED } });
+    return { id, taskKey, workOrderId: out.workOrderId!, pk: out.packages as Array<{ taskId: string; proofId?: string }>, assignee: [staff, staff2] };
+  }
+  const actor = { role: TaskActorRole.EMPLOYEE, isAssignee: true, canApproveCompletion: false, canReviewProof: false, canAssign: false };
+  const asTask = (p: { taskId: string }, workOrderId: string, user: string, status: DelegatedTaskStatus = DelegatedTaskStatus.ACKNOWLEDGED) =>
+    ({ taskId: p.taskId, workspaceId: ws, workOrderId, assignedUserId: user, assignedRole: "submitter", status, approvedBoundaryId: "x", approvedBoundaryVersion: 1, boundaryContentHash: "x" }) as never;
+  const startPkg = (p: { taskId: string }, workOrderId: string, user: string, from?: DelegatedTaskStatus) => applyTaskTransition({ task: asTask(p, workOrderId, user, from), to: DelegatedTaskStatus.IN_PROGRESS, actor: actor as never, actorId: user });
+  /** The packages' work is done, proven and approved (the proof/review services are exercised elsewhere; this fixes the resulting state). */
+  const completePackages = async (taskKey: string, pk: Array<{ taskId: string }>) => {
+    for (const p of pk) {
+      await db.proof.create({ data: { id: randomUUID(), workspaceId: ws, proofType: "document", status: "ACCEPTED", taskId: p.taskId, updatedAt: new Date() } as never });
+      await db.delegatedTask.update({ where: { id: p.taskId }, data: { status: DelegatedTaskStatus.APPROVED_COMPLETE } });
+    }
+    await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey, status: { not: "COMPLETED" } }, data: { status: "IN_PROGRESS" } });
+  };
+
+  beforeAll(async () => {
+    await db.workspace.create({ data: { id: ws, name: "r", slug: `r-${ws.slice(0, 8)}` } }); await db.clientAccount.create({ data: { id: ws, name: "r", updatedAt: new Date() } });
+    for (const u of [owner, sup, staff, staff2]) await db.user.create({ data: { id: u, email: `${u}@example.com`, isActive: true, updatedAt: new Date() } });
+    for (const u of [owner, sup, staff, staff2]) await db.workspaceMembership.create({ data: { userId: u, workspaceId: ws, role: u === owner ? "owner" : u === sup ? "admin" : "member", isActive: true, authorityLimits: u === owner ? undefined : ({ maxAmountCents: 10_000_000 } as any) } });
+    for (const u of [owner, sup, staff, staff2]) await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: u, role: u === owner || u === sup ? ROLES.ADMIN_OR_PORTFOLIO_MANAGER : ROLES.ANALYST, scope: "workspace", scopeId: ws, isActive: true } });
+    await db.ownerBusiness.create({ data: { id: biz, workspaceId: ws, name: "b", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    const end = new Date(Date.now() - 40 * 86_400_000); const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const p = { periodStart: iso(new Date(end.getTime() - 20 * 86_400_000)), periodEnd: iso(end), currency: "INR" };
+    await createCashflowSnapshot(biz, { ...p, bankBalance: 0 } as any, owner, ws);
+    const snap = await createFinancialSnapshot(biz, { ...p, revenue: 100000, fixedCosts: 40000, variableCosts: 40000, discountAmount: 15000, cashOnHand: 50000 } as any, owner, ws);
+    cycleId = (await runFinanceDiagnosis(biz, snap.id, owner, ws)).id;
+  });
+  afterAll(async () => {
+    for (const m of ["proof", "delegatedTask", "workOrder", "processExecutionTask", "ownerReassessmentEvent", "ownerApprovalRequest", "ownerFinanceVerification", "ownerFinanceOutcomeSignal", "fundedInitiativeOutcome", "ownerActionAssignment", "ownerFinanceAction", "ownerBudgetAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
+    await db.userRoleAssignment.deleteMany({ where: { scopeId: ws } });
+    await db.workspaceMembership.deleteMany({ where: { workspaceId: ws } });
+  });
+  afterEach(async () => { await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: { not: owner } }, data: { isActive: true, authorityLimits: { maxAmountCents: 10_000_000 } as any } }); });
+
+  // ── 1. actual package START / RESUME revalidate the linked financial source ──
+  describe("package start/resume", () => {
+    for (const kind of ["budget", "finance"] as const) {
+      it(`${kind}: control — an unchanged plan starts; the same package is then refused after each authoritative change`, async () => {
+        const w = await planned(kind);
+        await expect(startPkg(w.pk[0], w.workOrderId, staff)).resolves.toBe(DelegatedTaskStatus.IN_PROGRESS);
+
+        // exposure changed after planning
+        const e = await planned(kind);
+        await setExposure(kind, e.id, 20000);
+        await expect(startPkg(e.pk[0], e.workOrderId, staff)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_CHANGED"] } });
+        expect((await db.delegatedTask.findFirstOrThrow({ where: { id: e.pk[0].taskId } })).status).toBe("ACKNOWLEDGED");
+
+        // exposure became unknown
+        const u = await planned(kind);
+        await model(kind).update({ where: { id: u.id }, data: { exposureCents: null } });
+        await expect(startPkg(u.pk[0], u.workOrderId, staff)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_UNKNOWN"] } });
+
+        // the latest approval is no longer granted / no longer covers the exposure
+        const r = await planned(kind);
+        await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: r.id, actionDomain: kind === "finance" ? "finance" : "budget", amountCents: BigInt(5000), requestedBy: staff, status: "APPROVED", createdBy: staff } as any });
+        await expect(startPkg(r.pk[0], r.workOrderId, staff)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_EXCEEDS_APPROVAL"] } });
+        await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: r.id, actionDomain: kind === "finance" ? "finance" : "budget", amountCents: BigInt(50000), requestedBy: staff, status: "REJECTED", createdBy: staff, createdAt: new Date(Date.now() + 1000) } as any });
+        await expect(startPkg(r.pk[0], r.workOrderId, staff)).rejects.toMatchObject({ details: { codes: ["APPROVAL_NOT_GRANTED"] } });
+
+        // the approval binding of the plan was tampered with
+        const b = await planned(kind);
+        await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey: b.taskKey }, data: { requiredEvidence: ["something else"] } });
+        await expect(startPkg(b.pk[0], b.workOrderId, staff)).rejects.toBeDefined();
+
+        // a package amount no longer adds up to the commitment (the plan changed under the packages)
+        const t = await planned(kind);
+        await db.delegatedTask.update({ where: { id: t.pk[0].taskId }, data: { amountCents: BigInt(1) } });
+        await expect(startPkg(t.pk[1], t.workOrderId, staff2)).rejects.toBeDefined();
+
+        // the source was cancelled: its packages are cancelled with it and cannot be started
+        const c = await planned(kind);
+        await upd(kind)(c.id, { status: "cancelled" }, owner, ws);
+        await expect(startPkg(c.pk[0], c.workOrderId, staff)).rejects.toBeDefined();
+      });
+
+      it(`${kind}: RESUME from blocked is revalidated too, and evidence can still be submitted after authority is revoked`, async () => {
+        const w = await planned(kind);
+        await startPkg(w.pk[0], w.workOrderId, staff);
+        await db.delegatedTask.update({ where: { id: w.pk[0].taskId }, data: { status: DelegatedTaskStatus.BLOCKED } });
+        await setExposure(kind, w.id, 30000);
+        await expect(startPkg(w.pk[0], w.workOrderId, staff, DelegatedTaskStatus.BLOCKED)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_CHANGED"] } });
+        // historical evidence is preserved: recording what happened is not gated by the lost execution authority
+        const r = await intakeProofSubmission({ workspaceId: ws, actorId: staff, taskId: w.pk[0].taskId, submission: { proofType: "document" as never, fields: { note: "what was done before" }, fileHash: randomUUID().replace(/-/g, "").repeat(2) } });
+        expect(r.ok).toBe(true);
+      });
+    }
+  });
+
+  // ── 2. the process-task bridge validates and writes under the same locks ──
+  describe("bridge transactional financial revalidation", () => {
+    // The test pool holds ONE connection, so contention is created with separate raw connections: A holds the task row while START is
+    // mid-transaction (its financial read already done); B then tries to change the authoritative source. With the financial read taken
+    // under row locks inside START's transaction, B cannot commit until START has; without them B commits in between and START commits stale.
+    const raw = () => new pg.Client({ connectionString: process.env.DATABASE_URL });
+    const raceStart = async (taskKey: string, change: string, params: unknown[]) => {
+      const a = raw(); const b = raw(); await a.connect(); await b.connect();
+      try {
+        await a.query("BEGIN");
+        await a.query("SELECT id FROM process_execution_tasks WHERE workspace_id = $1::uuid AND task_key = $2 FOR UPDATE", [ws, taskKey]);
+        const started = start(taskKey);
+        await sleep(2500); // START is now inside its transaction, waiting on the task row
+        let changed = false; const change$ = b.query(change, params).then(() => { changed = true; });
+        await sleep(1500);
+        const changedBeforeStartCommitted = changed;
+        await a.query("COMMIT");
+        const r: any = await started; await change$;
+        return { r, changedBeforeStartCommitted };
+      } finally { await a.end().catch(() => undefined); await b.end().catch(() => undefined); }
+    };
+    const start = (taskKey: string) => applyProcessExecutionAction({ workspaceId: ws, taskKey, action: "START", actorId: owner, actorRole: "owner" } as any);
+
+    it("a concurrent exposure change, source cancellation or approval revocation cannot commit between START's financial validation and its write", async () => {
+      const mk = async () => { const id = await mkBudget(); await setExposure("budget", id, 7000); return { id, ...(await expandFinancialActionIntoProcessTask({ workspaceId: ws, actorId: owner, actionId: id })) }; };
+      const ok = await mk();
+      expect(await start(ok.taskKey)).toMatchObject({ ok: true }); // control: unchanged → proceeds
+
+      const exp = await mk();
+      const r1 = await raceStart(exp.taskKey, "UPDATE owner_budget_actions SET exposure_cents = 9000 WHERE id = $1::uuid", [exp.id]);
+      expect(r1.changedBeforeStartCommitted, "exposure").toBe(false); expect(r1.r.ok).toBe(true);
+
+      const can = await mk();
+      const r2 = await raceStart(can.taskKey, "UPDATE owner_budget_actions SET status = 'cancelled' WHERE id = $1::uuid", [can.id]);
+      expect(r2.changedBeforeStartCommitted, "cancel").toBe(false); expect(r2.r.ok).toBe(true);
+
+      const apr = await mk();
+      const row = await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: apr.id, actionDomain: "budget", amountCents: BigInt(7000), requestedBy: staff, status: "APPROVED", createdBy: staff } as any });
+      const r3 = await raceStart(apr.taskKey, "UPDATE owner_approval_requests SET status = 'REJECTED' WHERE id = $1::uuid", [row.id]);
+      expect(r3.changedBeforeStartCommitted, "approval").toBe(false); expect(r3.r.ok).toBe(true);
+    });
+
+    it("generic completion/outcome of financial work is refused (it completes only with the canonical action); generic completion is status-guarded", async () => {
+      const id = await mkBudget(); await setExposure("budget", id, 100);
+      const { taskKey } = await expandFinancialActionIntoProcessTask({ workspaceId: ws, actorId: owner, actionId: id });
+      await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey }, data: { status: "IN_PROGRESS" } });
+      for (const action of ["COMPLETE", "RECORD_OUTCOME", "VERIFY_OUTCOME"]) {
+        const r: any = await applyProcessExecutionAction({ workspaceId: ws, businessId: biz, taskKey, action, actorId: owner, actorRole: "owner", evidenceRefs: ["x", "y"], outcomeNotes: "n", outcomeStatus: "worked" } as any);
+        expect(r.ok).toBe(false);
+      }
+      expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey } })).status).toBe("IN_PROGRESS");
+
+      // a non-financial task completed twice concurrently completes exactly once
+      const tk = `gen_${randomUUID().slice(0, 8)}`;
+      await db.processExecutionTask.create({ data: { id: randomUUID(), workspaceId: ws, businessId: biz, taskKey: tk, sourceFamily: "OPERATIONS", sourceFindingKey: "gap", executionRoute: "CREATE_CORRECTION_TASK", actionOwner: "OWNER", approvalLevel: "NONE", status: "IN_PROGRESS", requiredEvidence: ["a"], evidenceRefs: [], completionCriteria: "d", reassessmentTrigger: "r", riskIfIgnored: "r", ownerVisibleSummary: "s", severity: "MEDIUM", priorityRank: 2, updatedAt: new Date() } as never });
+      const both: any[] = await Promise.all([1, 2].map(() => applyProcessExecutionAction({ workspaceId: ws, businessId: biz, taskKey: tk, action: "COMPLETE", actorId: owner, actorRole: "owner", evidenceRefs: ["proof"], outcomeNotes: "done" } as any)));
+      expect(both.filter((r) => r.ok), JSON.stringify(both)).toHaveLength(1);
+      expect(await db.auditEvent.count({ where: { workspaceId: ws, entityType: "process_execution_task", eventName: "owner.process_execution_task_completed" as never, payload: { path: ["taskKey"], equals: tk } } })).toBe(1);
+    });
+  });
+
+  // ── 3. delegated and direct completion converge on the canonical action ──
+  describe("canonical lifecycle convergence", () => {
+    for (const kind of ["budget", "finance"] as const) {
+      it(`${kind}: accepted package proofs complete the canonical action once; replay/concurrency are idempotent; participants stay excluded`, async () => {
+        const w = await planned(kind);
+        await startPkg(w.pk[0], w.workOrderId, staff); await startPkg(w.pk[1], w.workOrderId, staff2);
+        // generic completion cannot skip the package proofs
+        expect(await finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: w.pk[0].taskId, actorId: sup, actorRole: "manager" })).toMatchObject({ ok: false });
+        await expect(upd(kind)(w.id, { status: "completed", completionNotes: "n", completionEvidence: ["e"] }, owner, ws)).rejects.toBeDefined(); // not yet in progress / packages incomplete
+        await completePackages(w.taskKey, w.pk);
+
+        const [r1, r2] = await Promise.all([1, 2].map(() => finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: w.pk[0].taskId, actorId: sup, actorRole: "manager", requireIndependentFinalizer: true })));
+        expect(r1.ok && r2.ok).toBe(true);
+        const action = await model(kind).findFirstOrThrow({ where: { id: w.id } });
+        expect(action.status).toBe("completed"); if (kind === "finance") expect(action.completedByActorId).toBe(sup);
+        const task = await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } });
+        expect(task.status).toBe("COMPLETED");
+        expect(task.evidenceRefs.some((e) => e.startsWith("delegated-proof:"))).toBe(true);
+        expect((await db.ownerActionAssignment.findMany({ where: { workspaceId: ws, actionId: w.id } })).every((x) => x.status === "COMPLETED")).toBe(true);
+        expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: w.id, eventName: (kind === "finance" ? "owner.finance_action_completed" : "owner.budget_initiative_closed") as never } })).toBe(1); // completed and attributed once
+        // replay stays a no-op
+        expect(await finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: w.pk[0].taskId, actorId: sup, actorRole: "manager" })).toMatchObject({ ok: true, alreadyCompleted: true });
+        expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).completedAt?.getTime()).toBe(task.completedAt?.getTime());
+        // the package participants are on record as participants
+        const parts = await resolveFinancialExecutionParticipants(db as never, ws, w.id);
+        expect(parts.has(staff)).toBe(true); expect(parts.has(staff2)).toBe(true);
+
+        if (kind === "budget") {
+          const outs = (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws, businessId: biz } })).filter((o) => JSON.parse(o.note ?? "{}").actionId === w.id);
+          expect(outs).toHaveLength(1); // measured and attributed once
+          expect(JSON.parse(outs[0].note!).verification.state).toBe("DELEGATE_REPORTED");
+          expect(outs[0].safeForLearning).toBe(false); // nothing is learned from an unverified delegate report
+          await expect(verifyBudgetOutcome(w.id, { actualImpact: 100, expectedImpact: 100 }, staff, ws)).rejects.toBeDefined(); // a package worker is not independent
+          await expect(verifyBudgetOutcome(w.id, { actualImpact: 100, expectedImpact: 100 }, staff2, ws)).rejects.toBeDefined();
+          const v = await verifyBudgetOutcome(w.id, { actualImpact: 100, expectedImpact: 100 }, owner, ws);
+          expect(v.verification).toBe("INDEPENDENTLY_VERIFIED");
+          await expect(verifyBudgetOutcome(w.id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).rejects.toBeDefined(); // applied once
+          expect((await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws, businessId: biz } })).filter((o) => JSON.parse(o.note ?? "{}").actionId === w.id)).toHaveLength(1);
+        }
+      });
+
+      it(`${kind}: direct completion is refused while packages are unproven and, once none are outstanding, completes the linked work with the action`, async () => {
+        const w = await planned(kind);
+        await upd(kind)(w.id, { status: "in_progress" }, owner, ws);
+        await expect(upd(kind)(w.id, { status: "completed", completionNotes: "n", completionEvidence: ["e"] }, owner, ws)).rejects.toMatchObject({ details: { codes: ["PACKAGES_INCOMPLETE"] } });
+        expect((await model(kind).findFirstOrThrow({ where: { id: w.id } })).status).toBe("in_progress");
+        expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).status).not.toBe("COMPLETED");
+        await db.delegatedTask.updateMany({ where: { workspaceId: ws, processExecutionTaskKey: w.taskKey }, data: { status: DelegatedTaskStatus.APPROVED_COMPLETE } });
+        await expect(upd(kind)(w.id, { status: "completed", completionNotes: "n", completionEvidence: ["e"] }, owner, ws)).rejects.toMatchObject({ details: { codes: ["PACKAGE_PROOF_MISSING"] } });
+        for (const p of w.pk) await db.proof.create({ data: { id: randomUUID(), workspaceId: ws, proofType: "document", status: "ACCEPTED", taskId: p.taskId, updatedAt: new Date() } as never });
+        await upd(kind)(w.id, { status: "completed", completionNotes: "n", completionEvidence: ["e"] }, owner, ws);
+        expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).status).toBe("COMPLETED");
+
+        // an unplanned action (no packages) completes its linked plan too; one that was never planned has nothing to reconcile
+        const id = kind === "finance" ? await mkFinance() : await mkBudget();
+        await assignAction({ workspaceId: ws, actorId: owner, idempotencyKey: randomUUID(), businessId: biz, actionId: id, actionDomain: kind, assignedTo: staff } as any);
+        await upd(kind)(id, { status: "assigned" }, owner, ws); await setExposure(kind, id, 500);
+        const { taskKey } = await expandFinancialActionIntoProcessTask({ workspaceId: ws, actorId: owner, actionId: id });
+        await upd(kind)(id, { status: "in_progress" }, owner, ws);
+        await upd(kind)(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"] }, owner, ws);
+        expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey } })).status).toBe("COMPLETED");
+        expect(await db.processExecutionTask.count({ where: { workspaceId: ws, taskKey: financialTaskKey(w.id) } })).toBe(1);
+      });
+    }
+
+    it("cancellation after partial work stays consistent: no completion, packages closed, reassessment recorded once", async () => {
+      const w = await planned("budget");
+      await startPkg(w.pk[0], w.workOrderId, staff);
+      await upd("budget")(w.id, { status: "cancelled" }, owner, ws);
+      expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).status).toBe("REJECTED");
+      expect((await db.delegatedTask.findMany({ where: { workspaceId: ws, processExecutionTaskKey: w.taskKey } })).every((p) => p.status === "CANCELLED")).toBe(true);
+      expect(await finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: w.pk[0].taskId, actorId: sup, actorRole: "manager" })).toMatchObject({ ok: false });
+      expect(await db.ownerReassessmentEvent.count({ where: { workspaceId: ws, actionId: w.id, trigger: "execution_invalidation" } })).toBe(1);
+    });
+  });
+});

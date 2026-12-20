@@ -19,7 +19,7 @@ import {
 import { enforceOwnerActionGates, MATERIAL_ACTION_STATUSES, StandingAuthorityLapsedError, recordStandingAuthorityBlock, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 import { revalidateStandingAuthority } from "@/services/owner-mode/owner-approval-resolution.service";
-import { cancelLinkedWork, reassessAfterFinancialCancellation } from "@/services/owner-mode/financial-process-link.service";
+import { cancelLinkedWork, completeLinkedWork, reassessAfterFinancialCancellation } from "@/services/owner-mode/financial-process-link.service";
 import { assertFinancialExecutionAuthorised } from "@/services/owner-mode/financial-execution-guard.service";
 import { recordOutcome, closeOpenAssignmentForSource, followSourceAssignee } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { resolveCurrentSnapshotId } from "@/services/owner-finance/snapshot.service";
@@ -105,6 +105,7 @@ export async function updateFinanceAction(
         await followSourceAssignee(tx, { workspaceId, actorId, actionId, assignedTo: row.assignedTo ?? null });
       }
       if (row.status === "completed" && action.status !== "completed") {
+        await completeLinkedWork(tx, { workspaceId, actorId, actionId, evidenceRefs: Array.isArray(row.completionEvidence) ? (row.completionEvidence as unknown[]).filter((e): e is string => typeof e === "string") : [] });
         const open = await tx.ownerActionAssignment.findFirst({ where: { workspaceId, actionId, status: { in: ["ASSIGNED", "STALLED"] } }, select: { id: true } });
         if (open) await recordOutcome({ workspaceId, actorId, assignmentId: open.id, outcome: "COMPLETED", outcomeNote: "Completed through the action's own execution record." }, tx);
       }

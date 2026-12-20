@@ -23,10 +23,11 @@ import { resolveCurrentSnapshotId } from "@/services/owner-finance/snapshot.serv
 import type { FinanceVerifyInput } from "@/domain/owner-finance/validation";
 import { currentEffectiveFinancialSnapshotQuery } from "@/services/owner-finance/financial-snapshot-selection";
 import { CURRENT_DIAGNOSIS_CYCLE_ORDER, currentEvidenceWhere } from "@/services/owner-spine/current-diagnosis-cycle";
+import { financialPackageParticipants } from "@/services/owner-mode/financial-process-link.service";
 
 /** Identities that ACTED in executing a finance action (moved it through its execution statuses), from audit records only — being assigned, or holding a supervisory role, is not participation and is never inferred. */
 export async function resolveFinancialExecutionParticipants(
-  client: Pick<typeof db, "auditEvent">,
+  client: Pick<typeof db, "auditEvent" | "delegatedTask">,
   workspaceId: string,
   actionId: string,
 ): Promise<Set<string>> {
@@ -36,6 +37,8 @@ export async function resolveFinancialExecutionParticipants(
     const st = (e.payload as { status?: string } | null)?.status;
     if (e.actorId && (st === "in_progress" || st === "blocked" || st === "completed")) ids.add(e.actorId);
   }
+  // Work delivered through delegated packages: every package participant took part in the execution as well.
+  for (const id of await financialPackageParticipants(client as never, workspaceId, actionId)) ids.add(id);
   return ids;
 }
 

@@ -6,7 +6,7 @@
 import "./lib/assert-test-database";
 import { randomUUID } from "crypto";
 import * as bcrypt from "bcryptjs";
-import { FX, FX_WORKSPACE_ID, FX_BUSINESS_ID, FX_ACTION_KNOWN, FX_ACTION_UNKNOWN, FX_EXPOSURE_CENTS, FX_WORKER_CEILING_CENTS } from "../tests/browser/financial-execution-fixtures";
+import { FX, FX_WORKSPACE_ID, FX_BUSINESS_ID, FX_ACTION_KNOWN, FX_ACTION_UNKNOWN, FX_ACTION_PKG, FX_PKG_EXPOSURE_CENTS, FX_EXPOSURE_CENTS, FX_WORKER_CEILING_CENTS } from "../tests/browser/financial-execution-fixtures";
 
 
 async function main() {
@@ -34,10 +34,18 @@ async function main() {
   });
   await assign(FX.owner.userId, "admin_or_portfolio_manager");
   await assign(FX.worker.userId, "analyst");
-  await assign(FX.verifier.userId, "analyst");
+  await assign(FX.verifier.userId, "admin_or_portfolio_manager"); // a second manager: the independent verifier (it takes no part in the execution)
+  // Re-runnable: the packaged action's plan, packages and proofs from a previous run are cleared so its breakdown can be planned again.
+  const pkgKey = `financial-action:${FX_ACTION_PKG}`;
+  const priorPkgs = await prisma.delegatedTask.findMany({ where: { workspaceId: FX_WORKSPACE_ID, processExecutionTaskKey: pkgKey }, select: { id: true, workOrderId: true } });
+  if (priorPkgs.length > 0) await prisma.proof.deleteMany({ where: { workspaceId: FX_WORKSPACE_ID, taskId: { in: priorPkgs.map((p: { id: string }) => p.id) } } });
+  await prisma.delegatedTask.deleteMany({ where: { workspaceId: FX_WORKSPACE_ID, processExecutionTaskKey: pkgKey } });
+  await prisma.processExecutionTask.deleteMany({ where: { workspaceId: FX_WORKSPACE_ID, taskKey: pkgKey } });
+  const orders = [...new Set(priorPkgs.map((p: { workOrderId: string | null }) => p.workOrderId).filter((x: string | null): x is string => !!x))];
+  if (orders.length > 0) await prisma.workOrder.deleteMany({ where: { workspaceId: FX_WORKSPACE_ID, id: { in: orders } } });
   // Re-runnable: clear outcomes recorded by a previous run so the actions start clean (the budget outcome store is keyed by the action's label).
   await prisma.fundedInitiativeOutcome.deleteMany({ where: { workspaceId: FX_WORKSPACE_ID, initiativeLabel: { startsWith: "budget-action:SYNTHETIC" } } });
-  for (const [id, title, exposure] of [[FX_ACTION_KNOWN, "SYNTHETIC: renegotiate the supplier terms", BigInt(FX_EXPOSURE_CENTS)], [FX_ACTION_UNKNOWN, "SYNTHETIC: review the subscription spend", null]] as const) {
+  for (const [id, title, exposure] of [[FX_ACTION_KNOWN, "SYNTHETIC: renegotiate the supplier terms", BigInt(FX_EXPOSURE_CENTS)], [FX_ACTION_UNKNOWN, "SYNTHETIC: review the subscription spend", null], [FX_ACTION_PKG, "SYNTHETIC: consolidate the delivery contracts", BigInt(FX_PKG_EXPOSURE_CENTS)]] as const) {
     const data = { workspaceId: FX_WORKSPACE_ID, businessId: FX_BUSINESS_ID, sourceKey: `fx-${id}`, title, decisionType: "REDUCE", accountableRole: "owner", reviewInDays: 7, requiredProof: "supplier confirmation", expectedFinancialImpact: "SYNTHETIC", verificationMethod: "compare the next invoice", escalationPath: "owner", status: "assigned", assignedTo: FX.worker.userId, exposureCents: exposure, updatedAt: now };
     await prisma.ownerBudgetAction.upsert({ where: { id }, update: { status: "assigned", assignedTo: FX.worker.userId, exposureCents: exposure }, create: { id, ...data } });
     await prisma.ownerActionAssignment.upsert({

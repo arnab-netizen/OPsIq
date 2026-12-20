@@ -514,9 +514,11 @@ export async function completeProcessTask(
   if (isApprovalFirst(task) && task.status !== "IN_PROGRESS") {
     return { ok: false, reason: "An owner-approval task must be approved and started before it can be completed.", code: "INVALID_TRANSITION" };
   }
-  {
-    const link = await financialLinkRefusal(deps.db as never, { workspaceId: input.workspaceId, sourceFamily: task.sourceFamily, sourceFindingKey: task.sourceFindingKey, businessId: task.businessId, costEstimate: task.costEstimate ?? null });
-    if (link) return { ok: false, reason: link.message, code: "UNAUTHORIZED" };
+  // Work derived from a governed finance/budget action is completed ONLY with that action (its canonical completion carries the package
+  // proofs, the delegate-reported outcome and the audit trail, and completes this task in the same transaction). A generic completion
+  // here would be a second, independent execution authority that skips the canonical record.
+  if (isFinancialLinkIdentity(task.sourceFamily, input.taskKey)) {
+    return { ok: false, reason: "This work belongs to a finance or budget action and is completed together with that action, not on its own.", code: "INVALID_TRANSITION" };
   }
   const route = task.executionRoute as ExecutionRoute;
   if (NON_COMPLETABLE_ROUTES.has(route)) return { ok: false, reason: `A ${route} route cannot be completed — it is not an actionable task.`, code: "NEVER_AUTO" };
@@ -557,16 +559,21 @@ export async function completeProcessTask(
   }
 
   const now = deps.now();
-  await deps.db.$transaction(async (tx) => {
-    await tx.processExecutionTask.updateMany({
-      where: { workspaceId: input.workspaceId, taskKey: input.taskKey },
+  const completed = await deps.db.$transaction(async (tx) => {
+    // Status-guarded write: completion is valid only from the status it was validated against (a concurrent completion, cancellation or
+    // rejection makes this match nothing instead of overwriting it).
+    const written = await tx.processExecutionTask.updateMany({
+      where: { workspaceId: input.workspaceId, taskKey: input.taskKey, status: task.status },
       data: {
         status: "COMPLETED", evidenceRefs: combinedEvidenceRefs,
         completedByUserId: input.actorId ?? null, completedByRole: input.actorRole ?? null, completedAt: now, updatedAt: now,
       },
     });
+    if (written && typeof written.count === "number" && written.count !== 1) return false;
     await emitAuditEvent({ workspaceId: input.workspaceId, eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_TASK_COMPLETED, actorId: input.actorId ?? undefined, actorType: input.actorId ? "user" : "system", entityType: "process_execution_task", entityId: task.id, payload: { taskKey: input.taskKey, executionRoute: route, evidenceCount: combinedEvidenceRefs.length, newEvidenceCount: evidenceRefs.length, completedByRole: input.actorRole ?? null }, visibility: "internal" }, tx);
+    return true;
   });
+  if (!completed) return { ok: false, reason: "The task changed while it was being completed; reload and retry.", code: "INVALID_TRANSITION" };
 
   // Completing a correction opens a governed reassessment (did the fix actually work?).
   let reassessmentId: string | null = null;
@@ -743,6 +750,10 @@ export async function applyProcessExecutionAction(
   }
 
   // ── Phase 3: RECORD_OUTCOME ──────────────────────────────────────────────
+  if (input.action === "RECORD_OUTCOME" || input.action === "VERIFY_OUTCOME") {
+    // A financial action's outcome is measured, attributed and learned from once, on the action itself (its own verification record).
+    if (isFinancialLinkIdentity(task.sourceFamily, input.taskKey)) return { ok: false, reason: "The outcome of finance/budget work is recorded and verified on the finance or budget action itself.", code: "INVALID_TRANSITION" };
+  }
   if (input.action === "RECORD_OUTCOME") {
     if (task.status !== "COMPLETED") {
       return { ok: false, reason: "RECORD_OUTCOME requires task status COMPLETED.", code: "INVALID_TRANSITION" };
@@ -1073,6 +1084,11 @@ export async function applyProcessExecutionAction(
     // waits for this transaction to commit, so what is checked below cannot change before the write) and re-check approval coverage and
     // starter authority against committed state. Skipped on test doubles that expose no raw-SQL client.
     const rawTx = tx as unknown as { $queryRaw?: (q: unknown, ...v: unknown[]) => Promise<unknown> };
+    // Financial authority is re-read INSIDE this transaction under the source/approval row locks (the pre-check above only gives a fast refusal).
+    if (input.action === "START" || input.action === "DELEGATE" || input.action === "APPROVE") {
+      const inTx = await financialLinkRefusal(tx as never, { workspaceId: input.workspaceId, sourceFamily: task.sourceFamily, sourceFindingKey: task.sourceFindingKey, businessId: task.businessId, costEstimate: task.costEstimate ?? null }, { inTransaction: true });
+      if (inTx) return { denied: true as const, conflict: true as const, violations: [inTx.message], sessionId: "", actionType: input.action } satisfies TxResult;
+    }
     if ((input.action === "START" || input.action === "DELEGATE") && typeof rawTx.$queryRaw === "function") {
       const { Prisma } = await import("@/generated/prisma/client");
       await rawTx.$queryRaw(Prisma.sql`SELECT id FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid FOR SHARE`);
