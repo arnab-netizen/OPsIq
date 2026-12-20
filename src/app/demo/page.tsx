@@ -6,6 +6,7 @@ import { PublicSiteHeader } from "@/components/landing/PublicSiteHeader";
 import { PublicSiteFooter } from "@/components/landing/PublicSiteFooter";
 import { DEFAULT_SOCIAL_IMAGE } from "@/services/resources/resource-seo";
 import { absoluteUrl } from "@/lib/site";
+import { AVAILABILITY_LEGEND } from "@/domain/website/capability-availability";
 import { DEMO_BUSINESS_LABEL, DEMO_STEPS, demoStepCapabilityStatuses } from "@/domain/website/product-demo";
 
 const PATH = "/demo";
@@ -41,6 +42,15 @@ export default function DemoPage() {
           invented business, {DEMO_BUSINESS_LABEL}, used by two synthetic local test identities (an owner and a manager). No customer data and no account details appear. Where a step could not be shown honestly, it says so.
         </p>
 
+        <details className="mt-4 max-w-3xl rounded-lg border border-border p-3 text-sm" data-testid="demo-legend" open>
+          <summary className="cursor-pointer font-medium">What the availability labels mean</summary>
+          <dl className="mt-2 space-y-1 text-muted-foreground">
+            {AVAILABILITY_LEGEND.map((l) => (
+              <div key={l.label}><dt className="inline font-medium text-foreground">{l.label}: </dt><dd className="inline">{l.meaning}</dd></div>
+            ))}
+          </dl>
+        </details>
+
         <ol className="mt-6 flex flex-wrap gap-2 text-sm" aria-label="The seven steps">
           {DEMO_STEPS.map((s) => (
             <li key={s.id}>
@@ -63,6 +73,11 @@ export default function DemoPage() {
                   </li>
                 ))}
               </ul>
+              {s.demonstration === "partial" ? (
+                <p className="mt-2 max-w-3xl text-sm text-foreground" data-testid="demo-partial">
+                  <strong>Partially demonstrated.</strong> {s.partialNote}
+                </p>
+              ) : null}
               <p className="mt-3 max-w-3xl text-sm text-foreground">{s.statusNote}</p>
               {s.images && s.images.length > 0 ? (
                 <div className="mt-4 space-y-6">

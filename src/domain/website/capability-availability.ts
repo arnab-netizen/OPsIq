@@ -61,3 +61,17 @@ export function getCapability(id: CapabilityId): Capability {
   if (!found) throw new Error(`Unknown capability id: ${id}`);
   return found;
 }
+
+/**
+ * Plain-language meaning of each public label, shown wherever the labels appear (homepage, /demo, /pricing).
+ * "Partially demonstrated" is not a fourth product status: it describes the /demo walkthrough only, where a step shows
+ * part of a capability on real screens (see DemoStep.demonstration) while the rest was not shown or was set through the
+ * product's own internal endpoint. A capability is never "Available today" because the walkthrough shows it; that status
+ * needs production use.
+ */
+export const AVAILABILITY_LEGEND: readonly { readonly label: string; readonly meaning: string }[] = [
+  { label: CAPABILITY_STATUS_LABEL.available, meaning: "usable in the free beta now and exercised in production." },
+  { label: CAPABILITY_STATUS_LABEL.preview, meaning: "the screen exists in the beta but may be incomplete and has not yet been shown working in routine production use." },
+  { label: "Partially demonstrated", meaning: "the walkthrough shows only part of this on real screens, using fictional data from a test copy; it is not proof of production use." },
+  { label: CAPABILITY_STATUS_LABEL.development, meaning: "not usable yet. No dates are promised." },
+];

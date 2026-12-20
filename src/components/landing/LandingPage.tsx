@@ -351,7 +351,7 @@ export default function LandingPage({
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           &ldquo;Preview&rdquo; means the screen exists in the beta but may be incomplete and has not yet been shown working in routine production use; some are also labelled Preview inside the product.
-          &ldquo;In development&rdquo; items are not available to use yet. No dates, prices or outcomes are promised for them.
+          &ldquo;In development&rdquo; items are not available to use yet. No dates, prices or outcomes are promised for them. The product walkthrough marks any step it shows only in part as &ldquo;Partially demonstrated&rdquo;; a walkthrough is never proof of production use.
         </p>
       </section>
 
