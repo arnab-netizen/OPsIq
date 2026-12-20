@@ -26,6 +26,7 @@ const PUBLIC_EXACT_PATHS = new Set<string>([
   "/resources",
   ...PUBLIC_TOOL_PATHS,
   "/agency",
+  "/demo",
   EVIDENCE_PATH,
   // Acquisition-funnel pages (owner decision 2026-12-17). Pageview only: the URL is reduced to origin + path + allowlisted utm labels.
   // Token-bearing and account pages (/reset-password, /accept-invite, /verify-email, /resend-verification) stay excluded.
