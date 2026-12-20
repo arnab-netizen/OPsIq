@@ -6,6 +6,7 @@ import { PasswordInput } from "@/ui/primitives/password-input";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useOperatorMutation } from "@/hooks/useOperatorMutation";
+import { PublicLegalLinks } from "@/components/legal/PublicLegalLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -152,6 +153,7 @@ export default function LoginPage() {
             Sign up
           </Link>
         </p>
+        <PublicLegalLinks />
       </div>
     </div>
   );

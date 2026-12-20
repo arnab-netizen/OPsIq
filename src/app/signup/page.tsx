@@ -7,6 +7,7 @@ import Link from "next/link";
 import { reportAnonymousProductEvent } from "@/lib/analytics/product-event-client";
 import { resolvePublicAdmissionKind } from "@/domain/beta/public-presentation";
 import { CONTACT_EMAIL, CONTACT_MAILTO } from "@/lib/contact";
+import { PublicLegalLinks } from "@/components/legal/PublicLegalLinks";
 import { getAttributionSnapshot, sanitizeUtmTagsForTransport } from "@/lib/attribution/attribution-store";
 
 export const dynamic = "force-dynamic";
@@ -235,7 +236,10 @@ export default function SignupPage() {
 
               <p className="text-sm text-muted-foreground">
                 We&rsquo;ll email you a link to confirm your address. You&rsquo;ll choose your password and
-                accept the Terms, Privacy notice and Beta notice after confirming your email.
+                accept the Terms, Privacy notice and Beta notice after confirming your email. You can read them first:
+                {" "}<Link href="/terms" className="text-[var(--primary-text)] underline">Terms</Link>,{" "}
+                <Link href="/privacy" className="text-[var(--primary-text)] underline">Privacy</Link>,{" "}
+                <Link href="/beta" className="text-[var(--primary-text)] underline">Beta notice</Link>.
               </p>
 
               {error && (
@@ -255,6 +259,8 @@ export default function SignupPage() {
             </form>
           </>
         )}
+
+        <PublicLegalLinks />
 
         <p className="text-center text-sm text-muted-foreground">
           Already have an account?{" "}
