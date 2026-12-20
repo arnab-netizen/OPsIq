@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { httpResponseErrorFromBody, toOperatorSafeError } from "@/lib/operator-safe-errors";
 import { Badge, Button, Input, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 
 /**
@@ -15,13 +16,14 @@ interface DelegatedAction { kind: "finance" | "budget"; id: string; title: strin
 async function api(path: string, init?: RequestInit) {
   const res = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...(init?.headers || {}) } });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message || data?.error || `Request failed (${res.status})`);
+  if (!res.ok) throw httpResponseErrorFromBody(res.status, { error: data?.error?.message ?? data?.error });
   return data;
 }
 
 export default function MyDelegatedActionsPage() {
   const [actions, setActions] = useState<DelegatedAction[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Always an operator-safe message (see toOperatorSafeError); a raw error is never rendered.
+  const [safeError, setSafeError] = useState<{ error: string; recovery: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [completing, setCompleting] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
@@ -29,8 +31,8 @@ export default function MyDelegatedActionsPage() {
   const [impact, setImpact] = useState("");
 
   const load = useCallback(async () => {
-    try { setActions(((await api("/api/owner/my-delegated-actions")) as { actions: DelegatedAction[] }).actions); setError(null); }
-    catch (e) { setError(e instanceof Error ? e.message : "Failed to load your actions"); setActions([]); }
+    try { setActions(((await api("/api/owner/my-delegated-actions")) as { actions: DelegatedAction[] }).actions); setSafeError(null); }
+    catch (e) { setSafeError(toOperatorSafeError(e, "load")); setActions([]); }
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount is intentional
   useEffect(() => { void load(); }, [load]);
@@ -39,21 +41,21 @@ export default function MyDelegatedActionsPage() {
     const body: Record<string, unknown> = { status };
     if (status === "completed") {
       const refs = evidence.split(",").map((x) => x.trim()).filter(Boolean);
-      if (!notes.trim() || refs.length === 0) { setError("Completion notes and at least one evidence reference are required."); return; }
+      if (!notes.trim() || refs.length === 0) { setSafeError({ error: "Completion notes and at least one evidence reference are required.", recovery: "Add them and submit again." }); return; }
       body.completionNotes = notes.trim();
       body.completionEvidence = refs;
       if (a.kind === "budget" && impact.trim() !== "" && Number.isFinite(Number(impact))) body.actualImpact = Number(impact);
     }
-    setBusy(true); setError(null);
+    setBusy(true); setSafeError(null);
     try { await api(a.kind === "finance" ? `/api/owner/finance/actions/${a.id}/execute` : `/api/owner/budget/actions/${a.id}/execute`, { method: "PATCH", body: JSON.stringify(body) }); setCompleting(null); setNotes(""); setEvidence(""); setImpact(""); await load(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Could not update the action"); }
+    catch (e) { setSafeError(toOperatorSafeError(e, "action")); }
     finally { setBusy(false); }
   }
 
   return (
     <PageContainer>
       <PageHeader title="My delegated actions" />
-      {error && <p role="alert" className="text-sm text-destructive mb-2">{error}</p>}
+      {safeError && <p role="alert" className="text-sm text-destructive mb-2">{safeError.error} {safeError.recovery}</p>}
       {actions === null ? <CardDashboardSkeleton /> : actions.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is delegated to you right now.</p> : (
         <div className="space-y-2">
           {actions.map((a) => (
