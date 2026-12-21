@@ -1,16 +1,26 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
 import * as bcrypt from "bcryptjs";
-import { verifyDiagnosticKeyFromRequest } from "@/lib/security/diagnostic-key";
+import { verifyDiagnosticKeyFromRequest, isNonProductionEnvironment } from "@/lib/security/diagnostic-key";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 
-const DEMO_EMAIL = "operator@demo.local";
-const DEMO_PASSWORD = "demo-password-123";
+// The diagnostic probes ONE configured account. Its identity and secret come from the environment of the operator running the probe and are
+// never stored in source; with either missing the route reports "not configured" and touches nothing.
+const DEMO_EMAIL = process.env.DIAGNOSTIC_DEMO_EMAIL ?? "";
+const DEMO_PASSWORD = process.env.DIAGNOSTIC_DEMO_PASSWORD ?? "";
 
 export async function GET(request: NextRequest) {
+  // The probe performs a password check against a named account, so it must not exist on a production deployment at all (the diagnostic key
+  // alone is a single shared secret). Same environment gate and 404 shape as the mutating internal routes.
+  if (!isNonProductionEnvironment()) {
+    return Response.json({ error: "Unauthorized" }, { status: 404 });
+  }
   // Verify diagnostic key using timing-safe comparison
   if (!verifyDiagnosticKeyFromRequest(request)) {
     return Response.json({ error: "Unauthorized" }, { status: 404 });
+  }
+  if (!DEMO_EMAIL || !DEMO_PASSWORD) {
+    return Response.json({ error: "Diagnostic account is not configured for this deployment." }, { status: 409 });
   }
 
   try {
