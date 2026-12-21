@@ -18,9 +18,8 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, ValidationError } from "@/infra/errors";
-import { DelegatedTaskStatus } from "@/domain/execution/delegated-task";
 import { approvalBindingHash, evaluateApprovalBinding, exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
-import { approvalRefusal } from "@/services/owner-mode/financial-execution-guard.service";
+import { approvalRefusal, lockLatestApproval } from "@/services/owner-mode/financial-execution-guard.service";
 import { lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
 import { createReassessmentEvent } from "@/services/owner-mode/reassessment-event.service";
 
@@ -56,7 +55,7 @@ export async function financialLinkRefusal(client: Reader, task: LinkedTaskFacts
   if (opts.inTransaction && typeof raw.$queryRaw === "function") {
     // Only the ambiguous-identity refusal is reported below as a link refusal; any other failure (deadlock, lock timeout, connection) aborts the transaction and must surface.
     try { await lockFinancialSource(client as unknown as Prisma.TransactionClient, task.workspaceId, task.sourceFindingKey); } catch (e) { if (!(e instanceof ValidationError)) throw e; }
-    await raw.$queryRaw(Prisma.sql`SELECT id FROM owner_approval_requests WHERE workspace_id = ${task.workspaceId}::uuid AND action_id = ${task.sourceFindingKey} ORDER BY created_at DESC, id DESC LIMIT 1 FOR SHARE`);
+    await lockLatestApproval(client as unknown as Prisma.TransactionClient, task.workspaceId, task.sourceFindingKey);
   }
   const where = { id: task.sourceFindingKey, workspaceId: task.workspaceId };
   const sel = { select: { businessId: true, status: true, exposureCents: true } };
@@ -149,7 +148,19 @@ export async function assertFinancialPackageAuthority(tx: Prisma.TransactionClie
  * completed by that same transaction (completeLinkedWork). Idempotent: an action already completed is returned as such. The action must be
  * assigned (or in progress / blocked): a never-assigned proposal has no execution authority to close.
  */
+const RETRY_BACKOFF_MS = [50, 150];
+const isTransientLockFailure = (e: unknown): boolean => {
+  const o = e as { code?: string; meta?: { code?: string }; cause?: unknown; message?: string } | null;
+  return o?.code === "40P01" || o?.code === "40001" || o?.code === "P2034" || o?.meta?.code === "40P01" || o?.meta?.code === "40001" || (typeof o?.message === "string" && /deadlock detected|could not serialize access/i.test(o.message)) || (o?.cause !== undefined && o.cause !== e && isTransientLockFailure(o.cause));
+};
+/** Closure is idempotent (a completed action returns alreadyCompleted), so a deadlock victim or serialization failure is retried — at most twice, with a short fixed backoff; anything else, and a third failure, surfaces unchanged. */
 export async function completeFinancialActionFromDelegatedWork(input: { workspaceId: string; actorId: string; actionId: string; evidenceRefs: string[]; notes: string }): Promise<{ alreadyCompleted: boolean }> {
+  for (let attempt = 0; ; attempt++) {
+    try { return await completeFinancialActionFromDelegatedWorkOnce(input); }
+    catch (e) { if (attempt >= RETRY_BACKOFF_MS.length || !isTransientLockFailure(e)) throw e; await new Promise((r) => setTimeout(r, RETRY_BACKOFF_MS[attempt])); }
+  }
+}
+async function completeFinancialActionFromDelegatedWorkOnce(input: { workspaceId: string; actorId: string; actionId: string; evidenceRefs: string[]; notes: string }): Promise<{ alreadyCompleted: boolean }> {
   const { workspaceId, actorId, actionId } = input;
   const [fin, bud] = await Promise.all([
     db.ownerFinanceAction.findFirst({ where: { id: actionId, workspaceId }, select: { status: true } }),
@@ -203,9 +214,9 @@ export async function financialPackageParticipants(
  */
 export async function completeLinkedWork(tx: Prisma.TransactionClient, input: { workspaceId: string; actorId: string; actionId: string; evidenceRefs: string[] }): Promise<boolean> {
   const taskKey = financialTaskKey(input.actionId);
-  const task = await tx.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, status: true, evidenceRefs: true, costEstimate: true } });
+  const task = await tx.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, status: true, evidenceRefs: true, costEstimate: true, businessId: true, requiredEvidence: true } });
   if (!task) return false;
-  const pkgs = await tx.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey, status: { not: "CANCELLED" } }, select: { id: true, status: true } });
+  const hasPackages = (await tx.delegatedTask.count({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey } })) > 0; // cancelled ones count: a plan whose packages were all cancelled is not "no plan"
   if (task.status === "REJECTED") return true;
   if (["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"].includes(task.status)) return true;
   // Re-validate, inside the completing transaction and under the source row lock, what finalization read before it: the commitment the work
@@ -216,19 +227,14 @@ export async function completeLinkedWork(tx: Prisma.TransactionClient, input: { 
   let committed: bigint | null; try { committed = exposureCentsFromCostEstimate(task.costEstimate); } catch { committed = null; }
   if (committed === null) throw new FinancialLinkRefusedError("COMMITMENT_UNKNOWN", "This work's committed amount is not recorded.");
   if (committed !== source.exposureCents) throw new FinancialLinkRefusedError("EXPOSURE_CHANGED", "The action's exposure changed after this work was planned; the owner must re-plan it.");
-  // The completing actor is still an active member (read under a share lock), and — unless they are the owner — did not take part in the packaged work.
-  const member = (await tx.$queryRaw<Array<{ role: string; ok: boolean }>>`SELECT role, (is_active AND suspended_at IS NULL AND offboarded_at IS NULL) AS ok FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid AND user_id = ${input.actorId}::uuid FOR SHARE`)[0];
-  if (!member?.ok) throw new FinancialLinkRefusedError("FINALIZER_NOT_ACTIVE", "The person completing this work is no longer an active member of the workspace.");
-  if (pkgs.length > 0) {
-    if (member.role !== "owner" && (await financialPackageParticipants(tx as never, input.workspaceId, input.actionId)).has(input.actorId)) throw new FinancialLinkRefusedError("SEPARATION_OF_DUTY", "The person who did the packaged work cannot close it.");
-    const live = await tx.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey, status: { notIn: ["CANCELLED", "EXPIRED"] } }, select: { amountCents: true } });
-    const total = live.reduce((a: bigint, x: { amountCents: bigint | null }) => a + (x.amountCents ?? BigInt(0)), BigInt(0));
-    if (total !== source.exposureCents) throw new FinancialLinkRefusedError("PACKAGE_TOTAL_CHANGED", "The work packages no longer add up to the action's committed exposure; the owner must re-plan.");
-  }
-  if (pkgs.some((p: { status: string }) => p.status !== DelegatedTaskStatus.APPROVED_COMPLETE)) throw new FinancialLinkRefusedError("PACKAGES_INCOMPLETE", "This action's work packages are not all approved complete, so the action cannot be completed yet.");
-  for (const p of pkgs as Array<{ id: string }>) {
-    const proof = await tx.proof.findFirst({ where: { taskId: p.id, workspaceId: input.workspaceId, status: "ACCEPTED" }, select: { id: true } });
-    if (!proof) throw new FinancialLinkRefusedError("PACKAGE_PROOF_MISSING", "A work package of this action has no accepted proof, so the action cannot be completed yet.");
+  // Everything finalization read before this transaction is read again here under the shared lock protocol (membership, sites, task, work order,
+  // packages, proofs): see assertDelegatedClosureCurrent. The proof ids it returns are the accepted proofs the completion rests on.
+  if (hasPackages) {
+    const { assertDelegatedClosureCurrent } = await import("@/services/execution/process-task-delegation.service");
+    await assertDelegatedClosureCurrent(tx, { workspaceId: input.workspaceId, taskKey, actorId: input.actorId, businessId: task.businessId, requiredEvidence: task.requiredEvidence ?? [], exposureCents: source.exposureCents });
+  } else {
+    const member = (await tx.$queryRaw<Array<{ ok: boolean }>>`SELECT (is_active AND suspended_at IS NULL AND offboarded_at IS NULL) AS ok FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid AND user_id = ${input.actorId}::uuid FOR SHARE`)[0];
+    if (!member?.ok) throw new FinancialLinkRefusedError("FINALIZER_NOT_ACTIVE", "The person completing this work is no longer an active member of the workspace.");
   }
   const refs = Array.from(new Set([...(task.evidenceRefs ?? []), ...input.evidenceRefs]));
   const now = new Date();

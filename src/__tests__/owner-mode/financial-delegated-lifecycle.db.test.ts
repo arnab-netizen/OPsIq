@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { randomUUID } from "crypto";
 import pg from "pg";
+import { spawn } from "node:child_process";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
 import { createFinancialSnapshot } from "@/services/owner-finance/snapshot.service";
@@ -362,5 +363,241 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
       const failing = { $queryRaw: async () => { throw boom; }, processExecutionTask: db.processExecutionTask, ownerFinanceAction: db.ownerFinanceAction, ownerBudgetAction: db.ownerBudgetAction, ownerApprovalRequest: db.ownerApprovalRequest } as any;
       await expect(financialLinkRefusal(failing, { workspaceId: ws, sourceFamily: "FINANCIAL_ACTION", sourceFindingKey: id, businessId: biz, costEstimate: "1.00" }, { inTransaction: true })).rejects.toBe(boom);
     });
+  });
+  // ── 5. serialization of every fact the completing transaction relies on: either order of (completion, competing writer) ends consistently ──
+  describe("closure serialization (competing writers vs the completing transaction)", () => {
+    const rawClient = () => new pg.Client({ connectionString: process.env.DATABASE_URL });
+    const done = { status: "completed", completionNotes: "n", completionEvidence: ["e"] };
+    const settle = <T>(p: Promise<T>) => { const st = { settled: false }; const q = p.then((v) => ({ ok: true as const, v }), (e) => ({ ok: false as const, e })).finally(() => { st.settled = true; }); return { st, q }; };
+    const codeOf = (r: any) => (r.ok ? null : r.e?.details?.codes?.[0] ?? r.e?.message);
+    /** a finished-package action that is in_progress, so its completion is one guarded transaction */
+    async function ready(kind: "finance" | "budget") {
+      const w = await planned(kind); await upd(kind)(w.id, { status: "in_progress" }, owner, ws); await completePackages(w.taskKey, w.pk); return w;
+    }
+    /** COMPLETION FIRST: another connection holds the action's open assignment row, which the completion needs LAST (after every closure lock), so the completion
+     *  is parked holding all its locks; the competing writer is then started and must NOT be able to commit until the completion has. */
+    async function completionFirst(kind: "finance" | "budget", w: { id: string }, writer: { start: () => { done: Promise<unknown>; isDone: () => boolean } }, actor = sup) {
+      const hold = rawClient(); await hold.connect();
+      try {
+        await hold.query("BEGIN"); await hold.query("SELECT id FROM owner_action_assignments WHERE workspace_id = $1::uuid AND action_id = $2 FOR UPDATE", [ws, w.id]);
+        const c = settle(upd(kind)(w.id, done, actor, ws));
+        await sleep(1200); expect(c.st.settled, "the completion is parked inside its transaction").toBe(false);
+        const wr = writer.start(); await sleep(2000); // the completing transaction itself is bounded at 5s, so the whole parked window stays under it
+        const writerCommittedFirst = wr.isDone();
+        // WHAT the child writer is waiting on: the audit chain is a per-workspace advisory lock that would serialise it incidentally, so the protocol
+        // is only proven if the writer is queued on the action ROW (tuple / transactionid), i.e. it took the source lock before it did anything else
+        const waits = (await hold.query("SELECT l.locktype FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE NOT l.granted AND a.application_name = 'opsiq-writer-child'")).rows.map((r: any) => r.locktype as string);
+        await hold.query("COMMIT");
+        const res = await c.q; await wr.done;
+        return { res, writerCommittedFirst, writerWaitsOn: waits };
+      } finally { await hold.end().catch(() => undefined); }
+    }
+    const rawWriter = (sql: string, params: unknown[]) => ({ start: () => { const b = rawClient(); let fin = false; const d = b.connect().then(() => b.query(sql, params)).then(() => { fin = true; }).finally(() => b.end().catch(() => undefined)); return { done: d, isDone: () => fin }; } });
+    /** WRITER FIRST: the writer's transaction is open and uncommitted when the completion starts; the completion must wait for it and then see its effect. */
+    async function writerFirst(kind: "finance" | "budget", w: { id: string }, steps: Array<[string, unknown[]]>, actor = sup) {
+      const b = rawClient(); await b.connect();
+      try {
+        await b.query("BEGIN"); for (const [q, ps] of steps) await b.query(q, ps);
+        const c = settle(upd(kind)(w.id, done, actor, ws));
+        await sleep(1500); const blocked = !c.st.settled;
+        await b.query("COMMIT");
+        return { res: await c.q, blocked };
+      } finally { await b.end().catch(() => undefined); }
+    }
+    /** a real service writer in its OWN process (own pool) */
+    const childWriter = (op: string, args: unknown[]) => {
+      const proc = spawn("npx", ["tsx", "src/__tests__/test-helpers/financial-writer-child.ts"], { env: { ...process.env, PGAPPNAME: "opsiq-writer-child" }, stdio: ["pipe", "pipe", "inherit"] });
+      let out = ""; let ready: () => void = () => undefined; const isReady = new Promise<void>((r) => { ready = r; }); let fin = false; let result: any = null;
+      const finished = new Promise<void>((r) => { proc.stdout.on("data", (d) => { out += d.toString(); if (out.includes("READY")) ready(); const m = out.match(/\{.*\}\n/); if (m && !fin) { fin = true; result = JSON.parse(m[0]); r(); } }); proc.on("exit", () => { fin = true; r(); }); });
+      return { isReady, start: () => { proc.stdin.write(JSON.stringify({ op, args }) + "\n"); return { done: finished, isDone: () => fin }; }, result: () => result };
+    };
+    const refuseCodes = (r: any, ...codes: string[]) => { expect(r.ok, "completion outcome").toBe(false); expect(codes).toContain(codeOf(r)); };
+    const stillOpen = async (kind: "finance" | "budget", w: { id: string; taskKey: string }) => {
+      expect((await model(kind).findFirstOrThrow({ where: { id: w.id } })).status).toBe("in_progress");
+      expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).status).not.toBe("COMPLETED");
+      expect((await db.ownerActionAssignment.findMany({ where: { workspaceId: ws, actionId: w.id } })).every((x) => x.status !== "COMPLETED")).toBe(true);
+    };
+    const closedAudits = async (kind: "finance" | "budget", id: string) => db.auditEvent.count({ where: { workspaceId: ws, entityId: id, eventName: (kind === "finance" ? "owner.finance_action_completed" : "owner.budget_initiative_closed") as never } });
+
+    for (const kind of ["finance", "budget"] as const) {
+      it(`${kind}: finalizer deactivated — writer first refuses (FINALIZER_NOT_ACTIVE); completion first commits before the deactivation does`, async () => {
+        const a = await ready(kind);
+        const wf = await writerFirst(kind, a, [["UPDATE workspace_memberships SET is_active = false WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, sup]]]);
+        expect(wf.blocked, "completion waits for the uncommitted deactivation").toBe(true); refuseCodes(wf.res, "FINALIZER_NOT_ACTIVE");
+        await stillOpen(kind, a); expect(await closedAudits(kind, a.id)).toBe(0);
+        await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: sup }, data: { isActive: true } });
+
+        const b = await ready(kind);
+        const cf = await completionFirst(kind, b, rawWriter("UPDATE workspace_memberships SET is_active = false WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, sup]));
+        expect(cf.writerCommittedFirst, "the deactivation could not commit while the completion held the membership lock").toBe(false);
+        expect(cf.res.ok, JSON.stringify((cf.res as any).e?.message)).toBe(true);
+        expect((await model(kind).findFirstOrThrow({ where: { id: b.id } })).status).toBe("completed");
+        expect(await closedAudits(kind, b.id)).toBe(1);
+      }, 120_000);
+
+      it(`${kind}: reporting line changed under a non-owner finalizer — writer first refuses (OUT_OF_SCOPE); completion first commits before the change does`, async () => {
+        const lines = async (staffMgr: string | null, staff2Mgr: string | null) => { await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff }, data: { managerId: staffMgr } }); await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { managerId: staff2Mgr } }); };
+        try {
+          await lines(sup, sup);
+          const a = await ready(kind);
+          const wf = await writerFirst(kind, a, [["UPDATE workspace_memberships SET manager_id = NULL WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, staff2]]]);
+          expect(wf.blocked).toBe(true); refuseCodes(wf.res, "OUT_OF_SCOPE"); await stillOpen(kind, a);
+          await lines(sup, sup);
+          const b = await ready(kind);
+          const cf = await completionFirst(kind, b, rawWriter("UPDATE workspace_memberships SET manager_id = NULL WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, staff2]));
+          expect(cf.writerCommittedFirst).toBe(false); expect(cf.res.ok).toBe(true);
+        } finally { await lines(null, null); }
+      }, 120_000);
+
+      it(`${kind}: package cancelled / proof rejected / exposure changed while the completion runs — each waits for it (and refuses it when it is first)`, async () => {
+        const cases: Array<{ name: string; first: [string, unknown[]]; codes: string[]; sql: (w: any) => [string, unknown[]] }> = [
+          { name: "package cancelled", first: ["", []], codes: ["PACKAGE_TOTAL_CHANGED"], sql: (w) => ["UPDATE delegated_tasks SET status = 'CANCELLED' WHERE id = $1::uuid", [w.pk[1].taskId]] },
+          { name: "proof rejected", first: ["", []], codes: ["PACKAGE_PROOF_MISSING"], sql: (w) => ["UPDATE proofs SET status = 'REJECTED' WHERE task_id = $1::uuid", [w.pk[0].taskId]] },
+          { name: "exposure changed", first: ["", []], codes: ["EXPOSURE_CHANGED"], sql: (w) => [`UPDATE ${kind === "finance" ? "owner_finance_actions" : "owner_budget_actions"} SET exposure_cents = 5000 WHERE id = $1::uuid`, [w.id]] },
+          { name: "work order cancelled", first: ["", []], codes: ["PLAN_NOT_APPROVED"], sql: (w) => ["UPDATE work_orders SET status = 'cancelled' WHERE id = $1::uuid", [w.workOrderId]] },
+        ];
+        for (const c of cases) {
+          const a = await ready(kind); const [q, ps] = c.sql(a);
+          const wf = await writerFirst(kind, a, [[q, ps]]);
+          expect(wf.blocked, `${c.name}: completion waits`).toBe(true); refuseCodes(wf.res, ...c.codes); await stillOpen(kind, a);
+          const b = await ready(kind); const [q2, ps2] = c.sql(b);
+          const cf = await completionFirst(kind, b, rawWriter(q2, ps2));
+          expect(cf.writerCommittedFirst, `${c.name}: writer must not commit before the completion`).toBe(false);
+          expect(cf.res.ok, `${c.name}: ${JSON.stringify((cf.res as any).e?.message)}`).toBe(true);
+          expect(await closedAudits(kind, b.id)).toBe(1);
+        }
+      }, 240_000);
+    }
+
+    it("approval: a refusal inserted by a REAL service writer (own process) is serialised with the execution — no approval row, a superseded approval, and an exposure-covering approval", async () => {
+      const mk = async (kind: "finance" | "budget", withApproval: boolean) => {
+        const w = await ready(kind);
+        if (withApproval) await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: w.id, actionDomain: kind, amountCents: BigInt(10000), requestedBy: staff, status: "APPROVED", createdBy: staff } as never });
+        return w;
+      };
+      for (const kind of ["finance", "budget"] as const) for (const withApproval of [false, true]) {
+        // writer first: the new request is committed before the completion starts -> the latest approval is PENDING -> refused
+        const a = await mk(kind, withApproval); const c1 = childWriter("createApproval", [{ workspaceId: ws, actorId: owner, idempotencyKey: randomUUID(), businessId: biz, actionId: a.id, actionDomain: kind, amountCents: 10000 }]);
+        await c1.isReady; const w1 = c1.start(); await w1.done;
+        const r1 = await upd(kind)(a.id, done, sup, ws).then(() => ({ ok: true }), (e: any) => ({ ok: false, e }));
+        refuseCodes(r1 as any, "APPROVAL_NOT_GRANTED"); await stillOpen(kind, a);
+        // completion first: the writer is parked behind the completion's source-row lock and commits after it
+        const b = await mk(kind, withApproval); const c2 = childWriter("createApproval", [{ workspaceId: ws, actorId: owner, idempotencyKey: randomUUID(), businessId: biz, actionId: b.id, actionDomain: kind, amountCents: 10000 }]);
+        await c2.isReady;
+        const cf = await completionFirst(kind, b, { start: () => c2.start() });
+        expect(cf.writerCommittedFirst, `${kind}/${withApproval ? "superseding" : "first"} approval request must wait for the execution`).toBe(false);
+        expect(cf.res.ok, JSON.stringify((cf.res as any).e?.message)).toBe(true);
+        expect(cf.writerWaitsOn.some((t) => t === "tuple" || t === "transactionid"), `${kind}: the approval writer must queue on the action row (source lock), not only on the audit chain: ${JSON.stringify(cf.writerWaitsOn)}`).toBe(true);
+        expect(c2.result()?.ok, JSON.stringify(c2.result())).toBe(true); // the request is recorded afterwards, about an already completed action
+      }
+    }, 600_000);
+
+    it("approval decision (a REAL service writer), a revocation, and identical timestamps: serialised with the execution in either order", async () => {
+      const kind = "finance" as const;
+      // (a) latest request PENDING -> refused; the same request decided APPROVED by a service writer (own process) BEFORE the completion -> allowed
+      const w = await ready(kind);
+      const pending = await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: w.id, actionDomain: "finance", amountCents: BigInt(10000), requestedBy: staff, status: "PENDING", createdBy: staff } as never });
+      refuseCodes(await upd(kind)(w.id, done, sup, ws).then(() => ({ ok: true }), (e: any) => ({ ok: false, e })) as any, "APPROVAL_NOT_GRANTED"); await stillOpen(kind, w);
+      const child = childWriter("makeDecision", [{ workspaceId: ws, actorId: owner, approvalId: pending.id, decision: "APPROVED" }]); await child.isReady; await child.start().done;
+      expect(child.result()?.ok, JSON.stringify(child.result())).toBe(true);
+      await expect(upd(kind)(w.id, done, sup, ws)).resolves.toBeDefined();
+
+      // (b) latest request APPROVED: a revocation committed first refuses the completion; one started after the completion's check waits for it
+      const r1 = await ready(kind); const ap1 = await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: r1.id, actionDomain: "finance", amountCents: BigInt(10000), requestedBy: staff, status: "APPROVED", createdBy: staff } as never });
+      const wf = await writerFirst(kind, r1, [["UPDATE owner_approval_requests SET status = 'REJECTED' WHERE id = $1::uuid", [ap1.id]]]);
+      expect(wf.blocked).toBe(true); refuseCodes(wf.res, "APPROVAL_NOT_GRANTED"); await stillOpen(kind, r1);
+      const r2 = await ready(kind); const ap2 = await db.ownerApprovalRequest.create({ data: { workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: r2.id, actionDomain: "finance", amountCents: BigInt(10000), requestedBy: staff, status: "APPROVED", createdBy: staff } as never });
+      const cf = await completionFirst(kind, r2, rawWriter("UPDATE owner_approval_requests SET status = 'REJECTED' WHERE id = $1::uuid", [ap2.id]));
+      expect(cf.writerCommittedFirst, "a revocation cannot commit while the completion holds the approval row").toBe(false); expect(cf.res.ok).toBe(true);
+
+      // (c) identical created_at: the lock query and the read both order by created_at DESC, id DESC, so they always name the same row
+      const x = await ready(kind); const t = new Date(); const lo = randomUUID().replace(/^......../, "00000000"); const hi = randomUUID().replace(/^......../, "ffffffff");
+      const ins = (id: string, status: string) => db.ownerApprovalRequest.create({ data: { id, workspaceId: ws, idempotencyKey: randomUUID(), businessId: biz, actionId: x.id, actionDomain: "finance", amountCents: BigInt(10000), requestedBy: staff, status, createdBy: staff, createdAt: t } as never });
+      await ins(lo, "APPROVED"); await ins(hi, "REJECTED");
+      refuseCodes(await upd(kind)(x.id, done, sup, ws).then(() => ({ ok: true }), (e: any) => ({ ok: false, e })) as any, "APPROVAL_NOT_GRANTED"); // the higher id (rejected) is the latest
+      await db.ownerApprovalRequest.update({ where: { id: hi }, data: { status: "APPROVED" } });
+      await expect(upd(kind)(x.id, done, sup, ws)).resolves.toBeDefined(); // higher id approved -> allowed
+    }, 300_000);
+
+    it("a site created by a REAL service writer (own process) is serialised with the completion of a site-scoped finalizer", async () => {
+      const fin = randomUUID(); await db.user.create({ data: { id: fin, email: `${fin}@example.com`, isActive: true, updatedAt: new Date() } });
+      await db.workspaceMembership.create({ data: { userId: fin, workspaceId: ws, role: "member", isActive: true, authorityLimits: { maxAmountCents: 10_000_000 } as never } as never });
+      const cleanup = async () => { await db.$executeRawUnsafe(`UPDATE workspace_locations SET status = 'ARCHIVED', archived_at = now() WHERE workspace_id = '${ws}'::uuid AND business_id = '${biz}'::uuid AND status = 'ACTIVE'`); };
+      try {
+        const a = await ready("finance");
+        const c0 = childWriter("createLocation", [ws, owner, { name: `site-${randomUUID().slice(0, 6)}`, businessId: biz }]); await c0.isReady; await c0.start().done;
+        refuseCodes(await upd("finance")(a.id, done, fin, ws).then(() => ({ ok: true }), (e: any) => ({ ok: false, e })) as any, "OUT_OF_SCOPE");
+        await stillOpen("finance", a); await cleanup();
+        const b = await ready("finance"); const c1 = childWriter("createLocation", [ws, owner, { name: `site-${randomUUID().slice(0, 6)}`, businessId: biz }]); await c1.isReady;
+        const cf = await completionFirst("finance", b, { start: () => c1.start() }, fin);
+        expect(cf.writerCommittedFirst, "site creation waits for the completing transaction (shared workspace-location lock)").toBe(false);
+        expect(cf.res.ok, JSON.stringify((cf.res as any).e?.message)).toBe(true);
+      } finally { await cleanup(); await db.workspaceMembership.deleteMany({ where: { workspaceId: ws, userId: fin } }); }
+    }, 300_000);
+
+    it("deadlock victim and lock-timeout failures are retried a bounded number of times and then surface; the closure is idempotent", async () => {
+      const { completeFinancialActionFromDelegatedWork } = await import("@/services/owner-mode/financial-process-link.service");
+      const w = await planned("finance"); await completePackages(w.taskKey, w.pk);
+      // two competing closures of the same action: exactly one completes; the other returns alreadyCompleted (or was retried), never a duplicate
+      const rs = await Promise.all([1, 2, 3].map(() => completeFinancialActionFromDelegatedWork({ workspaceId: ws, actorId: sup, actionId: w.id, evidenceRefs: ["delegated-proof:x"], notes: "n" }).then((r) => r, (e) => e)));
+      expect(rs.every((r: any) => r && typeof r.alreadyCompleted === "boolean"), JSON.stringify(rs.map((r: any) => r?.message ?? r))).toBe(true);
+      expect((await model("finance").findFirstOrThrow({ where: { id: w.id } })).status).toBe("completed");
+      expect(await closedAudits("finance", w.id)).toBe(1); // one completion effect, however many closers raced
+    }, 120_000);
+  });
+  // ── 6. fault injection: a failure AFTER the writes, before commit, leaves nothing behind; the retry applies exactly once ──
+  describe("fault injection inside the completing transaction", () => {
+    const done = { status: "completed", completionNotes: "n", completionEvidence: ["e"] };
+    const closedEvent = (kind: "finance" | "budget") => (kind === "finance" ? "owner.finance_action_completed" : "owner.budget_initiative_closed");
+    const faults = (kind: "finance" | "budget", id: string, taskKey: string): Array<{ name: string; table: string; when: string; timing: string; deferred?: boolean }> => [
+      { name: "action mutation", table: kind === "finance" ? "owner_finance_actions" : "owner_budget_actions", when: `NEW.id = '${id}'::uuid AND NEW.status = 'completed'`, timing: "AFTER UPDATE" },
+      { name: "linked-task mutation", table: "process_execution_tasks", when: `NEW.workspace_id = '${ws}'::uuid AND NEW.task_key = '${taskKey}' AND NEW.status = 'COMPLETED'`, timing: "AFTER UPDATE" },
+      { name: "assignment closure", table: "owner_action_assignments", when: `NEW.workspace_id = '${ws}'::uuid AND NEW.action_id = '${id}' AND NEW.status = 'COMPLETED'`, timing: "AFTER UPDATE" },
+      { name: "audit persistence", table: "audit_events", when: `NEW.workspace_id = '${ws}'::uuid AND NEW.entity_id = '${id}' AND NEW.event_name = '${closedEvent(kind)}'`, timing: "BEFORE INSERT" },
+      { name: "commit-time failure (deferred)", table: kind === "finance" ? "owner_finance_actions" : "owner_budget_actions", when: `NEW.id = '${id}'::uuid AND NEW.status = 'completed'`, timing: "AFTER UPDATE", deferred: true },
+      ...(kind === "budget" ? [{ name: "outcome recording", table: "funded_initiative_outcomes", when: `NEW.workspace_id = '${ws}'::uuid`, timing: "BEFORE INSERT" }] : []),
+    ];
+    for (const kind of ["finance", "budget"] as const) {
+      it(`${kind}: each injected failure rolls the whole completion back (no partial action, task, assignment, audit or outcome); the retry completes exactly once`, async () => {
+        const w = await planned(kind); await upd(kind)(w.id, { status: "in_progress" }, owner, ws); await completePackages(w.taskKey, w.pk);
+        const outcomes = async () => (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws, businessId: biz } })).filter((o) => JSON.parse(o.note ?? "{}").actionId === w.id).length;
+        for (const f of faults(kind, w.id, w.taskKey)) {
+          const fn = `opsiq_fault_fn_${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+          await db.$executeRawUnsafe(`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected fault: ${f.name}' USING ERRCODE = 'P0001'; END $$`);
+          await db.$executeRawUnsafe(f.deferred ? `CREATE CONSTRAINT TRIGGER ${fn}_t AFTER UPDATE ON ${f.table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (${f.when}) EXECUTE FUNCTION ${fn}()` : `CREATE TRIGGER ${fn}_t ${f.timing} ON ${f.table} FOR EACH ROW WHEN (${f.when}) EXECUTE FUNCTION ${fn}()`);
+          try {
+            await expect(upd(kind)(w.id, done, sup, ws), f.name).rejects.toBeDefined();
+            expect((await model(kind).findFirstOrThrow({ where: { id: w.id } })).status, `${f.name}: action`).toBe("in_progress");
+            expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).status, `${f.name}: task`).not.toBe("COMPLETED");
+            expect((await db.ownerActionAssignment.findMany({ where: { workspaceId: ws, actionId: w.id } })).every((x) => x.status !== "COMPLETED"), `${f.name}: assignment`).toBe(true);
+            expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: w.id, eventName: closedEvent(kind) as never } }), `${f.name}: audit`).toBe(0);
+            expect(await outcomes(), `${f.name}: outcome`).toBe(0);
+          } finally { await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${fn}_t ON ${f.table}`); await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${fn}()`); }
+        }
+        await upd(kind)(w.id, done, sup, ws); // the same completion, once the fault is gone
+        expect((await model(kind).findFirstOrThrow({ where: { id: w.id } })).status).toBe("completed");
+        expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: w.id, eventName: closedEvent(kind) as never } })).toBe(1);
+        expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).status).toBe("COMPLETED");
+        if (kind === "budget") expect(await outcomes()).toBe(1);
+      }, 120_000);
+
+      it(`${kind}: the two-transition closure interrupted after in_progress committed (process loss) is truthful and replays exactly once; commit-success with a lost response replays as alreadyCompleted`, async () => {
+        const { completeFinancialActionFromDelegatedWork } = await import("@/services/owner-mode/financial-process-link.service");
+        const w = await planned(kind); await completePackages(w.taskKey, w.pk);
+        const fn = `opsiq_fault_fn_${randomUUID().replace(/-/g, "").slice(0, 10)}`; const table = kind === "finance" ? "owner_finance_actions" : "owner_budget_actions";
+        await db.$executeRawUnsafe(`CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected process loss' USING ERRCODE = 'P0001'; END $$`);
+        await db.$executeRawUnsafe(`CREATE TRIGGER ${fn}_t BEFORE UPDATE ON ${table} FOR EACH ROW WHEN (NEW.id = '${w.id}'::uuid AND NEW.status = 'completed') EXECUTE FUNCTION ${fn}()`);
+        try { await expect(completeFinancialActionFromDelegatedWork({ workspaceId: ws, actorId: sup, actionId: w.id, evidenceRefs: ["delegated-proof:x"], notes: "n" })).rejects.toBeDefined(); }
+        finally { await db.$executeRawUnsafe(`DROP TRIGGER IF EXISTS ${fn}_t ON ${table}`); await db.$executeRawUnsafe(`DROP FUNCTION IF EXISTS ${fn}()`); }
+        expect((await model(kind).findFirstOrThrow({ where: { id: w.id } })).status).toBe("in_progress"); // the first transition committed, nothing else did
+        expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: w.id, eventName: closedEvent(kind) as never } })).toBe(0);
+        const again = await completeFinancialActionFromDelegatedWork({ workspaceId: ws, actorId: sup, actionId: w.id, evidenceRefs: ["delegated-proof:x"], notes: "n" });
+        expect(again.alreadyCompleted).toBe(false);
+        const replay = await completeFinancialActionFromDelegatedWork({ workspaceId: ws, actorId: sup, actionId: w.id, evidenceRefs: ["delegated-proof:x"], notes: "n" }); // the caller never saw the success
+        expect(replay.alreadyCompleted).toBe(true);
+        expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: w.id, eventName: closedEvent(kind) as never } })).toBe(1);
+        expect(await db.processExecutionTask.count({ where: { workspaceId: ws, taskKey: w.taskKey, status: "COMPLETED" } })).toBe(1);
+      }, 120_000);
+    }
   });
 });

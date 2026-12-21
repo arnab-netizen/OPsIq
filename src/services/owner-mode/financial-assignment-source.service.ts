@@ -38,6 +38,16 @@ export async function lockFinancialSource(tx: Prisma.TransactionClient, workspac
   return null;
 }
 
+/**
+ * For a writer that is not itself a financial execution but can change what an execution is allowed to rely on (an approval request that
+ * names the action): take the action's own row lock first, the lock every execution transaction holds, so the two serialise in a fixed
+ * order (source row, then approval rows). Not a financial action, or an ambiguous identity, is not an error here. Test doubles with no raw client are skipped.
+ */
+export async function lockFinancialSourceIfAny(tx: Prisma.TransactionClient, workspaceId: string, actionId: string | null | undefined): Promise<void> {
+  if (!actionId || !UUID_RE.test(actionId) || typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw !== "function") return;
+  try { await lockFinancialSource(tx, workspaceId, actionId); } catch (e) { if (!(e instanceof ValidationError)) throw e; }
+}
+
 export async function assertFinancialAssignmentSource(
   tx: Prisma.TransactionClient,
   i: { workspaceId: string; businessId: string; actionId: string; actionDomain: string; assignedTo: string; idempotencyKey: string },

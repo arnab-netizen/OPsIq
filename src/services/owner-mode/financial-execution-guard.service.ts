@@ -38,6 +38,18 @@ export interface FinancialExecutionInput {
 }
 
 /** The latest approval request raised for the action must be about THIS action, business and domain, be APPROVED, and still cover the CURRENT exposure. Null = nothing refuses. */
+/**
+ * Share-lock the latest approval row of an action for the rest of the transaction (same ordering as approvalRefusal reads it: created_at DESC, id DESC).
+ * A decision, amendment, revocation or expiry UPDATEs that row and so waits. A NEWER row is an INSERT and cannot be blocked by a row lock; every
+ * writer that inserts an approval request naming a financial action therefore first takes the action's own row lock (lockFinancialSource, the lock
+ * every execution transaction already holds) — see approval-resolution.service.ts. Lock order everywhere: source row, then approval row.
+ */
+export async function lockLatestApproval(tx: Prisma.TransactionClient, workspaceId: string, actionId: string): Promise<void> {
+  const raw = tx as unknown as { $queryRaw?: (q: unknown) => Promise<unknown> };
+  if (typeof raw.$queryRaw !== "function") return;
+  await raw.$queryRaw(Prisma.sql`SELECT id FROM owner_approval_requests WHERE workspace_id = ${workspaceId}::uuid AND action_id = ${actionId} ORDER BY created_at DESC, id DESC LIMIT 1 FOR SHARE`);
+}
+
 export async function approvalRefusal(
   client: { ownerApprovalRequest: { findFirst(a: unknown): Promise<unknown> } },
   i: { workspaceId: string; actionId: string; kind: "FINANCE" | "BUDGET"; businessId: string; exposureCents: bigint | null },
@@ -79,6 +91,7 @@ export async function assertFinancialExecutionAuthorised(tx: Prisma.TransactionC
     catch { throw new FinancialExecutionRefusedError("EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY", "This action's exposure is outside your current delegated authority."); }
   }
 
+  await lockLatestApproval(tx, i.workspaceId, i.actionId);
   const refusal = await approvalRefusal(tx as never, { workspaceId: i.workspaceId, actionId: i.actionId, kind: source.kind, businessId: source.businessId, exposureCents: source.exposureCents });
   if (refusal) throw new FinancialExecutionRefusedError(refusal.code, refusal.message);
 
