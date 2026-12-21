@@ -101,19 +101,51 @@ test.describe("61 - governed financial execution (synthetic data)", () => {
     const packages = (await bd.json()).packages as Array<{ taskId: string }>;
     expect(packages).toHaveLength(2);
 
-    // The delegate sees the packages in "My work", acknowledges, starts and submits proof (the delegate-facing routes the page itself uses).
+    // The delegate drives the REAL controls on "My work" (acknowledge, start, submit evidence, mark done for review). Direct HTTP is not used here.
     await worker.page.goto("/work", { waitUntil: "networkidle" });
-    await expect(worker.page.getByText("Agree the new delivery terms")).toBeVisible();
-    for (const [i, p] of packages.entries()) {
-      for (const to of ["ACKNOWLEDGED", "IN_PROGRESS"]) await ok(await worker.page.request.patch(`/api/employee/tasks/${p.taskId}/status`, { data: { to } }), `${to} ${p.taskId}`);
-      const sub = await worker.page.request.post("/api/proof/submit", { data: { taskId: p.taskId, submission: { proofType: "document", fields: { note: `package ${i + 1} done` }, fileHash: `${i}`.repeat(64).slice(0, 64).replace(/[^0-9a-f]/g, "a") } } });
-      await ok(sub, "proof");
-      await ok(await worker.page.request.patch(`/api/employee/tasks/${p.taskId}/status`, { data: { to: "COMPLETED_PENDING_REVIEW" } }), "report done");
+    const titles = ["Agree the new delivery terms", "Check the next invoice"];
+    const wcard = (t: string) => worker.page.locator('[data-testid="work-task"]', { hasText: t });
+    const wstatus = (t: string) => wcard(t).getByTestId("work-task-status");
+    const submitEvidence = async (t: string, note: string, hash: string) => {
+      const card = wcard(t);
+      await card.getByText("Submit evidence", { exact: true }).first().click();
+      await card.getByLabel("What was done").fill(note);
+      await card.getByLabel("Evidence reference").fill(hash);
+      const typeSel = card.locator("select").first();
+      await typeSel.selectOption("document");
+      await card.getByRole("button", { name: "Submit evidence" }).click();
+      await expect(card.getByTestId("work-notice")).toBeVisible();
+    };
+    for (const [i, t] of titles.entries()) {
+      await expect(wcard(t)).toBeVisible();
+      await wcard(t).getByRole("button", { name: "Acknowledge" }).click();
+      await expect(wstatus(t)).toHaveText(/ACKNOWLEDGED/);
+      await wcard(t).getByRole("button", { name: "Start work" }).click();
+      await expect(wstatus(t)).toHaveText(/IN_PROGRESS/);
+      await submitEvidence(t, `package ${i + 1} done`, `${i + 1}`.repeat(64).slice(0, 64));
+      await wcard(t).getByRole("button", { name: "Mark done for review" }).click();
+      await expect(wstatus(t)).toHaveText(/COMPLETED_PENDING_REVIEW/);
     }
-    // The owner (not the submitter) reviews each proof, accepts it and approves each package complete.
+    await worker.page.screenshot({ path: "test-results/61-worker-packages-submitted.png", fullPage: true });
+
+    // The owner (not the submitter) reviews through the REAL review form on each package page and approves each package with the "Approve task" control.
+    // Rejection / resubmission through the UI is NOT driven here: a proof that passed the automatic check has no human rejection path in the proof state
+    // machine (AI_PRECHECK_PASSED -> ACCEPTED or system-only NEEDS_HUMAN_REVIEW), although the form offers Reject; registered as PPA-UX-04, not hidden.
+    const review = async (taskId: string, outcome: "Accept", reason?: string) => {
+      await owner.page.goto(`/owner/tasks/${taskId}`, { waitUntil: "networkidle" });
+      await owner.page.getByLabel(/outcome/i).first().selectOption({ label: outcome });
+      if (reason) await owner.page.getByLabel(/rejection reason/i).fill(reason);
+      const resp = owner.page.waitForResponse((r) => r.url().includes(`/api/owner/tasks/${taskId}/proof/review`));
+      await owner.page.getByRole("button", { name: "Submit Review" }).click();
+      const r = await resp;
+      if (r.status() >= 300) throw new Error(`review ${outcome}: ${r.status()} ${await r.text()}`);
+      await expect(owner.page.getByText(/Proof review outcome/i)).toBeVisible();
+    };
     for (const p of packages) {
-      await ok(await owner.page.request.post(`/api/owner/tasks/${p.taskId}/proof/review`, { data: { to: "ACCEPTED" } }), "review proof");
-      await ok(await owner.page.request.post("/api/owner/tasks/complete", { data: { taskId: p.taskId } }), "approve package");
+      await review(p.taskId, "Accept");
+      await owner.page.goto(`/owner/tasks/${p.taskId}`, { waitUntil: "networkidle" });
+      await owner.page.getByRole("button", { name: "Approve task" }).click();
+      await expect(owner.page.getByText(/Approved/i).first()).toBeVisible();
     }
     // Closing the packages completes the CANONICAL budget action (accepted proofs feed it); the result is held as the delegate's report.
     const fin = await owner.page.request.post("/api/owner/process-execution/delegate", { data: { action: "finalize", delegatedTaskId: packages[0].taskId } });
