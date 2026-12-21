@@ -112,7 +112,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
         // the approval binding of the plan was tampered with
         const b = await planned(kind);
         await db.processExecutionTask.updateMany({ where: { workspaceId: ws, taskKey: b.taskKey }, data: { requiredEvidence: ["something else"] } });
-        await expect(startPkg(b.pk[0], b.workOrderId, staff)).rejects.toBeDefined();
+        await expect(startPkg(b.pk[0], b.workOrderId, staff)).rejects.toThrow(/task changed after the owner approved it/); // APPROVAL_BINDING_BROKEN
 
         // a package amount no longer adds up to the commitment (the plan changed under the packages)
         const t = await planned(kind);
@@ -122,7 +122,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
         // the source was cancelled: its packages are cancelled with it and cannot be started
         const c = await planned(kind);
         await upd(kind)(c.id, { status: "cancelled" }, owner, ws);
-        await expect(startPkg(c.pk[0], c.workOrderId, staff)).rejects.toBeDefined();
+        await expect(startPkg(c.pk[0], c.workOrderId, staff)).rejects.toThrow(/work plan is not complete and approved/); // its packages were cancelled with it, so the approved plan is no longer complete
       });
 
       it(`${kind}: RESUME from blocked is revalidated too, and evidence can still be submitted after authority is revoked`, async () => {
@@ -283,6 +283,84 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
       expect((await db.delegatedTask.findMany({ where: { workspaceId: ws, processExecutionTaskKey: w.taskKey } })).every((p) => p.status === "CANCELLED")).toBe(true);
       expect(await finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: w.pk[0].taskId, actorId: sup, actorRole: "manager" })).toMatchObject({ ok: false });
       expect(await db.ownerReassessmentEvent.count({ where: { workspaceId: ws, actionId: w.id, trigger: "execution_invalidation" } })).toBe(1);
+    });
+  });
+  // ── 4. hostile-audit closure: the canonical completion re-validates what finalization read before its transaction ──
+  describe("completion-time integrity (PR #752 hostile audit)", () => {
+    const done = (id: string) => ({ status: "completed", completionNotes: "n", completionEvidence: ["e"] });
+    for (const kind of ["budget", "finance"] as const) {
+      it(`${kind}: completion is refused when the exposure moved or a package was dropped after the work was planned, and succeeds when the commitment still holds`, async () => {
+        // control: unchanged commitment completes
+        const c = await planned(kind);
+        await upd(kind)(c.id, { status: "in_progress" }, owner, ws); await completePackages(c.taskKey, c.pk);
+        await expect(upd(kind)(c.id, done(c.id), owner, ws)).resolves.toBeDefined();
+
+        // the exposure moved after the packages were proven: the proven work no longer matches the commitment
+        const e = await planned(kind);
+        await upd(kind)(e.id, { status: "in_progress" }, owner, ws); await completePackages(e.taskKey, e.pk);
+        await setExposure(kind, e.id, 5000);
+        await expect(upd(kind)(e.id, done(e.id), owner, ws)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_CHANGED"] } });
+        expect((await model(kind).findFirstOrThrow({ where: { id: e.id } })).status).toBe("in_progress");
+
+        // a package was cancelled out from under the plan: the remaining packages no longer add up
+        const d = await planned(kind);
+        await upd(kind)(d.id, { status: "in_progress" }, owner, ws); await completePackages(d.taskKey, d.pk);
+        await db.delegatedTask.update({ where: { id: d.pk[1].taskId }, data: { status: DelegatedTaskStatus.CANCELLED } });
+        await expect(upd(kind)(d.id, done(d.id), owner, ws)).rejects.toMatchObject({ details: { codes: ["PACKAGE_TOTAL_CHANGED"] } });
+        expect((await model(kind).findFirstOrThrow({ where: { id: d.id } })).status).toBe("in_progress");
+      });
+
+      it(`${kind}: a package worker cannot close their own packaged work through the direct path; a deactivated finalizer cannot close it`, async () => {
+        const w = await planned(kind);
+        await startPkg(w.pk[0], w.workOrderId, staff);
+        await upd(kind)(w.id, { status: "in_progress" }, owner, ws); await completePackages(w.taskKey, w.pk);
+        await expect(upd(kind)(w.id, done(w.id), staff, ws, { expectedAssignee: staff })).rejects.toMatchObject({ details: { codes: ["SEPARATION_OF_DUTY"] } });
+        await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: sup }, data: { isActive: false } });
+        await expect(upd(kind)(w.id, done(w.id), sup, ws)).rejects.toBeDefined();
+        expect((await model(kind).findFirstOrThrow({ where: { id: w.id } })).status).toBe("in_progress");
+        expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).status).not.toBe("COMPLETED");
+        await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: sup }, data: { isActive: true } });
+        await expect(upd(kind)(w.id, done(w.id), owner, ws)).resolves.toBeDefined(); // the owner (or an independent member) still can
+      });
+    }
+
+    for (const kind of ["budget", "finance"] as const) {
+      it(`${kind}: an interrupted canonical closure (the in-progress step committed, the completion refused) leaves a truthful in-progress action and recovers exactly once`, async () => {
+        const { completeFinancialActionFromDelegatedWork } = await import("@/services/owner-mode/financial-process-link.service");
+        const w = await planned(kind);
+        await completePackages(w.taskKey, w.pk); // the action itself is still `assigned`: closure runs assigned -> in_progress -> completed (two transactions)
+        await db.delegatedTask.update({ where: { id: w.pk[1].taskId }, data: { status: DelegatedTaskStatus.CANCELLED } }); // the plan changed between prevalidation and completion
+        await expect(completeFinancialActionFromDelegatedWork({ workspaceId: ws, actorId: sup, actionId: w.id, evidenceRefs: ["delegated-proof:x"], notes: "n" })).rejects.toMatchObject({ details: { codes: ["PACKAGE_TOTAL_CHANGED"] } });
+        const mid = await model(kind).findFirstOrThrow({ where: { id: w.id } });
+        expect(mid.status).toBe("in_progress"); // truthful: work was proven; nothing is completed, no outcome, no learning
+        expect((await db.processExecutionTask.findFirstOrThrow({ where: { workspaceId: ws, taskKey: w.taskKey } })).status).not.toBe("COMPLETED");
+        const closed = (kind === "finance" ? "owner.finance_action_completed" : "owner.budget_initiative_closed") as never;
+        expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: w.id, eventName: closed } })).toBe(0);
+        await db.delegatedTask.update({ where: { id: w.pk[1].taskId }, data: { status: DelegatedTaskStatus.APPROVED_COMPLETE } }); // restored: retry
+        const [a, b] = await Promise.all([1, 2].map(() => completeFinancialActionFromDelegatedWork({ workspaceId: ws, actorId: sup, actionId: w.id, evidenceRefs: ["delegated-proof:x"], notes: "n" }).then((r) => r, (e) => e)));
+        expect([a, b].filter((r: any) => r && r.alreadyCompleted !== undefined).length).toBeGreaterThanOrEqual(1);
+        expect((await model(kind).findFirstOrThrow({ where: { id: w.id } })).status).toBe("completed");
+        expect(await db.auditEvent.count({ where: { workspaceId: ws, entityId: w.id, eventName: closed } })).toBe(1);
+      });
+    }
+
+    it("participants stay attributed after reassignment and package cancellation (they are read from immutable events and package history)", async () => {
+      const w = await planned("finance");
+      await startPkg(w.pk[0], w.workOrderId, staff);
+      await db.delegatedTask.update({ where: { id: w.pk[0].taskId }, data: { assignedUserId: staff2 } }); // reassigned after staff started it
+      await db.delegatedTask.update({ where: { id: w.pk[1].taskId }, data: { status: DelegatedTaskStatus.CANCELLED } }); // staff2's own package cancelled
+      const parts = await resolveFinancialExecutionParticipants(db as never, ws, w.id);
+      expect(parts.has(staff), "started it, then reassigned").toBe(true);
+      expect(parts.has(staff2), "current assignee of a package").toBe(true);
+    });
+
+    it("a lock-statement failure in the financial link check is not swallowed (only the ambiguous-identity refusal is reported as a link refusal)", async () => {
+      const { financialLinkRefusal } = await import("@/services/owner-mode/financial-process-link.service");
+      const id = await mkBudget(); await setExposure("budget", id, 100);
+      await expandFinancialActionIntoProcessTask({ workspaceId: ws, actorId: owner, actionId: id });
+      const boom = Object.assign(new Error("deadlock detected"), { code: "40P01" });
+      const failing = { $queryRaw: async () => { throw boom; }, processExecutionTask: db.processExecutionTask, ownerFinanceAction: db.ownerFinanceAction, ownerBudgetAction: db.ownerBudgetAction, ownerApprovalRequest: db.ownerApprovalRequest } as any;
+      await expect(financialLinkRefusal(failing, { workspaceId: ws, sourceFamily: "FINANCIAL_ACTION", sourceFindingKey: id, businessId: biz, costEstimate: "1.00" }, { inTransaction: true })).rejects.toBe(boom);
     });
   });
 });

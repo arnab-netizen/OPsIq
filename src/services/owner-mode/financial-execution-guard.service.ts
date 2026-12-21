@@ -42,7 +42,7 @@ export async function approvalRefusal(
   client: { ownerApprovalRequest: { findFirst(a: unknown): Promise<unknown> } },
   i: { workspaceId: string; actionId: string; kind: "FINANCE" | "BUDGET"; businessId: string; exposureCents: bigint | null },
 ): Promise<{ code: string; message: string } | null> {
-  const latest = (await client.ownerApprovalRequest.findFirst({ where: { workspaceId: i.workspaceId, actionId: i.actionId }, orderBy: { createdAt: "desc" }, select: { status: true, amountCents: true, businessId: true, actionDomain: true } })) as { status: string; amountCents: bigint | null; businessId: string; actionDomain: string | null } | null;
+  const latest = (await client.ownerApprovalRequest.findFirst({ where: { workspaceId: i.workspaceId, actionId: i.actionId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { status: true, amountCents: true, businessId: true, actionDomain: true } })) as { status: string; amountCents: bigint | null; businessId: string; actionDomain: string | null } | null;
   if (!latest) return null;
   const domain = latest.actionDomain?.toLowerCase() ?? null;
   const domainOk = domain === null || (i.kind === "FINANCE" ? domain === "finance" || domain === "cashflow" : domain === "budget");

@@ -54,8 +54,9 @@ export async function financialLinkRefusal(client: Reader, task: LinkedTaskFacts
   // change waits for this transaction and what is read below cannot go stale before the caller commits. Outside a transaction (the default) this is a plain read.
   const raw = client as unknown as { $queryRaw?: (q: unknown) => Promise<unknown> };
   if (opts.inTransaction && typeof raw.$queryRaw === "function") {
-    try { await lockFinancialSource(client as unknown as Prisma.TransactionClient, task.workspaceId, task.sourceFindingKey); } catch { /* an ambiguous identity is reported below */ }
-    await raw.$queryRaw(Prisma.sql`SELECT id FROM owner_approval_requests WHERE workspace_id = ${task.workspaceId}::uuid AND action_id = ${task.sourceFindingKey} ORDER BY created_at DESC LIMIT 1 FOR SHARE`);
+    // Only the ambiguous-identity refusal is reported below as a link refusal; any other failure (deadlock, lock timeout, connection) aborts the transaction and must surface.
+    try { await lockFinancialSource(client as unknown as Prisma.TransactionClient, task.workspaceId, task.sourceFindingKey); } catch (e) { if (!(e instanceof ValidationError)) throw e; }
+    await raw.$queryRaw(Prisma.sql`SELECT id FROM owner_approval_requests WHERE workspace_id = ${task.workspaceId}::uuid AND action_id = ${task.sourceFindingKey} ORDER BY created_at DESC, id DESC LIMIT 1 FOR SHARE`);
   }
   const where = { id: task.sourceFindingKey, workspaceId: task.workspaceId };
   const sel = { select: { businessId: true, status: true, exposureCents: true } };
@@ -202,11 +203,28 @@ export async function financialPackageParticipants(
  */
 export async function completeLinkedWork(tx: Prisma.TransactionClient, input: { workspaceId: string; actorId: string; actionId: string; evidenceRefs: string[] }): Promise<boolean> {
   const taskKey = financialTaskKey(input.actionId);
-  const task = await tx.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, status: true, evidenceRefs: true } });
+  const task = await tx.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, status: true, evidenceRefs: true, costEstimate: true } });
   if (!task) return false;
   const pkgs = await tx.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey, status: { not: "CANCELLED" } }, select: { id: true, status: true } });
   if (task.status === "REJECTED") return true;
   if (["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"].includes(task.status)) return true;
+  // Re-validate, inside the completing transaction and under the source row lock, what finalization read before it: the commitment the work
+  // was planned under must still equal the authoritative exposure, and the packages that carry it must still add up to it.
+  const source = await lockFinancialSource(tx, input.workspaceId, input.actionId);
+  if (!source) throw new FinancialLinkRefusedError("FINANCIAL_SOURCE_MISSING", "The finance/budget action this work belongs to no longer exists in this workspace.");
+  if (source.exposureCents === null) throw new FinancialLinkRefusedError("EXPOSURE_UNKNOWN", "The action's financial exposure is not established, so its work cannot be completed.");
+  let committed: bigint | null; try { committed = exposureCentsFromCostEstimate(task.costEstimate); } catch { committed = null; }
+  if (committed === null) throw new FinancialLinkRefusedError("COMMITMENT_UNKNOWN", "This work's committed amount is not recorded.");
+  if (committed !== source.exposureCents) throw new FinancialLinkRefusedError("EXPOSURE_CHANGED", "The action's exposure changed after this work was planned; the owner must re-plan it.");
+  // The completing actor is still an active member (read under a share lock), and — unless they are the owner — did not take part in the packaged work.
+  const member = (await tx.$queryRaw<Array<{ role: string; ok: boolean }>>`SELECT role, (is_active AND suspended_at IS NULL AND offboarded_at IS NULL) AS ok FROM workspace_memberships WHERE workspace_id = ${input.workspaceId}::uuid AND user_id = ${input.actorId}::uuid FOR SHARE`)[0];
+  if (!member?.ok) throw new FinancialLinkRefusedError("FINALIZER_NOT_ACTIVE", "The person completing this work is no longer an active member of the workspace.");
+  if (pkgs.length > 0) {
+    if (member.role !== "owner" && (await financialPackageParticipants(tx as never, input.workspaceId, input.actionId)).has(input.actorId)) throw new FinancialLinkRefusedError("SEPARATION_OF_DUTY", "The person who did the packaged work cannot close it.");
+    const live = await tx.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey, status: { notIn: ["CANCELLED", "EXPIRED"] } }, select: { amountCents: true } });
+    const total = live.reduce((a: bigint, x: { amountCents: bigint | null }) => a + (x.amountCents ?? BigInt(0)), BigInt(0));
+    if (total !== source.exposureCents) throw new FinancialLinkRefusedError("PACKAGE_TOTAL_CHANGED", "The work packages no longer add up to the action's committed exposure; the owner must re-plan.");
+  }
   if (pkgs.some((p: { status: string }) => p.status !== DelegatedTaskStatus.APPROVED_COMPLETE)) throw new FinancialLinkRefusedError("PACKAGES_INCOMPLETE", "This action's work packages are not all approved complete, so the action cannot be completed yet.");
   for (const p of pkgs as Array<{ id: string }>) {
     const proof = await tx.proof.findFirst({ where: { taskId: p.id, workspaceId: input.workspaceId, status: "ACCEPTED" }, select: { id: true } });
