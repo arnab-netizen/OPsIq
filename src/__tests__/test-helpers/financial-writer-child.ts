@@ -14,10 +14,10 @@ async function main() {
   process.stdout.write("READY\n");
   const rl = createInterface({ input: process.stdin });
   const line: string = await new Promise((r) => rl.once("line", r));
-  const { op, args } = JSON.parse(line) as { op: string; args: any[] };
+  const { op, args } = JSON.parse(line) as { op: string; args: unknown[] };
   try {
-    const ops: Record<string, (...a: any[]) => Promise<unknown>> = { createApproval, makeDecision, createLocation, archiveLocation };
-    await ops[op](...args);
+    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { createApproval, makeDecision, createLocation, archiveLocation };
+    await (ops[op] as (...a: unknown[]) => Promise<unknown>)(...args);
     process.stdout.write(JSON.stringify({ ok: true }) + "\n");
   } catch (e) {
     process.stdout.write(JSON.stringify({ ok: false, error: String((e as Error)?.message ?? e).slice(0, 300) }) + "\n");
