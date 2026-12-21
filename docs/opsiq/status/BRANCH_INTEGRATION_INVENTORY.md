@@ -80,3 +80,10 @@ Generated from git; no history rewritten. Base main `74232da08299563ee3f81b00117
   - A src/__tests__/api/internal/login-diagnostic-credential.test.ts
   - M src/app/api/internal/login-diagnostic/route.ts
   - classification: SECURITY A-01
+
+
+## Addendum 2026-12-21 (later commits)
+- `claude/a01-diagnostic-credential`: `712a5f7f5e00f9af0ec9b384b4a04957a38ec053` (tree `5a95b4592c4978f17dd517dbf2dff24d7e362251`, production gate) then `1743ebb13fab1dead651bd423158d409b9960e8e` (tree `26777bbdaae3bb1f6e7622051bfa0170f97d0a72`, deployment suppression).
+- `claude/proof-human-rejection`: `1484cf19140aff74c7a8993f6f9754a98fdb31b3` (tree `2f4a8c2180e0f37492f262b6c0e5d2d9b9638e4a`, deployment suppression) on top of `82bb8a4d3`.
+- `claude/finance-assignment-source`: `ef1b59a82` (this inventory) and a following ledger commit.
+- Because each branch lists itself in `vercel.json` and the freeze test, pairwise merges now conflict textually in those two files only; resolution is a union of keys.
