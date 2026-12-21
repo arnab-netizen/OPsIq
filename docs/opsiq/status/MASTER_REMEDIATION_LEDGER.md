@@ -366,3 +366,44 @@ This section reuses the existing registers (`REMAINING_STAGE_ACCEPTANCE.yaml`, t
 | PPA-14 | Security: ASVS mapping, tenant isolation, WCAG 2.2 AA, Core Web Vitals | NOT_STARTED | hosted environment for measurement | none |
 
 No row above is a GO. The formal owner pilot is not ready: PPA-06, PPA-09 and the unresolved items remain open.
+
+## Update 2026-12-21: Duet independent authenticated acceptance — A-01..A-22 reconciliation register
+
+Source: cross-session report from Claude Duet's acceptance of production deployment `dpl_H8nvWm3W5w3QZk7PnVWNPXgEj274` (commit `0bd9be9bd`, release/website-acquisition-r2.2), 2026-12-21 05:05-06:00 UTC, QA businesses only, figures from ONE tester. Reported 0 Critical, 10 High, 9 Medium, 3 Low. **Every row is RECEIVED_UNREPRODUCED**: no row is accepted or closed until reproduced against the local build with synthetic data (never against production). Authority: local engineering only; no push, CI, merge, deployment, production-data or credential change; RELEASE_HOLD in force. Duet retests only in an approved isolated environment (owner decision pending).
+
+| ID | Sev | Surface | Reconciliation / first local step | Overlap | Status |
+|---|---|---|---|---|---|
+| A-01 | High | Source repository public | Owner-only (repository visibility). Local: review `src/app/api/internal/login-diagnostic/route.ts` for a hard-coded demo password and the example env files for secret-shaped values (do not print values); rotate/removal decisions are owner-only | PPA-API-01 | OWNER_ONLY + local review pending |
+| A-02 | High | Settings role disclosure | Check what a fresh self-serve owner is granted (code reports 8 permissions); test account holds extra roles, so the statement may be true for the viewer. Reproduce with a fresh synthetic owner | — | REPRODUCE_FIRST |
+| A-03 | High | No bank-balance entry | Locate where cash balance is captured; add reachable entry from the finding | — | OPEN_ACTIONABLE |
+| A-04 | High | Loss vs break-even cost basis | One basis for both, stated on screen | — | OPEN_ACTIONABLE |
+| A-05 | High | Overdue receivables/payables/debt service produce no finding | Add findings and use overdue in receivables pressure | — | OPEN_ACTIONABLE |
+| A-06 | High | Business switch shows previous business data | Clear/gate figures until the selected business loads; test 10 switches | — | OPEN_ACTIONABLE (tenant-display class) |
+| A-07 | High | `/decisions/impact`, `/control` show fixed sample data | Replace with real data or empty state | permanent objective: no fake data | OPEN_ACTIONABLE |
+| A-08 | High | `/owner/learning` lists candidates for 7 business ids | Verify scoping per selected business; cross-tenant isolation BLOCKED until two-tenant isolated environment | HA752-15 learning admission | REPRODUCE_FIRST + BLOCKED (isolation) |
+| A-09 | High | Governed work loop | Merge with PPA-UX-02/03/04 (assign, prove, verify by three users); new parts: evidence offered before Start, silent no-op submit, duplicate Start buttons | PPA-UX-02..04 | OPEN_ACTIONABLE (FSM change owner-gated) |
+| A-10 | High | Home vs Finance/Goals contradiction | Single figure source per card; goal plausibility checks | — | OPEN_ACTIONABLE |
+| A-11 | Med | Duplicate/unsourced findings, 400% accepted | One finding per metric; plausibility validation | — | OPEN_ACTIONABLE |
+| A-12 | Med | Discourages entering payroll/loan/withdrawals | Remove "yet" guidance | — | OPEN_ACTIONABLE |
+| A-13 | Med | "Watch" with no scores | No status without a score or label provisional | — | OPEN_ACTIONABLE |
+| A-14 | Med | Create buttons for roles that lack permission; errors beside 0 | Hide by capability (centralized policy, not page logic) | CLAUDE.md: no permission logic in pages | OPEN_ACTIONABLE |
+| A-15 | Med | Links to hidden/legacy pages | Link checker over the nav | PPA-UX-01 | OPEN_ACTIONABLE |
+| A-16 | Med | Business selector placement | Header switcher | — | OPEN_ACTIONABLE (design) |
+| A-17 | Med | Titles, dates, currency, raw keys | Shared formatters | — | OPEN_ACTIONABLE |
+| A-18 | Med | QuickBooks statements disagree | One accurate statement; integration inactive under RELEASE_HOLD | — | OPEN_ACTIONABLE |
+| A-19 | Low | Menu collapse, repeated notice, digit grouping | Cosmetic batch | — | OPEN_ACTIONABLE |
+| A-20 | Low | Start Here step 2 ignores saved data | Derive from data | — | OPEN_ACTIONABLE |
+| A-21 | Low | Admin raw enums/ids, counts | Labels and reconciled counts | — | OPEN_ACTIONABLE |
+| A-22 | Med | Task/outcome statuses disagree across pages | One status source per item | HA752 package/status work | OPEN_ACTIONABLE |
+
+Not raised as defects by Duet and tracked as scope gaps: manager/supervisor/staff/verifier experiences; cross-tenant isolation (BLOCKED, no isolated two-tenant environment).
+
+### Priority order (local engineering; one root-cause class per commit; each with a failing-first test)
+1. Data-correctness and tenant display: A-06, A-10, A-22, A-07, A-08 (scoping review).
+2. Finance engine correctness: A-04, A-05, A-03, A-13, A-11/A-12.
+3. Governed-work loop (closes with PPA-UX-02/03/04): A-09 — blocked on the owner decision about proof rejection semantics for its rejection leg.
+4. Role/permission presentation and navigation: A-02, A-14, A-15, A-16, A-18.
+5. Consistency and polish: A-17, A-19, A-20, A-21.
+6. Owner-only/deferred: A-01 (visibility, secrets review), isolation retest.
+
+Exact next executable step: reproduce A-06 locally (business switch showing the previous business's currency/figures) with a failing test against the Money page data hook, then fix it; this is the highest-severity item with no owner dependency.
