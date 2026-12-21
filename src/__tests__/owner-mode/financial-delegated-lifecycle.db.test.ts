@@ -252,6 +252,40 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
         }
       });
 
+      if (kind === "finance") it("finance: no owner exemption — an owner who took part is refused while another eligible verifier exists; with none it is SELF_ATTESTED, never INDEPENDENT, and a verification by a non-participant stays the only independent one", async () => {
+        const { SeparationOfDutyViolationError } = await import("@/services/owner-mode/owner-outcome-verification.service");
+        const w = await planned("finance");
+        await upd("finance")(w.id, { status: "in_progress" }, owner, ws); // the owner moved the action through its execution: a participant
+        await startPkg(w.pk[0], w.workOrderId, staff); await startPkg(w.pk[1], w.workOrderId, staff2); await completePackages(w.taskKey, w.pk);
+        expect(await finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: w.pk[0].taskId, actorId: sup, actorRole: "manager" })).toMatchObject({ ok: true });
+        expect((await resolveFinancialExecutionParticipants(db as never, ws, w.id)).has(owner)).toBe(true);
+        const input = { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15 } as any;
+        // sup (also eligible) is the other verifier, so the participating owner is refused; so is the finalizer while the owner is eligible
+        await expect(recordFinanceVerification(w.id, input, owner, ws)).rejects.toBeInstanceOf(SeparationOfDutyViolationError);
+        await expect(recordFinanceVerification(w.id, input, sup, ws)).rejects.toBeInstanceOf(SeparationOfDutyViolationError);
+        expect(await db.ownerFinanceVerification.count({ where: { workspaceId: ws, actionId: w.id } })).toBe(0);
+        // no one else can verify: the owner's result is a labelled self-attestation and is not eligible learning evidence
+        await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: sup }, data: { isActive: false } });
+        try {
+          const r = await recordFinanceVerification(w.id, input, owner, ws);
+          expect(r.verification.independence).toBe("SELF_ATTESTED");
+          expect(r.verification.selfAttestReason).toBe("SOLE_OPERATOR_NO_ELIGIBLE_VERIFIER");
+          expect(await db.ownerFinanceVerification.count({ where: { workspaceId: ws, actionId: w.id, independence: "INDEPENDENT" } })).toBe(0);
+        } finally { await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: sup }, data: { isActive: true } }); }
+      });
+
+      if (kind === "budget") it("budget: no owner exemption — an owner who moved the initiative is refused as verifier while another eligible verifier exists; the unverified delegate report is never admitted to learning", async () => {
+        const w = await planned("budget");
+        await upd("budget")(w.id, { status: "in_progress" }, owner, ws);
+        await startPkg(w.pk[0], w.workOrderId, staff); await startPkg(w.pk[1], w.workOrderId, staff2); await completePackages(w.taskKey, w.pk);
+        expect(await finalizeDelegatedProcessTask({ workspaceId: ws, delegatedTaskId: w.pk[0].taskId, actorId: sup, actorRole: "manager" })).toMatchObject({ ok: true });
+        const outs = () => db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws, businessId: biz } }).then((o) => o.filter((x) => JSON.parse(x.note ?? "{}").actionId === w.id));
+        expect((await outs())[0].safeForLearning).toBe(false);
+        await expect(verifyBudgetOutcome(w.id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).rejects.toBeDefined();
+        await expect(verifyBudgetOutcome(w.id, { actualImpact: 100, expectedImpact: 100 }, sup, ws)).rejects.toBeDefined();
+        const after = await outs(); expect(after).toHaveLength(1); expect(after[0].safeForLearning).toBe(false); expect(JSON.parse(after[0].note!).verification.state).toBe("DELEGATE_REPORTED");
+      });
+
       it(`${kind}: direct completion is refused while packages are unproven and, once none are outstanding, completes the linked work with the action`, async () => {
         const w = await planned(kind);
         await upd(kind)(w.id, { status: "in_progress" }, owner, ws);
