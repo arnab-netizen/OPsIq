@@ -31,7 +31,6 @@ const DOCUMENTED_EXCEPTIONS: Record<string, string> = {
   "src/app/(authenticated)/owner/marketing/page.tsx": GUARDED,
   "src/app/(authenticated)/owner/cashflow/page.tsx": GUARDED,
   "src/app/(authenticated)/owner/tasks/page.tsx": GUARDED,
-  "src/app/(authenticated)/owner/marketing/campaigns/page.tsx": GUARDED,
   "src/app/(authenticated)/owner/outcomes/page.tsx": "Server page; the client view has its own generation guards and business-switch race/frame tests (owner-outcome-timeline).",
   "src/app/(authenticated)/owner/first-run/page.tsx": "Server page hosting the first-run flow that creates a business and re-anchors the selection mid-flow; a remount would reset the flow. Needs a purpose-built guard (open item).",
 };
