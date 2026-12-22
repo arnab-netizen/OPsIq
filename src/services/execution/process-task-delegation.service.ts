@@ -14,15 +14,18 @@
  *  - re-delegation is idempotent only for an IDENTICAL request (title, assignee, location, type, amount, dependencies, proof
  *    configuration, evidence mapping); a changed payload is refused, never silently ignored;
  *  - a multi-package breakdown is a governed plan: the WorkOrder is created PLANNING (nothing in it can start), the packages
- *    are created one by one (a crash leaves a resumable, non-executable draft), and ONE final transaction verifies the whole
- *    set against the stored plan hash and only then flips the WorkOrder to ACTIVE and claims the source task;
+ *    are created inside ONE database transaction together with the final verification, which checks the whole set against
+ *    the stored plan hash and only then flips the WorkOrder to ACTIVE and claims the source task. Any refusal rolls back
+ *    everything (A08-F07): a rejected submission leaves no work order, task, proof requirement or audit event. (Earlier
+ *    versions committed package by package and left a resumable PLANNING draft; that exposed an assigned task for a
+ *    submission that had been refused.) Identical retries of a committed plan stay idempotent;
  *  - completion is bound to that plan VERSION (not to money totals, so zero-cost work is covered): every package of the plan
  *    must exist unchanged, nothing extra may exist, every package is approved-complete with an accepted proof, and each
  *    named source evidence requirement is satisfied by a package that declared it (evidenceFor);
  *  - the business outcome is never auto-recorded.
  */
 import { assertAssigneeAtLocation } from "@/services/workspace/location.service";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
 import { assignDelegatedTask, reportingScopeUserIds, type AssignedTask } from "@/services/execution/task-assignment.service";
@@ -157,9 +160,9 @@ const rowMatchesPlan = (r: RowMatch, p: PlanPackage, checkAssignee: boolean) =>
 const rowSelect = { id: true, status: true, title: true, assignedUserId: true, locationId: true, taskType: true, amountCents: true, dependsOnPackageKeys: true, workPackageKey: true, workOrderId: true, proofRequirementId: true } as const;
 type PkgRow = RowMatch & { id: string; status: string; workOrderId: string | null; proofRequirementId: string | null };
 
-async function proofConfigMatches(workspaceId: string, row: PkgRow, p: PlanPackage): Promise<boolean> {
+async function proofConfigMatches(workspaceId: string, row: PkgRow, p: PlanPackage, client: { proofRequirement: { findFirst(a: unknown): Promise<unknown> } } = db as never): Promise<boolean> {
   if (!row.proofRequirementId) return false;
-  const pr = (await db.proofRequirement.findFirst({ where: { id: row.proofRequirementId, workspaceId }, select: { proofType: true, requiredFields: true } })) as { proofType: string; requiredFields: unknown } | null;
+  const pr = (await client.proofRequirement.findFirst({ where: { id: row.proofRequirementId, workspaceId }, select: { proofType: true, requiredFields: true } })) as { proofType: string; requiredFields: unknown } | null;
   return !!pr && pr.proofType === p.proofType && sorted(pr.requiredFields as string[]).join("|") === p.requiredFields.join("|");
 }
 
@@ -176,48 +179,54 @@ export async function planProcessWorkBreakdown(input: WorkBreakdownInput): Promi
   const hash = planHashOf(plan);
   const workOrderId = single ? null : workOrderIdFor(input.workspaceId, input.taskKey);
 
-  if (workOrderId) {
-    const existing = (await db.workOrder.findFirst({ where: { id: workOrderId, workspaceId: input.workspaceId }, select: { planHash: true } })) as { planHash: string | null } | null;
-    if (existing && existing.planHash !== hash) throw new BadRequestError("This work is already planned with different details.");
-    if (!existing) await db.workOrder.create({ data: { id: workOrderId, workspaceId: input.workspaceId, title: src.ownerVisibleSummary.slice(0, 200), status: "PLANNING", createdByUserId: input.actorId, plan: plan as never, planHash: hash, updatedAt: new Date() } });
-  }
-
-  const out: Array<AssignedTask & { key: string; alreadyDelegated: boolean }> = [];
-  for (const p of plan.packages) {
-    const existing = (await db.delegatedTask.findFirst({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: input.taskKey, workPackageKey: p.key }, select: rowSelect })) as PkgRow | null;
-    if (existing) {
-      if (!rowMatchesPlan(existing, p, true) || !(await proofConfigMatches(input.workspaceId, existing, p))) throw new BadRequestError("This work is already delegated with different details.");
-      const proof = await db.proof.findFirst({ where: { taskId: existing.id, workspaceId: input.workspaceId }, orderBy: { createdAt: "desc" }, select: { id: true } });
-      out.push({ taskId: existing.id, workspaceId: input.workspaceId, status: existing.status as DelegatedTaskStatus, proofRequirementId: existing.proofRequirementId, proofId: proof?.id ?? null, key: p.key, alreadyDelegated: true });
-      continue;
+  // ONE database transaction for the whole submission (work order, every package, every proof requirement, every audit
+  // event and the final activation). A refusal or failure in ANY package, or a concurrent change of authority, rolls
+  // everything back: a rejected submission leaves no work order, no assigned task, no proof, no audit event and no
+  // notification-triggering row. A retry of an identical, already-committed plan is idempotent (alreadyDelegated).
+  return db.$transaction(async (rawTx: Prisma.TransactionClient) => {
+    const tx = rawTx as Prisma.TransactionClient;
+    const inner = { db: { $transaction: async <T,>(fn: (t: never) => Promise<T>) => fn(tx as never) }, uuid: () => randomUUID(), now: () => new Date() };
+    if (workOrderId) {
+      const existing = (await tx.workOrder.findFirst({ where: { id: workOrderId, workspaceId: input.workspaceId }, select: { planHash: true } })) as { planHash: string | null } | null;
+      if (existing && existing.planHash !== hash) throw new BadRequestError("This work is already planned with different details.");
+      if (!existing) await tx.workOrder.create({ data: { id: workOrderId, workspaceId: input.workspaceId, title: src.ownerVisibleSummary.slice(0, 200), status: "PLANNING", createdByUserId: input.actorId, plan: plan as never, planHash: hash, updatedAt: new Date() } });
     }
-    try {
-      const r = await assignDelegatedTask({
-        workspaceId: input.workspaceId, actorId: input.actorId, title: p.title, assignedUserId: p.assignedUserId, locationId: p.locationId, taskType: p.taskType, amountCents: p.amountCents,
-        processExecutionTaskKey: input.taskKey, workPackageKey: p.key, workOrderId, dependsOnPackageKeys: p.dependsOn,
-        requireProof: { proofType: p.proofType as ProofType, requiredFields: p.requiredFields, riskLevel: p.amountCents ? ProofRiskLevel.MEDIUM : ProofRiskLevel.LOW },
-        inTx: async (rawTx) => {
-          const tx = rawTx as Tx;
-          // Validate (and for a single package, claim) the source INSIDE the transaction: what is acted on is what is read here.
-          const claimed = await claimProcessTaskForDelegation(tx, input.workspaceId, input.taskKey, new Date(), { flip: single });
-          if ("error" in claimed) throw new BadRequestError(claimed.error);
-          if (minorUnits(claimed.costEstimate) !== commitment || claimed.businessId !== src.businessId) throw new BadRequestError("The task changed while it was being delegated; reload and retry.");
-          await assertBusinessEligibility(tx, input.workspaceId, claimed.businessId, p.assignedUserId, p.locationId);
-        },
-      });
-      out.push({ ...r, key: p.key, alreadyDelegated: false });
-    } catch (e) {
-      if ((e as { code?: string })?.code === "P2002") throw new BadRequestError("This work is already delegated.");
-      throw e;
+    const out: Array<AssignedTask & { key: string; alreadyDelegated: boolean }> = [];
+    for (const p of plan.packages) {
+      const existing = (await tx.delegatedTask.findFirst({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: input.taskKey, workPackageKey: p.key }, select: rowSelect })) as PkgRow | null;
+      if (existing) {
+        if (!rowMatchesPlan(existing, p, true) || !(await proofConfigMatches(input.workspaceId, existing, p, tx))) throw new BadRequestError("This work is already delegated with different details.");
+        const proof = await tx.proof.findFirst({ where: { taskId: existing.id, workspaceId: input.workspaceId }, orderBy: { createdAt: "desc" }, select: { id: true } });
+        out.push({ taskId: existing.id, workspaceId: input.workspaceId, status: existing.status as DelegatedTaskStatus, proofRequirementId: existing.proofRequirementId, proofId: proof?.id ?? null, key: p.key, alreadyDelegated: true });
+        continue;
+      }
+      try {
+        const r = await assignDelegatedTask({
+          workspaceId: input.workspaceId, actorId: input.actorId, title: p.title, assignedUserId: p.assignedUserId, locationId: p.locationId, taskType: p.taskType, amountCents: p.amountCents,
+          processExecutionTaskKey: input.taskKey, workPackageKey: p.key, workOrderId, dependsOnPackageKeys: p.dependsOn,
+          requireProof: { proofType: p.proofType as ProofType, requiredFields: p.requiredFields, riskLevel: p.amountCents ? ProofRiskLevel.MEDIUM : ProofRiskLevel.LOW },
+          inTx: async (innerTx) => {
+            const t = innerTx as Tx;
+            const claimed = await claimProcessTaskForDelegation(t, input.workspaceId, input.taskKey, new Date(), { flip: single });
+            if ("error" in claimed) throw new BadRequestError(claimed.error);
+            if (minorUnits(claimed.costEstimate) !== commitment || claimed.businessId !== src.businessId) throw new BadRequestError("The task changed while it was being delegated; reload and retry.");
+            await assertBusinessEligibility(t, input.workspaceId, claimed.businessId, p.assignedUserId, p.locationId);
+          },
+        }, inner as never);
+        out.push({ ...r, key: p.key, alreadyDelegated: false });
+      } catch (e) {
+        if ((e as { code?: string })?.code === "P2002") throw new BadRequestError("This work is already delegated.");
+        throw e;
+      }
     }
-  }
-  if (workOrderId) await activateWorkPlan(input.workspaceId, input.actorId, input.taskKey, workOrderId, plan, hash);
-  return { packages: out, workOrderId };
+    if (workOrderId) await activateWorkPlan(input.workspaceId, input.actorId, input.taskKey, workOrderId, plan, hash, tx);
+    return { packages: out, workOrderId };
+  }, { maxWait: 30000, timeout: 60000 });
 }
 
 /** The single atomic step that makes a multi-package plan executable: the stored plan, the rows and the source must all agree. */
-async function activateWorkPlan(workspaceId: string, actorId: string, taskKey: string, workOrderId: string, plan: Plan, hash: string): Promise<void> {
-  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+async function activateWorkPlan(workspaceId: string, actorId: string, taskKey: string, workOrderId: string, plan: Plan, hash: string, outer: Prisma.TransactionClient): Promise<void> {
+  await (async (tx: Prisma.TransactionClient) => {
     const wo = await tx.workOrder.findFirst({ where: { id: workOrderId, workspaceId }, select: { status: true, planHash: true } });
     if (!wo || wo.planHash !== hash) throw new BadRequestError("This work is already planned with different details.");
     if (wo.status === "ACTIVE") return;
@@ -233,7 +242,7 @@ async function activateWorkPlan(workspaceId: string, actorId: string, taskKey: s
     const flipped = await tx.workOrder.updateMany({ where: { id: workOrderId, workspaceId, status: "PLANNING", planHash: hash }, data: { status: "ACTIVE", updatedAt: new Date() } });
     if (flipped.count !== 1) throw new BadRequestError("The work plan changed while it was being activated; reload and retry.");
     await emitAuditEvent({ eventName: AUDIT_EVENTS.TASK_ASSIGNED, actorId, workspaceId, entityType: "work_order", entityId: workOrderId, payload: { workPlanActivated: true, taskKey, planHash: hash, packages: plan.packages.map((p) => p.key) } }, tx as never);
-  }, { maxWait: 30000, timeout: 60000 });
+  })(outer);
 }
 
 /** Whole-task delegation: a breakdown of one undivided package. */

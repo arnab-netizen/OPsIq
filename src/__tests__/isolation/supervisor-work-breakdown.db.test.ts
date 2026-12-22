@@ -61,12 +61,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] supervisor work breakdown: business,
     const r = await post(supA, t.taskKey, pkgs(workerA1.userId, workerB.userId));
     expect(r.status).toBeGreaterThanOrEqual(400);
     expect(r.status).toBeLessThan(500);
-    // Designed fail-closed behaviour (see process-work-packages.db.test.ts): packages are created one transaction at a time and the
-    // plan is activated atomically at the end, so a refusal part-way leaves an inert PLANNING work order (and possibly the valid
-    // first package) but nothing executable, and nothing is ever created for the refused assignee.
-    expect(await db.delegatedTask.count({ where: { processExecutionTaskKey: t.taskKey, assignedUserId: workerB.userId } })).toBe(0);
-    const woIds = (await db.delegatedTask.findMany({ where: { processExecutionTaskKey: t.taskKey }, select: { workOrderId: true } })).map((x) => x.workOrderId).filter((x): x is string => !!x);
-    expect(await db.workOrder.count({ where: { id: { in: woIds }, status: "ACTIVE" } })).toBe(0);
+    // A08-F07 approved contract: the submission is atomic. A refusal in any package leaves NOTHING behind (see plan-atomicity.db.test.ts).
+    expect(await tasksFor(t.taskKey)).toBe(0);
     expect((await db.processExecutionTask.findUniqueOrThrow({ where: { id: t.id } })).status).toBe("PROPOSED");
   });
 
