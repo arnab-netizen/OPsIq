@@ -98,3 +98,22 @@ Owner decision applied: strictly owner-only operations stay owner-only for restr
 
 **Not defects, classified ENVIRONMENT (unverified in a configured environment):** local 5xx on `billing/upgrade` (payment provider unconfigured), `auth/mfa/enroll` (MFA secret), `onboarding/workspace` (deliberate 501).
 **Fixture artifact, not a defect:** the harness cookie stub lacks `delete`, so `auth/logout` returned 500 in tests; it is excluded from the matrix pending a session-lifecycle test.
+
+## A-06 / A-08 tracked work queue (single list; statuses: REPRODUCED+CORRECTED, ACCEPTED-LOCAL, REVIEWED-UNTESTED, UNVERIFIED, OPEN)
+| Item | Status | Evidence / next action |
+|---|---|---|
+| Cross-workspace/ghost business, vendor, stock-item references on stock item, PO, campaign create/update | REPRODUCED+CORRECTED (local) | `foreign-business-write.db.test.ts`; baseline 8/11 fail |
+| Duplicate stock-item SKU 500 | REPRODUCED+CORRECTED (local) | 409 via DB unique + existing `isUniqueViolation`; `stock-item-sku-conflict.db.test.ts` 4/4. Pending: concurrent conflicting updates, user-visible guidance text on the inventory page |
+| Wrapper dropped handler-returned Response (errors as `200 {}`) | REPRODUCED+CORRECTED (local) | `raw-response-status.db.test.ts`; 248-file regression |
+| Owner-bundle routes deny restricted members (295 files / 396 methods) | ACCEPTED-LOCAL (denial only) | `owner-route-capability-sweep.db.test.ts`. NOT yet covered: owner-side workspace/business/location/nested-reference/field-level checks on those routes (owner decision item 5); only inventory, PO, campaign, vendor done |
+| `owner/approval` delegated request scope | ACCEPTED-LOCAL | 9 tests + negative control. Pending: revoked assignment while in flight, limit change, expiry, approval-to-execution binding (depends on financial-branch commits; convergence check required) |
+| Delegated surface: 20/27/32 operations a restricted member passes (employee, proof, evidence, MFA/passkey/session self-service) | REVIEWED-UNTESTED | `proof/submit` guarded by workspace + assignee (`requireTaskAccess`); duplicate-hash oracle is workspace-wide (note); `evidence/[id]/validate` scoped by engagement membership; per-route tests still OPEN |
+| Evidence bundles (create/get/list/add/remove/update) | DISABLED by `assertEvidenceBundlesEnabled` | no tenant data path while disabled; re-test if enabled |
+| Other-capability owner routes (startup, constraints, integration-events, connectors, PO transition, learning facts, SOP, recovery businesses, finance execute) | OPEN | gate behaviour recorded in matrix; per-method business/resource tests not written; connectors/integration-events/learning-facts first |
+| 49 unwrapped routes (webhooks, auth, SCIM, internal/*, decisions/submit-external, privacy-requests, product-events) | UNVERIFIED | individual review not done; `agent/owner/[resource]` reviewed OK |
+| Same-business cross-location isolation | OPEN | fixture has one site per business: two sites in business A (A1, A2) and a location-A2-restricted identity must be added; assignment-revocation identities (business, location) also missing |
+| Supervisor/work-breakdown (TASK_ASSIGN, business+location) | OPEN | no restricted fixture holds TASK_ASSIGN (needs `gep:task_assign_*` grant); highest-priority next test |
+| Portfolio, learning, outcome, search/counts/exports, background jobs, notifications, integrations, cross-scope DB constraints (StockItem business/vendor columns have no FK) | OPEN | not started |
+| ~40 other business-persisting services | OPEN | heuristic list only; not exhaustive |
+| A-06: 11 guarded pages, hook/HOC hostile audit (HOC key covers business only), mutation/cache audit, scenarios 8,10-16,18-20, Playwright desktop+mobile, benchmarking, human validation | OPEN | none done this stretch |
+| Final full verification (full non-DB suite, raw lint, build, prisma validate, canonical commands) on the final candidate | OPEN | last full run predates these commits |
