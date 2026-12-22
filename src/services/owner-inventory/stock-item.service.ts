@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { suggestReorder } from "@/domain/execution/supplier-inventory";
+import { assertOwnerReferencesInWorkspace } from "@/services/owner-mode/business-scope";
 import { z } from "zod/v4";
 
 export const createStockItemSchema = z.object({
@@ -28,6 +29,7 @@ export async function createStockItem(
   actorId: string,
   workspaceId: string,
 ) {
+  await assertOwnerReferencesInWorkspace(db, workspaceId, { businessId: input.businessId, vendorId: input.vendorId });
   const record = await db.stockItem.create({
     data: {
       workspaceId,
@@ -80,6 +82,7 @@ export async function updateStockItem(
 ) {
   const existing = await db.stockItem.findFirst({ where: { workspaceId, id: stockItemId } });
   if (!existing) return null;
+  await assertOwnerReferencesInWorkspace(db, workspaceId, { vendorId: input.vendorId });
 
   const record = await db.stockItem.update({
     where: { id: stockItemId, workspaceId },
