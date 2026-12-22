@@ -9,6 +9,7 @@
  * - STARTUP: Application startup verification
  * - PUBLIC: Explicitly public API endpoints (branded/marketed as such)
  * - WEBHOOK_SIGNED: Webhook routes with mandatory signature verification
+ * - RETIRED: Permanently retired endpoints that answer 410 and perform no work
  */
 
 export const PUBLIC_ROUTE_EXEMPTIONS = {
@@ -105,6 +106,10 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
     "/api/internal/cron/scheduler", // Vercel Cron — authorized by CRON_SECRET bearer token (Vercel injects)
     "/api/internal/finance-learning-reconcile", // Authorized by SCHEDULER_INTERNAL_TOKEN (same pattern as reassessment-scan)
   ],
+  RETIRED: [
+    // Permanently retired (2026-05-02 security closure): answers 410 Gone, reads no request data, touches no database.
+    "/api/decisions/submit-external",
+  ],
   DIAGNOSTIC_KEY: [
     // Authorized by OPSIQ_DIAGNOSTIC_KEY header; disabled in production.
     "/api/internal/smoke-cleanup", // Smoke test cleanup — dev/test only, returns 404 in production
@@ -112,6 +117,7 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
 } as const;
 
 export const EXEMPTION_REASONS = {
+  "/api/decisions/submit-external": "Permanently retired endpoint: always 410 Gone with a fixed body; reads no request data, creates nothing, performs no work. Never reactivated (see the 2026-05-02 closure of the unauthenticated workspace-by-slug submission vulnerability)",
   "/api/health": "Health check endpoint for load balancers and monitoring",
   "/api/readiness": "Kubernetes readiness probe - no auth required",
   "/api/liveness": "Kubernetes liveness probe - no auth required",
