@@ -43,7 +43,7 @@ const ACCEPTED: Record<string, number> = {
   "GET internal/startup": 200,      // readiness-style probe, returns only a boolean
   "GET webhooks/stripe": 200,       // static "ready" document, no data
   "POST webhooks/resend": 503,      // fails closed when RESEND_WEBHOOK_SECRET is unset; with a secret an unsigned call is refused
-  "GET decisions/submit-external": 500, "POST decisions/submit-external": 500, // retired by design: always throws (pinned by hostile-auth-tests); status 500 rather than 410 is a recorded cosmetic finding
+  "GET decisions/submit-external": 410, "POST decisions/submit-external": 410, // retired contract (A08-F09): 410 Gone, no work performed
 };
 const U = "11111111-1111-4111-8111-111111111111";
 const params = new Proxy({}, { get: (_t, k) => (typeof k === "string" ? U : undefined) });
