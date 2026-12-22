@@ -489,6 +489,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
           { name: "proof rejected", first: ["", []], codes: ["PACKAGE_PROOF_MISSING"], sql: (w) => ["UPDATE proofs SET status = 'REJECTED' WHERE task_id = $1::uuid", [w.pk[0].taskId]] },
           { name: "exposure changed", first: ["", []], codes: ["EXPOSURE_CHANGED"], sql: (w) => [`UPDATE ${kind === "finance" ? "owner_finance_actions" : "owner_budget_actions"} SET exposure_cents = 5000 WHERE id = $1::uuid`, [w.id]] },
           { name: "work order cancelled", first: ["", []], codes: ["PLAN_NOT_APPROVED"], sql: (w) => ["UPDATE work_orders SET status = 'cancelled' WHERE id = $1::uuid", [w.workOrderId]] },
+          // HA752-06: the stored plan is edited WITHOUT re-hashing (a tampered or silently changed approved plan): the in-transaction re-read recomputes the hash and refuses.
+          { name: "approved plan edited without re-hash", first: ["", []], codes: ["PLAN_NOT_APPROVED"], sql: (w) => ["UPDATE work_orders SET plan = jsonb_set(plan, '{commitment}', '\"1\"') WHERE id = $1::uuid", [w.workOrderId]] },
         ];
         for (const c of cases) {
           const a = await ready(kind); const [q, ps] = c.sql(a);
