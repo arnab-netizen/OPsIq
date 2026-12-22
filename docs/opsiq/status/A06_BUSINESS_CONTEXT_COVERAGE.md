@@ -37,3 +37,24 @@ Why the 11 GUARDED pages were not remounted: a blanket remount broke 20 existing
 
 ## Not done (required before any closure proposal)
 Scenarios 8, 10 to 16, 18 to 20 (cached wrong business, open approval dialog, in-flight mutation, logout/account change, revoked membership, multiple tabs, slow network, hydration, portfolio vs business, cross-tenant negative controls); migration of the GUARDED pages and per-page behavioural switch tests for RESET pages; cache-layer audit (sessionStorage and localStorage hold only the selected business id; no service worker, HTTP-cache or AI-context audit yet); Playwright browser acceptance on desktop and mobile; two-workspace PostgreSQL isolation tests (A-08 stays open and independent); currency and zero-versus-unknown presentation (A-03/A-04/A-05 remain separate); current benchmark evidence from QuickBooks, Xero, Shopify, Stripe and nontechnical-user validation; React/TanStack/OWASP documentation review was not performed from the web in this session.
+
+## A-08 isolation evidence (status: OPEN, LOCAL_VERIFIED for the paths below only)
+Harness: `src/__tests__/isolation/two-workspace-fixture.ts`. Real sessions, real policy from memberships and role assignments, real canonical enforcement, route handlers, services and PostgreSQL; only the cookie jar is stubbed. Fixture: W1 (businesses A, B; owner, manager scoped to site A, staff) and W2 (businesses C, D; owner), all records named by workspace. Disposable local PostgreSQL only.
+
+| Path | Result |
+|---|---|
+| Own-business reads (inventory), both owners | positive control passes |
+| Foreign business id on inventory list | returns no records |
+| Foreign stock-item id, read and update | 404, record unchanged |
+| Unauthenticated, expired session, deactivated membership | refused on the next request |
+| **Create stock item / purchase order / marketing campaign with another workspace's or a nonexistent business id** | **REPRODUCED on the baseline** (2xx and a row written under the caller's workspace); fixed by `assertOwnerReferencesInWorkspace`; now refused 404 with nothing persisted |
+| Foreign vendor id on stock item; foreign stock item on a PO line | same defect class on the baseline for the references; now refused; own references accepted |
+| Vendor create | already protected (`getBusiness`); positive and negative controls pass |
+
+Severity of the reproduced defect: integrity, not disclosure. The row lands in the caller's own workspace, the other workspace's data was not read or changed, and no other tenant can see it. A purchase order is a financial record carrying a foreign reference, so it was corrected. Baseline run (guards absent): 8 of the 11 behavioural tests in the two new files failed; after the fix 23/23 pass, plus 61/61 with the existing cross-tenant suites.
+
+Findings that are not yet defects (owner clarification needed): owner-mode routes authorize by workspace and capability; the inventory, purchase-order and campaign services contain no business-level predicate. Business restriction by site scope exists only for delegated work (`assertBusinessEligibility`). A member of workspace W1 with the capability can therefore read and write every W1 business. Whether business-restricted members are an intended model on owner routes is unverified. The fixture's manager and staff identities carry the same role assignment as the owner, so it does not model real restricted staff provisioning; restricted-identity tests are NOT done. Observed, unconfirmed: a duplicate SKU create returned 500 rather than a conflict.
+
+Not done for A-08: restricted-business and location-restricted identities, portfolio aggregation scope, learning and outcome scope, search, reports and exports, background jobs and internal service paths, other business-scoped create/update/delete paths (about 45 services persist a businessId; only 5 are covered), and the negative control run against every guard. A-08 remains open.
+
+Ledger note: `docs/opsiq/status/MASTER_REMEDIATION_LEDGER.md` lives on the financial branch, which is deliberately unchanged here; the A-06 and A-08 entries must be updated when the branches are reconciled.
