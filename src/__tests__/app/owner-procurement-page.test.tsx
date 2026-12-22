@@ -279,7 +279,7 @@ describe("ProcurementPage", () => {
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
       });
 
-      const { findByText, queryByText, getByTestId } = renderPage();
+      const { findByText, findByRole, queryByText, getByTestId } = renderPage();
       await findByText("PO-2026-001");
 
       fireEvent.change(getByTestId("business-context-selector"), { target: { value: "biz-uuid-2" } });
@@ -287,7 +287,11 @@ describe("ProcurementPage", () => {
       await waitFor(() => {
         expect(queryByText("PO-2026-001")).toBeNull();
       });
-      await findByText("No purchase orders yet");
+      // A failed load is reported as a failure with a retry (A-06: unknown/failed is never presented as "no orders"):
+      // the previous business's orders stay hidden AND the empty state is not shown for a business whose data is unknown.
+      await findByRole("alert");
+      expect(queryByText("Try again")).not.toBeNull();
+      expect(queryByText("No purchase orders yet")).toBeNull();
       expect(queryByText("PO-2026-001")).toBeNull();
     });
 

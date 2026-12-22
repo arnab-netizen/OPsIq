@@ -21,7 +21,8 @@ Status: **HOOK** = on `useBusinessScopedData` with behavioural tests; **RESET** 
 | sales, operations, finance, execution | GUARDED | `owner-<page>-business-switch-race.test.tsx`, inline-action and safe-error tests |
 | strategy, recovery, marketing, cashflow | GUARDED | `*-page-empty-state-gating.test.tsx` |
 | tasks | GUARDED | `owner-tasks-request-race.test.tsx` |
-| procurement, marketing/campaigns | GUARDED | page tests, including per-business draft isolation and restore |
+| procurement | SHARED HOOK (useBusinessScopedData + useBusinessBinding) | converted from a hand-rolled request counter: failed load shows an error with retry (never "no orders"), errors are business-tagged, create form bound to its opening business; 5 scope tests + 19 page tests |
+| marketing/campaigns | GUARDED | page tests, including per-business draft isolation and restore |
 | outcomes (component `OwnerOutcomesView`) | GUARDED | `owner-outcome-timeline/business-switch-race` and `-frames` |
 | first-run (component `FirstRunFlow`) | OPEN | creates a business and re-anchors mid-flow; needs a purpose-built guard |
 | `src/app/(authenticated)/work/page.tsx` | record-bound | mutations use each record's own `businessId`; no selector dependency |
