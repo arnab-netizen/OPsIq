@@ -720,6 +720,13 @@ export function withCanonicalEnforcement(
       let responseStatus = 200;
       let responseHeaders: Record<string, string> = {};
 
+      // A handler may return a platform Response directly (errorToResponse, Response.json). Its status and body are the
+      // handler's answer: serialising the object as data would turn every such failure into `200 {}` and hide it from callers.
+      const rawResponse = result instanceof Response ? result : null;
+      if (rawResponse) {
+        responseStatus = rawResponse.status;
+        responseHeaders = Object.fromEntries(rawResponse.headers.entries());
+      }
       if (isCanonicalJsonResponse(result)) {
         responseBody = result.body;
         responseStatus = result.status;
@@ -743,13 +750,13 @@ export function withCanonicalEnforcement(
 
       popExecutionContext(finalTrace.traceId);
 
-      return new NextResponse(stringifyRouteResponse(responseBody), {
+      return new NextResponse(rawResponse ? await rawResponse.text() : stringifyRouteResponse(responseBody), {
         status: responseStatus,
         headers: {
+          "content-type": "application/json",
           ...responseHeaders,
           "x-correlation-id": correlationId,
           "x-trace-id": finalTrace.traceId,
-          "content-type": "application/json",
         },
       });
     } catch (error) {
