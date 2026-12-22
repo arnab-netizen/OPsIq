@@ -29,6 +29,8 @@ export interface Fixture {
   revoked1: Identity;    // membership deactivated
   submitterW2: Identity; // W2 member, scoped to a W2 site
   tag: string;
+  /** Records created by addMember/addLocation, removed by cleanup. */
+  extra: { users: string[]; locations: string[] };
   cleanup: () => Promise<void>;
 }
 
@@ -71,8 +73,12 @@ export async function buildFixture(): Promise<Fixture> {
   const scope = (u: Identity, ws: string, locationId: string) => db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: u.userId, locationId } as never });
   await scope(approverA, w1, locA); await scope(submitterA, w1, locA); await scope(verifierA, w1, locA); await scope(submitterB, w1, locB); await scope(submitterW2, w2, locC);
 
+  const extra = { users: [] as string[], locations: [] as string[] };
   const cleanup = async () => {
-    const users = [owner1, owner2, approverA, submitterA, submitterB, verifierA, revoked1, submitterW2].map((u) => u.userId);
+    const users = [owner1, owner2, approverA, submitterA, submitterB, verifierA, revoked1, submitterW2].map((u) => u.userId).concat(extra.users);
+    await db.auditEvent.deleteMany({ where: { actorId: { in: users } } }).catch(() => undefined);
+    await db.delegatedTask.deleteMany({ where: { workspaceId: { in: [w1, w2] } } }).catch(() => undefined);
+    await db.processExecutionTask.deleteMany({ where: { workspaceId: { in: [w1, w2] } } }).catch(() => undefined);
     const ws = [w1, w2];
     const tables = ["userRoleAssignment", "stockItem", "auditEvent", "membershipLocationScope", "workspaceLocation", "ownerBusiness", "session", "workspaceMembership"] as const;
     for (const t of tables) {
@@ -82,7 +88,7 @@ export async function buildFixture(): Promise<Fixture> {
     await db.workspace.deleteMany({ where: { id: { in: ws } } }).catch(() => undefined);
     await db.user.deleteMany({ where: { id: { in: users } } }).catch(() => undefined);
   };
-  return { w1, w2, bizA, bizB, bizC, bizD, locA, locB, owner1, owner2, approverA, submitterA, submitterB, verifierA, revoked1, submitterW2, tag, cleanup };
+  return { w1, w2, bizA, bizB, bizC, bizD, locA, locB, owner1, owner2, approverA, submitterA, submitterB, verifierA, revoked1, submitterW2, tag, extra, cleanup };
 }
 
 /** Call a real App Router handler as the given identity (the cookie jar presents that session token). */
@@ -99,4 +105,25 @@ export async function callRoute(
   const res: Response = await mod[method](req, { params: Promise.resolve(opts.params ?? {}) });
   let json: unknown = null; try { json = await res.clone().json(); } catch { /* no body */ }
   return { status: res.status, json: json as Record<string, unknown> | null };
+}
+
+/** Add a genuinely restricted member through the same tables invitation uses (role, optional owner-granted gep: permission, site scopes, reporting line, authority cap). */
+export async function addMember(
+  f: Fixture, label: string,
+  o: { workspaceId: string; role: "submitter" | "approver"; grant?: string; locationIds?: string[]; managerId?: string; maxAmountCents?: number },
+): Promise<Identity> {
+  const id = await identity(f.tag, label);
+  f.extra.users.push(id.userId);
+  await db.workspaceMembership.create({ data: { id: randomUUID(), userId: id.userId, workspaceId: o.workspaceId, role: o.role, isActive: true, ...(o.managerId ? { managerId: o.managerId } : {}), ...(o.maxAmountCents !== undefined ? { authorityLimits: { maxAmountCents: o.maxAmountCents } } : {}) } as never });
+  if (o.grant) await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: id.userId, role: o.grant, scope: "workspace", scopeId: o.workspaceId, isActive: true } as never });
+  for (const locationId of o.locationIds ?? []) await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: o.workspaceId, userId: id.userId, locationId } as never });
+  return id;
+}
+
+/** Add an active site to a business (a second site in the same business is what same-business cross-location tests need). */
+export async function addLocation(f: Fixture, workspaceId: string, businessId: string, name: string): Promise<string> {
+  const id = randomUUID();
+  await db.workspaceLocation.create({ data: { id, workspaceId, businessId, name: `${name}-${f.tag}`, status: "ACTIVE" } as never });
+  f.extra.locations.push(id);
+  return id;
 }

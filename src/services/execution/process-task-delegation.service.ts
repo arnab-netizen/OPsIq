@@ -21,6 +21,7 @@
  *    named source evidence requirement is satisfied by a package that declared it (evidenceFor);
  *  - the business outcome is never auto-recorded.
  */
+import { assertAssigneeAtLocation } from "@/services/workspace/location.service";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
@@ -116,6 +117,24 @@ export async function assertBusinessEligibility(tx: Tx, workspaceId: string, bus
   if (w.role === "owner" || w.role === "admin") return;
   const scoped = await tx.membershipLocationScope.count({ where: { workspaceId, userId: workerId, location: { businessId, ...activeSite } } });
   if (scoped === 0) throw new BadRequestError("That person is not eligible for this business.");
+}
+
+/**
+ * A-08: the person BREAKING DOWN work must themselves be inside its business and site scope, not only the assignees.
+ * Reads already apply this (the supervisor listing hides out-of-scope tasks); the write path must too. An out-of-scope
+ * caller receives exactly the answer for a task that does not exist, so a task key is never an existence oracle.
+ * Owner/admin remain unscoped by the location rule (assertBusinessEligibility / assertAssigneeAtLocation).
+ */
+export async function assertActorMayPlanTask(workspaceId: string, actorId: string, taskKey: string, locationIds: ReadonlyArray<string | null | undefined>): Promise<void> {
+  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId, taskKey }, select: { businessId: true } })) as { businessId: string | null } | null;
+  if (!src) throw new NotFoundError("ProcessExecutionTask", taskKey);
+  try {
+    await assertBusinessEligibility(db as never, workspaceId, src.businessId, actorId, null);
+    for (const loc of new Set(locationIds.filter((l): l is string => !!l))) await assertAssigneeAtLocation(db as never, workspaceId, actorId, loc);
+  } catch (e) {
+    if (e instanceof BadRequestError) throw new NotFoundError("ProcessExecutionTask", taskKey);
+    throw e;
+  }
 }
 
 /** Re-check the worker/location against the source task's business (start, reassignment). */
