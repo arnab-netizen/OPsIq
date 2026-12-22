@@ -11,6 +11,7 @@ import { humanizeMetricKey } from "@/lib/metric-label";
 import { OwnerDecisionCard } from "@/components/owner/OwnerDecisionCard";
 import { ownerDecisionCandidateIdForEntity, ownerTargetHref, type CurrentOwnerDecision } from "@/domain/owner-spine/owner-decision";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- dynamic owner-home payload is untyped; load() fetch-on-mount is intentional */
 
 // Mobile-first §19 owner home: risk-first, money-first, one clear set of next actions,
@@ -100,7 +101,7 @@ function DangerCard({ label, danger, testId }: { label: string; danger: any; tes
   );
 }
 
-export default function OwnerHomePage() {
+function OwnerHomePageBody() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -378,3 +379,6 @@ export default function OwnerHomePage() {
     </div>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerHomePageBody);

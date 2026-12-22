@@ -16,6 +16,7 @@ import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 type ApprovalStatus = "PENDING_REVIEW" | "APPROVED" | "SUSPENDED";
 
 interface VendorRecord {
@@ -75,7 +76,7 @@ interface SuspendForm {
   reason: string;
 }
 
-export default function VendorPage() {
+function VendorPageBody() {
   // The shared context is the single source of truth for the business list — see
   // customers/page.tsx for why a second, independently-fetched copy was removed (it raced the
   // context's own fetch on every mount).
@@ -437,3 +438,6 @@ export default function VendorPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(VendorPageBody);

@@ -102,6 +102,7 @@ import type { TrendAlert } from "@/domain/owner-mode/business-state-timeline";
 import { reconcileOwnerAssessment } from "@/domain/owner-guidance/owner-assessment-reconciliation";
 import { composeOwnerAssessment, type OwnerAssessmentNarrative } from "@/domain/owner-guidance/owner-assessment-composer";
 import type { OwnerNowView } from "@/domain/owner-guidance/guidance-orchestrator";
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -184,7 +185,7 @@ function describeThrownFailure(e: unknown, fallback: string): string {
 
 interface AvoidItem { avoid?: string; conditionOn?: string[] }
 
-export default function OwnerCockpitPage() {
+function OwnerCockpitPageBody() {
   const { activeBusinessId, needsBusinessRecovery, businesses, loading: contextLoading } = useActiveBusiness();
   // Funnel milestones (cockpit reached / returning owner). Server-deduplicated; never blocks the page.
   const hasBusinessForVisit = businesses.length > 0;
@@ -585,3 +586,6 @@ export default function OwnerCockpitPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerCockpitPageBody);
