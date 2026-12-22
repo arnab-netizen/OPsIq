@@ -3,6 +3,8 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { suggestReorder } from "@/domain/execution/supplier-inventory";
 import { assertOwnerReferencesInWorkspace } from "@/services/owner-mode/business-scope";
+import { ConflictError } from "@/infra/errors";
+import { isUniqueViolation } from "@/services/webhook.service";
 import { z } from "zod/v4";
 
 export const createStockItemSchema = z.object({
@@ -24,13 +26,20 @@ export type CreateStockItemInput = z.infer<typeof createStockItemSchema>;
 export const updateStockItemSchema = createStockItemSchema.omit({ businessId: true }).partial();
 export type UpdateStockItemInput = z.infer<typeof updateStockItemSchema>;
 
+/** A duplicate SKU within one business is a legitimate resource conflict (409), never an internal error or a database message. */
+function rethrowSkuConflict(e: unknown): never {
+  if (isUniqueViolation(e)) throw new ConflictError("A stock item with this SKU already exists for this business.");
+  throw e;
+}
+
 export async function createStockItem(
   input: CreateStockItemInput,
   actorId: string,
   workspaceId: string,
 ) {
   await assertOwnerReferencesInWorkspace(db, workspaceId, { businessId: input.businessId, vendorId: input.vendorId });
-  const record = await db.stockItem.create({
+  const record = await db.stockItem
+    .create({
     data: {
       workspaceId,
       businessId: input.businessId,
@@ -45,7 +54,8 @@ export async function createStockItem(
       vendorId: input.vendorId ?? null,
       notes: input.notes ?? null,
     },
-  });
+  })
+    .catch(rethrowSkuConflict);
   await emitAuditEvent({
     eventName: AUDIT_EVENTS.OWNER_STOCK_ITEM_CREATED,
     actorId,
@@ -84,7 +94,8 @@ export async function updateStockItem(
   if (!existing) return null;
   await assertOwnerReferencesInWorkspace(db, workspaceId, { vendorId: input.vendorId });
 
-  const record = await db.stockItem.update({
+  const record = await db.stockItem
+    .update({
     where: { id: stockItemId, workspaceId },
     data: {
       ...(input.sku != null && { sku: input.sku }),
@@ -98,7 +109,8 @@ export async function updateStockItem(
       ...(input.vendorId !== undefined && { vendorId: input.vendorId ?? null }),
       ...(input.notes !== undefined && { notes: input.notes ?? null }),
     },
-  });
+  })
+    .catch(rethrowSkuConflict);
   await emitAuditEvent({
     eventName: AUDIT_EVENTS.OWNER_STOCK_ITEM_UPDATED,
     actorId,
