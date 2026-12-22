@@ -4,7 +4,7 @@ import { rateLimitClientKey } from "@/lib/client-address";
 import { signInExpiredResponse } from "@/lib/auth-challenge-response";
 import { parseRequestBody } from "@/lib/validation";
 import { requirePgRateLimit, RateLimitError, LOGIN_RATE_LIMIT } from "@/infra/rate-limit";
-import { UnauthorizedError } from "@/infra/errors";
+import { UnauthorizedError, ValidationError } from "@/infra/errors";
 import { beginLoginAssertion } from "@/services/auth/passkey.service";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +21,7 @@ export const POST = async (request: NextRequest): Promise<Response> => {
   } catch (error) {
     if (error instanceof RateLimitError) return Response.json({ error: "Too many attempts. Please wait and try again." }, { status: 429 });
     if (error instanceof UnauthorizedError) return signInExpiredResponse();
+    if (error instanceof ValidationError) return Response.json({ error: "That sign-in request is not valid. Please start sign-in again." }, { status: 400 });
     console.error("[PASSKEY_OPTIONS_FAILED]", error instanceof Error ? error.constructor.name : "UnknownError");
     return Response.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }
