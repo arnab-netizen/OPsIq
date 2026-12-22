@@ -58,3 +58,31 @@ Findings that are not yet defects (owner clarification needed): owner-mode route
 Not done for A-08: restricted-business and location-restricted identities, portfolio aggregation scope, learning and outcome scope, search, reports and exports, background jobs and internal service paths, other business-scoped create/update/delete paths (about 45 services persist a businessId; only 5 are covered), and the negative control run against every guard. A-08 remains open.
 
 Ledger note: `docs/opsiq/status/MASTER_REMEDIATION_LEDGER.md` lives on the financial branch, which is deliberately unchanged here; the A-06 and A-08 entries must be updated when the branches are reconciled.
+
+## A-08 owner decision applied: restricted members, route classification, results (status: OPEN)
+Owner decision received: business- and location-restricted members must be enforced server-side on every applicable route; capability alone never grants every business; owner-only stays owner-only; no new authorization system; no staff-invitation or Owner Mode expansion.
+
+**Canonical mechanisms found and reused (no parallel system):** `getSession` (cookie, DB session, revoked/expired denied); `getPolicyContext` (active `workspaceMembership` + `userRoleAssignment`); `getCapabilitiesForRole` in `src/policies/capability-check.ts` (self-serve owner = `admin_or_portfolio_manager` narrowed to `OWNER_SCOPED_CAPABILITIES`; invited members = `WORKSPACE_ROLE_OPERATIONAL_CAPABILITIES` submitter/approver; owner-granted `gep:` permissions); `isActiveWorkspaceOwner`; `assertDelegateMayExecute`; `assertBusinessEligibility` + `membershipLocationScope` (delegated work); `getBusiness`/`assertBusinessInWorkspace`; `resolveApproverEligibility`; `assertWithinDelegatedAuthority`.
+
+**Route classification (source-derived, 565 route files; heuristic by declared capabilities, not a substitute for per-route review):**
+
+| Class | Count | Evidence |
+|---|---|---|
+| Owner capability bundle only (OWNER_VIEW/MANAGE/ONBOARD) under `/api/owner` | 295 of 306 | swept: every exported method refuses every restricted identity (`owner-route-capability-sweep.db.test.ts`) |
+| Other capability under `/api/owner` (startup, constraints, integration events, PO transition, connectors, learning facts, SOP, recovery businesses) | 9 | NOT yet swept per identity; classified UNRESOLVED pending review |
+| Delegable under `/api/owner` (`finance/actions/[id]/execute`, `approval`) | 2 | `approval` tested below; `finance execute` not yet |
+| Delegated routes outside `/api/owner` (supervisor work-breakdown/finalize, evidence bundles, employee/*, proof/*, evidence/*) | 18 | NOT yet tested for business/location scope |
+
+Naming discrepancy recorded, not renamed: `/api/owner/approval` is a delegated route (APPROVAL_REQUEST) under the owner prefix.
+
+**Results (LOCAL, disposable PostgreSQL, real sessions and policy):**
+- Restricted fixture now models invited approver/submitter members scoped to different sites/businesses, an owner-granted verifier, a deactivated member and a W2 member (no owner-equivalent identities remain).
+- Owner-route sweep: 4/4 (restricted identities never reach any owner-bundle route handler; owner positive control; sweep negative control).
+- Delegated approval request (`delegated-approval-request.db.test.ts`) 9/9: assignment-bound business; other business, foreign workspace, ghost and malformed ids refused with no row; unassigned action refused; over-limit money refused; deactivated and other-workspace members refused; reassigned action removes ability; listing scoped (owner all, member own, other workspace none); idempotent replay returns one record and a second member cannot reuse the key. Negative control (assignment check and business check removed) fails 4/9; source restored.
+- SKU conflict: reproduced 500 on duplicate SKU (create, rename, concurrent); fixed to 409; per-business uniqueness confirmed; 4/4.
+
+**Policy conflict recorded (not resolved by me):** the owner decision says owner routes must enforce business restriction, yet the 295 owner-bundle routes are owner-only, so a restricted member is already refused entirely. Whether an owner-bundle route should ever serve a business-restricted delegate (e.g. a business manager reading only their business inventory) is a product decision; today no such delegation exists on those routes, and I did not invent one.
+
+**Still open for A-08:** the 9 other-capability owner routes and 18 delegated routes per identity/business/location; location-restricted access within a business; revoked business/location assignment; portfolio, learning, outcome, export and search scope; background jobs; cross-scope DB constraints (StockItem business/vendor columns have no FK); the remaining ~40 business-persisting services.
+
+**Master-ledger reconciliation delta (for later authorized integration; ledger lives on the financial branch, untouched):** A-08 stays OPEN LOCAL_VERIFIED (partial) with commits ccf68c37c, e92207994, 3050e86ca and the approval-scope test; A-06 stays OPEN (mechanism and 19 pages done, 11 guarded pages unmigrated).
