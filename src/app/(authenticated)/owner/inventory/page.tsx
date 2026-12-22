@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { Button } from "@/ui/primitives/button";
-import { EmptyState } from "@/ui/primitives/states";
+import { EmptyState, LoadingState } from "@/ui/primitives/states";
 import { Modal } from "@/ui/primitives/modal";
 import { Input } from "@/ui/primitives/input";
 import { PageHeader } from "@/ui/primitives/page-header";
@@ -10,6 +10,8 @@ import { PageContainer } from "@/ui/primitives/page-container";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
+import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 async function apiFetch(path: string, init?: RequestInit) {
   const res = await fetch(path, {
@@ -23,8 +25,8 @@ async function apiFetch(path: string, init?: RequestInit) {
 
 // Pure fetch + normalize -- no state setters here, so it is safe to call from either an effect
 // body or an event handler without the effect ever synchronously triggering a state update.
-async function fetchInventoryData(businessId: string): Promise<{ items: any[]; suggestions: Record<string, any> }> {
-  const data = await apiFetch(`/api/owner/inventory/stock-items?businessId=${businessId}`);
+async function fetchInventoryData(businessId: string, signal?: AbortSignal): Promise<{ items: any[]; suggestions: Record<string, any> }> {
+  const data = await apiFetch(`/api/owner/inventory/stock-items?businessId=${businessId}`, { signal });
   const items: any[] = data.items ?? [];
   const suggestions: Record<string, any> = {};
   if (data.suggestions) {
@@ -47,53 +49,35 @@ export default function InventoryPage() {
   // context's own fetch on every mount).
   const { businesses, activeBusinessId, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const businessId = activeBusinessId;
-  const [items, setItems] = useState<any[]>([]);
-  const [suggestions, setSuggestions] = useState<Record<string, any>>({});
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [editItem, setEditItem] = useState<any | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  // An open form stays bound to the business it was opened for, so changing the business selector can never
+  // silently retarget the save (A-06 mutation safety).
+  const binding = useBusinessBinding();
 
-  // Event-driven reload (post-save refresh) -- never called from an effect body, so it is safe to
-  // set state directly once the fetch settles.
-  const loadItems = useCallback(async (bid: string) => {
-    try {
-      const { items: list, suggestions: sugMap } = await fetchInventoryData(bid);
-      setItems(list);
-      setSuggestions(sugMap);
-    } catch (e: any) {
-      setError(classifyOperatorError(e, { context: "load" }).operatorMessage);
-    }
-  }, []);
-
-  // Mount / business-switch fetch. Guarded by `cancelled` so a slow response for a business the
-  // owner has since switched away from can never overwrite the newer business's state -- each
-  // effect run's own closure is invalidated by the previous run's cleanup before the new run starts.
-  useEffect(() => {
-    if (contextLoading || !activeBusinessId) return;
-    let cancelled = false;
-    fetchInventoryData(activeBusinessId)
-      .then(({ items: list, suggestions: sugMap }) => {
-        if (cancelled) return;
-        setItems(list);
-        setSuggestions(sugMap);
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        setError(classifyOperatorError(e, { context: "load" }).operatorMessage);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [contextLoading, activeBusinessId]);
+  // Business-scoped read: data is returned only for exactly the selected business (checked at render time).
+  const inventory = useBusinessScopedData(
+    { businessId },
+    (signal) => fetchInventoryData(businessId as string, signal),
+    { enabled: !contextLoading },
+  );
+  const items = inventory.data?.items ?? [];
+  const suggestions = inventory.data?.suggestions ?? {};
+  const loadError = inventory.status === "error" ? classifyOperatorError(inventory.error, { context: "load" }).operatorMessage : null;
+  const boundBusiness = businesses.find((b) => b.id === binding.boundBusinessId) ?? null;
+  const awayFromBound = !!binding.boundBusinessId && !binding.isCurrent(businessId);
 
   const openCreate = () => {
+    binding.bind(businessId);
     setForm({ sku: "", name: "", unit: "unit", currentQty: "0", reorderPoint: "0", safetyStock: "0", leadTimeDays: "0", dailyUsage: "0" });
     setShowCreate(true);
   };
 
   const openEdit = (item: any) => {
+    binding.bind(businessId);
     setEditItem(item);
     setForm({
       sku: item.sku,
@@ -108,11 +92,12 @@ export default function InventoryPage() {
   };
 
   const handleSave = async () => {
-    if (!businessId) return;
+    const targetBusinessId = binding.boundBusinessId;
+    if (!targetBusinessId) return;
     setSaving(true);
     try {
       const payload = {
-        businessId,
+        businessId: targetBusinessId,
         sku: form.sku,
         name: form.name,
         unit: form.unit || "unit",
@@ -137,7 +122,8 @@ export default function InventoryPage() {
         });
         setShowCreate(false);
       }
-      loadItems(businessId);
+      binding.clear();
+      if (targetBusinessId === businessId) inventory.reload();
     } catch (e: any) {
       setError(classifyOperatorError(e, { context: "save" }).operatorMessage);
     } finally {
@@ -145,6 +131,7 @@ export default function InventoryPage() {
     }
   };
 
+  const closeForm = () => { setShowCreate(false); setEditItem(null); binding.clear(); };
   const isModalOpen = showCreate || !!editItem;
   const modalTitle = editItem ? "Edit Stock Item" : "Add Stock Item";
 
@@ -170,7 +157,16 @@ export default function InventoryPage() {
         <div className="mb-4 p-3 bg-destructive/10 text-destructive rounded text-sm">{error}</div>
       )}
 
-      {items.length === 0 ? (
+      {loadError && (
+        <div role="alert" className="mb-4 p-3 bg-destructive/10 text-destructive rounded text-sm flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <Button variant="outline" onClick={inventory.reload}>Try again</Button>
+        </div>
+      )}
+
+      {inventory.status === "loading" || (inventory.status === "idle" && contextLoading) ? (
+        <LoadingState message="Loading stock items…" />
+      ) : inventory.status === "error" ? null : items.length === 0 ? (
         <EmptyState
           title="No stock items yet"
           description="Add your first stock item to start tracking on-hand quantity and reorder points."
@@ -222,8 +218,13 @@ export default function InventoryPage() {
         </div>
       )}
 
-      <Modal isOpen={isModalOpen} onClose={() => { setShowCreate(false); setEditItem(null); }} title={modalTitle}>
+      <Modal isOpen={isModalOpen} onClose={closeForm} title={modalTitle}>
         <div className="space-y-3">
+          {awayFromBound && (
+            <p role="status" className="text-sm rounded bg-muted p-2">
+              This item is for <strong>{boundBusiness?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.
+            </p>
+          )}
           <Input aria-label="SKU" placeholder="SKU" value={form.sku ?? ""} onChange={(e) => { const typedValue = e.target.value; setForm((f) => ({ ...f, sku: typedValue })); }} />
           <Input aria-label="Name" placeholder="Name" value={form.name ?? ""} onChange={(e) => { const typedValue = e.target.value; setForm((f) => ({ ...f, name: typedValue })); }} />
           <Input aria-label="Unit" placeholder="Unit (e.g. pcs)" value={form.unit ?? ""} onChange={(e) => { const typedValue = e.target.value; setForm((f) => ({ ...f, unit: typedValue })); }} />
@@ -234,7 +235,7 @@ export default function InventoryPage() {
           <Input aria-label="Daily Usage" type="number" placeholder="Daily Usage" value={form.dailyUsage ?? ""} onChange={(e) => { const typedValue = e.target.value; setForm((f) => ({ ...f, dailyUsage: typedValue })); }} />
         </div>
         <div className="flex justify-end gap-2 mt-4">
-          <Button variant="outline" onClick={() => { setShowCreate(false); setEditItem(null); }}>Cancel</Button>
+          <Button variant="outline" onClick={closeForm}>Cancel</Button>
           <Button onClick={handleSave} disabled={saving}>
             {editItem ? "Save changes" : "Add item"}
           </Button>
