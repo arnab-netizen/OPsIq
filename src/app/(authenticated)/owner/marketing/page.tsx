@@ -11,6 +11,7 @@ import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageCo
 import { BUSINESS_TYPE_OPTIONS } from "@/domain/owner-mode/owner-data-hub";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 import { humanizeMetricKey, humanizeEvidenceLine, ownerValueText } from "@/lib/metric-label";
 import { presentDomainError } from "@/lib/owner-domain-error-presentation";
@@ -123,6 +124,11 @@ export default function OwnerMarketingPage() {
   const [busy, setBusy] = useState(false);
   const [showBusinessForm, setShowBusinessForm] = useState(false);
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
+  // The business selected right now: a mutation started for another business must not reload (and so overwrite) the current one.
+  const activeIdRef = useRef<string | null>(activeBusinessId);
+  useEffect(() => { activeIdRef.current = activeBusinessId; }, [activeBusinessId]);
+  // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
+  const snapshotBinding = useBusinessBinding();
   const requestSeq = useRef(0);
 
   const load = useCallback(async (businessId: string) => {
@@ -181,9 +187,15 @@ export default function OwnerMarketingPage() {
     }
   }
 
+  function toggleSnapshotForm() {
+    if (showSnapshotForm) { snapshotBinding.clear(); setShowSnapshotForm(false); }
+    else { snapshotBinding.bind(activeBusinessId); setShowSnapshotForm(true); }
+  }
+
   async function addSnapshot(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!activeBusinessId) return;
+    const targetBusinessId = snapshotBinding.boundBusinessId ?? activeBusinessId;
+    if (!targetBusinessId) return;
     setBusy(true);
     setError(null);
     const fd = new FormData(e.currentTarget);
@@ -199,12 +211,13 @@ export default function OwnerMarketingPage() {
       if (v && typeof v === "string" && v.trim()) body[f.name] = parseFloat(v);
     }
     try {
-      await api(`/api/owner/marketing/businesses/${activeBusinessId}/snapshots`, {
+      await api(`/api/owner/marketing/businesses/${targetBusinessId}/snapshots`, {
         method: "POST",
         body: JSON.stringify(body),
       });
+      snapshotBinding.clear();
       setShowSnapshotForm(false);
-      await load(activeBusinessId);
+      if (activeIdRef.current === targetBusinessId) await load(targetBusinessId);
     } catch (e) {
       setError(presentDomainError(e, "save"));
     } finally {
@@ -221,7 +234,7 @@ export default function OwnerMarketingPage() {
         method: "POST",
         body: JSON.stringify({ snapshotId: dashboard.latestSnapshot.id }),
       });
-      await load(activeBusinessId);
+      if (activeIdRef.current === activeBusinessId) await load(activeBusinessId);
     } catch (e) {
       setError(presentDomainError(e, "action"));
     } finally {
@@ -244,7 +257,7 @@ export default function OwnerMarketingPage() {
         method: "PATCH",
         body: JSON.stringify(body),
       });
-      await load(activeBusinessId);
+      if (activeIdRef.current === activeBusinessId) await load(activeBusinessId);
     } catch (e) {
       setError(presentDomainError(e, "action"));
     } finally {
@@ -284,7 +297,7 @@ export default function OwnerMarketingPage() {
           targetDirection: dir === "down" ? "down" : "up",
         }),
       });
-      await load(activeBusinessId);
+      if (activeIdRef.current === activeBusinessId) await load(activeBusinessId);
     } catch (e) {
       setError(presentDomainError(e, "action"));
     } finally {
@@ -357,7 +370,7 @@ export default function OwnerMarketingPage() {
               selectedId={activeBusinessId}
               onChange={onSwitchBusiness}
             />
-            <Button onClick={() => setShowSnapshotForm((s) => !s)} disabled={!activeBusinessId}>
+            <Button onClick={toggleSnapshotForm} disabled={!activeBusinessId}>
               + Add marketing snapshot
             </Button>
             <Button onClick={runDiagnosis} disabled={!activeBusinessId || !dashboard?.latestSnapshot || busy} title={dashboard?.latestSnapshotDiagnosis?.current ? "These figures were already diagnosed. Re-run if something changed." : undefined}>
@@ -367,6 +380,11 @@ export default function OwnerMarketingPage() {
 
           {showSnapshotForm && (
             <form onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
+              {snapshotBinding.boundBusinessId && !snapshotBinding.isCurrent(activeBusinessId) && (
+                <p role="status" className="text-sm rounded bg-muted p-2">
+                  This entry is for <strong>{businesses.find((b) => b.id === snapshotBinding.boundBusinessId)?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.
+                </p>
+              )}
               <h2 className="font-semibold">
                 Marketing snapshot {currentBusiness ? `(${currentBusiness.currency})` : ""}
               </h2>

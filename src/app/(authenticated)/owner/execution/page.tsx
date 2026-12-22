@@ -17,6 +17,7 @@ import {
   type VerificationValues,
 } from "@/components/owner/DomainActionInlineForms";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 import { humanizeMetricKey, humanizeEvidenceLine, ownerValueText } from "@/lib/metric-label";
 import { httpResponseErrorFromBody } from "@/lib/operator-safe-errors";
@@ -132,6 +133,8 @@ export default function OwnerExecutionPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [showBusinessForm, setShowBusinessForm] = useState(false);
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
+  // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
+  const snapshotBinding = useBusinessBinding();
   // UX-06 Wave B1: at most one action-editing inline form open at a time on this page.
   // Page-local -- no global store, no context.
   const [editingAction, setEditingAction] = useState<{ actionId: string; mode: "complete" | "verify" } | null>(null);
@@ -247,13 +250,18 @@ export default function OwnerExecutionPage() {
     }
   }
 
+  function toggleSnapshotForm() {
+    if (showSnapshotForm) { snapshotBinding.clear(); setShowSnapshotForm(false); }
+    else { snapshotBinding.bind(selected); setShowSnapshotForm(true); }
+  }
+
   async function addSnapshot(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selected) return;
+    if (!(snapshotBinding.boundBusinessId ?? selected)) return;
     // Capture which business this save is FOR before the await -- the owner may switch business
     // while this request is in flight, and `selected` itself will have moved on by the time it
     // resolves. See activeBusinessIdRef's doc comment.
-    const targetBusinessId = selected;
+    const targetBusinessId = snapshotBinding.boundBusinessId ?? selected;
     setBusy(true);
     setError(null);
     const fd = new FormData(e.currentTarget);
@@ -269,7 +277,7 @@ export default function OwnerExecutionPage() {
       if (v && typeof v === "string" && v.trim()) body[f.name] = parseFloat(v);
     }
     try {
-      await api(`/api/owner/sop/businesses/${selected}/snapshots`, {
+      await api(`/api/owner/sop/businesses/${targetBusinessId}/snapshots`, {
         method: "POST",
         body: JSON.stringify(body),
       });
@@ -277,6 +285,7 @@ export default function OwnerExecutionPage() {
       // at the business this save was for. If they've switched to a different business, closing
       // THEIR form or reloading THIS one would be exactly the cross-business contamination this
       // guard exists to prevent -- see activeBusinessIdRef's doc comment.
+      if (snapshotBinding.boundBusinessId === targetBusinessId) { snapshotBinding.clear(); setShowSnapshotForm(false); }
       if (activeBusinessIdRef.current !== targetBusinessId) return;
       setShowSnapshotForm(false);
       await load(targetBusinessId);
@@ -462,7 +471,7 @@ export default function OwnerExecutionPage() {
               selectedId={selected}
               onChange={handleBusinessSelect}
             />
-            <Button onClick={() => setShowSnapshotForm((s) => !s)} disabled={!selected}>
+            <Button onClick={toggleSnapshotForm} disabled={!selected}>
               + Add execution snapshot
             </Button>
             <Button onClick={runDiagnosis} disabled={!selected || !dashboard?.latestSnapshot || busy} title={dashboard?.latestSnapshotDiagnosis?.current ? "These figures were already diagnosed. Re-run if something changed." : undefined}>
@@ -472,6 +481,11 @@ export default function OwnerExecutionPage() {
 
           {showSnapshotForm && (
             <form onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
+              {snapshotBinding.boundBusinessId && !snapshotBinding.isCurrent(selected) && (
+                <p role="status" className="text-sm rounded bg-muted p-2">
+                  This entry is for <strong>{businesses.find((b) => b.id === snapshotBinding.boundBusinessId)?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.
+                </p>
+              )}
               <h2 className="font-semibold">
                 Execution snapshot {currentBusiness ? `(${currentBusiness.currency})` : ""}
               </h2>

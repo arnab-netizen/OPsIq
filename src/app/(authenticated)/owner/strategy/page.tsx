@@ -18,6 +18,7 @@ import {
 import { BUSINESS_TYPE_OPTIONS } from "@/domain/owner-mode/owner-data-hub";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 import { humanizeMetricKey, humanizeEvidenceLine } from "@/lib/metric-label";
 import { presentDomainError } from "@/lib/owner-domain-error-presentation";
@@ -128,6 +129,8 @@ export default function OwnerStrategyPage() {
   const [busy, setBusy] = useState(false);
   const [showBusinessForm, setShowBusinessForm] = useState(false);
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
+  // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
+  const snapshotBinding = useBusinessBinding();
   // The saved scenario whose evaluation is in flight (its button shows progress).
   const [evaluatingScenarioId, setEvaluatingScenarioId] = useState<string | null>(null);
   const requestSeq = useRef(0);
@@ -200,9 +203,15 @@ export default function OwnerStrategyPage() {
     }
   }
 
+  function toggleSnapshotForm() {
+    if (showSnapshotForm) { snapshotBinding.clear(); setShowSnapshotForm(false); }
+    else { snapshotBinding.bind(activeBusinessId); setShowSnapshotForm(true); }
+  }
+
   async function addSnapshot(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!activeBusinessId) return;
+    const targetBusinessId = snapshotBinding.boundBusinessId ?? activeBusinessId;
+    if (!targetBusinessId) return;
     setBusy(true);
     setError(null);
     const fd = new FormData(e.currentTarget);
@@ -222,12 +231,13 @@ export default function OwnerStrategyPage() {
       if (v && typeof v === "string" && v.trim()) body[f.name] = parseFloat(v);
     }
     try {
-      await api(`/api/owner/strategy/businesses/${activeBusinessId}/snapshots`, {
+      await api(`/api/owner/strategy/businesses/${targetBusinessId}/snapshots`, {
         method: "POST",
         body: JSON.stringify(body),
       });
+      snapshotBinding.clear();
       setShowSnapshotForm(false);
-      await reloadSelected();
+      if (selectedBusinessRef.current === targetBusinessId) await reloadSelected();
     } catch (e) {
       setError(presentDomainError(e, "save"));
     } finally {
@@ -394,13 +404,18 @@ export default function OwnerStrategyPage() {
               selectedId={activeBusinessId}
               onChange={onSwitchBusiness}
             />
-            <Button onClick={() => setShowSnapshotForm((s) => !s)} disabled={!activeBusinessId}>
+            <Button onClick={toggleSnapshotForm} disabled={!activeBusinessId}>
               + Add scenario
             </Button>
           </div>
 
           {showSnapshotForm && (
             <form onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
+              {snapshotBinding.boundBusinessId && !snapshotBinding.isCurrent(activeBusinessId) && (
+                <p role="status" className="text-sm rounded bg-muted p-2">
+                  This entry is for <strong>{businesses.find((b) => b.id === snapshotBinding.boundBusinessId)?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.
+                </p>
+              )}
               <h2 className="font-semibold">
                 Strategic option {currentBusiness ? `(${currentBusiness.currency})` : ""}
               </h2>
