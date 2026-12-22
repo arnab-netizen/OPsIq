@@ -20,7 +20,14 @@ export interface Fixture {
   w1: string; w2: string;
   bizA: string; bizB: string; bizC: string; bizD: string;
   locA: string; locB: string;
-  owner1: Identity; owner2: Identity; manager1: Identity; staff1: Identity;
+  owner1: Identity; owner2: Identity;
+  /** Genuinely restricted identities (invited-member roles; NO owner capabilities). */
+  approverA: Identity;   // membership "approver", scoped to site A (business A)
+  submitterA: Identity;  // membership "submitter", scoped to site A
+  submitterB: Identity;  // membership "submitter", scoped to site B (business B)
+  verifierA: Identity;   // membership "submitter" + owner-granted gep:proof_review_low_risk
+  revoked1: Identity;    // membership deactivated
+  submitterW2: Identity; // W2 member, scoped to a W2 site
   tag: string;
   cleanup: () => Promise<void>;
 }
@@ -38,13 +45,20 @@ export async function buildFixture(): Promise<Fixture> {
   await db.workspace.create({ data: { id: w1, name: `W1 ${tag}`, slug: `iso-w1-${tag}` } });
   await db.workspace.create({ data: { id: w2, name: `W2 ${tag}`, slug: `iso-w2-${tag}` } });
   const owner1 = await identity(tag, "owner1"); const owner2 = await identity(tag, "owner2");
-  const manager1 = await identity(tag, "manager1"); const staff1 = await identity(tag, "staff1");
-  const m = async (u: Identity, ws: string, role: string) => {
-    await db.workspaceMembership.create({ data: { id: randomUUID(), userId: u.userId, workspaceId: ws, role, isActive: true } });
-    // The self-serve model: capabilities come from the workspace-scoped role assignment, narrowed by the membership role.
+  const approverA = await identity(tag, "approverA"); const submitterA = await identity(tag, "submitterA");
+  const submitterB = await identity(tag, "submitterB"); const verifierA = await identity(tag, "verifierA");
+  const revoked1 = await identity(tag, "revoked1"); const submitterW2 = await identity(tag, "submitterW2");
+  const member = (u: Identity, ws: string, role: string, isActive = true) =>
+    db.workspaceMembership.create({ data: { id: randomUUID(), userId: u.userId, workspaceId: ws, role, isActive } });
+  // Self-serve owner model: capabilities come from the workspace-scoped role assignment, narrowed by membership "owner".
+  for (const [u, ws] of [[owner1, w1], [owner2, w2]] as const) {
+    await member(u, ws, "owner");
     await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: u.userId, role: "admin_or_portfolio_manager", scope: "workspace", scopeId: ws, isActive: true } as never });
-  };
-  await m(owner1, w1, "owner"); await m(owner2, w2, "owner"); await m(manager1, w1, "manager"); await m(staff1, w1, "staff");
+  }
+  // Invited operational members: only their membership role grants capability (no OWNER_*), exactly as invitation creates them.
+  await member(approverA, w1, "approver"); await member(submitterA, w1, "submitter"); await member(submitterB, w1, "submitter");
+  await member(verifierA, w1, "submitter"); await member(revoked1, w1, "submitter", false); await member(submitterW2, w2, "submitter");
+  await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: verifierA.userId, role: "gep:proof_review_low_risk", scope: "workspace", scopeId: w1, isActive: true } as never });
   const [bizA, bizB, bizC, bizD] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   const biz = (id: string, ws: string, name: string, currency: string) => db.ownerBusiness.create({ data: { id, workspaceId: ws, name, currency, businessType: "services" } as never });
   await biz(bizA, w1, `W1-A-${tag}`, "USD"); await biz(bizB, w1, `W1-B-${tag}`, "GBP");
@@ -52,10 +66,13 @@ export async function buildFixture(): Promise<Fixture> {
   const locA = randomUUID(); const locB = randomUUID();
   const loc = (id: string, ws: string, businessId: string, name: string) => db.workspaceLocation.create({ data: { id, workspaceId: ws, businessId, name, status: "ACTIVE" } as never });
   await loc(locA, w1, bizA, `W1-A-site-${tag}`); await loc(locB, w1, bizB, `W1-B-site-${tag}`);
-  await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: w1, userId: manager1.userId, locationId: locA } as never });
+  const locC = randomUUID();
+  await loc(locC, w2, bizC, `W2-C-site-${tag}`);
+  const scope = (u: Identity, ws: string, locationId: string) => db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: u.userId, locationId } as never });
+  await scope(approverA, w1, locA); await scope(submitterA, w1, locA); await scope(verifierA, w1, locA); await scope(submitterB, w1, locB); await scope(submitterW2, w2, locC);
 
   const cleanup = async () => {
-    const users = [owner1, owner2, manager1, staff1].map((u) => u.userId);
+    const users = [owner1, owner2, approverA, submitterA, submitterB, verifierA, revoked1, submitterW2].map((u) => u.userId);
     const ws = [w1, w2];
     const tables = ["userRoleAssignment", "stockItem", "auditEvent", "membershipLocationScope", "workspaceLocation", "ownerBusiness", "session", "workspaceMembership"] as const;
     for (const t of tables) {
@@ -65,7 +82,7 @@ export async function buildFixture(): Promise<Fixture> {
     await db.workspace.deleteMany({ where: { id: { in: ws } } }).catch(() => undefined);
     await db.user.deleteMany({ where: { id: { in: users } } }).catch(() => undefined);
   };
-  return { w1, w2, bizA, bizB, bizC, bizD, locA, locB, owner1, owner2, manager1, staff1, tag, cleanup };
+  return { w1, w2, bizA, bizB, bizC, bizD, locA, locB, owner1, owner2, approverA, submitterA, submitterB, verifierA, revoked1, submitterW2, tag, cleanup };
 }
 
 /** Call a real App Router handler as the given identity (the cookie jar presents that session token). */
