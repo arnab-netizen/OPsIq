@@ -71,9 +71,13 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] combined financial authority x busin
     await setMemberAuthority(ws, owner, wrongType, { allowedTaskTypes: ["other_type"], maxAmountCents: 100_000 });
   });
   afterAll(async () => {
-    for (const m of ["proof", "delegatedTask", "workOrder", "processExecutionTask", "proofRequirement"] as const) await (db as any)[m].deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
+    await db.proof.deleteMany({ where: { workspaceId: ws } });
+    await db.delegatedTask.deleteMany({ where: { workspaceId: ws } });
+    await db.workOrder.deleteMany({ where: { workspaceId: ws } });
+    await db.processExecutionTask.deleteMany({ where: { workspaceId: ws } });
+    await db.proofRequirement.deleteMany({ where: { workspaceId: ws } });
     await db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws } });
-    await db.membershipLocationScope.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
+    await db.membershipLocationScope.deleteMany({ where: { workspaceId: ws } });
   });
 
   it("whole-business assignment: eligible for every site of the business and for a business without sites; never for another business", async () => {
