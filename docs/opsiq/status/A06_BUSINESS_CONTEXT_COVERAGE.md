@@ -164,3 +164,41 @@ Blocked acceptance requirements: none external. Owner/product decision candidate
 | A-06 pages | procurement and marketing/campaigns moved to the shared hook; seven snapshot-entry pages have bound forms; recovery/marketing/cashflow stale reload closed; finance and tasks audited (no change needed). Still OPEN: first-run flow, drafts of the RESET pages are discarded rather than retargeted, desktop/mobile Playwright, slow-network scenarios, competitive evidence, human usability validation. | tests above |
 
 Candidate after this checkpoint: see the commit list in the next report (the SHA is recorded there so this document does not need a self-referential hash).
+
+## A-08/A-06 checkpoint 5 (local): F08 policy, business-delegation reconciliation, A-06 page gating, browser acceptance
+
+Status of A-06 and A-08: **OPEN**. Evidence below is LOCAL only (jsdom, loopback PG16, local Playwright). No CI, hosted, or human-usability evidence exists. No push, CI dispatch, merge, deployment, firewall or credential change was made. The 16 unpublished financial commits on `claude/finance-assignment-source` are untouched.
+
+### F08 (policy-resolved: KEEP anonymous provenance; implementation and acceptance tracked separately)
+- `GET /api/internal/build-info` returns only `{commit, environment}` (40-hex SHA; `production|preview|development`), built from those two validated fields; missing/invalid provenance → 503 `{error:"provenance_unavailable"}` (never a fabricated identity; consumers fail the release gate on non-200 or SHA/env mismatch). `no-store` on every response. Public-exemption classification retained with rationale. Tests: `security/build-info-disclosure.test.ts`. Dual verification (endpoint + authenticated hosting API) is a release-gate requirement; agreement not yet exercised in a hosted run (OPEN, hosted). This is not an A-01 closure and weakens no diagnostic-credential restriction.
+- F09: `/api/decisions/submit-external` stays a fixed 410 under a new `RETIRED` exemption category containing only that route (`security/submit-external-retired.test.ts`).
+
+### Business-level delegation reconciliation (R1–R11, executable proof: `isolation/business-delegation-requirements.db.test.ts`)
+| Req | Result |
+|---|---|
+| R1/R3 manager of one whole multi-site business | PROVEN (site scopes covering all sites) |
+| R2 manager of several explicit businesses | PROVEN (site scopes; refused in a third) |
+| R7 independent location restriction | PROVEN |
+| R9 explicit amount limits | PROVEN (cap enforced; at-cap accepted) |
+| R6 revocation, business with sites | PROVEN |
+| R10 independent verification | GAP-3 FOUND AND FIXED: proof-review queue and decision were workspace-wide; now filtered/refused by the reviewer's business eligibility |
+| R11 owner portfolio-wide authority | PROVEN; restricted member refused |
+| R4/R6 business with NO active site | **GAP-1**: cannot be restricted or revoked; any holder of the capability may plan work there (characterised by test) |
+| R5 new location added to an assigned business | **GAP-2**: not inherited; refused until explicitly scoped (characterised) |
+| R8 field-level financial confidentiality | capability gate proven only; per-route field redaction NOT proven (limitation) |
+
+Proposed canonical solution for GAP-1/GAP-2 (OWNER DECISION REQUIRED, needs a schema migration): additive `MembershipBusinessScope(userId, businessId)` mirroring `MembershipLocationScope`; eligibility = business scope OR a site scope inside the business; owner/admin stay exempt; revocation = row deletion. No second authorization engine; existing role semantics unchanged.
+
+### F07 atomicity
+Single creation path, in-transaction audit, no notification/queue/learning/network/deferred side effects on the planning path (`execution/plan-side-effects-guard.test.ts`, 6 tests, plus the existing atomicity tests and negative controls). Concurrent identical submission and concurrent authority change remain covered by plan-atomicity test 93.
+
+### A-06 page matrix update
+- Hook-based (`useBusinessScopedData`, with new same-scope-only `lastGood`): strategy, recovery, marketing, cashflow. A failed load for B never shows A; "Try again" is offered; a failed refresh of the SAME business keeps that business's last good content.
+- Render-time business gate over existing generation guards: sales, operations, execution, finance (another business's payload never renders, even for one frame; loading until current; error + selector + Try again).
+- first-run (`FirstRunFlow`): context gated to the active business at render time; tasks "My work" items filtered at render time.
+- Tests (all red against the pre-fix code): `app/owner-dashboard-pages-business-scope`, `owner-first-run/first-run-business-scope`, `app/owner-tasks-my-work-business-scope`, `business-scope/use-business-scoped-data-lastgood`.
+- Browser: `tests/browser/61-a06-business-scope.spec.ts` (desktop 1280 and 375px mobile): failed load → actionable error + Try again → recovery; rapid A→B→A with slow B; session end; offline/reconnect. 8/8 on a fresh seeded loopback DB; fails against the pre-fix recovery page (no Try again).
+- Still OPEN: Playwright for the other pages and form binding (mutation target), multi-tab, browser-history/back-forward, hydration; outcomes view; human usability validation; competitive benchmarking against QuickBooks/Xero/Shopify/Stripe (no hands-on or current-documentation evidence collected yet; none is claimed).
+
+### Full-suite classification (root causes)
+The earlier default-parallel run is non-canonical (every CI lane uses `--maxWorkers 1`). Shared singletons (`platform_settings "global"`, workspace-wide capacity counts, global funnel counters) make capacity/funnel DB files fail in parallel only; fixed by `fileParallelism:false` when `TEST_WITH_DB` (same semantics as CI). `get-session-fresh-connection-hostile` cleanup keyed on the raw token prefix while sessions are stored as `h1:` hashes — orphan rows blocked user deletion (test-harness defect; fixed, verified with a seeded orphan). The 8 files unaccounted for in the earlier count are re-measured in the canonical run recorded below.
