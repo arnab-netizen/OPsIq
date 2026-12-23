@@ -20,6 +20,7 @@ import { useActiveBusiness } from "@/context/active-business-context";
 import { OWNER_CONFIDENCE_CONCEPT } from "@/domain/owner-spine/confidence-vocabulary";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 type TargetType = "PROFIT" | "REVENUE" | "NET_WORTH" | "MULTIPLE";
 type NewTargetType = "REVENUE" | "PROFIT";
 type GoalStatus = "ACTIVE" | "ACHIEVED" | "REVISED";
@@ -217,7 +218,7 @@ function GoalCard({ view, testId, children }: { view: GoalTrajectoryView; testId
   );
 }
 
-export default function GoalsPage() {
+function GoalsPageBody() {
   const {
     businesses,
     activeBusinessId,
@@ -514,3 +515,6 @@ export default function GoalsPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(GoalsPageBody);

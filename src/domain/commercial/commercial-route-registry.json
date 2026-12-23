@@ -1776,6 +1776,18 @@
   "capability": "approval_resolution"
  },
  {
+  "method": "DELETE",
+  "route": "/api/owner/businesses/[businessId]/members",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/businesses/[businessId]/members",
+  "classification": "FREE_FOUNDATION",
+  "enforcement": "none"
+ },
+ {
   "method": "GET",
   "route": "/api/owner/businesses/[businessId]/outcome-chain",
   "classification": "FREE_READ",

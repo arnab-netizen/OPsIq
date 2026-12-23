@@ -11,6 +11,7 @@ import { humanizeMetricKey, humanizeSnakeCase } from "@/lib/metric-label";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- dynamic dashboard payloads are untyped; load() fetch-on-mount is intentional */
 
 const VALIDATION_VARIANT: Record<string, "success-accessible" | "warning-accessible" | "destructive-accessible" | "muted-accessible"> = {
@@ -90,7 +91,7 @@ async function api(path: string, init?: RequestInit) {
   return data;
 }
 
-export default function OwnerIntakePage() {
+function OwnerIntakePageBody() {
   const router = useRouter();
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const [dashboard, setDashboard] = useState<any | null>(null);
@@ -379,3 +380,6 @@ function IntakeCandidate({ intake, busy, onConfirm }: { intake: any; busy: boole
     </section>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerIntakePageBody);

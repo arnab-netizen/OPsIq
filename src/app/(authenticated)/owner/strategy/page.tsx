@@ -4,7 +4,7 @@ import { CurrencySelect } from "@/components/owner/CurrencySelect";
 import { DomainMainTargetContext } from "@/components/owner/DomainMainTargetContext";
 import { VerificationEvidenceText } from "@/components/owner/VerificationEvidenceText";
 import { canRecordOutcome } from "@/domain/founder-recovery/verification-evidence";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer, Disclosure } from "@/ui/primitives";
 import { StrategyDecisionCard } from "@/components/owner/StrategyDecisionCard";
 import type { StrategyDecision } from "@/domain/owner-strategy/decision";
@@ -18,11 +18,14 @@ import {
 import { BUSINESS_TYPE_OPTIONS } from "@/domain/owner-mode/owner-data-hub";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
+import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
+import { useFormDraft } from "@/lib/business-scope/use-form-draft";
 
 import { humanizeMetricKey, humanizeEvidenceLine } from "@/lib/metric-label";
 import { presentDomainError } from "@/lib/owner-domain-error-presentation";
 import { httpResponseErrorFromBody } from "@/lib/operator-safe-errors";
-/* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- dynamic dashboard payloads are untyped; load() fetch-on-mount is intentional */
+/* eslint-disable @typescript-eslint/no-explicit-any -- dynamic dashboard payloads are untyped; load() fetch-on-mount is intentional */
 
 const SEVERITY_VARIANT: Record<string, "default-accessible" | "success-accessible" | "warning-accessible" | "destructive-accessible" | "muted-accessible"> = {
   low: "muted-accessible",
@@ -122,53 +125,32 @@ const STRATEGY_FIELDS: Array<{ name: string; label: string; money?: boolean }> =
 
 export default function OwnerStrategyPage() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, refreshBusinesses, loading: contextLoading } = useActiveBusiness();
-  const [dashboard, setDashboard] = useState<any | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showBusinessForm, setShowBusinessForm] = useState(false);
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
+  // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
+  const snapshotBinding = useBusinessBinding();
+  const { bindForm: bindSnapshotDraft, onInput: onSnapshotDraftInput, clear: clearSnapshotDraft } = useFormDraft();
   // The saved scenario whose evaluation is in flight (its button shows progress).
   const [evaluatingScenarioId, setEvaluatingScenarioId] = useState<string | null>(null);
-  const requestSeq = useRef(0);
-  // The business selected right now. A mutation's follow-up reload targets it, not the business
-  // captured when the mutation started: if the owner switched business meanwhile, reloading the
-  // old one would win the requestSeq race and show its scenarios under the new selection.
-  const selectedBusinessRef = useRef<string | null>(activeBusinessId);
-  useEffect(() => {
-    selectedBusinessRef.current = activeBusinessId;
-  }, [activeBusinessId]);
-
-  const load = useCallback(async (businessId: string) => {
-    const seq = ++requestSeq.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await api(`/api/owner/strategy/dashboard?businessId=${businessId}`);
-      if (requestSeq.current !== seq) return;
-      setDashboard(data);
-    } catch (e) {
-      if (requestSeq.current !== seq) return;
-      setError(presentDomainError(e, "load"));
-    } finally {
-      if (requestSeq.current === seq) setLoading(false);
-    }
-  }, []);
-
-  const reloadSelected = useCallback(async () => {
-    const id = selectedBusinessRef.current;
-    if (id) await load(id);
-  }, [load]);
-
-  useEffect(() => {
-    if (contextLoading) return;
-    if (needsBusinessRecovery) return;
-    if (!activeBusinessId) { setDashboard(null); setLoading(false); return; }
-    void load(activeBusinessId);
-  }, [contextLoading, activeBusinessId, needsBusinessRecovery, load]);
+  // Business-scoped read (A-06): the dashboard is returned only for exactly the selected business (checked at render time), a late or
+  // failed response for another business can never replace it, and "loading", "failed" and "no data" stay distinct. A follow-up
+  // reload after a mutation always targets the CURRENT selection (the hook ignores any obsolete scope).
+  const dashboardQuery = useBusinessScopedData(
+    { businessId: needsBusinessRecovery ? null : activeBusinessId },
+    (signal) => api(`/api/owner/strategy/dashboard?businessId=${activeBusinessId}`, { signal }),
+    { enabled: !contextLoading && !needsBusinessRecovery && !!activeBusinessId },
+  );
+  // A failed refresh of the SAME business keeps that business's own last good content beside the error; never another business's.
+  const dashboard: any | null = dashboardQuery.data ?? dashboardQuery.lastGood;
+  const loading = !!activeBusinessId && !needsBusinessRecovery && dashboardQuery.status === "loading";
+  const loadError = dashboardQuery.status === "error" ? presentDomainError(dashboardQuery.error, "load") : null;
+  const error = actionError ?? loadError;
+  const reloadDashboard = dashboardQuery.reload;
+  const reloadSelected = useCallback(async () => { reloadDashboard(); }, [reloadDashboard]);
 
   const onSwitchBusiness = useCallback((id: string) => {
-    setLoading(true);
     setActiveBusinessId(id);
   }, [setActiveBusinessId]);
 
@@ -200,9 +182,15 @@ export default function OwnerStrategyPage() {
     }
   }
 
+  function toggleSnapshotForm() {
+    if (showSnapshotForm) { snapshotBinding.clear(); clearSnapshotDraft(); setShowSnapshotForm(false); }
+    else { snapshotBinding.bind(activeBusinessId); setShowSnapshotForm(true); }
+  }
+
   async function addSnapshot(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!activeBusinessId) return;
+    const targetBusinessId = snapshotBinding.boundBusinessId ?? activeBusinessId;
+    if (!targetBusinessId) return;
     setBusy(true);
     setError(null);
     const fd = new FormData(e.currentTarget);
@@ -222,10 +210,11 @@ export default function OwnerStrategyPage() {
       if (v && typeof v === "string" && v.trim()) body[f.name] = parseFloat(v);
     }
     try {
-      await api(`/api/owner/strategy/businesses/${activeBusinessId}/snapshots`, {
+      await api(`/api/owner/strategy/businesses/${targetBusinessId}/snapshots`, {
         method: "POST",
         body: JSON.stringify(body),
       });
+      snapshotBinding.clear(); clearSnapshotDraft();
       setShowSnapshotForm(false);
       await reloadSelected();
     } catch (e) {
@@ -361,6 +350,9 @@ export default function OwnerStrategyPage() {
           {error}
         </div>
       )}
+      {loadError && !actionError && (
+        <div className="mb-4"><Button variant="outline" onClick={reloadDashboard}>Try again</Button></div>
+      )}
 
       {showBusinessForm && (
         <form onSubmit={createBusiness} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
@@ -394,13 +386,18 @@ export default function OwnerStrategyPage() {
               selectedId={activeBusinessId}
               onChange={onSwitchBusiness}
             />
-            <Button onClick={() => setShowSnapshotForm((s) => !s)} disabled={!activeBusinessId}>
+            <Button onClick={toggleSnapshotForm} disabled={!activeBusinessId}>
               + Add scenario
             </Button>
           </div>
 
           {showSnapshotForm && (
-            <form onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
+            <form ref={bindSnapshotDraft} onInput={onSnapshotDraftInput} onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
+              {snapshotBinding.boundBusinessId && !snapshotBinding.isCurrent(activeBusinessId) && (
+                <p role="status" className="text-sm rounded bg-muted p-2">
+                  This entry is for <strong>{businesses.find((b) => b.id === snapshotBinding.boundBusinessId)?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.
+                </p>
+              )}
               <h2 className="font-semibold">
                 Strategic option {currentBusiness ? `(${currentBusiness.currency})` : ""}
               </h2>
@@ -438,15 +435,8 @@ export default function OwnerStrategyPage() {
             </form>
           )}
 
-          {/* dashboard is set only on a successful load() and is never reset to null on failure
-              (see load()'s catch block above), so `dashboard === null` here means only "no
-              successful response yet" -- distinct from a successful response confirming no
-              scenario data. Unlike Group A (Finance/Operations/Sales), `businesses` above comes
-              from the independently loaded ActiveBusinessContext, not from `dashboard` -- the
-              outer `businesses.length === 0` branch is unaffected by this gate. A failed initial
-              load must never render "No scenario yet." next to the error banner above: that
-              would present unverified emptiness as a fact. A failure AFTER a prior success
-              leaves dashboard (and this whole section) exactly as it was -- unaffected. */}
+          {/* `dashboard` is the response for exactly the selected business: null while loading, after a failed load (the banner above
+              says so, with a retry) and when idle -- never another business's data and never an invented "no data" state. */}
           <DomainMainTargetContext domain="strategy" businessId={dashboard?.selectedBusinessId} revision={dashboard} />
 
           {dashboard === null ? null : !dashboard.hasData ? (

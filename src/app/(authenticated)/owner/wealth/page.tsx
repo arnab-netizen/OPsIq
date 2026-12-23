@@ -6,6 +6,7 @@ import { Badge, Button, CardDashboardSkeleton, PageHeader, PageContainer } from 
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- command-center payload is the service contract (typed server-side in WealthCommandCenter); rendered read-only here. load() on mount is intentional. */
 
 const FETCH_TIMEOUT_MS = 10_000;
@@ -63,7 +64,7 @@ const SPEND_DECISION_LABEL: Record<string, string> = {
  * next best move, Work Package, owner workload transfer, proof requirement).
  * Read-only: all logic and authorization live in /api/owner/wealth-command-center.
  */
-export default function OwnerWealthPage() {
+function OwnerWealthPageBody() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -234,3 +235,6 @@ function Metric({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerWealthPageBody);

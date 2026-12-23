@@ -13,6 +13,7 @@ import Link from "next/link";
 import { Button, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 import { useActiveBusiness } from "@/context/active-business-context";
 import { staleEvidenceNotice } from "@/domain/owner-mode/owner-onboarding";
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 import {
   computeStartHereSteps, hasEngagedPriorityForBusiness,
   nextStartHereStep,
@@ -45,7 +46,7 @@ async function api(path: string, init?: RequestInit) {
   }
 }
 
-export default function StartHerePage() {
+function StartHerePageBody() {
   const router = useRouter();
   const { activeBusinessId, activeBusiness, needsBusinessRecovery, loading: contextLoading } = useActiveBusiness();
   const [steps, setSteps] = useState<StartHereStep[] | null>(null);
@@ -264,3 +265,6 @@ export default function StartHerePage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(StartHerePageBody);

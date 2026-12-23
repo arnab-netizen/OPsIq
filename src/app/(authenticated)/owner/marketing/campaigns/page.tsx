@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- fetch-on-mount / fetch-on-business-switch is the intentional owner-page pattern */
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/ui/primitives/button";
 import { EmptyState, LoadingState } from "@/ui/primitives/states";
 import { Modal } from "@/ui/primitives/modal";
@@ -11,6 +11,8 @@ import { PageContainer } from "@/ui/primitives/page-container";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
+import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 async function apiFetch(path: string, init?: RequestInit) {
   const res = await fetch(path, {
@@ -50,61 +52,39 @@ function formatCampaignMoney(amount: number, currency: string | undefined): stri
 export default function CampaignsPage() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const campaignCurrency = businesses.find((b) => b.id === activeBusinessId)?.currency;
-  const [campaigns, setCampaigns] = useState<any[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  // Presentation-only: prevents rendering EmptyState before the business
-  // list and its campaigns have actually finished loading (see G8 in the
-  // 14 Sep 2026 audit — this route previously showed a false "No campaigns
-  // yet" flash while data was still in flight).
-  const [loading, setLoading] = useState(true);
+  // An error belongs to the business it was raised under: it is never shown under another business.
+  const [errorState, setErrorState] = useState<{ businessId: string | null; message: string } | null>(null);
+  const error = errorState && errorState.businessId === activeBusinessId ? errorState.message : null;
+  const setError = (message: string) => setErrorState({ businessId: activeBusinessId, message });
   const [showCreate, setShowCreate] = useState(false);
   const [editCampaign, setEditCampaign] = useState<any | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  // An open form stays bound to the business it was opened for (A-06): the save always targets that business, never the live selector.
+  const binding = useBusinessBinding();
 
-  // Guards against two ordering bugs when the owner switches business via
-  // BusinessContextSelector — (a) the previous business's rows staying on
-  // screen while the new business's request is in flight, and (b) an
-  // in-flight request for a business the owner has since switched away from
-  // resolving late and clobbering the newer selection's rows. requestSeq
-  // makes each loadCampaigns call ignore any response that isn't for the
-  // most recently started request.
-  const requestSeq = useRef(0);
-  const loadCampaigns = useCallback(async (bid: string) => {
-    const seq = ++requestSeq.current;
-    setCampaigns([]);
-    setLoading(true);
-    try {
-      const data = await apiFetch(`/api/owner/marketing/campaigns?businessId=${bid}`);
-      if (requestSeq.current !== seq) return;
-      setCampaigns(data.campaigns ?? []);
-    } catch (e: any) {
-      if (requestSeq.current !== seq) return;
-      setError(classifyOperatorError(e, { context: "load" }).operatorMessage);
-    } finally {
-      if (requestSeq.current === seq) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (contextLoading) return;
-    if (needsBusinessRecovery) return;
-    if (!activeBusinessId) { setLoading(false); return; }
-    void loadCampaigns(activeBusinessId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only when the shared context resolves or the owner explicitly switches business
-  }, [contextLoading, activeBusinessId, needsBusinessRecovery]);
-
-  const onSwitchBusiness = useCallback((id: string) => {
-    setLoading(true);
-    setActiveBusinessId(id);
-  }, [setActiveBusinessId]);
+  // Business-scoped read: campaigns are returned only for exactly the selected business (checked at render time); late,
+  // obsolete or failed responses for another business cannot replace them; loading, failed and "none yet" stay distinct.
+  const campaignsQuery = useBusinessScopedData(
+    { businessId: activeBusinessId },
+    async (signal) => (await apiFetch(`/api/owner/marketing/campaigns?businessId=${activeBusinessId}`, { signal })).campaigns as any[] ?? [],
+    { enabled: !contextLoading && !needsBusinessRecovery && !!activeBusinessId },
+  );
+  const campaigns = campaignsQuery.data ?? [];
+  const loadError = campaignsQuery.status === "error" ? classifyOperatorError(campaignsQuery.error, { context: "load" }).operatorMessage : null;
+  const loading = campaignsQuery.status === "loading";
+  const boundBusiness = businesses.find((b) => b.id === binding.boundBusinessId) ?? null;
+  const awayFromBound = !!binding.boundBusinessId && !binding.isCurrent(activeBusinessId);
+  const closeForm = () => { setShowCreate(false); setEditCampaign(null); binding.clear(); };
 
   const openCreate = () => {
     setForm({ name: "", channel: CHANNELS[0], status: "DRAFT", budget: "", spend: "0", leads: "0", conversions: "0", revenue: "0" });
+    binding.bind(activeBusinessId);
     setShowCreate(true);
   };
 
   const openEdit = (c: any) => {
+    binding.bind(activeBusinessId);
     setEditCampaign(c);
     setForm({
       name: c.name,
@@ -119,11 +99,12 @@ export default function CampaignsPage() {
   };
 
   const handleSave = async () => {
-    if (!activeBusinessId) return;
+    const targetBusinessId = binding.boundBusinessId;
+    if (!targetBusinessId) return;
     setSaving(true);
     try {
       const payload = {
-        businessId: activeBusinessId,
+        businessId: targetBusinessId,
         name: form.name,
         channel: form.channel,
         status: form.status || "DRAFT",
@@ -138,15 +119,15 @@ export default function CampaignsPage() {
           method: "PATCH",
           body: JSON.stringify(payload),
         });
-        setEditCampaign(null);
+        closeForm();
       } else {
         await apiFetch("/api/owner/marketing/campaigns", {
           method: "POST",
           body: JSON.stringify(payload),
         });
-        setShowCreate(false);
+        closeForm();
       }
-      loadCampaigns(activeBusinessId);
+      if (targetBusinessId === activeBusinessId) campaignsQuery.reload();
     } catch (e: any) {
       setError(classifyOperatorError(e, { context: "save" }).operatorMessage);
     } finally {
@@ -174,7 +155,7 @@ export default function CampaignsPage() {
               <BusinessContextSelector
                 businesses={businesses}
                 selectedId={activeBusinessId}
-                onChange={onSwitchBusiness}
+                onChange={(id) => setActiveBusinessId(id)}
               />
               <Button onClick={openCreate}>+ New Campaign</Button>
             </>
@@ -186,11 +167,18 @@ export default function CampaignsPage() {
         <div className="mb-4 p-3 bg-destructive/10 text-destructive rounded text-sm">{error}</div>
       )}
 
+      {loadError && (
+        <div role="alert" className="mb-4 p-3 bg-destructive/10 text-destructive rounded text-sm flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <Button variant="outline" onClick={campaignsQuery.reload}>Try again</Button>
+        </div>
+      )}
+
       {needsBusinessRecovery ? (
         <p>Your previously selected business is no longer available. Choose a business to continue.</p>
       ) : contextLoading || loading ? (
         <LoadingState message="Loading campaigns…" />
-      ) : campaigns.length === 0 ? (
+      ) : campaignsQuery.status === "error" ? null : campaigns.length === 0 ? (
         <EmptyState
           title="No campaigns yet"
           description="Create your first marketing campaign to start tracking spend and results."
@@ -240,8 +228,13 @@ export default function CampaignsPage() {
         </div>
       )}
 
-      <Modal isOpen={isModalOpen} onClose={() => { setShowCreate(false); setEditCampaign(null); }} title={modalTitle}>
+      <Modal isOpen={isModalOpen} onClose={closeForm} title={modalTitle}>
         <div className="space-y-3">
+          {awayFromBound && (
+            <p role="status" className="text-sm rounded bg-muted p-2">
+              This campaign is for <strong>{boundBusiness?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.
+            </p>
+          )}
           <Input
             label="Campaign name"
             value={form.name ?? ""}
@@ -292,7 +285,7 @@ export default function CampaignsPage() {
           />
         </div>
         <div className="flex justify-end gap-2 mt-4">
-          <Button variant="outline" onClick={() => { setShowCreate(false); setEditCampaign(null); }}>Cancel</Button>
+          <Button variant="outline" onClick={closeForm}>Cancel</Button>
           <Button onClick={handleSave} disabled={saving}>
             {editCampaign ? "Save changes" : "Create campaign"}
           </Button>

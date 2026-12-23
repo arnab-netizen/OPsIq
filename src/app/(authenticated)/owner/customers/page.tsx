@@ -16,6 +16,7 @@ import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 interface CustomerRecord {
   id: string;
   name: string;
@@ -218,7 +219,7 @@ function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
-export default function CustomersPage() {
+function CustomersPageBody() {
   // The shared context is now the single source of truth for the business list too (not a
   // second, independently-fetched copy) — root cause of the human-tester-reported bug: this page
   // used to fetch its OWN business list and always default to businesses[0] regardless of what
@@ -566,3 +567,6 @@ export default function CustomersPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(CustomersPageBody);

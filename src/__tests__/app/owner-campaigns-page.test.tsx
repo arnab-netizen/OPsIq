@@ -244,7 +244,7 @@ describe("CampaignsPage", () => {
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
       });
 
-      const { findByText, queryByText, getByTestId } = renderWithProvider(<CampaignsPage />);
+      const { findByText, findByRole, queryByText, getByTestId } = renderWithProvider(<CampaignsPage />);
       await findByText("Summer Email Blast");
 
       fireEvent.change(getByTestId("business-context-selector"), { target: { value: "biz-uuid-2" } });
@@ -252,8 +252,11 @@ describe("CampaignsPage", () => {
       await waitFor(() => {
         expect(queryByText("Summer Email Blast")).toBeNull();
       });
-      // The failure must surface as an error, not as a silent fallback to the old business's rows.
-      await findByText("No campaigns yet");
+      // The failure must surface as an error with a retry (A-06): never the old business's rows, and never the empty state
+      // "No campaigns yet", which would present unknown data as "none".
+      await findByRole("alert");
+      expect(queryByText("Try again")).not.toBeNull();
+      expect(queryByText("No campaigns yet")).toBeNull();
       expect(queryByText("Summer Email Blast")).toBeNull();
     });
 

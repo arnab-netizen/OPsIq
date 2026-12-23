@@ -209,12 +209,18 @@ describe("Hostile Auth Tests", () => {
   });
 
   describe("disabled endpoints", () => {
-    test("submit-external POST is permanently disabled — always throws", async () => {
-      await expect(submitExternalPOST()).rejects.toThrow("Endpoint disabled");
+    // A08-F09 contract correction: the endpoint stays permanently disabled and refuses everything; it now answers the
+    // retirement status 410 (it used to throw and surface as a 500 server fault). It performs no work, reads no body
+    // and mutates nothing; the security assertion (never succeeds, never creates anything) is unchanged.
+    test("submit-external POST is permanently retired — 410, never a success", async () => {
+      const r = (await submitExternalPOST()) as Response;
+      expect(r.status).toBe(410);
+      expect(await r.json()).toEqual({ error: "This endpoint has been retired." });
     });
 
-    test("submit-external GET is permanently disabled — always throws", async () => {
-      await expect(submitExternalGET()).rejects.toThrow("Endpoint disabled");
+    test("submit-external GET is permanently retired — 410, never a success", async () => {
+      const r = (await submitExternalGET()) as Response;
+      expect(r.status).toBe(410);
     });
   });
 

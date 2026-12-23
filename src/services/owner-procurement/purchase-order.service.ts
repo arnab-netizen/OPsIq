@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { assertOwnerReferencesInWorkspace } from "@/services/owner-mode/business-scope";
 import { z } from "zod/v4";
 
 const PO_STATUSES = ["DRAFT", "REVIEWED", "APPROVED", "ISSUED", "DELIVERED", "CANCELLED"] as const;
@@ -48,6 +49,7 @@ export async function createPurchaseOrder(
   actorId: string,
   workspaceId: string,
 ) {
+  await assertOwnerReferencesInWorkspace(db, workspaceId, { businessId: input.businessId, vendorId: input.vendorId, stockItemIds: input.lineItems.flatMap((l) => (l.stockItemId ? [l.stockItemId] : [])) });
   const record = await db.purchaseOrder.create({
     data: {
       workspaceId,

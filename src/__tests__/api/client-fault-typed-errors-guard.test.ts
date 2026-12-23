@@ -64,8 +64,6 @@ const SERVER_FAULT_THROWS: Array<[string, string, string]> = [
   ["src/app/api/billing/upgrade/route.ts", '"Failed to initialize payment"', "payment provider failure"],
   ["src/app/api/billing/upgrade/route.ts", '"Failed to create checkout session"', "payment provider failure"],
   ["src/app/api/webhooks/[id]/test/route.ts", "`Webhook test failed", "the subscriber endpoint failed (upstream)"],
-  ["src/app/api/decisions/submit-external/route.ts", '"Endpoint disabled"', "endpoint retired fail-closed"],
-  ["src/app/api/decisions/submit-external/route.ts", '"Endpoint disabled"', "endpoint retired fail-closed"],
   ["src/app/api/decisions/[decisionId]/evaluate/route.ts", "`Evaluation engine failed", "internal engine call failed"],
   ["src/app/api/run/route.ts", "errorMsg", "scenario generation / unknown engine failure (client outcomes mapped above it)"],
   ["src/app/api/run/route.ts", '"User identity required"', "wrapper always supplies the verified actor"],

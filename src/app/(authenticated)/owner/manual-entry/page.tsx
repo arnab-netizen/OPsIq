@@ -16,6 +16,7 @@ import {
   validateManualEntry, buildManualEntryFields, type ManualEntrySection, type ManualFieldValue,
 } from "@/domain/owner-mode/owner-manual-entry-form";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 async function apiPost(path: string, body: unknown) {
   const res = await fetch(path, {
     method: "POST",
@@ -96,7 +97,7 @@ function SectionForm({ section, businessId }: { section: ManualEntrySection; bus
   );
 }
 
-export default function OwnerManualEntryPage() {
+function OwnerManualEntryPageBody() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
 
   if (contextLoading) return <PageContainer narrow><FormSkeleton label="Loading" fields={5} /></PageContainer>;
@@ -168,3 +169,6 @@ export default function OwnerManualEntryPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerManualEntryPageBody);

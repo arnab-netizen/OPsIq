@@ -8,6 +8,7 @@ import { ProofStatus } from "@/domain/execution/proof";
 import { TaskActorRole } from "@/domain/execution/delegated-task";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
+import { reviewerMayReviewBusiness, businessOfDelegatedTasks } from "@/services/execution/reviewer-scope";
 
 /**
  * GET  /api/proof/review — the independent verifier's queue: proofs awaiting review in this workspace, never the caller's own.
@@ -24,12 +25,31 @@ export const GET = withCanonicalEnforcement(async (ctx) => {
   const actorId = ctx.verifiedSessionSnapshot.actorId;
   const workspaceId = ctx.verifiedWorkspaceId;
   await requirePermission(workspaceId, actorId, GuidedExecutionPermission.PROOF_REVIEW_LOW_RISK);
-  const proofs = await db.proof.findMany({
-    where: { workspaceId, status: { in: QUEUE_STATUSES }, NOT: { submittedByUserId: actorId } },
-    orderBy: { submittedAt: "asc" },
-    take: 200,
-    select: { id: true, taskId: true, status: true, proofType: true, submittedAt: true, submittedByUserId: true },
-  });
+  // Page through the queue until 200 proofs inside the reviewer's business scope are found (a restricted reviewer must not be
+  // starved by another business's older proofs, and must never see them).
+  const eligibility = new Map<string, boolean>();
+  const mayReview = async (businessId: string | null): Promise<boolean> => {
+    const k = businessId ?? "";
+    if (!eligibility.has(k)) eligibility.set(k, await reviewerMayReviewBusiness(workspaceId, actorId, businessId));
+    return eligibility.get(k) as boolean;
+  };
+  type QueueRow = { id: string; taskId: string | null; status: string; proofType: string; submittedAt: Date | null; submittedByUserId: string | null };
+  const proofs: QueueRow[] = [];
+  for (let page = 0; page < 20 && proofs.length < 200; page++) {
+    const batch: QueueRow[] = await db.proof.findMany({
+      where: { workspaceId, status: { in: QUEUE_STATUSES }, NOT: { submittedByUserId: actorId } },
+      orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
+      skip: page * 200,
+      take: 200,
+      select: { id: true, taskId: true, status: true, proofType: true, submittedAt: true, submittedByUserId: true },
+    });
+    const businesses = await businessOfDelegatedTasks(workspaceId, [...new Set(batch.map((p) => p.taskId).filter((t): t is string => !!t))]);
+    for (const p of batch) {
+      if (proofs.length >= 200) break;
+      if (p.taskId && (await mayReview(businesses.get(p.taskId) ?? null))) proofs.push(p);
+    }
+    if (batch.length < 200) break;
+  }
   const taskIds = [...new Set(proofs.map((p: { taskId: string | null }) => p.taskId).filter((t: string | null): t is string => !!t))];
   const tasks = taskIds.length ? await db.delegatedTask.findMany({ where: { workspaceId, id: { in: taskIds } }, select: { id: true, title: true } }) : [];
   const titles = new Map<string, string>(tasks.map((t: { id: string; title: string }) => [t.id, t.title]));
@@ -46,6 +66,8 @@ export const POST = withCanonicalEnforcement(async (ctx) => {
   if (!proofId || !REVIEW_TARGETS.includes(to)) throw new BadRequestError("A proof id and an outcome (ACCEPTED, REJECTED or RESUBMISSION_REQUIRED) are required.");
   const proof = await db.proof.findFirst({ where: { id: proofId, workspaceId }, select: { id: true, taskId: true, status: true } });
   if (!proof || !proof.taskId) throw new NotFoundError("Proof", proofId);
+  const business = (await businessOfDelegatedTasks(workspaceId, [proof.taskId])).get(proof.taskId) ?? null;
+  if (!(await reviewerMayReviewBusiness(workspaceId, actorId, business))) throw new NotFoundError("Proof", proofId);
   return proofReviewHandler({
     workspaceId,
     actorId,

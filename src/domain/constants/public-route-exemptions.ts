@@ -9,6 +9,7 @@
  * - STARTUP: Application startup verification
  * - PUBLIC: Explicitly public API endpoints (branded/marketed as such)
  * - WEBHOOK_SIGNED: Webhook routes with mandatory signature verification
+ * - RETIRED: Permanently retired endpoints that answer 410 and perform no work
  */
 
 export const PUBLIC_ROUTE_EXEMPTIONS = {
@@ -28,7 +29,7 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
     "/api/ops/runtime",
   ],
   INTERNAL_DIAGNOSTIC: [
-    "/api/internal/build-info", // Build metadata - safe public deployment info
+    "/api/internal/build-info", // Release provenance - owner decision F08 (2026-12-23): anonymous, exact commit SHA + normalised environment ONLY
     "/api/internal/debug-engagements-p2007", // Debug proof endpoint
     "/api/internal/debug-engagements-prisma", // Debug proof endpoint
     "/api/internal/demo-engagement-proof", // Demo proof endpoint
@@ -105,6 +106,10 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
     "/api/internal/cron/scheduler", // Vercel Cron — authorized by CRON_SECRET bearer token (Vercel injects)
     "/api/internal/finance-learning-reconcile", // Authorized by SCHEDULER_INTERNAL_TOKEN (same pattern as reassessment-scan)
   ],
+  RETIRED: [
+    // Permanently retired (2026-05-02 security closure): answers 410 Gone, reads no request data, touches no database.
+    "/api/decisions/submit-external",
+  ],
   DIAGNOSTIC_KEY: [
     // Authorized by OPSIQ_DIAGNOSTIC_KEY header; disabled in production.
     "/api/internal/smoke-cleanup", // Smoke test cleanup — dev/test only, returns 404 in production
@@ -112,6 +117,7 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
 } as const;
 
 export const EXEMPTION_REASONS = {
+  "/api/decisions/submit-external": "Permanently retired endpoint: always 410 Gone with a fixed body; reads no request data, creates nothing, performs no work. Never reactivated (see the 2026-05-02 closure of the unauthenticated workspace-by-slug submission vulnerability)",
   "/api/health": "Health check endpoint for load balancers and monitoring",
   "/api/readiness": "Kubernetes readiness probe - no auth required",
   "/api/liveness": "Kubernetes liveness probe - no auth required",
@@ -153,7 +159,7 @@ export const EXEMPTION_REASONS = {
   "/api/internal/smoke-cleanup": "Smoke test cleanup - authorized by OPSIQ_DIAGNOSTIC_KEY, returns 404 in production (never exposed publicly)",
   "/api/internal/reassessment-scan": "Scheduler endpoint authorized by SCHEDULER_INTERNAL_TOKEN (constant-time compare, fail-closed when unset) instead of session auth",
   "/api/internal/finance-learning-reconcile": "Scheduler endpoint authorized by SCHEDULER_INTERNAL_TOKEN (constant-time compare, fail-closed when unset) instead of session auth",
-  "/api/internal/build-info": "Build metadata endpoint - safe public deployment info (commit SHA, environment)",
+  "/api/internal/build-info": "Release provenance probe consumed by exact-SHA release and acceptance gates. Owner decision F08 (2026-12-23): anonymous disclosure of the exact deployed commit SHA and a normalised environment classification ONLY; no other field is authorised; missing/invalid provenance answers 503 (never a fabricated identity); never cached. Independent deployment identity remains the authenticated hosting-provider API; the two must agree. Review if repository visibility, infrastructure or security requirements change. Not an A-01 closure",
   "/api/internal/debug-engagements-p2007": "Internal debug and proof endpoint - development and testing only",
   "/api/internal/debug-engagements-prisma": "Internal debug and proof endpoint - development and testing only",
   "/api/internal/demo-engagement-proof": "Internal demo proof endpoint - proves engagement lifecycle in deployed runtime",

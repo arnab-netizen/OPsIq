@@ -25,6 +25,7 @@ import {
   type QuickEntryDraft,
 } from "@/domain/owner-finance/quick-entry";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- runtime onboarding payload is untyped; fetch-on-mount is intentional */
 
 // Data completeness is not a danger signal -- see the matching comment in /owner/data/page.tsx.
@@ -451,7 +452,7 @@ function FirstResultCard({ cycle, bankBalanceWarning }: { cycle: any; bankBalanc
   );
 }
 
-export default function OwnerOnboardingPage() {
+function OwnerOnboardingPageBody() {
   // The business this form writes to IS the active business (header, Money, Start Here all read the same
   // context); switching here switches it everywhere, so a financial form never silently targets another one.
   const {
@@ -694,3 +695,6 @@ export default function OwnerOnboardingPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerOnboardingPageBody);

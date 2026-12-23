@@ -13,6 +13,7 @@ import * as scan from "../../../scripts/release/migration-additive-scan.mjs";
 
 const ROOT = join(__dirname, "../../..");
 const BATCH_ID = "2026-12-17-complete-pending-chain-23";
+const SUCCESSOR_BATCH_IDS = ["2026-12-23-membership-business-scopes-1"];
 const loaded = batch.readManifest(ROOT, BATCH_ID);
 const real = loaded.manifest as Manifest;
 const local: Map<string, { sha256: string | null; sql: string | null }> = batch.readLocalMigrations(ROOT);
@@ -47,17 +48,46 @@ describe("the complete pending-chain manifest", () => {
     expect(batch.checkBatchFiles(real, local)).toEqual([]);
   });
 
+  // The historical batch is immutable and is evaluated against ITS reviewed repository state: the migrations up to and including its last
+  // one. Migrations added later belong to separately reviewed SUCCESSOR batches (below); they never alter this batch's inventory.
+  const last = () => real.migrations[real.migrations.length - 1].name;
+  const reviewedState = () => [...local.keys()].filter((n) => n <= last()).sort();
+
   it("the anchor is the production-verified 193-row ledger: the 193 migrations before the chain, hashed as production records them", () => {
-    const names = [...local.keys()].sort();
+    const names = reviewedState();
     const prefix = names.slice(0, names.indexOf(real.migrations[0].name));
     expect(prefix).toHaveLength(193);
     expect(prefix[192]).toBe("20261119140000_subscription_stripe_subscription_created_at");
     const a = batch.ledgerAnchor(prefix.map((n) => ({ name: n, checksum: local.get(n)!.sha256 })));
     expect(a).toEqual(real.ledgerAnchor);
-    // the chain is exactly main's remaining migrations
+    // in its reviewed repository state the chain is exactly the manifest's migrations
     expect(names.slice(prefix.length)).toEqual(real.migrations.map((m) => m.name));
   });
-
+  it("every migration newer than the historical chain is covered by exactly one reviewed successor manifest (an unreviewed migration fails here)", () => {
+    const newer = [...local.keys()].filter((n) => n > last()).sort();
+    const covered: string[] = [];
+    for (const id of SUCCESSOR_BATCH_IDS) {
+      const m = batch.readManifest(ROOT, id);
+      expect(m.ok, id).toBe(true);
+      covered.push(...(m.manifest as Manifest).migrations.map((x) => x.name));
+    }
+    expect(newer).toEqual(covered);
+  });
+  it("NEGATIVE CONTROL: the historical batch still REFUSES a repository that holds an additional migration (the successor or any unreviewed one) against its authorized 193-row ledger", () => {
+    const rows = reviewedState().filter((n) => !real.migrations.some((m) => m.name === n)).map((n) => ({ name: n, checksum: local.get(n)!.sha256, finished_at: new Date(), rolled_back_at: null }));
+    expect(rows).toHaveLength(193);
+    // the repository exactly as reviewed for this batch passes
+    const reviewed = new Map(reviewedState().map((n) => [n, local.get(n)!]));
+    expect(batch.classifyBatchLedger({ manifest: real, rows, local: reviewed }).verdict).toBe("FRESH_OK");
+    // the current repository (it also holds the successor migration) is refused: the pending set is no longer exactly the manifest
+    const current = batch.classifyBatchLedger({ manifest: real, rows, local });
+    expect(current.ok).toBe(false);
+    expect(current.verdict).toBe("PENDING_SET_MISMATCH");
+    // and any other additional migration is refused the same way
+    const extra = new Map(reviewed);
+    extra.set("20271231000000_unreviewed_extra", { sha256: "b".repeat(64), sql: "SELECT 1;" });
+    expect(batch.classifyBatchLedger({ manifest: real, rows, local: extra }).verdict).toBe("PENDING_SET_MISMATCH");
+  });
   it("exactly the seven reviewed migrations carry an exception and each is bound by name and sha256", () => {
     expect(real.migrations.filter((m) => m.exceptions).map((m) => m.name)).toEqual(FLAGGED);
     for (const m of real.migrations) expect(m.sha256).toBe(local.get(m.name)!.sha256);

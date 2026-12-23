@@ -6,6 +6,7 @@ import { useActiveBusiness } from "@/context/active-business-context";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 
 interface SchedulerStatus {
   workspaceId: string;
@@ -50,7 +51,7 @@ function toLoadErrorMessage(e: unknown): string {
   return "Failed to load automation status";
 }
 
-export default function OwnerAutomationPage() {
+function OwnerAutomationPageBody() {
   const { activeBusinessId } = useActiveBusiness();
   const [status, setStatus] = useState<SchedulerStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -211,3 +212,6 @@ export default function OwnerAutomationPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerAutomationPageBody);

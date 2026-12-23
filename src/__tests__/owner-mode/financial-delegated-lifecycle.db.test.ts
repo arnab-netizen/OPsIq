@@ -72,6 +72,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
     for (const u of [owner, sup, staff, staff2]) await db.workspaceMembership.create({ data: { userId: u, workspaceId: ws, role: u === owner ? "owner" : u === sup ? "admin" : "member", isActive: true, authorityLimits: u === owner ? undefined : ({ maxAmountCents: 10_000_000 } as any) } });
     for (const u of [owner, sup, staff, staff2]) await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: u, role: u === owner || u === sup ? ROLES.ADMIN_OR_PORTFOLIO_MANAGER : ROLES.ANALYST, scope: "workspace", scopeId: ws, isActive: true } });
     await db.ownerBusiness.create({ data: { id: biz, workspaceId: ws, name: "b", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    // Combined policy (membership business scopes): a plain member of a business WITHOUT active sites is eligible only through an explicit whole-business assignment.
+    for (const u of [staff, staff2]) await db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: u, businessId: biz, createdById: owner } });
     const end = new Date(Date.now() - 40 * 86_400_000); const iso = (d: Date) => d.toISOString().slice(0, 10);
     const p = { periodStart: iso(new Date(end.getTime() - 20 * 86_400_000)), periodEnd: iso(end), currency: "INR" };
     await createCashflowSnapshot(biz, { ...p, bankBalance: 0 } as any, owner, ws);
@@ -80,6 +82,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
   });
   afterAll(async () => {
     for (const m of ["proof", "delegatedTask", "workOrder", "processExecutionTask", "ownerReassessmentEvent", "ownerApprovalRequest", "ownerFinanceVerification", "ownerFinanceOutcomeSignal", "fundedInitiativeOutcome", "ownerActionAssignment", "ownerFinanceAction", "ownerBudgetAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
+    await db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws } });
     await db.userRoleAssignment.deleteMany({ where: { scopeId: ws } });
     await db.workspaceMembership.deleteMany({ where: { workspaceId: ws } });
   });
@@ -555,19 +558,38 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegated financial work: revalidati
       await expect(upd(kind)(x.id, done, sup, ws)).resolves.toBeDefined(); // higher id approved -> allowed
     }, 300_000);
 
-    it("a site created by a REAL service writer (own process) is serialised with the completion of a site-scoped finalizer", async () => {
+    it("a whole-business assignment revoked by a REAL service writer (own process) is serialised with the completion of a business-scoped finalizer", async () => {
+      // Combined policy: a plain member's eligibility for a business comes from an explicit whole-business assignment (or a site scope). Revoking it is a
+      // location/scope writer: it takes the workspace-location lock exclusively, the completing transaction holds it SHARED.
+      const fin = randomUUID(); await db.user.create({ data: { id: fin, email: `${fin}@example.com`, isActive: true, updatedAt: new Date() } });
+      await db.workspaceMembership.create({ data: { userId: fin, workspaceId: ws, role: "member", isActive: true, authorityLimits: { maxAmountCents: 10_000_000 } as never } as never });
+      const grant = () => db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: fin, businessId: biz, createdById: owner } });
+      const revoke = () => childWriter("revokeMemberBusinessScope", [ws, owner, biz, { userId: fin }]);
+      try {
+        await grant();
+        const a = await ready("finance");
+        const c0 = revoke(); await c0.isReady; await c0.start().done;
+        expect(await db.membershipBusinessScope.count({ where: { workspaceId: ws, userId: fin, businessId: biz } }), "the writer revoked the assignment").toBe(0);
+        refuseCodes(await upd("finance")(a.id, done, fin, ws).then(() => ({ ok: true }), (e: any) => ({ ok: false, e })) as any, "OUT_OF_SCOPE");
+        await stillOpen("finance", a);
+        await grant();
+        const b = await ready("finance"); const c1 = revoke(); await c1.isReady;
+        const cf = await completionFirst("finance", b, { start: () => c1.start() }, fin);
+        expect(cf.writerCommittedFirst, "the revocation waits for the completing transaction (shared workspace-location lock)").toBe(false);
+        expect(cf.res.ok, JSON.stringify((cf.res as any).e?.message)).toBe(true);
+      } finally { await db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws, userId: fin } }); await db.workspaceMembership.deleteMany({ where: { workspaceId: ws, userId: fin } }); }
+    }, 300_000);
+
+    it("control: a plain-member finalizer holding neither a whole-business assignment nor a site scope is refused OUT_OF_SCOPE and the action stays open", async () => {
+      // (The former site-creation race no longer exists: under the combined policy a business without sites is not open to plain members.)
       const fin = randomUUID(); await db.user.create({ data: { id: fin, email: `${fin}@example.com`, isActive: true, updatedAt: new Date() } });
       await db.workspaceMembership.create({ data: { userId: fin, workspaceId: ws, role: "member", isActive: true, authorityLimits: { maxAmountCents: 10_000_000 } as never } as never });
       const cleanup = async () => { await db.$executeRawUnsafe(`UPDATE workspace_locations SET status = 'ARCHIVED', archived_at = now() WHERE workspace_id = '${ws}'::uuid AND business_id = '${biz}'::uuid AND status = 'ACTIVE'`); };
       try {
         const a = await ready("finance");
-        const c0 = childWriter("createLocation", [ws, owner, { name: `site-${randomUUID().slice(0, 6)}`, businessId: biz }]); await c0.isReady; await c0.start().done;
+        // control: with NO scope at all the same finalizer is refused (the business has no sites and fin holds no assignment)
         refuseCodes(await upd("finance")(a.id, done, fin, ws).then(() => ({ ok: true }), (e: any) => ({ ok: false, e })) as any, "OUT_OF_SCOPE");
-        await stillOpen("finance", a); await cleanup();
-        const b = await ready("finance"); const c1 = childWriter("createLocation", [ws, owner, { name: `site-${randomUUID().slice(0, 6)}`, businessId: biz }]); await c1.isReady;
-        const cf = await completionFirst("finance", b, { start: () => c1.start() }, fin);
-        expect(cf.writerCommittedFirst, "site creation waits for the completing transaction (shared workspace-location lock)").toBe(false);
-        expect(cf.res.ok, JSON.stringify((cf.res as any).e?.message)).toBe(true);
+        await stillOpen("finance", a);
       } finally { await cleanup(); await db.workspaceMembership.deleteMany({ where: { workspaceId: ws, userId: fin } }); }
     }, 300_000);
 

@@ -10,6 +10,7 @@ import { cycleDataGapUnion, findingGapStatement } from "@/domain/owner-trust/exp
 import { findingTypeLabel, eventNameLabel, entityTypeLabel } from "@/lib/audit-label";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- dynamic trust payloads are untyped; load() fetch-on-mount is intentional */
 
 // Presentation-only: "-accessible" variants keep the exact same
@@ -69,7 +70,7 @@ function fmt(n: number | null): string {
   return n === null || n === undefined ? "—" : String(Math.round(n * 100) / 100);
 }
 
-export default function OwnerTrustPage() {
+function OwnerTrustPageBody() {
   const { activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const [overview, setOverview] = useState<any | null>(null);
   const [selectedBusiness, setSelectedBusiness] = useState<string | null>(null);
@@ -367,3 +368,6 @@ export default function OwnerTrustPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerTrustPageBody);

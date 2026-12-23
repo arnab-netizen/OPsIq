@@ -57,10 +57,11 @@ export const GET = withCanonicalEnforcement(
       take: 500,
       select: {
         id: true,
-        clientName: true,
+        code: true,
+        title: true,
         status: true,
         startDate: true,
-        endDate: true,
+        targetEndDate: true,
         createdAt: true,
       },
     }),
@@ -89,11 +90,11 @@ export const GET = withCanonicalEnforcement(
       {
         name: "engagements",
         rowCount: engagements.length,
-        columns: ["id", "clientName", "status", "startDate", "endDate", "createdAt"],
-        data: engagements.map((eng: { startDate?: Date | null; endDate?: Date | null; createdAt: Date }) => ({
+        columns: ["id", "code", "title", "status", "startDate", "targetEndDate", "createdAt"],
+        data: engagements.map((eng: { startDate?: Date | null; targetEndDate?: Date | null; createdAt: Date }) => ({
           ...eng,
           startDate: eng.startDate?.toISOString() ?? null,
-          endDate: eng.endDate?.toISOString() ?? null,
+          targetEndDate: eng.targetEndDate?.toISOString() ?? null,
           createdAt: eng.createdAt.toISOString(),
         })),
       },

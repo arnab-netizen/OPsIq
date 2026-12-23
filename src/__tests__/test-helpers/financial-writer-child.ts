@@ -10,13 +10,13 @@ if (!/@(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url)) { process.stdout.write(J
 
 async function main() {
   const { createApproval, makeDecision } = await import("@/services/owner-mode/approval-resolution.service");
-  const { createLocation, archiveLocation } = await import("@/services/workspace/location.service");
+  const { createLocation, archiveLocation, revokeMemberBusinessScope } = await import("@/services/workspace/location.service");
   process.stdout.write("READY\n");
   const rl = createInterface({ input: process.stdin });
   const line: string = await new Promise((r) => rl.once("line", r));
   const { op, args } = JSON.parse(line) as { op: string; args: unknown[] };
   try {
-    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { createApproval, makeDecision, createLocation, archiveLocation };
+    const ops: Record<string, (...a: never[]) => Promise<unknown>> = { createApproval, makeDecision, createLocation, archiveLocation, revokeMemberBusinessScope };
     await (ops[op] as (...a: unknown[]) => Promise<unknown>)(...args);
     process.stdout.write(JSON.stringify({ ok: true }) + "\n");
   } catch (e) {

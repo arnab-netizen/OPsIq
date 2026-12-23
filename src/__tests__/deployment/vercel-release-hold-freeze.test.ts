@@ -31,9 +31,11 @@ describe("vercel.json release-hold freeze", () => {
     expect(rules["claude/r6-integration-candidate"]).toBe(false);
     expect(rules["claude/r6-financial-successor"]).toBe(false);
     expect(rules["claude/r6-gate2-package"]).toBe(false);
+    expect(rules["claude/a06-business-context"]).toBe(false);
     expect(rules["claude/stage7-mfa-probes"]).toBe(false);
     expect(rules["claude/finance-assignment-source"]).toBe(false);
-    expect(Object.keys(rules).sort()).toEqual(["claude/finance-assignment-source", "claude/main-integration-repair", "claude/main-integration-repair-2", "claude/r6-financial-successor", "claude/r6-gate2-package", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "claude/stage7-mfa-probes", "main"]);
+    expect(rules["claude/integration-finance-a06"]).toBe(false);
+    expect(Object.keys(rules).sort()).toEqual(["claude/a06-business-context", "claude/finance-assignment-source", "claude/integration-finance-a06", "claude/main-integration-repair", "claude/main-integration-repair-2", "claude/r6-financial-successor", "claude/r6-gate2-package", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "claude/stage7-mfa-probes", "main"]);
   });
 
   it("has no rule that could re-enable main through a wildcard or pattern", () => {

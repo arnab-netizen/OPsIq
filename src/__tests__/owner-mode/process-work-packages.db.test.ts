@@ -11,7 +11,7 @@ import { reviewProof } from "@/services/execution/proof.service";
 import { completeTask } from "@/services/execution/task-completion.service";
 import { TaskActorRole, DelegatedTaskStatus } from "@/domain/execution/delegated-task";
 import { ProofStatus } from "@/domain/execution/proof";
-import { createLocation, scopeMemberToLocation } from "@/services/workspace/location.service";
+import { createLocation, scopeMemberToLocation, scopeMemberToBusiness } from "@/services/workspace/location.service";
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process delegation boundaries and work packages", () => {
   async function world() {
@@ -26,6 +26,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process delegation boundaries and wo
       { userId: w1, workspaceId: ws, role: "submitter", authorityLimits: { maxAmountCents: 100_000 } }, { userId: w2, workspaceId: ws, role: "submitter" },
     ] });
     const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "Depot", businessType: "generic_local_service", createdBy: owner } });
+    // These workers are delegated work in a business with no site: that now needs an explicit whole-business assignment.
+    for (const u of [w1, w2]) await scopeMemberToBusiness(ws, owner, biz.id, { userId: u });
     const seed = (over: Record<string, unknown> = {}) => {
       const taskKey = `wp_${randomUUID().slice(0, 8)}`;
       return db.processExecutionTask.create({ data: {
@@ -69,21 +71,19 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process delegation boundaries and wo
     await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: sup, taskKey: t.taskKey, packages: [{ key: "a", assignedUserId: w1, amountCents: 5000, evidenceFor: ["a"] }, { key: "b", assignedUserId: w2, amountCents: 5000 }] })).rejects.toThrow(/evidence requirement/); // unassigned evidence
     await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: sup, taskKey: t.taskKey, packages: [{ key: "a", assignedUserId: w1, amountCents: 5000, dependsOn: ["b"], evidenceFor: ["a"] }, { key: "b", assignedUserId: w2, amountCents: 5000, dependsOn: ["a"], evidenceFor: ["b"] }] })).rejects.toThrow(/loop/);
     const plan = [{ key: "a", assignedUserId: w1, amountCents: 4000, evidenceFor: ["a"] }, { key: "b", assignedUserId: w2, amountCents: 6000, dependsOn: ["a"], evidenceFor: ["b"] }];
-    // Failure while creating the 2nd package (w2 has no money authority): nothing becomes executable and the source stays untouched.
+    // A08-F07 (approved contract): the submission is ATOMIC. Failure while creating the 2nd package (w2 has no money authority)
+    // rolls back the whole submission: no work order, no assigned first package, no proof requirement, nothing executable.
     await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: sup, taskKey: t.taskKey, packages: plan })).rejects.toThrow();
-    const wo0 = await db.workOrder.findFirstOrThrow({ where: { workspaceId: ws } });
-    expect(wo0.status).toBe("PLANNING");
+    expect(await db.workOrder.count({ where: { workspaceId: ws } })).toBe(0);
+    expect(await db.delegatedTask.count({ where: { workspaceId: ws, processExecutionTaskKey: t.taskKey } })).toBe(0);
+    expect(await db.proofRequirement.count({ where: { workspaceId: ws } })).toBe(0);
     expect((await db.processExecutionTask.findFirstOrThrow({ where: { id: t.id } })).status).toBe("PROPOSED");
-    const first = await db.delegatedTask.findFirstOrThrow({ where: { workspaceId: ws, workPackageKey: "a" } });
-    await db.delegatedTask.update({ where: { id: first.id }, data: { status: DelegatedTaskStatus.ACKNOWLEDGED } });
-    await expect(applyTaskTransition({ task: { taskId: first.id, workspaceId: ws, workOrderId: wo0.id, assignedUserId: w1, assignedRole: "submitter", status: DelegatedTaskStatus.ACKNOWLEDGED, approvedBoundaryId: "x", approvedBoundaryVersion: 1, boundaryContentHash: "x" } as never, to: DelegatedTaskStatus.IN_PROGRESS, actor: actor(true) as never, actorId: w1 })).rejects.toThrow(/not complete and approved/);
-    await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: sup, taskKey: t.taskKey, packages: [{ ...plan[0], title: "changed" }, plan[1]] })).rejects.toThrow(/different details/); // changed payload
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: w2 }, data: { authorityLimits: { maxAmountCents: 100_000 } } }); // cause fixed
-    await db.delegatedTask.update({ where: { id: first.id }, data: { status: DelegatedTaskStatus.ASSIGNED } });
     const r = await planProcessWorkBreakdown({ workspaceId: ws, actorId: sup, taskKey: t.taskKey, packages: plan });
+    expect(r.packages.every((x) => x.alreadyDelegated === false)).toBe(true); // created fresh, not "resumed" from a half-written draft
+    await expect(planProcessWorkBreakdown({ workspaceId: ws, actorId: sup, taskKey: t.taskKey, packages: [{ ...plan[0], title: "changed" }, plan[1]] })).rejects.toThrow(/different details/); // changed payload
     expect((await db.workOrder.findFirstOrThrow({ where: { workspaceId: ws } })).status).toBe("ACTIVE");
     expect(r.packages).toHaveLength(2);
-    expect(r.packages[0].alreadyDelegated).toBe(true); // resumed, not duplicated
     expect((await planProcessWorkBreakdown({ workspaceId: ws, actorId: sup, taskKey: t.taskKey, packages: plan })).packages.every((p) => p.alreadyDelegated)).toBe(true);
     expect(await db.workOrder.count({ where: { workspaceId: ws } })).toBe(1);
     const [a, b] = [r.packages[0], r.packages[1]];
