@@ -20,15 +20,16 @@ function pages(dir: string, out: string[] = []): string[] {
 }
 
 /** Consumers that are not wrapped on purpose. Each entry needs a reason; the list must only shrink. */
+const GATED = "Own request-generation guard plus a render-time gate: data (or My-work items) for another business is never rendered, even for one frame or after a failed load; failed load shows an error with Try again. Tests: owner-dashboard-pages-business-scope, owner-tasks-my-work-business-scope, the page business-switch race tests.";
 const GUARDED = "Own request-generation guard and per-business draft/loading behaviour pinned by existing tests; a blanket remount breaks those contracts (verified: 20 existing test failures). Moves to useBusinessScopedData page by page; tracked in the A-06 coverage matrix.";
 const DOCUMENTED_EXCEPTIONS: Record<string, string> = {
-  "src/app/(authenticated)/owner/sales/page.tsx": GUARDED,
-  "src/app/(authenticated)/owner/operations/page.tsx": GUARDED,
-  "src/app/(authenticated)/owner/finance/page.tsx": GUARDED,
-  "src/app/(authenticated)/owner/execution/page.tsx": GUARDED,
-  "src/app/(authenticated)/owner/tasks/page.tsx": GUARDED,
+  "src/app/(authenticated)/owner/sales/page.tsx": GATED,
+  "src/app/(authenticated)/owner/operations/page.tsx": GATED,
+  "src/app/(authenticated)/owner/finance/page.tsx": GATED,
+  "src/app/(authenticated)/owner/execution/page.tsx": GATED,
+  "src/app/(authenticated)/owner/tasks/page.tsx": GATED,
   "src/app/(authenticated)/owner/outcomes/page.tsx": "Server page; the client view has its own generation guards and business-switch race/frame tests (owner-outcome-timeline).",
-  "src/app/(authenticated)/owner/first-run/page.tsx": "Server page hosting the first-run flow that creates a business and re-anchors the selection mid-flow; a remount would reset the flow. Needs a purpose-built guard (open item).",
+  "src/app/(authenticated)/owner/first-run/page.tsx": "Server page hosting the first-run flow that creates a business and re-anchors the selection mid-flow; a remount would reset the flow. FirstRunFlow gates its context to the active business at render time (first-run-business-scope.test.tsx: another business is never shown, failure offers Try again). Remaining: browser-level journey acceptance (open item).",
 };
 
 describe("A-06 coverage guard", () => {
