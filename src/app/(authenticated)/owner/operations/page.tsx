@@ -162,7 +162,7 @@ export default function OwnerOperationsPage() {
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
   // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
   const snapshotBinding = useBusinessBinding();
-  const snapshotDraft = useFormDraft();
+  const { bindForm: bindSnapshotDraft, onInput: onSnapshotDraftInput, clear: clearSnapshotDraft } = useFormDraft();
   const [showCapacityForm, setShowCapacityForm] = useState(false);
   const [showWorkloadForm, setShowWorkloadForm] = useState(false);
   const [capacityResult, setCapacityResult] = useState<string | null>(null);
@@ -270,7 +270,7 @@ export default function OwnerOperationsPage() {
   }
 
   function toggleSnapshotForm() {
-    if (showSnapshotForm) { snapshotBinding.clear(); snapshotDraft.clear(); setShowSnapshotForm(false); }
+    if (showSnapshotForm) { snapshotBinding.clear(); clearSnapshotDraft(); setShowSnapshotForm(false); }
     else { snapshotBinding.bind(selected); setShowSnapshotForm(true); }
   }
 
@@ -299,7 +299,7 @@ export default function OwnerOperationsPage() {
         method: "POST",
         body: JSON.stringify(body),
       });
-      if (snapshotBinding.boundBusinessId === targetBusinessId) { snapshotBinding.clear(); snapshotDraft.clear(); setShowSnapshotForm(false); }
+      if (snapshotBinding.boundBusinessId === targetBusinessId) { snapshotBinding.clear(); clearSnapshotDraft(); setShowSnapshotForm(false); }
       if (activeBusinessIdRef.current !== targetBusinessId) return;
       setShowSnapshotForm(false);
       await load(targetBusinessId);
@@ -576,7 +576,7 @@ export default function OwnerOperationsPage() {
           </div>
 
           {showSnapshotForm && (
-            <form ref={snapshotDraft.formRef} onInput={snapshotDraft.onInput} onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-4">
+            <form ref={bindSnapshotDraft} onInput={onSnapshotDraftInput} onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-4">
               {snapshotBinding.boundBusinessId && !snapshotBinding.isCurrent(selected) && (
                 <p role="status" className="text-sm rounded bg-muted p-2">
                   This entry is for <strong>{businesses.find((b) => b.id === snapshotBinding.boundBusinessId)?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.

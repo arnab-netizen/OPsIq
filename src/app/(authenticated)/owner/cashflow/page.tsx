@@ -135,7 +135,7 @@ export default function OwnerCashflowPage() {
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
   // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
   const snapshotBinding = useBusinessBinding();
-  const snapshotDraft = useFormDraft();
+  const { bindForm: bindSnapshotDraft, onInput: onSnapshotDraftInput, clear: clearSnapshotDraft } = useFormDraft();
   // Arriving from the first read: the period the read covers, so a balance added here counts toward that read.
   const [prefillPeriod, setPrefillPeriod] = useState<{ start: string; end: string } | null>(null);
   // `?edit=<id>`: edit the figures of an existing entry (the entry's current values are shown first).
@@ -203,7 +203,7 @@ export default function OwnerCashflowPage() {
   }
 
   function toggleSnapshotForm() {
-    if (showSnapshotForm) { snapshotBinding.clear(); snapshotDraft.clear(); setShowSnapshotForm(false); }
+    if (showSnapshotForm) { snapshotBinding.clear(); clearSnapshotDraft(); setShowSnapshotForm(false); }
     else { snapshotBinding.bind(activeBusinessId); setShowSnapshotForm(true); }
   }
 
@@ -242,7 +242,7 @@ export default function OwnerCashflowPage() {
         throw httpResponseErrorFromBody(res.status, data);
       }
       setExistingEntry(null);
-      snapshotBinding.clear(); snapshotDraft.clear();
+      snapshotBinding.clear(); clearSnapshotDraft();
       setShowSnapshotForm(false);
       reloadDashboard();
     } catch (e) {
@@ -440,7 +440,7 @@ export default function OwnerCashflowPage() {
           )}
 
           {showSnapshotForm && !editId && (
-            <form ref={snapshotDraft.formRef} onInput={snapshotDraft.onInput} onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
+            <form ref={bindSnapshotDraft} onInput={onSnapshotDraftInput} onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
               {snapshotBinding.boundBusinessId && !snapshotBinding.isCurrent(activeBusinessId) && (
                 <p role="status" className="text-sm rounded bg-muted p-2">
                   This entry is for <strong>{businesses.find((b) => b.id === snapshotBinding.boundBusinessId)?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.

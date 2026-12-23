@@ -5,13 +5,13 @@ import { useState } from "react";
 import { useFormDraft } from "@/lib/business-scope/use-form-draft";
 
 function Host() {
-  const draft = useFormDraft();
+  const { bindForm, onInput, clear } = useFormDraft();
   const [open, setOpen] = useState(true);
   return (
     <div>
       <button onClick={() => setOpen((o) => !o)}>toggle</button>
-      <button onClick={draft.clear}>clear</button>
-      {open && <form ref={draft.formRef} onInput={draft.onInput}><input aria-label="period" name="period" /><select aria-label="kind" name="kind"><option value="">-</option><option value="x">x</option></select></form>}
+      <button onClick={clear}>clear</button>
+      {open && <form ref={bindForm} onInput={onInput}><input aria-label="period" name="period" /><select aria-label="kind" name="kind"><option value="">-</option><option value="x">x</option></select></form>}
     </div>
   );
 }
