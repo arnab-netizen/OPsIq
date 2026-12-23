@@ -24,7 +24,7 @@
  *    named source evidence requirement is satisfied by a package that declared it (evidenceFor);
  *  - the business outcome is never auto-recorded.
  */
-import { assertAssigneeAtLocation } from "@/services/workspace/location.service";
+import { assertAssigneeAtLocation, memberHoldsLocationAccess } from "@/services/workspace/location.service";
 import { createHash, randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
@@ -40,6 +40,7 @@ type Tx = {
   processExecutionTask: { findFirst(a: unknown): Promise<unknown>; updateMany(a: unknown): Promise<{ count: number }> };
   workspaceLocation: { findFirst(a: unknown): Promise<unknown>; count(a: unknown): Promise<number> };
   membershipLocationScope: { count(a: unknown): Promise<number> };
+  membershipBusinessScope: { count(a: unknown): Promise<number> };
   workspaceMembership: { findFirst(a: unknown): Promise<unknown> };
 };
 interface SourceRow { id: string; businessId: string | null; status: string; ownerVisibleSummary: string; costEstimate: { toString(): string } | null }
@@ -113,11 +114,15 @@ export async function assertBusinessEligibility(tx: Tx, workspaceId: string, bus
     if (loc.status !== "ACTIVE" || loc.archivedAt) throw new BadRequestError("That location is no longer active.");
     return;
   }
-  const linked = await tx.workspaceLocation.count({ where: { workspaceId, businessId, ...activeSite } });
-  if (linked === 0) return; // simple case: the business has no active sites
   const w = (await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: workerId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true } })) as { role: string } | null;
+  const linked = await tx.workspaceLocation.count({ where: { workspaceId, businessId, ...activeSite } });
+  // A business WITHOUT active sites is no longer open to every member: it needs an owner/admin or an explicit whole-business scope.
+  if (linked === 0 && w && (w.role === "owner" || w.role === "admin")) return;
   if (!w) throw new BadRequestError("That person is not eligible for this business.");
   if (w.role === "owner" || w.role === "admin") return;
+  // Explicit whole-business assignment (an ACTIVE business of this workspace), independent of sites and inherited by future sites.
+  if ((await tx.membershipBusinessScope.count({ where: { workspaceId, userId: workerId, businessId, business: { isActive: true } } })) > 0) return;
+  if (linked === 0) throw new BadRequestError("That person is not eligible for this business.");
   const scoped = await tx.membershipLocationScope.count({ where: { workspaceId, userId: workerId, location: { businessId, ...activeSite } } });
   if (scoped === 0) throw new BadRequestError("That person is not eligible for this business.");
 }
@@ -292,8 +297,7 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
       // Business scope: when the task's business has active sites, the supervisor must be scoped to one of them (the same rule that gates the worker).
       try { await assertBusinessEligibility(db as never, input.workspaceId, src.businessId, input.actorId, null); } catch (e) { if (e instanceof BadRequestError) return outOfScope; throw e; }
       for (const locId of new Set(rows.map((r) => r.locationId).filter((l): l is string => !!l))) {
-        const scoped = await db.membershipLocationScope.findUnique({ where: { userId_locationId: { userId: input.actorId, locationId: locId } }, select: { id: true } });
-        if (!scoped) return outOfScope;
+        try { if (!(await memberHoldsLocationAccess(db as never, input.workspaceId, input.actorId, locId))) return outOfScope; } catch (e) { if (e instanceof BadRequestError) return outOfScope; throw e; }
       }
     }
   }

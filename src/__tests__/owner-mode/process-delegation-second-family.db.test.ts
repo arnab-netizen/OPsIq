@@ -1,5 +1,6 @@
 // @vitest-environment node
 /** The finance-to-delegated link is source-family agnostic: a non-money operations task delegates, closes and reassesses through the same service; a route that needs more evidence than one accepted proof fails closed. */
+import { scopeMemberToBusiness } from "@/services/workspace/location.service";
 import { describe, it, expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "@/lib/db";
@@ -24,6 +25,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process delegation — non-money ope
       { userId: worker, workspaceId: ws, role: "submitter" }, { userId: ver, workspaceId: ws, role: "admin" },
     ] });
     const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "Depot", businessType: "generic_local_service", createdBy: owner } });
+    await scopeMemberToBusiness(ws, owner, biz.id, { userId: worker }); // a business with no site needs an explicit whole-business assignment
     const seed = (taskKey: string, over: Record<string, unknown>) => db.processExecutionTask.create({ data: {
       id: randomUUID(), workspaceId: ws, businessId: biz.id, taskKey, sourceFamily: "OPERATIONS", sourceFindingKey: "stock-count-gap",
       executionRoute: "CREATE_CORRECTION_TASK", actionOwner: "OWNER", approvalLevel: "NONE", status: "PROPOSED", requiredEvidence: ["count sheet"], evidenceRefs: [],

@@ -1445,28 +1445,29 @@ model WebhookEvent {
 }
 
 model WorkspaceMembership {
-  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  workspaceId       String    @map("workspace_id") @db.Uuid
-  userId            String    @map("user_id") @db.Uuid
+  id                String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspaceId       String                    @map("workspace_id") @db.Uuid
+  userId            String                    @map("user_id") @db.Uuid
   role              String
-  addedBy           String?   @map("added_by") @db.Uuid
-  addedAt           DateTime  @default(now()) @map("added_at")
-  removedAt         DateTime? @map("removed_at")
-  isActive          Boolean   @default(true) @map("is_active")
+  addedBy           String?                   @map("added_by") @db.Uuid
+  addedAt           DateTime                  @default(now()) @map("added_at")
+  removedAt         DateTime?                 @map("removed_at")
+  isActive          Boolean                   @default(true) @map("is_active")
   // Slice 3B employee profile fields (additive, all optional / defaulted)
   designation       String?
-  managerId         String?   @map("manager_id") @db.Uuid
-  allowedTaskTypes  String[]  @map("allowed_task_types")
-  authorityLimits   Json?     @map("authority_limits")
-  invitationStatus  String?   @default("NOT_SENT") @map("invitation_status")
-  primaryAuthMethod String?   @map("primary_auth_method")
-  invitedAt         DateTime? @map("invited_at")
-  acceptedAt        DateTime? @map("accepted_at")
-  suspendedAt       DateTime? @map("suspended_at")
-  offboardedAt      DateTime? @map("offboarded_at")
-  createdByOwnerId  String?   @map("created_by_owner_id") @db.Uuid
-  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  managerId         String?                   @map("manager_id") @db.Uuid
+  allowedTaskTypes  String[]                  @map("allowed_task_types")
+  authorityLimits   Json?                     @map("authority_limits")
+  invitationStatus  String?                   @default("NOT_SENT") @map("invitation_status")
+  primaryAuthMethod String?                   @map("primary_auth_method")
+  invitedAt         DateTime?                 @map("invited_at")
+  acceptedAt        DateTime?                 @map("accepted_at")
+  suspendedAt       DateTime?                 @map("suspended_at")
+  offboardedAt      DateTime?                 @map("offboarded_at")
+  createdByOwnerId  String?                   @map("created_by_owner_id") @db.Uuid
+  user              User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace         Workspace                 @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  businessScopes    MembershipBusinessScope[]
 
   @@unique([workspaceId, userId])
   @@index([userId, isActive])
@@ -2771,6 +2772,7 @@ model WasteLeakageEvent {
 model OwnerBusiness {
   id                      String                        @id @db.Uuid
   locations               WorkspaceLocation[]
+  memberScopes            MembershipBusinessScope[]
   workspaceId             String                        @map("workspace_id") @db.Uuid
   name                    String
   businessType            String                        @map("business_type")
@@ -7756,6 +7758,26 @@ model MembershipLocationScope {
   @@unique([userId, locationId])
   @@index([workspaceId, locationId])
   @@map("membership_location_scopes")
+}
+
+/// Explicit WHOLE-BUSINESS assignment of a (non-owner/admin) member: the member may exercise otherwise-valid, capability-gated
+/// authority within this business independently of whether the business has any site, and inherits sites added later. It grants
+/// no capability, no owner bundle and no financial authority by itself. No row = no whole-business assignment (a member may still
+/// hold location scopes). Both relations are composite on workspaceId, so a cross-workspace row cannot exist. Revocation = deleting
+/// the row (audited), like MembershipLocationScope.
+model MembershipBusinessScope {
+  id          String              @id @db.Uuid
+  workspaceId String              @map("workspace_id") @db.Uuid
+  userId      String              @map("user_id") @db.Uuid
+  businessId  String              @map("business_id") @db.Uuid
+  createdById String?             @map("created_by_id") @db.Uuid
+  createdAt   DateTime            @default(now()) @map("created_at")
+  membership  WorkspaceMembership @relation(fields: [workspaceId, userId], references: [workspaceId, userId], onDelete: Cascade)
+  business    OwnerBusiness       @relation(fields: [businessId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+
+  @@unique([userId, businessId])
+  @@index([workspaceId, businessId])
+  @@map("membership_business_scopes")
 }
 
 /// Per-workspace OIDC single sign-on configuration. Disabled until an owner/admin enables it; the client secret is stored encrypted (never returned).

@@ -11,7 +11,7 @@ import { reviewProof } from "@/services/execution/proof.service";
 import { completeTask } from "@/services/execution/task-completion.service";
 import { TaskActorRole, DelegatedTaskStatus } from "@/domain/execution/delegated-task";
 import { ProofStatus } from "@/domain/execution/proof";
-import { createLocation, scopeMemberToLocation } from "@/services/workspace/location.service";
+import { createLocation, scopeMemberToLocation, scopeMemberToBusiness } from "@/services/workspace/location.service";
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process delegation boundaries and work packages", () => {
   async function world() {
@@ -26,6 +26,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] process delegation boundaries and wo
       { userId: w1, workspaceId: ws, role: "submitter", authorityLimits: { maxAmountCents: 100_000 } }, { userId: w2, workspaceId: ws, role: "submitter" },
     ] });
     const biz = await db.ownerBusiness.create({ data: { id: randomUUID(), workspaceId: ws, name: "Depot", businessType: "generic_local_service", createdBy: owner } });
+    // These workers are delegated work in a business with no site: that now needs an explicit whole-business assignment.
+    for (const u of [w1, w2]) await scopeMemberToBusiness(ws, owner, biz.id, { userId: u });
     const seed = (over: Record<string, unknown> = {}) => {
       const taskKey = `wp_${randomUUID().slice(0, 8)}`;
       return db.processExecutionTask.create({ data: {

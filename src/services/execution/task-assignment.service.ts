@@ -121,7 +121,7 @@ export async function assertAssigneeInReportingScope(
  * later authority change, suspension, offboarding or revoked location scope stops execution of already-assigned work.
  */
 export async function assertAssigneeStillAuthorised(
-  client: { workspaceMembership: { findFirst(a: unknown): Promise<unknown> }; workspaceLocation: { findFirst(a: unknown): Promise<unknown> }; membershipLocationScope: { findUnique(a: unknown): Promise<unknown> } },
+  client: { workspaceMembership: { findFirst(a: unknown): Promise<unknown> }; workspaceLocation: { findFirst(a: unknown): Promise<unknown> }; membershipLocationScope: { findUnique(a: unknown): Promise<unknown> }; membershipBusinessScope: { count(a: unknown): Promise<number> } },
   task: { workspaceId: string; assignedUserId: string | null; taskType: string | null; amountCents: bigint | number | null; locationId: string | null },
 ): Promise<void> {
   if (!task.assignedUserId) return;
@@ -142,6 +142,7 @@ export interface AssignedTask {
 interface AssignTx {
   workspaceLocation: { findFirst(a: unknown): Promise<unknown> };
   membershipLocationScope: { findUnique(a: unknown): Promise<unknown> };
+  membershipBusinessScope: { count(a: unknown): Promise<number> };
   workspaceMembership: { findFirst(a: unknown): Promise<unknown> };
   delegatedTask: { create(a: unknown): Promise<unknown>; update(a: unknown): Promise<unknown> };
   proofRequirement: { create(a: unknown): Promise<unknown> };

@@ -8,6 +8,8 @@ export const AUDIT_EVENTS = {
   WORKSPACE_LOCATION_CREATED: "workspace.location_created",
   WORKSPACE_LOCATION_ARCHIVED: "workspace.location_archived",
   WORKSPACE_LOCATION_MEMBER_SCOPED: "workspace.location_member_scoped",
+  WORKSPACE_BUSINESS_MEMBER_SCOPED: "workspace.business_member_scoped",
+  WORKSPACE_BUSINESS_MEMBER_UNSCOPED: "workspace.business_member_unscoped",
   WORKSPACE_MEMBER_AUTHORITY_CHANGED: "workspace.member_authority_changed",
   USER_MFA_ENROLLED: "user.mfa_enrolled",
   USER_MFA_DISABLED: "user.mfa_disabled",

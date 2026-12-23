@@ -9,8 +9,7 @@
  * R4 business WITHOUT physical locations               R10 independent verification (reviewer is not the submitter AND is in scope)
  * R5 new location added to an assigned business        R11 owner portfolio-wide authority
  * R6 revocation of business-level authority
- * Tests whose title begins "GAP" characterise CURRENT behaviour of a mandatory requirement that is not satisfied; they must be
- * inverted (not deleted) when the canonical solution lands.
+ * GAP-1 and GAP-2 were inverted (not deleted) when MembershipBusinessScope landed; their full proof is membership-business-scope.db.test.ts.
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/isolation/business-delegation-requirements.db.test.ts
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
@@ -108,19 +107,20 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] business-level delegation requiremen
   });
 
   // ---- recorded gaps (current behaviour of mandatory requirements that are NOT satisfied) -----------------------------------
-  it("GAP-1 (R4, R6): a business with no physical site cannot be restricted — any member holding the assign capability may plan work in it, whatever their scopes", async () => {
+  it("R4/R6 (GAP-1 closed by MembershipBusinessScope): a business with no physical site is refused to members without a whole-business assignment — the full proof is membership-business-scope.db.test.ts", async () => {
     const unscoped = await mgr("gap1mgr", []); const w = await report("gap1w", unscoped.userId, []);
     const t = await seedTask(bizL);
     const r = await plan(unscoped, t.taskKey, pkg(w.userId));
-    expect(accepted(r), JSON.stringify(r.json)).toBe(true); // CURRENT: unrestricted. Required: refused unless the member is authorised for this business.
+    expect(accepted(r)).toBe(false);
+    expect(await rows(t.taskKey)).toBe(0);
   });
 
-  it("GAP-2 (R5): a new site added to an assigned business is not inherited — 'responsible for the whole business' needs a manual re-scope per new site", async () => {
+  it("R5 (GAP-2 closed by MembershipBusinessScope): site-only scopes still do NOT widen to a new site (the whole-business assignment does — see membership-business-scope.db.test.ts)", async () => {
     const m = await mgr("gap2mgr", [f.locA, locA2]); const w = await report("gap2w", m.userId, [f.locA]);
     const locA3 = await addLocation(f, f.w1, f.bizA, "A3");
     await db.membershipLocationScope.create({ data: { id: randomUUID(), workspaceId: f.w1, userId: w.userId, locationId: locA3 } as never });
     const t = await seedTask(f.bizA);
-    expect(accepted(await plan(m, t.taskKey, pkg(w.userId, { locationId: locA3 })))).toBe(false); // CURRENT: manager not scoped to the new site
+    expect(accepted(await plan(m, t.taskKey, pkg(w.userId, { locationId: locA3 })))).toBe(false);
   });
 
   it("R10 independent verification stays in scope: a verifier of business A neither sees nor decides business B's proof; a verifier of B does; the submitter never sees their own", async () => {
