@@ -39,7 +39,7 @@ function scan(dir: string, out: R[] = []): R[] {
 const ROUTES = scan(API).filter((r) => r.methods.length > 0);
 /** Observed, reviewed and deliberately accepted anonymous behaviour of non-public routes (exact status pinned so a change is noticed). */
 const ACCEPTED: Record<string, number> = {
-  "GET internal/build-info": 200,   // FINDING (low): unauthenticated deployment identity (commit SHA, environment); A-01 stage 2 decision on retiring/guarding internal diagnostics
+  "GET internal/build-info": 503,   // F08 policy-resolved (owner, 2026-12-23): anonymous provenance {commit, environment} only; 503 when provenance is absent (test env has none), never a fabricated identity
   "GET internal/startup": 200,      // readiness-style probe, returns only a boolean
   "GET webhooks/stripe": 200,       // static "ready" document, no data
   "POST webhooks/resend": 503,      // fails closed when RESEND_WEBHOOK_SECRET is unset; with a secret an unsigned call is refused

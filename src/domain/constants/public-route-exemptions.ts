@@ -29,7 +29,7 @@ export const PUBLIC_ROUTE_EXEMPTIONS = {
     "/api/ops/runtime",
   ],
   INTERNAL_DIAGNOSTIC: [
-    "/api/internal/build-info", // Build metadata - safe public deployment info
+    "/api/internal/build-info", // Release provenance - owner decision F08 (2026-12-23): anonymous, exact commit SHA + normalised environment ONLY
     "/api/internal/debug-engagements-p2007", // Debug proof endpoint
     "/api/internal/debug-engagements-prisma", // Debug proof endpoint
     "/api/internal/demo-engagement-proof", // Demo proof endpoint
@@ -159,7 +159,7 @@ export const EXEMPTION_REASONS = {
   "/api/internal/smoke-cleanup": "Smoke test cleanup - authorized by OPSIQ_DIAGNOSTIC_KEY, returns 404 in production (never exposed publicly)",
   "/api/internal/reassessment-scan": "Scheduler endpoint authorized by SCHEDULER_INTERNAL_TOKEN (constant-time compare, fail-closed when unset) instead of session auth",
   "/api/internal/finance-learning-reconcile": "Scheduler endpoint authorized by SCHEDULER_INTERNAL_TOKEN (constant-time compare, fail-closed when unset) instead of session auth",
-  "/api/internal/build-info": "Build metadata endpoint - safe public deployment info (commit SHA, environment)",
+  "/api/internal/build-info": "Release provenance probe consumed by exact-SHA release and acceptance gates. Owner decision F08 (2026-12-23): anonymous disclosure of the exact deployed commit SHA and a normalised environment classification ONLY; no other field is authorised; missing/invalid provenance answers 503 (never a fabricated identity); never cached. Independent deployment identity remains the authenticated hosting-provider API; the two must agree. Review if repository visibility, infrastructure or security requirements change. Not an A-01 closure",
   "/api/internal/debug-engagements-p2007": "Internal debug and proof endpoint - development and testing only",
   "/api/internal/debug-engagements-prisma": "Internal debug and proof endpoint - development and testing only",
   "/api/internal/demo-engagement-proof": "Internal demo proof endpoint - proves engagement lifecycle in deployed runtime",
