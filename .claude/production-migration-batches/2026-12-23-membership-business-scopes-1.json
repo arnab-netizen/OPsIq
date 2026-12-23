@@ -3,6 +3,7 @@
  "batchId": "2026-12-23-membership-business-scopes-1",
  "description": "SUCCESSOR batch (separate from, and starting exactly where, 2026-12-17-complete-pending-chain-23 ends): adds the additive membership_business_scopes table (explicit whole-business assignment; A-08 GAP-1/GAP-2). The ledgerAnchor is the EXPECTED ledger after the predecessor (216 rows) computed from the committed files; it is not an observed production ledger and the first run must be blocked if production differs. Applying this migration grants nothing to anyone (no backfill).",
  "predecessorBatchId": "2026-12-17-complete-pending-chain-23",
+ "predecessorManifestSha256": "a60280f68714263858b0e756696dffba182aafdf7086b0f9571028d103dedcc1",
  "ledgerAnchor": {
   "count": 216,
   "sha256": "4b37ecbb8d8ec4250af9d31a2dfabd26b2715679474e60e880a9db75b4be1aca"
@@ -55,6 +56,83 @@
     "name": "owner_businesses_id_workspace_id_key"
    },
    "definition": "CREATE UNIQUE INDEX owner_businesses_id_workspace_id_key ON public.owner_businesses USING btree (id, workspace_id)|valid:true|ready:true|live:true"
+  },
+  {
+   "kind": "columns",
+   "object": {
+    "table": "workspace_memberships",
+    "column": "role"
+   },
+   "definition": "text|NOT NULL|"
+  },
+  {
+   "kind": "columns",
+   "object": {
+    "table": "workspace_memberships",
+    "column": "is_active"
+   },
+   "definition": "boolean|NOT NULL|true"
+  },
+  {
+   "kind": "columns",
+   "object": {
+    "table": "workspace_memberships",
+    "column": "suspended_at"
+   },
+   "definition": "timestamp(3) without time zone|NULL|"
+  },
+  {
+   "kind": "columns",
+   "object": {
+    "table": "workspace_memberships",
+    "column": "offboarded_at"
+   },
+   "definition": "timestamp(3) without time zone|NULL|"
+  },
+  {
+   "kind": "columns",
+   "object": {
+    "table": "workspace_memberships",
+    "column": "manager_id"
+   },
+   "definition": "uuid|NULL|"
+  },
+  {
+   "kind": "columns",
+   "object": {
+    "table": "owner_businesses",
+    "column": "is_active"
+   },
+   "definition": "boolean|NOT NULL|true"
+  },
+  {
+   "kind": "tables",
+   "object": "membership_location_scopes",
+   "definition": "created_at timestamp(3) without time zone NOT NULL CURRENT_TIMESTAMP; id uuid NOT NULL; location_id uuid NOT NULL; user_id uuid NOT NULL; workspace_id uuid NOT NULL"
+  },
+  {
+   "kind": "constraints",
+   "object": {
+    "table": "workspace_memberships",
+    "name": "workspace_memberships_pkey"
+   },
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "kind": "constraints",
+   "object": {
+    "table": "owner_businesses",
+    "name": "owner_businesses_pkey"
+   },
+   "definition": "PRIMARY KEY (id)"
+  },
+  {
+   "kind": "constraints",
+   "object": {
+    "table": "membership_location_scopes",
+    "name": "membership_location_scopes_location_id_fkey"
+   },
+   "definition": "FOREIGN KEY (location_id) REFERENCES workspace_locations(id) ON UPDATE CASCADE ON DELETE CASCADE"
   }
  ],
  "migrations": [
