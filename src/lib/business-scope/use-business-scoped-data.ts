@@ -44,6 +44,11 @@ export interface BusinessScopedResult<T> {
   data: T | null;
   /** Present only when the failure belongs to the current scope. */
   error: unknown;
+  /**
+   * The last SUCCESSFUL result for exactly this scope, kept when a later reload of the same scope fails, so a page may keep showing
+   * that business's own prior content next to a visible error. Never another scope's result. Null before any success.
+   */
+  lastGood: T | null;
   /** True while a refresh of the current scope's existing result is in flight. */
   refreshing: boolean;
   /** Re-request the current scope (retry or refresh). */
@@ -74,6 +79,7 @@ export function useBusinessScopedData<T>(
   const enabled = options.enabled !== false;
   const key = businessScopeKey(scope);
   const [entry, setEntry] = useState<Entry<T> | null>(null);
+  const [good, setGood] = useState<{ key: string; data: T } | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const generation = useRef(0);
   const loaderRef = useRef(loader);
@@ -93,6 +99,7 @@ export function useBusinessScopedData<T>(
     loaderRef.current(controller.signal, scopeRef.current).then(
       (data) => {
         if (controller.signal.aborted || generation.current !== myGeneration) return;
+        setGood({ key, data });
         setEntry({ key, token, outcome: { ok: true, data } });
       },
       (error: unknown) => {
@@ -109,12 +116,13 @@ export function useBusinessScopedData<T>(
 
   // Render-time scope check: this is what removes the intermediate stale render.
   const current = active && entry && entry.key === key ? entry : null;
+  const lastGood = active && good && good.key === key ? good.data : null;
   return useMemo<BusinessScopedResult<T>>(() => {
-    if (!active) return { status: "idle", data: null, error: null, refreshing: false, reload, resultScopeKey: null };
-    if (!current) return { status: "loading", data: null, error: null, refreshing: false, reload, resultScopeKey: null };
+    if (!active) return { status: "idle", data: null, lastGood: null, error: null, refreshing: false, reload, resultScopeKey: null };
+    if (!current) return { status: "loading", data: null, lastGood, error: null, refreshing: false, reload, resultScopeKey: null };
     const refreshing = current.token !== reloadToken;
     return current.outcome.ok
-      ? { status: "ready", data: current.outcome.data, error: null, refreshing, reload, resultScopeKey: current.key }
-      : { status: "error", data: null, error: current.outcome.error, refreshing, reload, resultScopeKey: current.key };
-  }, [active, current, reloadToken, reload]);
+      ? { status: "ready", data: current.outcome.data, lastGood: current.outcome.data, error: null, refreshing, reload, resultScopeKey: current.key }
+      : { status: "error", data: null, lastGood, error: current.outcome.error, refreshing, reload, resultScopeKey: current.key };
+  }, [active, current, lastGood, reloadToken, reload]);
 }

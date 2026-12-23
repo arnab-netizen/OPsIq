@@ -6,11 +6,12 @@ import { CurrencySelect } from "@/components/owner/CurrencySelect";
 import { DomainMainTargetContext } from "@/components/owner/DomainMainTargetContext";
 import { VerificationEvidenceText } from "@/components/owner/VerificationEvidenceText";
 import { canRecordOutcome } from "@/domain/founder-recovery/verification-evidence";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 import { BUSINESS_TYPE_OPTIONS } from "@/domain/owner-mode/owner-data-hub";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
 import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 import { humanizeMetricKey, humanizeEvidenceLine, ownerValueText } from "@/lib/metric-label";
@@ -127,15 +128,10 @@ const CASHFLOW_FIELDS: Array<{ name: string; label: string }> = [
 
 export default function OwnerCashflowPage() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, refreshBusinesses, loading: contextLoading } = useActiveBusiness();
-  const [dashboard, setDashboard] = useState<any | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showBusinessForm, setShowBusinessForm] = useState(false);
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
-  // The business selected right now: a mutation started for another business must not reload (and so overwrite) the current one.
-  const activeIdRef = useRef<string | null>(activeBusinessId);
-  useEffect(() => { activeIdRef.current = activeBusinessId; }, [activeBusinessId]);
   // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
   const snapshotBinding = useBusinessBinding();
   // Arriving from the first read: the period the read covers, so a balance added here counts toward that read.
@@ -158,34 +154,21 @@ export default function OwnerCashflowPage() {
       setShowSnapshotForm(true);
     }
   }, []);
-  const requestSeq = useRef(0);
-
-  const load = useCallback(async (businessId: string, opts: { silent?: boolean } = {}) => {
-    const seq = ++requestSeq.current;
-    // A silent refresh keeps the page (and an open editor with its "saved" message) on screen instead of the skeleton.
-    if (!opts.silent) setLoading(true);
-    setError(null);
-    try {
-      const data = await api(`/api/owner/cashflow/dashboard?businessId=${businessId}`);
-      if (requestSeq.current !== seq) return;
-      setDashboard(data);
-    } catch (e) {
-      if (requestSeq.current !== seq) return;
-      setError(presentDomainError(e, "load"));
-    } finally {
-      if (requestSeq.current === seq) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (contextLoading) return;
-    if (needsBusinessRecovery) return;
-    if (!activeBusinessId) { setDashboard(null); setLoading(false); return; }
-    void load(activeBusinessId);
-  }, [contextLoading, activeBusinessId, needsBusinessRecovery, load]);
+  // Business-scoped read (A-06): the dashboard is returned only for exactly the selected business (checked at render time), a late or
+  // failed response for another business can never replace it, and "loading", "failed" and "no data" stay distinct.
+  const dashboardQuery = useBusinessScopedData(
+    { businessId: needsBusinessRecovery ? null : activeBusinessId },
+    (signal) => api(`/api/owner/cashflow/dashboard?businessId=${activeBusinessId}`, { signal }),
+    { enabled: !contextLoading && !needsBusinessRecovery && !!activeBusinessId },
+  );
+  // A failed refresh of the SAME business keeps that business's own last good content beside the error; never another business's.
+  const dashboard: any | null = dashboardQuery.data ?? dashboardQuery.lastGood;
+  const loading = !!activeBusinessId && !needsBusinessRecovery && dashboardQuery.status === "loading";
+  const loadError = dashboardQuery.status === "error" ? presentDomainError(dashboardQuery.error, "load") : null;
+  const error = actionError ?? loadError;
+  const reloadDashboard = dashboardQuery.reload;
 
   const onSwitchBusiness = useCallback((id: string) => {
-    setLoading(true);
     setActiveBusinessId(id);
   }, [setActiveBusinessId]);
 
@@ -259,7 +242,7 @@ export default function OwnerCashflowPage() {
       setExistingEntry(null);
       snapshotBinding.clear();
       setShowSnapshotForm(false);
-      if (activeIdRef.current === targetBusinessId) await load(targetBusinessId);
+      reloadDashboard();
     } catch (e) {
       setError(presentDomainError(e, "save"));
     } finally {
@@ -288,7 +271,7 @@ export default function OwnerCashflowPage() {
         method: "POST",
         body: JSON.stringify({ snapshotId: dashboard.latestSnapshot.id }),
       });
-      if (activeIdRef.current === activeBusinessId) await load(activeBusinessId);
+      reloadDashboard();
     } catch (e) {
       setError(presentDomainError(e, "action"));
     } finally {
@@ -311,7 +294,7 @@ export default function OwnerCashflowPage() {
         method: "PATCH",
         body: JSON.stringify(body),
       });
-      if (activeIdRef.current === activeBusinessId) await load(activeBusinessId);
+      reloadDashboard();
     } catch (e) {
       setError(presentDomainError(e, "action"));
     } finally {
@@ -351,7 +334,7 @@ export default function OwnerCashflowPage() {
           targetDirection: dir === "up" ? "up" : "down",
         }),
       });
-      if (activeIdRef.current === activeBusinessId) await load(activeBusinessId);
+      reloadDashboard();
     } catch (e) {
       setError(presentDomainError(e, "action"));
     } finally {
@@ -391,6 +374,9 @@ export default function OwnerCashflowPage() {
         >
           {error}
         </div>
+      )}
+      {loadError && !actionError && (
+        <div className="mb-4"><Button variant="outline" onClick={reloadDashboard}>Try again</Button></div>
       )}
 
       {showBusinessForm && (
@@ -438,7 +424,7 @@ export default function OwnerCashflowPage() {
               key={editId}
               snapshotId={editId}
               onClose={closeEditor}
-              onSaved={() => { if (activeBusinessId) void load(activeBusinessId, { silent: true }); }}
+              onSaved={() => { if (activeBusinessId) reloadDashboard(); }}
             />
           )}
 
@@ -488,15 +474,10 @@ export default function OwnerCashflowPage() {
             </form>
           )}
 
-          {/* dashboard is set only on a successful load() and is never reset to null on failure
-              (see load()'s catch block above), so `dashboard === null` here means only "no
-              successful response yet" -- distinct from a successful response confirming no
-              snapshot data. Unlike Group A (Finance/Operations/Sales), `businesses` above comes
-              from the independently loaded ActiveBusinessContext, not from `dashboard` -- the
-              outer `businesses.length === 0` branch is unaffected by this gate. A failed initial
-              load must never render "No cashflow snapshot yet." next to the error banner above:
-              that would present unverified emptiness as a fact. A failure AFTER a prior success
-              leaves dashboard (and this whole section) exactly as it was -- unaffected. */}
+          {/* `dashboard` is the response for exactly the selected business: null while loading, after a failed load (the banner above
+              says so, with a retry) and when idle -- never another business's data and never an invented "no data" state. A
+              failed load must not render an empty-state message next to the error banner: that would present unverified
+              emptiness as a fact. */}
           <InProgressPeriodNotice periodState={dashboard?.latestSnapshotPeriodState} periodEnd={dashboard?.latestSnapshot?.periodEnd} hasCompletedReading={Boolean(dashboard?.hasData)} diagnosis={dashboard?.latestSnapshotDiagnosis ?? null} provisionalSafetyImplemented />
           <DomainMainTargetContext domain="cashflow" businessId={dashboard?.selectedBusinessId} revision={dashboard} />
 
