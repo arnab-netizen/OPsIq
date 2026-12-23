@@ -5,6 +5,8 @@
  * Local evidence only: it is not hosted evidence and not human usability validation.
  */
 import { test, expect, type Page, type Route, type Cookie } from "@playwright/test";
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { authenticateUser } from "./helpers";
 import { E2E_OWNER } from "./e2e-fixtures";
 
@@ -166,3 +168,41 @@ test.describe("A-06 business scope — tabs and history (desktop)", () => {
     expect(ctl.calls.filter((c) => c === A.id).length).toBeLessThanOrEqual(1); // A was loaded once at the start only
   });
 });
+
+// Hydration and render-state sweep over EVERY owner page (real session, real API and database; nothing is intercepted): no hydration mismatch, no
+// raw "NaN"/"undefined"/"[object Object]"/"Invalid Date" shown to the owner as if it were data, and (mobile) no horizontal overflow.
+const OWNER_DIR = join(process.cwd(), "src/app/(authenticated)/owner");
+const OWNER_PAGES = readdirSync(OWNER_DIR).filter((d) => statSync(join(OWNER_DIR, d)).isDirectory()).filter((d) => { try { return statSync(join(OWNER_DIR, d, "page.tsx")).isFile(); } catch { return false; } });
+const HYDRATION = /hydrat|did not match|Minified React error #(418|419|422|423|425)|server rendered HTML/i;
+const RAW = /\bNaN\b|\bundefined\b|\[object Object\]|Invalid Date/;
+for (const [label, viewport] of [["desktop", { width: 1280, height: 800 }], ["mobile 375", { width: 375, height: 812 }]] as const) {
+  test.describe(`A-06 hydration and render states — ${label}`, () => {
+    test.use({ viewport });
+    test(`every owner page renders without hydration errors or raw non-values`, async ({ page }) => {
+      test.setTimeout(1_500_000);
+      await signIn(page);
+      const problems: string[] = [];
+      let current = "";
+      page.on("console", (m) => { if (m.type() === "error" && HYDRATION.test(m.text())) problems.push(`${current}: hydration console error: ${m.text().slice(0, 160)}`); });
+      page.on("pageerror", (e) => problems.push(`${current}: uncaught ${String(e.message).slice(0, 160)}`));
+      const visited: string[] = [];
+      for (const p of OWNER_PAGES) {
+        current = `/owner/${p}`;
+        const res = await page.goto(current, { waitUntil: "load", timeout: 120_000 }).catch(() => null);
+        await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
+        if (!res || res.status() >= 500) { problems.push(`${current}: HTTP ${res?.status() ?? "no response"}`); continue; }
+        if (page.url().includes("/login")) { problems.push(`${current}: redirected to login (session lost)`); continue; }
+        visited.push(p);
+        const text = await page.evaluate(() => document.body.innerText);
+        const raw = RAW.exec(text);
+        if (raw) problems.push(`${current}: shows raw '${raw[0]}' near "${text.slice(Math.max(0, raw.index - 30), raw.index + 30).replace(/\s+/g, " ")}"`);
+        if (viewport.width < 400) {
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          if (overflow > 2) problems.push(`${current}: horizontal overflow of ${overflow}px at 375px`);
+        }
+      }
+      expect(visited.length).toBeGreaterThan(30);
+      expect(problems).toEqual([]);
+    });
+  });
+}
