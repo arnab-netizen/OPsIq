@@ -112,10 +112,27 @@ function validateExceptions(mig, at, errors) {
 export function validateManifestShape(m, expectedBatchId) {
   const errors = [];
   if (!isObj(m)) return { ok: false, errors: ["manifest must be a JSON object"] };
-  const allowed = ["schemaVersion", "batchId", "description", "ledgerAnchor", "migrations"];
+  const v2 = m.schemaVersion === 2;
+  const allowed = ["schemaVersion", "batchId", "description", "ledgerAnchor", "migrations", ...(v2 ? ["predecessorBatchId", "requiredExisting"] : [])];
   for (const k of Object.keys(m)) if (!allowed.includes(k)) errors.push(`unexpected top-level field '${k}'`);
   if (m.schemaVersion !== 1 && m.schemaVersion !== 2) errors.push("schemaVersion must be 1 or 2");
-  const v2 = m.schemaVersion === 2;
+  if (m.predecessorBatchId !== undefined && (typeof m.predecessorBatchId !== "string" || !BATCH_ID_PATTERN.test(m.predecessorBatchId) || m.predecessorBatchId === m.batchId)) {
+    errors.push("predecessorBatchId must be the id of ANOTHER batch");
+  }
+  if (m.requiredExisting !== undefined) {
+    if (!Array.isArray(m.requiredExisting) || m.requiredExisting.length === 0) errors.push("requiredExisting must be a non-empty array when present");
+    else for (const [i, r] of m.requiredExisting.entries()) {
+      const at = `requiredExisting[${i}]`;
+      if (!isObj(r) || Object.keys(r).sort().join() !== "definition,kind,object" || !["tables", "columns", "indexes", "constraints"].includes(r.kind) || typeof r.definition !== "string" || r.definition.length === 0 || r.definition.length > 4000) {
+        errors.push(`${at} must be exactly { kind: tables|columns|indexes|constraints, object, definition }`);
+        continue;
+      }
+      const o = r.object;
+      const okObj = r.kind === "tables" ? typeof o === "string" && IDENT_PATTERN.test(o)
+        : isObj(o) && Object.keys(o).sort().join() === (r.kind === "columns" ? "column,table" : "name,table") && Object.values(o).every((v) => typeof v === "string" && IDENT_PATTERN.test(v));
+      if (!okObj) errors.push(`${at}.object is malformed for kind ${r.kind}`);
+    }
+  }
   if (typeof m.batchId !== "string" || !BATCH_ID_PATTERN.test(m.batchId)) errors.push("batchId is missing or malformed");
   else if (expectedBatchId !== undefined && m.batchId !== expectedBatchId) errors.push("batchId does not equal the requested batch_id");
   if (typeof m.description !== "string" || m.description.length < 10) errors.push("description is required");
@@ -325,6 +342,49 @@ export function expectedDefinition(manifest, creatorIndex, key, phase) {
 /** Index names a later migration of the manifest drops (they exist only transiently inside the chain). */
 export function droppedIndexNames(manifest) {
   return new Set(manifest.migrations.flatMap((m) => (m.exceptions ?? []).filter((x) => x.kind === "DROP_CHAIN_INDEX").map((x) => x.index)));
+}
+
+// ─── successor batches: predecessor linkage and required pre-existing schema ────────────────────────────────
+
+/**
+ * A successor manifest is a SEPARATE reviewed batch that starts exactly where its predecessor ends. Offline proof, no database:
+ * the predecessor is a valid manifest of this repository; every migration of the repository that sorts at or before the predecessor's last
+ * migration is exactly (the predecessor's anchor chain + the predecessor's batch); the successor's anchor is the ledger the predecessor
+ * leaves behind (count and sha256, computed from the committed files: an EXPECTED value, not an observed production ledger); the
+ * successor's migrations all sort after the predecessor's last migration. Returns [{code, detail}].
+ */
+export function checkPredecessorLink(successor, predecessor, local) {
+  const failures = [];
+  const fail = (code, detail) => failures.push({ code, detail });
+  if (!predecessor) return [{ code: "PREDECESSOR_MISSING", detail: `predecessor batch ${successor.predecessorBatchId} is not a valid manifest in this repository` }];
+  const last = predecessor.migrations[predecessor.migrations.length - 1].name;
+  const names = [...local.keys()].filter((n) => byteOrder(n, last) <= 0).sort(byteOrder);
+  const predNames = predecessor.migrations.map((m) => m.name);
+  const tail = names.slice(names.length - predNames.length);
+  if (names.length !== predecessor.ledgerAnchor.count + predNames.length || tail.some((n, i) => n !== predNames[i])) {
+    fail("PREDECESSOR_CHAIN_MISMATCH", `repository migrations up to ${last} (${names.length}) are not exactly the predecessor anchor (${predecessor.ledgerAnchor.count}) + its ${predNames.length} migrations`);
+  }
+  const post = ledgerAnchor(names.map((n) => ({ name: n, checksum: local.get(n).sha256 })));
+  if (post.count !== successor.ledgerAnchor.count || post.sha256 !== successor.ledgerAnchor.sha256) {
+    fail("SUCCESSOR_ANCHOR_NOT_PREDECESSOR_POST_STATE", `successor anchor (count ${successor.ledgerAnchor.count}, sha256 ${successor.ledgerAnchor.sha256}) != the ledger the predecessor leaves behind (count ${post.count}, sha256 ${post.sha256})`);
+  }
+  for (const m of successor.migrations) if (byteOrder(m.name, last) <= 0) fail("SUCCESSOR_NOT_AFTER_PREDECESSOR", `${m.name} does not sort after the predecessor's last migration ${last}`);
+  return failures;
+}
+
+/**
+ * Read-only: every pre-existing object the manifest declares as REQUIRED (for example the unique keys a new foreign key references) must exist
+ * with exactly its reviewed definition. Evaluated before any mutation; a missing or altered object blocks the batch.
+ */
+export async function findRequiredExistingMismatches(client, manifest) {
+  const bad = [];
+  for (const r of manifest.requiredExisting ?? []) {
+    const have = await readObjectDefinition(client, r.kind, r.object);
+    const label = `${r.kind} ${typeof r.object === "string" ? r.object : JSON.stringify(r.object)}`;
+    if (have === null) bad.push(`required existing ${label} is missing`);
+    else if (have !== r.definition) bad.push(`required existing ${label} differs from its reviewed definition`);
+  }
+  return bad;
 }
 
 // ─── ledger classification (pure) ────────────────────────────────────────────
@@ -798,6 +858,11 @@ async function main() {
   const local = readLocalMigrations(repoRoot);
   const fileFailures = checkBatchFiles(manifest, local);
   if (fileFailures.length) die(fileFailures[0].code, fileFailures.map((f) => f.detail).join("; "));
+  if (manifest.predecessorBatchId) {
+    const pm = readManifest(repoRoot, manifest.predecessorBatchId);
+    const link = checkPredecessorLink(manifest, pm.ok ? pm.manifest : null, local);
+    if (link.length) die(link[0].code, link.map((f) => f.detail).join("; "));
+  }
 
   if (cmd === "status-crosscheck") {
     const exitCode = Number(process.env.STATUS_EXIT);
@@ -822,6 +887,8 @@ async function main() {
         const bad = await findMissingObjects(client, manifest.migrations.slice(0, phase), manifest, phase);
         if (bad.length) return { c: { ok: false, verdict: "APPLIED_PREFIX_DEFINITION_MISMATCH", detail: bad.join("; ") } };
       }
+      const req = await findRequiredExistingMismatches(client, manifest);
+      if (req.length) return { c: { ok: false, verdict: "REQUIRED_EXISTING_SCHEMA_MISMATCH", detail: req.join("; ") } };
       const pre = await findPreexistingObjects(client, pendingMigs);
       if (pre.length) return { c: { ok: false, verdict: "OBJECT_ALREADY_EXISTS", detail: pre.join("; ") } };
       const exc = await checkExceptionPreconditions(client, pendingMigs);
