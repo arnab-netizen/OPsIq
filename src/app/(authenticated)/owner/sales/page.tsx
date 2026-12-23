@@ -132,11 +132,16 @@ const SALES_FIELD_GROUPS: Array<{ title: string; fieldNames: string[] }> = [
 
 export default function OwnerSalesPage() {
   const { activeBusinessId, needsBusinessRecovery, setActiveBusinessId, refreshBusinesses, loading: contextLoading } = useActiveBusiness();
-  const [dashboard, setDashboard] = useState<any | null>(null);
+  const [dashboardState, setDashboard] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  // A-06: the dashboard is shown ONLY for the business it was loaded for. A response for another business (the previous selection,
+  // or a failed load for the new one leaving the old payload in state) is never rendered, not even for one frame; until the
+  // current business has loaded the page shows its loading state, and after a failed load the error with a retry.
+  const dashboard = dashboardState && (!activeBusinessId || dashboardState.selectedBusinessId == null || dashboardState.selectedBusinessId === activeBusinessId) ? dashboardState : null;
+  const awaitingDashboard = !!activeBusinessId && dashboard === null && !error && !contextLoading && !needsBusinessRecovery;
   const [showBusinessForm, setShowBusinessForm] = useState(false);
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
   // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
@@ -393,9 +398,10 @@ export default function OwnerSalesPage() {
     }
   }
 
-  if (loading) return <CardDashboardSkeleton label="Loading your sales information" />;
+  if (loading || awaitingDashboard) return <CardDashboardSkeleton label="Loading your sales information" />;
 
-  const businesses: any[] = dashboard?.businesses ?? [];
+  // The business LIST is workspace-level (not another business's data), so it survives a failed load and keeps the selector usable.
+  const businesses: any[] = dashboardState?.businesses ?? [];
   const currentBusiness = businesses.find((b) => b.id === selected) || null;
   const cycle = dashboard?.latestCycle ?? null;
   const score = dashboard?.domainScore ?? null;
@@ -447,7 +453,14 @@ export default function OwnerSalesPage() {
           failed initial load must never render "No businesses yet" next to the error banner
           above: that would present unverified emptiness as a fact. A failure AFTER a prior
           success leaves dashboard (and this whole section) exactly as it was -- unaffected. */}
-      {dashboard === null ? null : businesses.length === 0 ? (
+      {dashboard === null ? (error ? (
+        <div className="mb-6 flex flex-wrap items-end gap-3">
+          {businesses.length > 0 && (
+            <BusinessContextSelector businesses={businesses} selectedId={activeBusinessId} onChange={handleBusinessSelect} />
+          )}
+          <Button variant="outline" onClick={() => void load(activeBusinessId)}>Try again</Button>
+        </div>
+      ) : null) : businesses.length === 0 ? (
         <div className="border rounded-lg p-8 text-center text-muted-foreground">
           No businesses yet. Create your first business to begin a sales diagnosis.
         </div>
