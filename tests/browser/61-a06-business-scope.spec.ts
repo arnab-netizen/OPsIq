@@ -12,11 +12,12 @@ const A = { id: "aaaaaaaa-0000-4000-8000-00000000000a", name: "Alpha Bakery", cu
 const B = { id: "bbbbbbbb-0000-4000-8000-00000000000b", name: "Bravo Kitchen", currency: "EUR", businessType: "retail" };
 
 type Behaviour = "ok" | "fail" | { delayMs: number };
-interface Control { behave: Record<string, Behaviour>; calls: string[] }
+interface Control { behave: Record<string, Behaviour>; calls: string[]; list?: typeof A[]; posts?: string[] }
 
 async function installBusinesses(page: Page, ctl: Control) {
-  await page.route("**/api/owner/businesses", (r: Route) => r.fulfill({ json: { businesses: [A, B] } }));
-  await page.route("**/api/owner/recovery/dashboard**", async (r: Route) => {
+  await page.route("**/api/owner/businesses", (r: Route) => r.fulfill({ json: { businesses: ctl.list ?? [A, B] } }));
+  await page.route("**/api/owner/recovery/businesses/*/snapshots", async (r: Route) => { ctl.posts?.push(new URL(r.request().url()).pathname); await r.fulfill({ json: { ok: true } }); });
+  await page.route(/\/api\/owner\/(recovery|marketing)\/dashboard/, async (r: Route) => {
     const id = new URL(r.request().url()).searchParams.get("businessId") ?? "";
     ctl.calls.push(id);
     const b = ctl.behave[id] ?? "ok";
@@ -103,5 +104,65 @@ for (const [label, viewport] of [["desktop", { width: 1280, height: 800 }], ["mo
       await page.getByRole("button", { name: "Try again" }).click();
       await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
     });
+
+    test("form binding: a draft started for A stays bound to A after switching to B — the banner says so, the submit targets A, and the draft is not lost", async ({ page }) => {
+      const ctl: Control = { behave: {}, calls: [], posts: [] };
+      await signIn(page); await installBusinesses(page, ctl);
+      await page.addInitScript((id) => window.sessionStorage.setItem("opsiq.activeBusinessId", id), A.id);
+      await page.goto("/owner/recovery", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "+ Add metric snapshot" }).click();
+      await page.locator('input[name="periodStart"]').fill("2026-01-01");
+      await page.locator('input[name="periodEnd"]').fill("2026-01-31");
+      await page.locator("select#business-context-selector").selectOption(B.id);
+      await expect(page.getByText(/This entry is for/)).toContainText(A.name);
+      await expect(page.locator('input[name="periodStart"]')).toHaveValue("2026-01-01"); // the draft survived the switch
+      await page.locator('form:has(input[name="periodStart"]) button[type="submit"]').click();
+      await expect.poll(() => ctl.posts!.length).toBe(1);
+      expect(ctl.posts![0]).toContain(A.id);
+      expect(ctl.posts![0]).not.toContain(B.id);
+    });
+
+    test("revoked assignment: a stored business the member can no longer see is never loaded — recovery is offered instead of a fetch for it", async ({ page }) => {
+      const ctl: Control = { behave: {}, calls: [], list: [A, B] };
+      await signIn(page); await installBusinesses(page, ctl);
+      await page.addInitScript((id) => window.sessionStorage.setItem("opsiq.activeBusinessId", id), B.id);
+      ctl.list = [A, { ...A, id: "cccccccc-0000-4000-8000-00000000000c", name: "Charlie Cafe" }]; // B's assignment was revoked
+      await page.goto("/owner/recovery", { waitUntil: "networkidle" });
+      await page.waitForTimeout(800);
+      expect(ctl.calls).not.toContain(B.id);
+      await expect(page.locator("body")).not.toContainText(B.name);
+    });
   });
 }
+
+test.describe("A-06 business scope — tabs and history (desktop)", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("two tabs keep independent selections: switching in one tab does not move the other", async ({ page, context }) => {
+    const ctl: Control = { behave: {}, calls: [] };
+    await signIn(page); await installBusinesses(page, ctl);
+    await page.addInitScript((id) => window.sessionStorage.getItem("opsiq.activeBusinessId") ?? window.sessionStorage.setItem("opsiq.activeBusinessId", id), A.id);
+    await page.goto("/owner/recovery", { waitUntil: "networkidle" });
+    const tab2 = await context.newPage();
+    await installBusinesses(tab2, ctl);
+    await tab2.goto("/owner/recovery", { waitUntil: "networkidle" });
+    await tab2.locator("select#business-context-selector").selectOption(B.id);
+    await page.waitForTimeout(500);
+    expect(await selectedValue(page)).toBe(A.id);
+    expect(await selectedValue(tab2)).toBe(B.id);
+  });
+
+  test("browser back/forward between owner pages keeps the selected business and never shows the other one's state", async ({ page }) => {
+    const ctl: Control = { behave: {}, calls: [] };
+    await signIn(page); await installBusinesses(page, ctl);
+    await page.addInitScript((id) => window.sessionStorage.getItem("opsiq.activeBusinessId") ?? window.sessionStorage.setItem("opsiq.activeBusinessId", id), A.id);
+    await page.goto("/owner/recovery", { waitUntil: "networkidle" });
+    await page.locator("select#business-context-selector").selectOption(B.id);
+    await page.goto("/owner/marketing", { waitUntil: "networkidle" });
+    await page.goBack({ waitUntil: "networkidle" });
+    expect(await selectedValue(page)).toBe(B.id);
+    await page.goForward({ waitUntil: "networkidle" });
+    expect(new URL(page.url()).pathname).toBe("/owner/marketing");
+    expect(ctl.calls.filter((c) => c === A.id).length).toBeLessThanOrEqual(1); // A was loaded once at the start only
+  });
+});

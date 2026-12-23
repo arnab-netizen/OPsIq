@@ -13,6 +13,7 @@ import { BusinessContextSelector } from "@/components/owner/BusinessContextSelec
 import { useActiveBusiness } from "@/context/active-business-context";
 import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
 import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
+import { useFormDraft } from "@/lib/business-scope/use-form-draft";
 
 import { humanizeMetricKey, humanizeEvidenceLine, ownerValueText } from "@/lib/metric-label";
 import { presentDomainError } from "@/lib/owner-domain-error-presentation";
@@ -125,6 +126,7 @@ export default function OwnerMarketingPage() {
   const [showSnapshotForm, setShowSnapshotForm] = useState(false);
   // The snapshot form stays bound to the business it was opened for (A-06): a later selector change can never silently retarget the save.
   const snapshotBinding = useBusinessBinding();
+  const snapshotDraft = useFormDraft();
   // Business-scoped read (A-06): the dashboard is returned only for exactly the selected business (checked at render time), a late or
   // failed response for another business can never replace it, and "loading", "failed" and "no data" stay distinct.
   const dashboardQuery = useBusinessScopedData(
@@ -172,7 +174,7 @@ export default function OwnerMarketingPage() {
   }
 
   function toggleSnapshotForm() {
-    if (showSnapshotForm) { snapshotBinding.clear(); setShowSnapshotForm(false); }
+    if (showSnapshotForm) { snapshotBinding.clear(); snapshotDraft.clear(); setShowSnapshotForm(false); }
     else { snapshotBinding.bind(activeBusinessId); setShowSnapshotForm(true); }
   }
 
@@ -199,7 +201,7 @@ export default function OwnerMarketingPage() {
         method: "POST",
         body: JSON.stringify(body),
       });
-      snapshotBinding.clear();
+      snapshotBinding.clear(); snapshotDraft.clear();
       setShowSnapshotForm(false);
       reloadDashboard();
     } catch (e) {
@@ -366,7 +368,7 @@ export default function OwnerMarketingPage() {
           </div>
 
           {showSnapshotForm && (
-            <form onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
+            <form ref={snapshotDraft.formRef} onInput={snapshotDraft.onInput} onSubmit={addSnapshot} className="mb-6 border rounded-lg p-4 bg-card space-y-3">
               {snapshotBinding.boundBusinessId && !snapshotBinding.isCurrent(activeBusinessId) && (
                 <p role="status" className="text-sm rounded bg-muted p-2">
                   This entry is for <strong>{businesses.find((b) => b.id === snapshotBinding.boundBusinessId)?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.
