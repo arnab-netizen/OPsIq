@@ -64,7 +64,9 @@ vi.mock("@/lib/runtime-shadow-read-enforcer", () => ({
 }));
 
 async function cleanup() {
-  await db.session.deleteMany({ where: { token: { startsWith: TOKEN_PREFIX } } });
+  // Sessions are stored as `h1:` + sha256(raw token) (see services/auth/session-token.ts), so a cleanup keyed on the raw
+  // token prefix matches nothing and leaves rows that block the user delete (sessions_user_id_fkey). Key on the owning user.
+  await db.session.deleteMany({ where: { user: { email: { startsWith: TOKEN_PREFIX } } } });
   await db.user.deleteMany({ where: { email: { startsWith: TOKEN_PREFIX } } });
 }
 
