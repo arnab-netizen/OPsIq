@@ -35,6 +35,13 @@ async function main() {
   await assign(FX.owner.userId, "admin_or_portfolio_manager");
   await assign(FX.worker.userId, "analyst");
   await assign(FX.verifier.userId, "admin_or_portfolio_manager"); // a second manager: the independent verifier (it takes no part in the execution)
+  // A-06: a business with no active sites is no longer open to every member, so the delegate is assigned the whole business explicitly
+  // (the same grant an owner makes in the product). Financial authority is unchanged: the delegate keeps only the bounded ceiling above.
+  await prisma.membershipBusinessScope.upsert({
+    where: { userId_businessId: { userId: FX.worker.userId, businessId: FX_BUSINESS_ID } },
+    update: {},
+    create: { id: randomUUID(), workspaceId: FX_WORKSPACE_ID, userId: FX.worker.userId, businessId: FX_BUSINESS_ID, createdById: FX.owner.userId },
+  });
   // Re-runnable: the packaged action's plan, packages and proofs from a previous run are cleared so its breakdown can be planned again.
   const pkgKey = `financial-action:${FX_ACTION_PKG}`;
   const priorPkgs = await prisma.delegatedTask.findMany({ where: { workspaceId: FX_WORKSPACE_ID, processExecutionTaskKey: pkgKey }, select: { id: true, workOrderId: true } });
