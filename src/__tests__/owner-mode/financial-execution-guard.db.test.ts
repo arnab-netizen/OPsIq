@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
 import { randomUUID } from "crypto";
+import { Pool } from "pg";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
 import { createFinancialSnapshot } from "@/services/owner-finance/snapshot.service";
@@ -19,7 +20,7 @@ import { bridgeVerificationToLearning } from "@/services/owner-finance/learning-
 import { planProcessWorkBreakdown, finalizeDelegatedProcessTask } from "@/services/execution/process-task-delegation.service";
 import { expandFinancialActionIntoProcessTask, financialTaskKey } from "@/services/owner-mode/financial-process-link.service";
 import { applyProcessExecutionAction } from "@/services/owner-mode/process-execution-bridge.service";
-import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+import { assertFinancialExecutionAuthorised, assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () => {
   const ws = randomUUID(); const other = randomUUID(); const biz = randomUUID(); const bizB = randomUUID(); const bizOther = randomUUID();
@@ -118,6 +119,51 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
     await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { isActive: true } });
     await db.ownerActionAssignment.updateMany({ where: { workspaceId: ws, actionId: id }, data: { status: "CANCELLED" } });
     await expect(startAs(id, staff2)).rejects.toThrow(/not currently delegated/);
+  });
+
+  // HA-05 (direct financial execution authority): the guard must re-read the delegate's CURRENT standing inside the execution transaction with the SAME
+  // rules the task-assignment path uses (active, not suspended, not offboarded, still eligible for the action's business). Exposure is established as zero
+  // so the ONLY thing that can refuse is the delegate's standing, and a refusal must leave the action untouched.
+  const standingCase = async (name: string, revoke: () => Promise<unknown>, restore: () => Promise<unknown>, code: string) => {
+    const id = await assigned("finance", staff2);
+    await setExposure("f", id, 0);
+    const before = await db.ownerFinanceAction.findUnique({ where: { id }, select: { status: true } });
+    await revoke();
+    try {
+      await expect(startAs(id, staff2), name).rejects.toMatchObject({ details: { codes: [code] } });
+      expect((await db.ownerFinanceAction.findUnique({ where: { id }, select: { status: true } }))?.status, `${name}: refused start must not change the action`).toBe(before?.status);
+    } finally { await restore(); }
+    await expect(startAs(id, staff2), `${name}: control - authority restored, the same start succeeds`).resolves.toBeDefined();
+  };
+  it("HA-05: a SUSPENDED delegate (still marked active) cannot start or complete a financial action", async () => {
+    await standingCase("suspended", () => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { suspendedAt: new Date() } }),
+      () => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { suspendedAt: null } }), "DELEGATE_NOT_ACTIVE_MEMBER");
+  });
+  it("HA-05: an OFFBOARDED delegate (still marked active) cannot start or complete a financial action", async () => {
+    await standingCase("offboarded", () => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { offboardedAt: new Date() } }),
+      () => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { offboardedAt: null } }), "DELEGATE_NOT_ACTIVE_MEMBER");
+  });
+  it("HA-05: a suspension racing an authorised execution is serialised behind the guard's membership lock (no authority change slips between check and effect)", async () => {
+    const id = await assigned("finance", staff2);
+    await setExposure("f", id, 0);
+    const racer = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+    let suspendSettled = false; let suspend: Promise<unknown> = Promise.resolve();
+    try {
+      await db.$transaction(async (tx) => {
+        await assertFinancialExecutionAuthorised(tx as never, { workspaceId: ws, actionId: id, actorId: staff2, toStatus: "in_progress", delegateActorId: staff2 });
+        // A SEPARATE connection (the shared pool may be size 1, which would make "waiting" a pool artefact rather than a row lock).
+        suspend = racer.query("UPDATE workspace_memberships SET suspended_at = now() WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, staff2]).then(() => { suspendSettled = true; });
+        await new Promise((r) => setTimeout(r, 400));
+        expect(suspendSettled, "the revocation must wait for the authorising transaction (FOR SHARE lock held)").toBe(false);
+      });
+      await suspend;
+      expect(suspendSettled).toBe(true);
+      await expect(startAs(id, staff2)).rejects.toMatchObject({ details: { codes: ["DELEGATE_NOT_ACTIVE_MEMBER"] } });
+    } finally { await suspend.catch(() => undefined); await racer.end(); await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { suspendedAt: null } }); }
+  });
+  it("HA-05: a delegate whose whole-business assignment was withdrawn is no longer eligible for the action's business", async () => {
+    await standingCase("business scope withdrawn", () => db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws, userId: staff2, businessId: biz } }),
+      () => db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: staff2, businessId: biz, createdById: owner } }), "DELEGATE_NOT_ELIGIBLE_FOR_BUSINESS");
   });
 
   it("concurrent completions by the delegate apply exactly once (one outcome, one delegation closure)", async () => {

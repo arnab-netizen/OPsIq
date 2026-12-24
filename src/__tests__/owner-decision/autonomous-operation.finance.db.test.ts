@@ -60,12 +60,14 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] autonomous operation on Finance: cor
       await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: u, role, scope: "workspace", scopeId: ws, isActive: true } });
     }
     await db.ownerBusiness.create({ data: { id: biz, workspaceId: ws, name: "biz", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    for (const u of [staff]) await db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: u, businessId: biz } });
   });
   afterAll(async () => {
     await db.ownerFinanceOutcomeSignal.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
     await db.controlledLearningCandidateAuditEntry.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
     await db.controlledLearningCandidate.deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
     for (const m of ["ownerReassessmentEvent", "scheduledTask", "ownerActionAssignment", "ownerFinanceVerification", "ownerFinanceAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerStandingInstruction", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: ws } }).catch(() => undefined);
+    await db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws } });
     await db.userRoleAssignment.deleteMany({ where: { scopeId: ws } });
     await db.workspaceMembership.deleteMany({ where: { workspaceId: ws } });
     await db.clientAccount.deleteMany({ where: { id: ws } });

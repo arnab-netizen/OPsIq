@@ -19,6 +19,7 @@ import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, ForbiddenError } from "@/infra/errors";
 import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
+import { assertBusinessEligibility } from "@/services/execution/process-task-delegation.service";
 import { classifyFinancialCommitment } from "@/domain/owner-mode/financial-action-commitment";
 import { isUuid, lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
 
@@ -79,9 +80,14 @@ export async function assertFinancialExecutionAuthorised(tx: Prisma.TransactionC
     // for the action it must still be OPEN and name this delegate: a cancelled, completed or reassigned delegation ends the authority.
     const records = await tx.ownerActionAssignment.findMany({ where: { workspaceId: i.workspaceId, actionId: i.actionId }, select: { assignedTo: true, status: true } });
     if (records.length > 0 && !records.some((r) => (r.status === "ASSIGNED" || r.status === "STALLED") && r.assignedTo === d)) throw new ForbiddenError("This action is not currently delegated to you.");
-    const rows = await tx.$queryRaw<Array<{ role: string; allowed: string[] | null; limits: unknown }>>(Prisma.sql`SELECT role, allowed_task_types AS allowed, authority_limits AS limits FROM workspace_memberships WHERE workspace_id = ${i.workspaceId}::uuid AND user_id = ${d}::uuid AND is_active = true FOR SHARE`);
+    const rows = await tx.$queryRaw<Array<{ role: string; allowed: string[] | null; limits: unknown }>>(Prisma.sql`SELECT role, allowed_task_types AS allowed, authority_limits AS limits FROM workspace_memberships WHERE workspace_id = ${i.workspaceId}::uuid AND user_id = ${d}::uuid AND is_active = true AND suspended_at IS NULL AND offboarded_at IS NULL FOR SHARE`);
     const m = rows[0];
     if (!m) throw new FinancialExecutionRefusedError("DELEGATE_NOT_ACTIVE_MEMBER", "You are no longer an active member of this workspace.");
+    // The delegate must still be eligible for THIS action's business under the combined business/site policy (the same canonical rule the assignment
+    // path applies): an owner/admin, an explicit whole-business assignment, or an active site of the business. Re-read here, under the membership lock
+    // above, so a withdrawn assignment cannot be raced past by a stale delegation.
+    try { await assertBusinessEligibility(tx as never, i.workspaceId, source.businessId, d, null); }
+    catch { throw new FinancialExecutionRefusedError("DELEGATE_NOT_ELIGIBLE_FOR_BUSINESS", "You are no longer assigned to this business, so you cannot carry out its financial actions."); }
     if (m.role !== "owner" && source.exposureCents === null && classifyFinancialCommitment(source.kind, source.classificationCode) !== "NON_COMMITTING") {
       // An unknown exposure on an action that is not authoritatively classified as non-committing is an unknown financial commitment: a
       // delegate's authority cannot be shown to cover it (unknown is never zero, and the absence of a spending limit is not a classification).
