@@ -113,7 +113,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegate authority races and binding
 
   it("3. a failed delegation closure rolls the completion back (atomic), never a completed action with an open delegation", async () => {
     await db.ownerStandingInstruction.deleteMany({ where: { workspaceId: ws } });
-    const a = await mkAction("REC_Z", { status: "in_progress" });
+    const a = await mkAction("REC_Z", { status: "in_progress", exposureCents: BigInt(0) });
     await assignAction({ workspaceId: ws, actorId: owner, idempotencyKey: `a-${a}`, businessId: biz, actionId: a, actionDomain: "finance", assignedTo: staff });
     hooks.failClosure = true;
     const res = await exec(a, { status: "completed", completionNotes: "done", completionEvidence: ["e"] });

@@ -640,5 +640,33 @@
       "docs described whole-file guard exception as statement-pinned"
     ],
     "next": "owner corrective-push authorization for PR750; then continue isolated Stage 7 probe, finance/budget execution, recovery readiness"
+  },
+  "financial_execution_candidate_2026-12-20": {
+    "branch": "claude/finance-assignment-source",
+    "head": "c715acd7efba32a446ae9525bc3300ad55a315e1",
+    "tree": "b219369df56c05122b126dc0c9c0e3a9f43466ca",
+    "base_main": "74232da08299563ee3f81b00117e4d17770ea554",
+    "pushed": false,
+    "ci_dispatched": false,
+    "commits": [
+      "3f811195e",
+      "17578a3e9",
+      "70ed500ee",
+      "8dca4f771"
+    ],
+    "evidence_level": "LOCAL_PROVEN",
+    "local_verification": "financial-execution-guard.db 15/15; ai-mutation-boundary 5/5; regression 14090 pass; tsc clean; build OK; lint:ratchet PASS; playwright 61 7/7",
+    "next_action": "push once, open isolated PR, await the single automatic PR CI; no dispatch",
+    "expected_main": "edc48e45ee355df91178e4f77bd23584ee3ddc96",
+    "push_authorised": "once, conditional (owner 2026-12-20); no merge authorised",
+    "new_since_92a6b84e6": [
+      "durable FINANCIAL_ACTION process-task link",
+      "aggregate exposure + approval binding at plan/start/finalise",
+      "cancellation propagation + reassessment",
+      "owner Plan work packages control",
+      "Playwright flow 61 (7/7, loopback PG)"
+    ],
+    "mfa_pr_751": "merged (merge commit 74232da08)",
+    "final_local_verification": "guard.db 19/19; link-identity 13/13; affected suites 0 failures; tsc; build; lint:ratchet PASS; preservation verifier PASS (baseline unchanged); playwright 61 7/7"
   }
 }

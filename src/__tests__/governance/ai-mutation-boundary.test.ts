@@ -80,6 +80,8 @@ export function rawSqlViolations(src: string): string[] {
   return out;
 }
 const PINNED_WRITERS = [
+  // Reviewed addition: deterministic, owner-triggered derivation of the work-breakdown task for a governed finance/budget action; the closure test below proves the AI layer cannot reach it.
+  "services/owner-mode/financial-process-link.service.ts",
   "services/owner-mode/owner-action-outcome.service.ts",
   "services/owner-mode/owner-outcome-verification.service.ts",
   "services/owner-mode/process-execution-bridge.service.ts",

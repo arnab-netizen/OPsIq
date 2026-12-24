@@ -1668,6 +1668,20 @@
   "capability": "governed_execution"
  },
  {
+  "method": "PATCH",
+  "route": "/api/owner/budget/actions/[actionId]/execute",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/budget/actions/[actionId]/verify-outcome",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
   "method": "GET",
   "route": "/api/owner/budget/archetype-metrics",
   "classification": "FREE_READ",
@@ -2114,6 +2128,13 @@
  {
   "method": "POST",
   "route": "/api/owner/finance/actions/[actionId]/verify",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
+ },
+ {
+  "method": "POST",
+  "route": "/api/owner/financial-actions/[actionId]/plan",
   "classification": "PAID_CONTINUATION",
   "enforcement": "requireCommercial",
   "capability": "governed_execution"
@@ -4351,6 +4372,13 @@
   "route": "/api/owner/members/[userId]/authority",
   "classification": "FREE_FOUNDATION",
   "enforcement": "none"
+ },
+ {
+  "method": "GET",
+  "route": "/api/owner/my-delegated-actions",
+  "classification": "PAID_CONTINUATION",
+  "enforcement": "requireCommercial",
+  "capability": "governed_execution"
  },
  {
   "method": "POST",

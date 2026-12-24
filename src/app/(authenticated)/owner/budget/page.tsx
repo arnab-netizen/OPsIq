@@ -135,6 +135,8 @@ export default function OwnerBudgetPlanPage() {
   const [wcItems, setWcItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState<string | null>(null);
+  const [verifyValue, setVerifyValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [showOverride, setShowOverride] = useState(false);
   const [showWcForm, setShowWcForm] = useState(false);
@@ -234,6 +236,21 @@ export default function OwnerBudgetPlanPage() {
       await load(activeBusinessId);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to update execution task");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyTaskOutcome(actionId: string) {
+    const actualImpact = Number(verifyValue);
+    if (verifyValue.trim() === "" || !Number.isFinite(actualImpact)) { setError("Enter the measured impact as a number."); return; }
+    setBusy(true); setError(null);
+    try {
+      await api(`/api/owner/budget/actions/${actionId}/verify-outcome`, { method: "POST", body: JSON.stringify({ actualImpact }) });
+      setVerifying(null); setVerifyValue("");
+      if (activeBusinessId) await load(activeBusinessId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to verify outcome");
     } finally {
       setBusy(false);
     }
@@ -489,7 +506,20 @@ export default function OwnerBudgetPlanPage() {
                           {t.requiredProof && <div className="text-xs text-muted-foreground">Proof: {t.requiredProof}</div>}
                           <div className="text-xs text-muted-foreground">Verification: {t.verificationMethod}</div>
                           <div className="text-xs text-muted-foreground">Escalation: {t.escalationPath}</div>
-                          {t.outcomeClass && <div className="text-xs text-muted-foreground">Outcome: {t.outcomeClass}</div>}
+                          {t.outcomeClass && <div className="text-xs text-muted-foreground">Outcome: {t.outcomeClass}{t.outcomeVerification ? ` · ${String(t.outcomeVerification).toLowerCase().replace(/_/g, " ")}` : ""}</div>}
+                          {t.outcomeVerification === "DELEGATE_REPORTED" && (
+                            <div className="mt-1 text-xs">
+                              Reported by the person who executed it — not yet independently verified, and not used for learning.
+                              {verifying === t.id ? (
+                                <span className="inline-flex items-center gap-2 ml-2">
+                                  <Input aria-label="Measured actual impact" inputMode="decimal" value={verifyValue} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setVerifyValue(e.target.value)} />
+                                  <Button onClick={() => verifyTaskOutcome(t.id)} disabled={busy}>Confirm verification</Button>
+                                  <Button onClick={() => { setVerifying(null); setVerifyValue(""); }} disabled={busy}>Cancel</Button>
+                                </span>
+                              ) : <Button onClick={() => setVerifying(t.id)} disabled={busy}>Verify outcome</Button>}
+                            </div>
+                          )}
+                          {t.assignedTo && <div className="text-xs text-muted-foreground">Delegated to a workspace member (see the audit trail for who performed each step).</div>}
                           {open && <ActionExposureControl kind="budget" actionId={t.id} disabled={busy} />}
                           {open && (
                             <div className="mt-2 flex flex-wrap gap-2">

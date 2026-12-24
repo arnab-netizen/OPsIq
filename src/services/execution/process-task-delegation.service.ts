@@ -21,6 +21,9 @@
  *    named source evidence requirement is satisfied by a package that declared it (evidenceFor);
  *  - the business outcome is never auto-recorded.
  */
+import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+import { exposureCentsFromCostEstimate } from "@/domain/owner-mode/approval-execution-binding";
+import { assertFinancialLinkCurrent, completeFinancialActionFromDelegatedWork, FinancialLinkRefusedError, isFinancialLinkIdentity } from "@/services/owner-mode/financial-process-link.service";
 import { createHash } from "node:crypto";
 import { db } from "@/lib/db";
 import { BadRequestError, NotFoundError } from "@/infra/errors";
@@ -62,9 +65,11 @@ interface Plan { taskKey: string; commitment: number; packages: PlanPackage[] }
 
 function minorUnits(c: { toString(): string } | null): number {
   if (c == null) return 0;
-  const n = Math.round(Number(c.toString()) * 100);
-  if (!Number.isSafeInteger(n) || n < 0) throw new BadRequestError("The task's cost estimate is not a valid amount.");
-  return n;
+  // Exact decimal -> minor units (no floating-point rounding); anything malformed, sub-cent, negative or beyond the safe integer range is refused.
+  let b: bigint | null;
+  try { b = exposureCentsFromCostEstimate(c); } catch { throw new BadRequestError("The task's cost estimate is not a valid amount."); }
+  if (b === null || b < BigInt(0) || b > BigInt(Number.MAX_SAFE_INTEGER)) throw new BadRequestError("The task's cost estimate is not a valid amount.");
+  return Number(b);
 }
 const PACKAGE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const sorted = (a: string[] | undefined) => [...new Set(a ?? [])].sort();
@@ -145,8 +150,11 @@ async function proofConfigMatches(workspaceId: string, row: PkgRow, p: PlanPacka
 }
 
 export async function planProcessWorkBreakdown(input: WorkBreakdownInput): Promise<{ packages: Array<AssignedTask & { key: string; alreadyDelegated: boolean }>; workOrderId: string | null }> {
-  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey }, select: { id: true, businessId: true, status: true, ownerVisibleSummary: true, costEstimate: true, requiredEvidence: true } })) as (SourceRow & { requiredEvidence: string[] }) | null;
+  await assertTaskKeyNotFinancialSource(db, input.workspaceId, input.taskKey);
+  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey: input.taskKey }, select: { id: true, businessId: true, status: true, ownerVisibleSummary: true, costEstimate: true, requiredEvidence: true, sourceFamily: true, sourceFindingKey: true } })) as (SourceRow & { requiredEvidence: string[]; sourceFamily: string; sourceFindingKey: string }) | null;
   if (!src) throw new NotFoundError("ProcessExecutionTask", input.taskKey);
+  const finLink = { workspaceId: input.workspaceId, sourceFamily: src.sourceFamily, sourceFindingKey: src.sourceFindingKey, businessId: src.businessId, costEstimate: src.costEstimate };
+  await assertFinancialLinkCurrent(db as never, finLink);
   const commitment = minorUnits(src.costEstimate);
   const plan: Plan = { taskKey: input.taskKey, commitment, packages: input.packages.map((p) => ({
     key: p.key ?? "", title: (p.title ?? src.ownerVisibleSummary).slice(0, 200), assignedUserId: p.assignedUserId, locationId: p.locationId ?? null,
@@ -183,6 +191,7 @@ export async function planProcessWorkBreakdown(input: WorkBreakdownInput): Promi
           const claimed = await claimProcessTaskForDelegation(tx, input.workspaceId, input.taskKey, new Date(), { flip: single });
           if ("error" in claimed) throw new BadRequestError(claimed.error);
           if (minorUnits(claimed.costEstimate) !== commitment || claimed.businessId !== src.businessId) throw new BadRequestError("The task changed while it was being delegated; reload and retry.");
+          await assertFinancialLinkCurrent(rawTx as never, { ...finLink, costEstimate: claimed.costEstimate }, { inTransaction: true });
           await assertBusinessEligibility(tx, input.workspaceId, claimed.businessId, p.assignedUserId, p.locationId);
         },
       });
@@ -211,6 +220,8 @@ async function activateWorkPlan(workspaceId: string, actorId: string, taskKey: s
     const claimed = await claimProcessTaskForDelegation(tx as never, workspaceId, taskKey, new Date());
     if ("error" in claimed) throw new BadRequestError(claimed.error);
     if (minorUnits(claimed.costEstimate) !== plan.commitment) throw new BadRequestError("The task changed while it was being planned; reload and retry.");
+    const fam = await tx.processExecutionTask.findFirst({ where: { workspaceId, taskKey }, select: { sourceFamily: true, sourceFindingKey: true, businessId: true, costEstimate: true } });
+    if (fam) await assertFinancialLinkCurrent(tx as never, { workspaceId, ...fam }, { inTransaction: true });
     const flipped = await tx.workOrder.updateMany({ where: { id: workOrderId, workspaceId, status: "PLANNING", planHash: hash }, data: { status: "ACTIVE", updatedAt: new Date() } });
     if (flipped.count !== 1) throw new BadRequestError("The work plan changed while it was being activated; reload and retry.");
     await emitAuditEvent({ eventName: AUDIT_EVENTS.TASK_ASSIGNED, actorId, workspaceId, entityType: "work_order", entityId: workOrderId, payload: { workPlanActivated: true, taskKey, planHash: hash, packages: plan.packages.map((p) => p.key) } }, tx as never);
@@ -232,6 +243,81 @@ export type FinalizeResult = CompleteTaskResult | { ok: false; reason: string; c
 const REALLY_COMPLETED = new Set(["COMPLETED", "OUTCOME_RECORDED", "OUTCOME_DISPUTED", "OUTCOME_VERIFIED"]);
 
 /**
+ * The completing transaction of delegated FINANCIAL work (finance/budget action completion). Everything finalization read before its transaction
+ * is read again here, after the rows it depends on are locked, so no competing writer can change a checked fact before this transaction commits.
+ * Lock order (deterministic, shared by the writers named): memberships of the workspace (FOR SHARE; every membership/reporting-line/suspension
+ * writer UPDATEs a membership row) -> workspace-location advisory lock (SHARED; every site/scope writer holds it exclusively) -> process task row ->
+ * work order row -> package rows (by id) -> proof rows (by id). The caller already holds the source action row and the latest approval row.
+ * Refusals are FinancialLinkRefusedError with a stable code. Returns the accepted proof id per package key.
+ */
+/** Whoever started, blocked or submitted any package (immutable status events), not only the current assignee. */
+async function financialPackageParticipantsLocal(tx: Prisma.TransactionClient, workspaceId: string, rows: PkgRow[], actorId: string): Promise<boolean> {
+  if (rows.length === 0) return false;
+  const evts = (await tx.auditEvent.findMany({ where: { workspaceId, actorId, entityType: "delegated_task", entityId: { in: rows.map((r) => r.id) }, eventName: AUDIT_EVENTS.TASK_STATUS_CHANGED }, select: { payload: true } })) as Array<{ payload: unknown }>;
+  return evts.some((e) => ["IN_PROGRESS", "BLOCKED", "PROOF_SUBMITTED", "COMPLETED_PENDING_REVIEW"].includes((e.payload as { toStatus?: string } | null)?.toStatus ?? ""));
+}
+
+export async function assertDelegatedClosureCurrent(tx: Prisma.TransactionClient, i: { workspaceId: string; taskKey: string; actorId: string; businessId: string | null; requiredEvidence: string[]; exposureCents: bigint }): Promise<Map<string, string>> {
+  const { lockWorkspaceLocationsShared } = await import("@/services/workspace/location.service");
+  const { workspaceId, taskKey } = i;
+  await tx.$queryRaw`SELECT id FROM workspace_memberships WHERE workspace_id = ${workspaceId}::uuid FOR SHARE`;
+  await lockWorkspaceLocationsShared(tx, workspaceId);
+  const me = (await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: i.actorId, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true } })) as { role: string } | null;
+  if (!me) throw new FinancialLinkRefusedError("FINALIZER_NOT_ACTIVE", "The person completing this work is no longer an active member of the workspace.");
+  await tx.$queryRaw`SELECT id FROM process_execution_tasks WHERE workspace_id = ${workspaceId}::uuid AND task_key = ${taskKey} FOR UPDATE`;
+  const first = (await tx.delegatedTask.findMany({ where: { workspaceId, processExecutionTaskKey: taskKey }, select: { id: true, workOrderId: true } })) as Array<{ id: string; workOrderId: string | null }>;
+  const woId = first.find((r) => r.workOrderId)?.workOrderId ?? null;
+  if (woId) await tx.$queryRaw`SELECT id FROM work_orders WHERE id = ${woId}::uuid AND workspace_id = ${workspaceId}::uuid FOR SHARE`;
+  if (first.length > 0) await tx.$queryRaw`SELECT id FROM delegated_tasks WHERE workspace_id = ${workspaceId}::uuid AND process_execution_task_key = ${taskKey} ORDER BY id FOR UPDATE`;
+  if (first.length > 0) await tx.$queryRaw`SELECT id FROM proofs WHERE workspace_id = ${workspaceId}::uuid AND task_id = ANY(${first.map((r) => r.id)}::uuid[]) ORDER BY id FOR SHARE`;
+  const rows = (await tx.delegatedTask.findMany({ where: { workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];
+  const refuse = (code: string, msg: string) => new FinancialLinkRefusedError(code, msg);
+
+  // approved plan identity and integrity
+  let plan: Plan | null = null;
+  if (woId) {
+    const wo = (await tx.workOrder.findFirst({ where: { id: woId, workspaceId }, select: { status: true, plan: true, planHash: true } })) as { status: string; plan: unknown; planHash: string | null } | null;
+    if (!wo || wo.status !== "ACTIVE" || !wo.plan || wo.planHash !== planHashOf(wo.plan as Plan)) throw refuse("PLAN_NOT_APPROVED", "The work plan is not complete and approved.");
+    plan = wo.plan as Plan;
+    if (rows.length !== plan.packages.length || rows.some((r) => r.workOrderId !== woId)) throw refuse("PLAN_PACKAGES_CHANGED", "The work breakdown is incomplete or has unapproved packages.");
+    for (const p of plan.packages) { const r = rows.find((x) => x.workPackageKey === p.key); if (!r || !rowMatchesPlan(r, p, false)) throw refuse("PLAN_PACKAGES_CHANGED", "A work package no longer matches the approved plan."); }
+    if (BigInt(plan.commitment ?? 0) !== i.exposureCents) throw refuse("EXPOSURE_CHANGED", "The approved plan was made for a different amount; the owner must re-plan it.");
+  } else if (!(rows.length === 1 && rows[0].workPackageKey === "" && !rows[0].workOrderId)) {
+    throw refuse("PLAN_PACKAGES_CHANGED", "The work breakdown is incomplete.");
+  }
+  // the live packages (not cancelled/expired) must still add up to the committed exposure, whatever the plan once said
+  const live = rows.filter((r) => r.status !== "CANCELLED" && r.status !== "EXPIRED");
+  if (live.reduce((a, r) => a + (r.amountCents ?? BigInt(0)), BigInt(0)) !== i.exposureCents) throw refuse("PACKAGE_TOTAL_CHANGED", "The work packages no longer add up to the action's committed exposure; the owner must re-plan.");
+  if (live.some((r) => r.status !== DelegatedTaskStatus.APPROVED_COMPLETE)) throw refuse("PACKAGES_INCOMPLETE", "This action's work packages are not all approved complete, so the action cannot be completed yet.");
+
+  // accepted proofs, required-evidence coverage
+  const proofs = new Map<string, string>();
+  for (const r of live) {
+    const proof = (await tx.proof.findFirst({ where: { taskId: r.id, workspaceId, status: ProofStatus.ACCEPTED }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } })) as { id: string } | null;
+    if (!proof) throw refuse("PACKAGE_PROOF_MISSING", "A work package of this action has no accepted proof, so the action cannot be completed yet.");
+    proofs.set(r.workPackageKey, proof.id);
+  }
+  if (plan) {
+    const covered = new Set(plan.packages.flatMap((p) => p.evidenceFor));
+    for (const item of i.requiredEvidence) if (!covered.has(item)) throw refuse("EVIDENCE_NOT_COVERED", "A required evidence item is not covered by any accepted work package.");
+  }
+
+  // the finalizer: independence and authorised scope (owner is unrestricted by the reporting rule and by sites)
+  if (me.role !== "owner") {
+    if (rows.some((r) => r.assignedUserId === i.actorId) || (await financialPackageParticipantsLocal(tx, workspaceId, rows, i.actorId))) throw refuse("SEPARATION_OF_DUTY", "The person who did the packaged work cannot close it.");
+    const reporting = await reportingScopeUserIds(tx as never, workspaceId, { id: i.actorId, role: me.role });
+    if (reporting !== null && rows.some((r) => r.assignedUserId !== null && !reporting.has(r.assignedUserId))) throw refuse("OUT_OF_SCOPE", "Some of this work is outside your authorised scope.");
+    if (me.role !== "admin") {
+      try { await assertBusinessEligibility(tx as unknown as Tx, workspaceId, i.businessId, i.actorId, null); } catch (e) { if (e instanceof BadRequestError) throw refuse("OUT_OF_SCOPE", "This work is outside your authorised scope."); throw e; }
+      for (const locId of new Set(rows.map((r) => r.locationId).filter((l): l is string => !!l))) {
+        if (!(await tx.membershipLocationScope.findUnique({ where: { userId_locationId: { userId: i.actorId, locationId: locId } }, select: { id: true } }))) throw refuse("OUT_OF_SCOPE", "Some of this work is at a location outside your authorised scope.");
+      }
+    }
+  }
+  return proofs;
+}
+
+/**
  * Close the source task from the delegated work. Bound to the approved plan VERSION: the stored plan must be ACTIVE, every
  * package must exist unchanged (only the assignee may differ, through an audited reassignment), nothing extra may exist and
  * every package must be approved-complete with an accepted proof. Each source evidence requirement is satisfied only through
@@ -245,7 +331,8 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   const dt = (await db.delegatedTask.findFirst({ where: { id: input.delegatedTaskId, workspaceId: input.workspaceId }, select: { processExecutionTaskKey: true } })) as { processExecutionTaskKey: string | null } | null;
   if (!dt || !dt.processExecutionTaskKey) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
   const taskKey = dt.processExecutionTaskKey;
-  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, businessId: true, status: true, costEstimate: true } })) as { id: string; businessId: string | null; status: string; costEstimate: { toString(): string } | null } | null;
+  await assertTaskKeyNotFinancialSource(db, input.workspaceId, taskKey);
+  const src = (await db.processExecutionTask.findFirst({ where: { workspaceId: input.workspaceId, taskKey }, select: { id: true, businessId: true, status: true, costEstimate: true, sourceFamily: true, sourceFindingKey: true } })) as { id: string; businessId: string | null; status: string; costEstimate: { toString(): string } | null; sourceFamily: string; sourceFindingKey: string } | null;
   if (!src) return { ok: false, reason: "No linked process task.", code: "NOT_FOUND_OR_FORBIDDEN" };
   const rows = (await db.delegatedTask.findMany({ where: { workspaceId: input.workspaceId, processExecutionTaskKey: taskKey }, select: rowSelect })) as PkgRow[];
   if (input.enforceActorScope) {
@@ -271,6 +358,8 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
   }
   if (REALLY_COMPLETED.has(src.status)) return { ok: true, taskId: src.id, reassessmentId: null, alreadyCompleted: true };
   if (src.status !== "IN_PROGRESS") return { ok: false, reason: `The task is ${src.status.toLowerCase()} and cannot be completed from delegated work.`, code: "INVALID_TRANSITION" };
+  // After the replay answer (a completed action is not "stale") and the scope checks: the linked financial source must still authorise the closure.
+  await assertFinancialLinkCurrent(db as never, { workspaceId: input.workspaceId, sourceFamily: src.sourceFamily, sourceFindingKey: src.sourceFindingKey, businessId: src.businessId, costEstimate: src.costEstimate });
   const incomplete = (reason: string): FinalizeResult => ({ ok: false, reason, code: "INVALID_TRANSITION" });
   let plan: Plan | null = null;
   const woId = rows.find((r) => r.workOrderId)?.workOrderId ?? null;
@@ -294,6 +383,16 @@ export async function finalizeDelegatedProcessTask(input: { workspaceId: string;
     const covers = plan?.packages.find((p) => p.key === r.workPackageKey)?.evidenceFor ?? [];
     if (covers.length === 0) refs.push(`delegated-proof:${proof.id}`);
     else for (const item of covers) refs.push(`delegated-proof:${proof.id}#${item}`);
+  }
+  if (isFinancialLinkIdentity(src.sourceFamily, taskKey)) {
+    // Accepted package proofs feed the canonical finance/budget completion; the linked task is completed by that same transaction.
+    try {
+      const r = await completeFinancialActionFromDelegatedWork({ workspaceId: input.workspaceId, actorId: input.actorId, actionId: src.sourceFindingKey, evidenceRefs: refs, notes: `Executed via ${rows.length} delegated work package(s)` });
+      return { ok: true, taskId: src.id, reassessmentId: null, ...(r.alreadyCompleted ? { alreadyCompleted: true } : {}) };
+    } catch (e) {
+      if (e instanceof FinancialLinkRefusedError) return { ok: false, reason: e.message, code: e.reason === "PACKAGE_PROOF_MISSING" ? "EVIDENCE_REQUIRED" : "INVALID_TRANSITION" };
+      throw e;
+    }
   }
   return completeProcessTask({ workspaceId: input.workspaceId, businessId: src.businessId, actorId: input.actorId, actorRole: input.actorRole, taskKey, evidenceRefs: refs, outcomeNotes: `Executed via ${rows.length} delegated work package(s)` });
 }

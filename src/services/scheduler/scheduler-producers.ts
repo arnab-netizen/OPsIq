@@ -94,6 +94,7 @@ export async function enqueueDueFinanceLearningBridgeTasks(): Promise<ProducerSc
     where: {
       status: { in: [...BRIDGEABLE_STATUSES] },
       outcomeSignal: null,
+      action: { status: { not: "cancelled" } }, // a cancelled action is never learned from (the bridge skips it), so it is not a recoverable gap
     },
     select: { workspaceId: true },
     distinct: ["workspaceId"],

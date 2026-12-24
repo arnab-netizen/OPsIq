@@ -60,6 +60,15 @@ async function resolveDefaultDeps(): Promise<TaskDeps> {
       await assertWorkPlanActive(tx as never, row.workspaceId, row.processExecutionTaskKey, task.workOrderId ?? null);
       if (row.assignedUserId) await assertTaskBusinessEligibility(tx as never, row.workspaceId, row.processExecutionTaskKey, row.assignedUserId, row.locationId);
     }
+    // Financially linked work: further execution needs the authoritative source, its exposure, the approval and its binding, the plan
+    // commitment and the packages' own total to still agree, read under the source/approval row locks in THIS transaction. Recording
+    // evidence is deliberately not gated (this runs only on start/resume).
+    if (row.processExecutionTaskKey) {
+      const fin = await import("@/services/owner-mode/financial-process-link.service");
+      if (row.processExecutionTaskKey.startsWith(fin.FINANCIAL_TASK_KEY_PREFIX)) {
+        await fin.assertFinancialPackageAuthority(tx as never, row.workspaceId, row.processExecutionTaskKey);
+      }
+    }
     // Work packages: a package cannot start until the packages it depends on are approved complete.
     if (row.processExecutionTaskKey && row.dependsOnPackageKeys.length > 0) {
       const done = await (tx as unknown as { delegatedTask: { count(a: unknown): Promise<number> } }).delegatedTask.count({ where: { workspaceId: row.workspaceId, processExecutionTaskKey: row.processExecutionTaskKey, workPackageKey: { in: row.dependsOnPackageKeys }, status: "APPROVED_COMPLETE" } });

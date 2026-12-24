@@ -19,7 +19,9 @@ import {
 import { enforceOwnerActionGates, MATERIAL_ACTION_STATUSES, StandingAuthorityLapsedError, recordStandingAuthorityBlock, type OwnerGateAssessment } from "@/services/owner-mode/owner-action-gate.service";
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 import { revalidateStandingAuthority } from "@/services/owner-mode/owner-approval-resolution.service";
-import { recordOutcome } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
+import { cancelLinkedWork, completeLinkedWork, reassessAfterFinancialCancellation } from "@/services/owner-mode/financial-process-link.service";
+import { assertFinancialExecutionAuthorised } from "@/services/owner-mode/financial-execution-guard.service";
+import { recordOutcome, closeOpenAssignmentForSource, followSourceAssignee } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { resolveCurrentSnapshotId } from "@/services/owner-finance/snapshot.service";
 import type { FinanceActionUpdateInput } from "@/domain/owner-finance/validation";
 import { currentEffectiveFinancialSnapshotQuery } from "@/services/owner-finance/financial-snapshot-selection";
@@ -95,12 +97,22 @@ export async function updateFinanceAction(
     // assignment is closed — the completion and its delegation commit or roll back together.
     inTransaction: async (tx, row) => {
       if (input.status !== undefined && MATERIAL_ACTION_STATUSES.has(input.status)) {
+        await assertFinancialExecutionAuthorised(tx, { workspaceId, actionId, actorId, toStatus: input.status, delegateActorId: opts.expectedAssignee });
         const authority = await revalidateStandingAuthority({ workspaceId, subjectRef: actionId }, undefined, tx);
         if (authority.status === "lapsed") throw new StandingAuthorityLapsedError(authority.reason);
       }
+      if (input.assignedTo !== undefined && row.assignedTo !== action.assignedTo) {
+        await followSourceAssignee(tx, { workspaceId, actorId, actionId, assignedTo: row.assignedTo ?? null });
+      }
       if (row.status === "completed" && action.status !== "completed") {
+        await completeLinkedWork(tx, { workspaceId, actorId, actionId, evidenceRefs: Array.isArray(row.completionEvidence) ? (row.completionEvidence as unknown[]).filter((e): e is string => typeof e === "string") : [] });
         const open = await tx.ownerActionAssignment.findFirst({ where: { workspaceId, actionId, status: { in: ["ASSIGNED", "STALLED"] } }, select: { id: true } });
         if (open) await recordOutcome({ workspaceId, actorId, assignmentId: open.id, outcome: "COMPLETED", outcomeNote: "Completed through the action's own execution record." }, tx);
+      }
+      if (row.status === "cancelled" && action.status !== "cancelled") {
+        await closeOpenAssignmentForSource(tx, { workspaceId, actorId, actionId, outcome: "CANCELLED", note: "The action was cancelled." });
+        await cancelLinkedWork(tx, { workspaceId, actorId, actionId, businessId: action.businessId });
+        await reassessAfterFinancialCancellation(tx, { workspaceId, actorId, actionId, businessId: action.businessId });
       }
     },
     audits: (row) => [

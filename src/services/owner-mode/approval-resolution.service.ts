@@ -10,6 +10,7 @@
  * Workspace-scoped throughout.
  */
 
+import { lockFinancialSourceIfAny } from "@/services/owner-mode/financial-assignment-source.service";
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { toAuditActor } from "@/domain/owner-budget/system-actor";
@@ -255,6 +256,7 @@ export async function createApproval(input: CreateApprovalInput): Promise<Public
 
   try {
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      await lockFinancialSourceIfAny(tx, workspaceId, actionId ?? null); // serialise with an execution that relies on the latest approval
       const row = await tx.ownerApprovalRequest.create({
         data: {
           workspaceId, idempotencyKey, businessId,
@@ -355,6 +357,11 @@ export async function makeDecision(input: MakeDecisionInput): Promise<PublicAppr
   // One transaction: state read, authority check (against the live membership), guarded update and audit commit together,
   // so a concurrent decision, a revoked grant or a failed audit write can never leave a half-recorded decision.
   const approval = await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    // The source action is read with a raw statement (not the model delegate), so it is not a second state read of the approval.
+    if (typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === "function" && /^[0-9a-f-]{36}$/i.test(approvalId) && /^[0-9a-f-]{36}$/i.test(workspaceId)) {
+      const peek = await tx.$queryRaw<{ action_id: string | null }[]>`SELECT action_id FROM owner_approval_requests WHERE id = ${approvalId}::uuid AND workspace_id = ${workspaceId}::uuid`;
+      await lockFinancialSourceIfAny(tx, workspaceId, peek[0]?.action_id ?? null); // lock order: source row, then approval row (the order an execution takes)
+    }
     const current = await tx.ownerApprovalRequest.findFirst({ where: { id: approvalId, workspaceId }, select: approvalSelect });
     if (!current) throw new NotFoundError("OwnerApprovalRequest", approvalId);
     // Authority is decided BEFORE anything about the approval's state is revealed. Memberships are share-locked first so a
@@ -465,6 +472,7 @@ export async function initiateAppeal(input: InitiateAppealInput): Promise<Public
 
   try {
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
+      await lockFinancialSourceIfAny(tx, workspaceId, prior.actionId ?? null);
       const row = await tx.ownerApprovalRequest.create({
         data: {
           workspaceId, idempotencyKey, businessId: prior.businessId, actionId: prior.actionId, actionDomain: prior.actionDomain,

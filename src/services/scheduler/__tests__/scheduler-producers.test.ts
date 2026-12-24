@@ -125,6 +125,7 @@ describe("enqueueDueFinanceLearningBridgeTasks", () => {
         where: {
           status: { in: ["verified_improved", "verified_not_improved", "disputed"] },
           outcomeSignal: null,
+          action: { status: { not: "cancelled" } }, // a cancelled action is never learned from, so it is not a recoverable gap
         },
         distinct: ["workspaceId"],
       })

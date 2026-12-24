@@ -89,6 +89,18 @@ export async function bridgeVerificationToLearning(
   }
 
   const action = verification.action;
+  // Never learn from a cancelled action: its recorded verification is not evidence the recommendation was executed and worked.
+  if (action.status === "cancelled") {
+    await emitAuditEvent({
+      eventName: AUDIT_EVENTS.OWNER_FINANCE_LEARNING_SIGNAL_SKIPPED,
+      ...actor,
+      workspaceId,
+      entityType: "OwnerFinanceVerification",
+      entityId: verificationId,
+      payload: { reason: "action_cancelled" },
+    });
+    return { signalId: null, candidateId: null, skipped: true, reason: "action_cancelled" };
+  }
   const reachedTarget = extractReachedTargetFromVerification({
     status: verification.status,
     afterValue: verification.afterValue,
@@ -265,6 +277,7 @@ export async function reconcileMissingFinanceLearningSignals(
       workspaceId,
       status: { in: [...BRIDGEABLE_VERIFICATION_STATUSES] },
       outcomeSignal: null,
+      action: { status: { not: "cancelled" } }, // a cancelled action is never learned from (the bridge skips it), so it is not a recoverable gap
     },
     select: { id: true },
     orderBy: { verifiedAt: "asc" },

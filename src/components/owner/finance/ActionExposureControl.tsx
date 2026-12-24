@@ -38,6 +38,16 @@ export function ActionExposureControl({ kind, actionId, disabled }: { kind: "fin
     onSuccess: (body) => { if (isView(body?.view)) setView(body.view); setValue(""); },
   });
 
+  // Derive the work-breakdown task for this action (server enforces known exposure, approval and idempotency); the packages are then planned on /work-breakdown.
+  const [planned, setPlanned] = useState<{ taskKey: string } | null>(null);
+  const planMutation = useOperatorMutation<{ taskKey: string }, Record<string, never>>({
+    url: `/api/owner/financial-actions/${encodeURIComponent(actionId)}/plan`,
+    method: "POST",
+    maxRetries: 0,
+    operationName: "plan_financial_action_work",
+    onSuccess: (body) => { if (body && typeof body.taskKey === "string") setPlanned({ taskKey: body.taskKey }); },
+  });
+
   useEffect(() => {
     let alive = true;
     void fetch(`/api/owner/action-exposure?actionId=${encodeURIComponent(actionId)}`)
@@ -75,6 +85,17 @@ export function ActionExposureControl({ kind, actionId, disabled }: { kind: "fin
           <Button onClick={() => void mutation.mutate({ kind, actionId, exposure: value.trim() })} disabled={mutation.isLoading || value.trim() === ""}>{view.exposureCents === null ? "Record exposure" : "Correct exposure"}</Button>
         </div>
       )}
+      {!disabled && view.exposureCents !== null && view.blocked.length === 0 && (
+        <div className="mt-1" data-testid="action-plan-work">
+          <Button onClick={() => void planMutation.mutate({})} disabled={planMutation.isLoading}>Plan work packages</Button>
+          {planned && (
+            <span className="ml-2 text-muted-foreground" data-testid="action-plan-ready">
+              Ready — split the amount across staff on <a className="underline" href="/work-breakdown">Work breakdown</a>; the packages must add up to exactly {money(view.exposureCents, view.currency)}.
+            </span>
+          )}
+        </div>
+      )}
+      {planMutation.error && <p role="alert" className="mt-1" style={{ color: "#b91c1c" }}>{planMutation.error.operatorMessage} {planMutation.error.recovery}</p>}
       {mutation.error && <p role="alert" className="mt-1" style={{ color: "#b91c1c" }}>{mutation.error.operatorMessage} {mutation.error.recovery}</p>}
     </div>
   );

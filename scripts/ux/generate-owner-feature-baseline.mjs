@@ -691,7 +691,7 @@ const OWNER_ACTION_FAMILIES = [
   // exclusively adjudication's below -- a confirmed duplicate-coverage defect otherwise, since both
   // families previously listed both prefixes and both matched POST /api/proof-risk/adjudicate.
   { family: "proof_submit_review", apiPrefixes: ["/api/owner/proof-risk"], uiPages: ["/owner/adjudication"], sourceKeywords: ["proof-risk-adjudication", "reused-hash-precheck", "evidence-credibility-graph", "timing-evidence"] },
-  { family: "finance_actions", apiPrefixes: ["/api/owner/finance"], uiPages: ["/owner/finance"], sourceKeywords: ["owner-finance"] },
+  { family: "finance_actions", apiPrefixes: ["/api/owner/finance"], uiPages: ["/owner/finance", "/owner/my-actions"], sourceKeywords: ["owner-finance"] },
   { family: "cashflow_actions", apiPrefixes: ["/api/owner/cashflow"], uiPages: ["/owner/cashflow"], sourceKeywords: ["owner-cashflow"] },
   { family: "sales_actions", apiPrefixes: ["/api/owner/sales"], uiPages: ["/owner/sales"], sourceKeywords: ["owner-sales"] },
   { family: "operations_actions", apiPrefixes: ["/api/owner/operations", "/api/owner/capacity", "/api/owner/equipment"], uiPages: ["/owner/operations"], sourceKeywords: ["owner-operations"] },
@@ -715,7 +715,7 @@ const OWNER_ACTION_FAMILIES = [
   // evidence (see the generator's commit message for the grep citations):
   // Budget: src/services/owner-budget/action-link.service.ts imports the shared
   // founder-recovery/action-status FSM directly and powers PATCH .../budget/actions/[actionId].
-  { family: "budget_actions", apiPrefixes: ["/api/owner/budget/actions"], uiPages: ["/owner/budget"], sourceKeywords: ["owner-budget/action-link"] },
+  { family: "budget_actions", apiPrefixes: ["/api/owner/budget/actions"], uiPages: ["/owner/budget", "/owner/my-actions"], sourceKeywords: ["owner-budget/action-link"] },
   // Startup: its own dedicated family, kept OUT of strategy_actions (see that entry's comment)
   // even though both live under the owner-strategy domain/service directories.
   { family: "startup_actions", apiPrefixes: ["/api/owner/startup", "/api/owner/startup-validate"], uiPages: ["/owner/startup", "/owner/startup/[sessionId]"], sourceKeywords: ["startup"] },

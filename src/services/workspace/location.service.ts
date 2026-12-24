@@ -22,6 +22,13 @@ async function requireManager(tx: Prisma.TransactionClient, workspaceId: string,
 }
 const lockWs = (tx: Prisma.TransactionClient, workspaceId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`workspace-location:${workspaceId}`}, 0))`;
 
+/**
+ * The completing transaction of delegated financial work reads the business's sites and the actor's location scopes (an INSERT of a site or a
+ * scope cannot be blocked by a row lock). Every location writer already takes `lockWs` (exclusive); the reader takes the same key in SHARED mode,
+ * so a site/scope change and a completion serialise in either order. Reuses the existing protocol; no new lock.
+ */
+export const lockWorkspaceLocationsShared = (tx: Prisma.TransactionClient, workspaceId: string) => tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`workspace-location:${workspaceId}`}, 0))`;
+
 export async function createLocation(workspaceId: string, actorId: string, input: unknown) {
   const { name, businessId } = createLocationSchema.parse(input);
   return db.$transaction(async (tx: Prisma.TransactionClient) => {

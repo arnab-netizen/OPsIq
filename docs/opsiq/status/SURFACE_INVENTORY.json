@@ -1,0 +1,6802 @@
+{
+  "generatedFrom": "source tree (read-only)",
+  "counts": {
+    "pages": 146,
+    "apiRoutes": 569,
+    "apiRoutesWithoutCanonicalWrapper": 49,
+    "models": 279,
+    "crons": 1,
+    "workflows": 98,
+    "redirectOnlyPages": 2,
+    "pagesWithPlaceholderMarkers": 0,
+    "deadInternalLinks": 0,
+    "deadApiReferences": 0,
+    "pagesNoStaticLinkReaches": 74
+  },
+  "pages": [
+    {
+      "route": "/admin/audit",
+      "file": "src/app/(authenticated)/admin/audit/page.tsx",
+      "lines": 121,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/admin/beta-cohort",
+      "file": "src/app/(authenticated)/admin/beta-cohort/page.tsx",
+      "lines": 409,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/admin/beta-programme",
+      "file": "src/app/(authenticated)/admin/beta-programme/page.tsx",
+      "lines": 588,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/admin/beta-requests",
+      "file": "src/app/(authenticated)/admin/beta-requests/page.tsx",
+      "lines": 243,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/admin/billing",
+      "file": "src/app/(authenticated)/admin/billing/page.tsx",
+      "lines": 320,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/admin/commercial",
+      "file": "src/app/(authenticated)/admin/commercial/page.tsx",
+      "lines": 99,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/admin/customers",
+      "file": "src/app/(authenticated)/admin/customers/page.tsx",
+      "lines": 294,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/admin/overview",
+      "file": "src/app/(authenticated)/admin/overview/page.tsx",
+      "lines": 224,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/clients/[clientId]",
+      "file": "src/app/(authenticated)/clients/[clientId]/page.tsx",
+      "lines": 147,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/clients/new",
+      "file": "src/app/(authenticated)/clients/new/page.tsx",
+      "lines": 109,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/clients",
+      "file": "src/app/(authenticated)/clients/page.tsx",
+      "lines": 104,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/dashboard/inbox",
+      "file": "src/app/(authenticated)/dashboard/inbox/page.tsx",
+      "lines": 65,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/dashboard",
+      "file": "src/app/(authenticated)/dashboard/page.tsx",
+      "lines": 322,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/decision",
+      "file": "src/app/(authenticated)/decision/page.tsx",
+      "lines": 512,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/deliverables/[deliverableId]",
+      "file": "src/app/(authenticated)/deliverables/[deliverableId]/page.tsx",
+      "lines": 248,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/diagnosis",
+      "file": "src/app/(authenticated)/diagnosis/page.tsx",
+      "lines": 63,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]/business-impact",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/business-impact/page.tsx",
+      "lines": 360,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]/decision-evidence",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/decision-evidence/page.tsx",
+      "lines": 379,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]/evidence/[evidenceId]",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/evidence/[evidenceId]/page.tsx",
+      "lines": 314,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]/evidence/bundles/[bundleId]",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/evidence/bundles/[bundleId]/page.tsx",
+      "lines": 328,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]/evidence/bundles",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/evidence/bundles/page.tsx",
+      "lines": 205,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]/evidence",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/evidence/page.tsx",
+      "lines": 267,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]/experiments",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/experiments/page.tsx",
+      "lines": 143,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/page.tsx",
+      "lines": 184,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/[engagementId]/report",
+      "file": "src/app/(authenticated)/engagements/[engagementId]/report/page.tsx",
+      "lines": 430,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements/new",
+      "file": "src/app/(authenticated)/engagements/new/page.tsx",
+      "lines": 149,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/engagements",
+      "file": "src/app/(authenticated)/engagements/page.tsx",
+      "lines": 137,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/leads/[leadId]",
+      "file": "src/app/(authenticated)/leads/[leadId]/page.tsx",
+      "lines": 122,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/leads/new",
+      "file": "src/app/(authenticated)/leads/new/page.tsx",
+      "lines": 119,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/leads",
+      "file": "src/app/(authenticated)/leads/page.tsx",
+      "lines": 113,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/my-decisions",
+      "file": "src/app/(authenticated)/my-decisions/page.tsx",
+      "lines": 78,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/opsiq/consulting-engine",
+      "file": "src/app/(authenticated)/opsiq/consulting-engine/page.tsx",
+      "lines": 386,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/adjudication",
+      "file": "src/app/(authenticated)/owner/adjudication/page.tsx",
+      "lines": 193,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/alerts",
+      "file": "src/app/(authenticated)/owner/alerts/page.tsx",
+      "lines": 307,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/approvals",
+      "file": "src/app/(authenticated)/owner/approvals/page.tsx",
+      "lines": 324,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/automation",
+      "file": "src/app/(authenticated)/owner/automation/page.tsx",
+      "lines": 214,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/billing",
+      "file": "src/app/(authenticated)/owner/billing/page.tsx",
+      "lines": 165,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/budget",
+      "file": "src/app/(authenticated)/owner/budget/page.tsx",
+      "lines": 642,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/cashflow",
+      "file": "src/app/(authenticated)/owner/cashflow/page.tsx",
+      "lines": 689,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/cockpit",
+      "file": "src/app/(authenticated)/owner/cockpit/page.tsx",
+      "lines": 588,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/compliance/[id]",
+      "file": "src/app/(authenticated)/owner/compliance/[id]/page.tsx",
+      "lines": 448,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/compliance",
+      "file": "src/app/(authenticated)/owner/compliance/page.tsx",
+      "lines": 464,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/customers",
+      "file": "src/app/(authenticated)/owner/customers/page.tsx",
+      "lines": 569,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/data",
+      "file": "src/app/(authenticated)/owner/data/page.tsx",
+      "lines": 693,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/equipment",
+      "file": "src/app/(authenticated)/owner/equipment/page.tsx",
+      "lines": 80,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/execution",
+      "file": "src/app/(authenticated)/owner/execution/page.tsx",
+      "lines": 753,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/feedback",
+      "file": "src/app/(authenticated)/owner/feedback/page.tsx",
+      "lines": 161,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/finance",
+      "file": "src/app/(authenticated)/owner/finance/page.tsx",
+      "lines": 1254,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/first-run",
+      "file": "src/app/(authenticated)/owner/first-run/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/first-value",
+      "file": "src/app/(authenticated)/owner/first-value/page.tsx",
+      "lines": 11,
+      "redirectOnly": true,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/goals",
+      "file": "src/app/(authenticated)/owner/goals/page.tsx",
+      "lines": 517,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/growth-pricing",
+      "file": "src/app/(authenticated)/owner/growth-pricing/page.tsx",
+      "lines": 324,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/help",
+      "file": "src/app/(authenticated)/owner/help/page.tsx",
+      "lines": 170,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/home",
+      "file": "src/app/(authenticated)/owner/home/page.tsx",
+      "lines": 381,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/intake",
+      "file": "src/app/(authenticated)/owner/intake/page.tsx",
+      "lines": 382,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/integrations/quickbooks/callback",
+      "file": "src/app/(authenticated)/owner/integrations/quickbooks/callback/page.tsx",
+      "lines": 62,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/inventory",
+      "file": "src/app/(authenticated)/owner/inventory/page.tsx",
+      "lines": 246,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/learning",
+      "file": "src/app/(authenticated)/owner/learning/page.tsx",
+      "lines": 364,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/locations",
+      "file": "src/app/(authenticated)/owner/locations/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/manual-entry",
+      "file": "src/app/(authenticated)/owner/manual-entry/page.tsx",
+      "lines": 171,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/marketing/campaigns",
+      "file": "src/app/(authenticated)/owner/marketing/campaigns/page.tsx",
+      "lines": 304,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/marketing",
+      "file": "src/app/(authenticated)/owner/marketing/page.tsx",
+      "lines": 596,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/my-actions",
+      "file": "src/app/(authenticated)/owner/my-actions/page.tsx",
+      "lines": 88,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/now",
+      "file": "src/app/(authenticated)/owner/now/page.tsx",
+      "lines": 273,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/onboarding",
+      "file": "src/app/(authenticated)/owner/onboarding/page.tsx",
+      "lines": 697,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/operations",
+      "file": "src/app/(authenticated)/owner/operations/page.tsx",
+      "lines": 889,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/outcomes",
+      "file": "src/app/(authenticated)/owner/outcomes/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner",
+      "file": "src/app/(authenticated)/owner/page.tsx",
+      "lines": 936,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/portfolio",
+      "file": "src/app/(authenticated)/owner/portfolio/page.tsx",
+      "lines": 226,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/priorities",
+      "file": "src/app/(authenticated)/owner/priorities/page.tsx",
+      "lines": 357,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/process-intelligence",
+      "file": "src/app/(authenticated)/owner/process-intelligence/page.tsx",
+      "lines": 278,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/procurement",
+      "file": "src/app/(authenticated)/owner/procurement/page.tsx",
+      "lines": 305,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/recovery",
+      "file": "src/app/(authenticated)/owner/recovery/page.tsx",
+      "lines": 501,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/risks/[id]",
+      "file": "src/app/(authenticated)/owner/risks/[id]/page.tsx",
+      "lines": 369,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/risks",
+      "file": "src/app/(authenticated)/owner/risks/page.tsx",
+      "lines": 472,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/sales",
+      "file": "src/app/(authenticated)/owner/sales/page.tsx",
+      "lines": 737,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/scim",
+      "file": "src/app/(authenticated)/owner/scim/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/sheet-preview",
+      "file": "src/app/(authenticated)/owner/sheet-preview/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/sop",
+      "file": "src/app/(authenticated)/owner/sop/page.tsx",
+      "lines": 50,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/sso",
+      "file": "src/app/(authenticated)/owner/sso/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/staff-training",
+      "file": "src/app/(authenticated)/owner/staff-training/page.tsx",
+      "lines": 55,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/start-here",
+      "file": "src/app/(authenticated)/owner/start-here/page.tsx",
+      "lines": 267,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/startup/[sessionId]",
+      "file": "src/app/(authenticated)/owner/startup/[sessionId]/page.tsx",
+      "lines": 853,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/startup",
+      "file": "src/app/(authenticated)/owner/startup/page.tsx",
+      "lines": 351,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/strategy",
+      "file": "src/app/(authenticated)/owner/strategy/page.tsx",
+      "lines": 763,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/tasks/[taskId]",
+      "file": "src/app/(authenticated)/owner/tasks/[taskId]/page.tsx",
+      "lines": 562,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/tasks/new",
+      "file": "src/app/(authenticated)/owner/tasks/new/page.tsx",
+      "lines": 153,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/tasks",
+      "file": "src/app/(authenticated)/owner/tasks/page.tsx",
+      "lines": 396,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/team",
+      "file": "src/app/(authenticated)/owner/team/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/team-authority",
+      "file": "src/app/(authenticated)/owner/team-authority/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/trust",
+      "file": "src/app/(authenticated)/owner/trust/page.tsx",
+      "lines": 370,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/vendor",
+      "file": "src/app/(authenticated)/owner/vendor/page.tsx",
+      "lines": 440,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/owner/wealth",
+      "file": "src/app/(authenticated)/owner/wealth/page.tsx",
+      "lines": 237,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/report",
+      "file": "src/app/(authenticated)/report/page.tsx",
+      "lines": 175,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/scenario",
+      "file": "src/app/(authenticated)/scenario/page.tsx",
+      "lines": 177,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/settings",
+      "file": "src/app/(authenticated)/settings/page.tsx",
+      "lines": 237,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/settings/security",
+      "file": "src/app/(authenticated)/settings/security/page.tsx",
+      "lines": 14,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/settings/sessions",
+      "file": "src/app/(authenticated)/settings/sessions/page.tsx",
+      "lines": 8,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/users",
+      "file": "src/app/(authenticated)/users/page.tsx",
+      "lines": 167,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/verify",
+      "file": "src/app/(authenticated)/verify/page.tsx",
+      "lines": 83,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/work",
+      "file": "src/app/(authenticated)/work/page.tsx",
+      "lines": 189,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/work-breakdown",
+      "file": "src/app/(authenticated)/work-breakdown/page.tsx",
+      "lines": 98,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/about",
+      "file": "src/app/about/page.tsx",
+      "lines": 40,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/accept-invite",
+      "file": "src/app/accept-invite/page.tsx",
+      "lines": 90,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/agency",
+      "file": "src/app/agency/page.tsx",
+      "lines": 63,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/beta",
+      "file": "src/app/beta/page.tsx",
+      "lines": 130,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/calibration",
+      "file": "src/app/calibration/page.tsx",
+      "lines": 120,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/control",
+      "file": "src/app/control/page.tsx",
+      "lines": 593,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/control/today",
+      "file": "src/app/control/today/page.tsx",
+      "lines": 269,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/dashboard/decision/[id]",
+      "file": "src/app/dashboard/decision/[id]/page.tsx",
+      "lines": 88,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/dashboard/impact",
+      "file": "src/app/dashboard/impact/page.tsx",
+      "lines": 284,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/dashboard/onboarding",
+      "file": "src/app/dashboard/onboarding/page.tsx",
+      "lines": 337,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/decisions/[decisionId]",
+      "file": "src/app/decisions/[decisionId]/page.tsx",
+      "lines": 25,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/decisions/impact",
+      "file": "src/app/decisions/impact/page.tsx",
+      "lines": 81,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/decisions",
+      "file": "src/app/decisions/page.tsx",
+      "lines": 16,
+      "redirectOnly": true,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/entity",
+      "file": "src/app/entity/page.tsx",
+      "lines": 118,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/firsttry-evidence",
+      "file": "src/app/firsttry-evidence/page.tsx",
+      "lines": 188,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/firsttry-evidence/resources",
+      "file": "src/app/firsttry-evidence/resources/page.tsx",
+      "lines": 67,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/forgot-password",
+      "file": "src/app/forgot-password/page.tsx",
+      "lines": 91,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/login",
+      "file": "src/app/login/page.tsx",
+      "lines": 172,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/my-day",
+      "file": "src/app/my-day/page.tsx",
+      "lines": 346,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/onboarding",
+      "file": "src/app/onboarding/page.tsx",
+      "lines": 52,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/operator",
+      "file": "src/app/operator/page.tsx",
+      "lines": 231,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/",
+      "file": "src/app/page.tsx",
+      "lines": 121,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/pay",
+      "file": "src/app/pay/page.tsx",
+      "lines": 21,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/preview/financial-performance",
+      "file": "src/app/preview/financial-performance/page.tsx",
+      "lines": 38,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/pricing",
+      "file": "src/app/pricing/page.tsx",
+      "lines": 75,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/privacy",
+      "file": "src/app/privacy/page.tsx",
+      "lines": 203,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/quick-start",
+      "file": "src/app/quick-start/page.tsx",
+      "lines": 174,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/refund-policy",
+      "file": "src/app/refund-policy/page.tsx",
+      "lines": 73,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/resend-verification",
+      "file": "src/app/resend-verification/page.tsx",
+      "lines": 113,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/reset-password",
+      "file": "src/app/reset-password/page.tsx",
+      "lines": 246,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/resources/[slug]",
+      "file": "src/app/resources/[slug]/page.tsx",
+      "lines": 107,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/resources",
+      "file": "src/app/resources/page.tsx",
+      "lines": 67,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/signup",
+      "file": "src/app/signup/page.tsx",
+      "lines": 234,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/terms",
+      "file": "src/app/terms/page.tsx",
+      "lines": 114,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/tools/agency-capacity-calculator",
+      "file": "src/app/tools/agency-capacity-calculator/page.tsx",
+      "lines": 9,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/tools/agency-hourly-rate-calculator",
+      "file": "src/app/tools/agency-hourly-rate-calculator/page.tsx",
+      "lines": 9,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/tools/agency-retainer-pricing-calculator",
+      "file": "src/app/tools/agency-retainer-pricing-calculator/page.tsx",
+      "lines": 9,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/tools/agency-scope-creep-calculator",
+      "file": "src/app/tools/agency-scope-creep-calculator/page.tsx",
+      "lines": 9,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/tools/agency-utilization-calculator",
+      "file": "src/app/tools/agency-utilization-calculator/page.tsx",
+      "lines": 9,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/tools/client-profitability-calculator",
+      "file": "src/app/tools/client-profitability-calculator/page.tsx",
+      "lines": 9,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/tools",
+      "file": "src/app/tools/page.tsx",
+      "lines": 129,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/tools/profit-margin-calculator",
+      "file": "src/app/tools/profit-margin-calculator/page.tsx",
+      "lines": 226,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/value",
+      "file": "src/app/value/page.tsx",
+      "lines": 209,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    },
+    {
+      "route": "/verify-email",
+      "file": "src/app/verify-email/page.tsx",
+      "lines": 138,
+      "redirectOnly": false,
+      "placeholderMarkers": 0
+    }
+  ],
+  "apiRoutes": [
+    {
+      "route": "/api/actions/[actionId]/complete",
+      "file": "src/app/api/actions/[actionId]/complete/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/actions/[actionId]/impact-delta",
+      "file": "src/app/api/actions/[actionId]/impact-delta/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/actions/[actionId]",
+      "file": "src/app/api/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/actions/[actionId]/start",
+      "file": "src/app/api/actions/[actionId]/start/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/actions",
+      "file": "src/app/api/actions/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/acceptance-fixtures/businesses/[businessId]/cashflow/actions/[actionId]/gate-verdict",
+      "file": "src/app/api/admin/acceptance-fixtures/businesses/[businessId]/cashflow/actions/[actionId]/gate-verdict/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/acceptance-fixtures/businesses",
+      "file": "src/app/api/admin/acceptance-fixtures/businesses/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/acceptance-fixtures/capability",
+      "file": "src/app/api/admin/acceptance-fixtures/capability/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/acceptance-fixtures/startup-sessions/[sessionId]/blueprint",
+      "file": "src/app/api/admin/acceptance-fixtures/startup-sessions/[sessionId]/blueprint/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/acceptance-fixtures/startup-sessions",
+      "file": "src/app/api/admin/acceptance-fixtures/startup-sessions/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/administration-audit",
+      "file": "src/app/api/admin/administration-audit/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/audit-log",
+      "file": "src/app/api/admin/audit-log/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-cohort/accounts",
+      "file": "src/app/api/admin/beta-cohort/accounts/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-cohort/assign",
+      "file": "src/app/api/admin/beta-cohort/assign/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-cohort/evidence",
+      "file": "src/app/api/admin/beta-cohort/evidence/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-cohort",
+      "file": "src/app/api/admin/beta-cohort/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-requests/[id]/invite",
+      "file": "src/app/api/admin/beta-requests/[id]/invite/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-requests/[id]/reject",
+      "file": "src/app/api/admin/beta-requests/[id]/reject/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-requests/[id]/reopen",
+      "file": "src/app/api/admin/beta-requests/[id]/reopen/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-requests/[id]/resend-invite",
+      "file": "src/app/api/admin/beta-requests/[id]/resend-invite/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-requests/[id]/revoke",
+      "file": "src/app/api/admin/beta-requests/[id]/revoke/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/beta-requests",
+      "file": "src/app/api/admin/beta-requests/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/billing/diagnostics",
+      "file": "src/app/api/admin/billing/diagnostics/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/commercial-baseline",
+      "file": "src/app/api/admin/commercial-baseline/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/customers/detail",
+      "file": "src/app/api/admin/customers/detail/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/customers/diagnostics",
+      "file": "src/app/api/admin/customers/diagnostics/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/customers/resend-verification",
+      "file": "src/app/api/admin/customers/resend-verification/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/customers/restore",
+      "file": "src/app/api/admin/customers/restore/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/customers/revoke-sessions",
+      "file": "src/app/api/admin/customers/revoke-sessions/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/customers/search",
+      "file": "src/app/api/admin/customers/search/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/customers/suspend",
+      "file": "src/app/api/admin/customers/suspend/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/fixture-businesses",
+      "file": "src/app/api/admin/fixture-businesses/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/overview",
+      "file": "src/app/api/admin/overview/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/platform-settings/bootstrap",
+      "file": "src/app/api/admin/platform-settings/bootstrap/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/platform-settings",
+      "file": "src/app/api/admin/platform-settings/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/workspaces/[id]/disable",
+      "file": "src/app/api/admin/workspaces/[id]/disable/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/workspaces/[id]/members",
+      "file": "src/app/api/admin/workspaces/[id]/members/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/admin/workspaces",
+      "file": "src/app/api/admin/workspaces/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/agent/owner/[resource]",
+      "file": "src/app/api/agent/owner/[resource]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/audit/events",
+      "file": "src/app/api/audit/events/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/audit/integrity",
+      "file": "src/app/api/audit/integrity/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/audit",
+      "file": "src/app/api/audit/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/accept-invite",
+      "file": "src/app/api/auth/accept-invite/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/beta-status",
+      "file": "src/app/api/auth/beta-status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": true
+    },
+    {
+      "route": "/api/auth/forgot-password",
+      "file": "src/app/api/auth/forgot-password/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/login",
+      "file": "src/app/api/auth/login/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/logout",
+      "file": "src/app/api/auth/logout/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/mfa/confirm",
+      "file": "src/app/api/auth/mfa/confirm/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/mfa/disable",
+      "file": "src/app/api/auth/mfa/disable/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/mfa/enroll",
+      "file": "src/app/api/auth/mfa/enroll/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/mfa/passkey/options",
+      "file": "src/app/api/auth/mfa/passkey/options/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/mfa/passkey/verify",
+      "file": "src/app/api/auth/mfa/passkey/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/mfa/verify",
+      "file": "src/app/api/auth/mfa/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/passkeys/[passkeyId]",
+      "file": "src/app/api/auth/passkeys/[passkeyId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/passkeys/register/options",
+      "file": "src/app/api/auth/passkeys/register/options/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/passkeys/register/verify",
+      "file": "src/app/api/auth/passkeys/register/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/passkeys",
+      "file": "src/app/api/auth/passkeys/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/resend-verification",
+      "file": "src/app/api/auth/resend-verification/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/reset-password",
+      "file": "src/app/api/auth/reset-password/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/sessions/[sessionId]",
+      "file": "src/app/api/auth/sessions/[sessionId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/sessions",
+      "file": "src/app/api/auth/sessions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/signup",
+      "file": "src/app/api/auth/signup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/sso/callback",
+      "file": "src/app/api/auth/sso/callback/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/sso/link",
+      "file": "src/app/api/auth/sso/link/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/sso/start",
+      "file": "src/app/api/auth/sso/start/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/auth/verify-email",
+      "file": "src/app/api/auth/verify-email/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/beta-requests",
+      "file": "src/app/api/beta-requests/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/billing/cancel",
+      "file": "src/app/api/billing/cancel/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/billing/checkout",
+      "file": "src/app/api/billing/checkout/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/billing/payment-method",
+      "file": "src/app/api/billing/payment-method/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/billing/plan",
+      "file": "src/app/api/billing/plan/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/billing/status",
+      "file": "src/app/api/billing/status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/billing/upgrade",
+      "file": "src/app/api/billing/upgrade/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/billing/usage",
+      "file": "src/app/api/billing/usage/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/business-impact/decision/[id]",
+      "file": "src/app/api/business-impact/decision/[id]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/business-impact/summary",
+      "file": "src/app/api/business-impact/summary/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/calibration",
+      "file": "src/app/api/calibration/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/clients/[clientId]/contacts/[contactId]",
+      "file": "src/app/api/clients/[clientId]/contacts/[contactId]/route.ts",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/clients/[clientId]/contacts",
+      "file": "src/app/api/clients/[clientId]/contacts/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/clients/[clientId]",
+      "file": "src/app/api/clients/[clientId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/clients",
+      "file": "src/app/api/clients/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/complaint-rework",
+      "file": "src/app/api/complaint-rework/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/consulting/engagements/export",
+      "file": "src/app/api/consulting/engagements/export/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/consulting/engagements/health",
+      "file": "src/app/api/consulting/engagements/health/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/consulting/engagements",
+      "file": "src/app/api/consulting/engagements/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/control/blocked-metrics",
+      "file": "src/app/api/control/blocked-metrics/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/control/today",
+      "file": "src/app/api/control/today/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decision/export",
+      "file": "src/app/api/decision/export/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]/accept",
+      "file": "src/app/api/decisions/[decisionId]/accept/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]/close",
+      "file": "src/app/api/decisions/[decisionId]/close/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]/evaluate",
+      "file": "src/app/api/decisions/[decisionId]/evaluate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]/execute",
+      "file": "src/app/api/decisions/[decisionId]/execute/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]/fail",
+      "file": "src/app/api/decisions/[decisionId]/fail/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]/record-outcome",
+      "file": "src/app/api/decisions/[decisionId]/record-outcome/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]/reject",
+      "file": "src/app/api/decisions/[decisionId]/reject/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]",
+      "file": "src/app/api/decisions/[decisionId]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/[decisionId]/verify",
+      "file": "src/app/api/decisions/[decisionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/create",
+      "file": "src/app/api/decisions/create/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/intake",
+      "file": "src/app/api/decisions/intake/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/list",
+      "file": "src/app/api/decisions/list/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/decisions/submit-external",
+      "file": "src/app/api/decisions/submit-external/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/deliverables/[deliverableId]",
+      "file": "src/app/api/deliverables/[deliverableId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/deliverables",
+      "file": "src/app/api/deliverables/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/diagnosis/archetype",
+      "file": "src/app/api/diagnosis/archetype/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/diagnosis/bottleneck",
+      "file": "src/app/api/diagnosis/bottleneck/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/diagnosis/maturity",
+      "file": "src/app/api/diagnosis/maturity/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/diagnosis/root-cause",
+      "file": "src/app/api/diagnosis/root-cause/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/diagnosis",
+      "file": "src/app/api/diagnosis/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/employee/assigned-actions",
+      "file": "src/app/api/employee/assigned-actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/employee/escalations",
+      "file": "src/app/api/employee/escalations/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/employee/tasks/[taskId]/guidance",
+      "file": "src/app/api/employee/tasks/[taskId]/guidance/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/employee/tasks/[taskId]/status",
+      "file": "src/app/api/employee/tasks/[taskId]/status/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/employee/tasks",
+      "file": "src/app/api/employee/tasks/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/acknowledge",
+      "file": "src/app/api/engagements/[engagementId]/acknowledge/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/actions/[actionId]",
+      "file": "src/app/api/engagements/[engagementId]/actions/[actionId]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/actions",
+      "file": "src/app/api/engagements/[engagementId]/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/business-impact/detail",
+      "file": "src/app/api/engagements/[engagementId]/business-impact/detail/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/business-impact",
+      "file": "src/app/api/engagements/[engagementId]/business-impact/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/condition",
+      "file": "src/app/api/engagements/[engagementId]/condition/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/constraint-checks",
+      "file": "src/app/api/engagements/[engagementId]/constraint-checks/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/dashboard",
+      "file": "src/app/api/engagements/[engagementId]/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/decision-evidence",
+      "file": "src/app/api/engagements/[engagementId]/decision-evidence/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/drift",
+      "file": "src/app/api/engagements/[engagementId]/drift/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/escalation-checks",
+      "file": "src/app/api/engagements/[engagementId]/escalation-checks/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/execution-certainty",
+      "file": "src/app/api/engagements/[engagementId]/execution-certainty/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/experiments/[experimentId]/approve",
+      "file": "src/app/api/engagements/[engagementId]/experiments/[experimentId]/approve/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/experiments/[experimentId]/learning",
+      "file": "src/app/api/engagements/[engagementId]/experiments/[experimentId]/learning/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/experiments/[experimentId]/progress",
+      "file": "src/app/api/engagements/[engagementId]/experiments/[experimentId]/progress/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/experiments/[experimentId]/result",
+      "file": "src/app/api/engagements/[engagementId]/experiments/[experimentId]/result/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/experiments/[experimentId]/start",
+      "file": "src/app/api/engagements/[engagementId]/experiments/[experimentId]/start/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/experiments",
+      "file": "src/app/api/engagements/[engagementId]/experiments/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/findings",
+      "file": "src/app/api/engagements/[engagementId]/findings/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/intervention",
+      "file": "src/app/api/engagements/[engagementId]/intervention/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/intervention-state",
+      "file": "src/app/api/engagements/[engagementId]/intervention-state/route.ts",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/kpis",
+      "file": "src/app/api/engagements/[engagementId]/kpis/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/outcomes",
+      "file": "src/app/api/engagements/[engagementId]/outcomes/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/recommendations/rerank",
+      "file": "src/app/api/engagements/[engagementId]/recommendations/rerank/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/recommendations",
+      "file": "src/app/api/engagements/[engagementId]/recommendations/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/report",
+      "file": "src/app/api/engagements/[engagementId]/report/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/review-cycles",
+      "file": "src/app/api/engagements/[engagementId]/review-cycles/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]",
+      "file": "src/app/api/engagements/[engagementId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements/[engagementId]/shock-events",
+      "file": "src/app/api/engagements/[engagementId]/shock-events/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/engagements",
+      "file": "src/app/api/engagements/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/entitlement/quota",
+      "file": "src/app/api/entitlement/quota/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/entitlement",
+      "file": "src/app/api/entitlement/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/entity",
+      "file": "src/app/api/entity/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/escalation/acknowledge",
+      "file": "src/app/api/escalation/acknowledge/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/escalation",
+      "file": "src/app/api/escalation/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/evidence/[evidenceId]",
+      "file": "src/app/api/evidence/[evidenceId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/evidence/[evidenceId]/validate",
+      "file": "src/app/api/evidence/[evidenceId]/validate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/evidence",
+      "file": "src/app/api/evidence/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/evidence-bundles/[bundleId]/items",
+      "file": "src/app/api/evidence-bundles/[bundleId]/items/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/evidence-bundles/[bundleId]",
+      "file": "src/app/api/evidence-bundles/[bundleId]/route.ts",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/evidence-bundles",
+      "file": "src/app/api/evidence-bundles/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/execute",
+      "file": "src/app/api/execute/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/export",
+      "file": "src/app/api/export/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/feedback",
+      "file": "src/app/api/feedback/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/findings/[findingId]/evidence",
+      "file": "src/app/api/findings/[findingId]/evidence/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/findings/[findingId]",
+      "file": "src/app/api/findings/[findingId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/findings",
+      "file": "src/app/api/findings/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/governance/alerts",
+      "file": "src/app/api/governance/alerts/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/governance/metrics",
+      "file": "src/app/api/governance/metrics/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/acquisition-metrics",
+      "file": "src/app/api/growth/acquisition-metrics/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/offers",
+      "file": "src/app/api/growth/offers/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/pricing-tiers/[tierId]/approve",
+      "file": "src/app/api/growth/pricing-tiers/[tierId]/approve/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/pricing-tiers/[tierId]/supersede",
+      "file": "src/app/api/growth/pricing-tiers/[tierId]/supersede/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/pricing-tiers/analysis",
+      "file": "src/app/api/growth/pricing-tiers/analysis/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/pricing-tiers",
+      "file": "src/app/api/growth/pricing-tiers/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/retention-metrics/analysis",
+      "file": "src/app/api/growth/retention-metrics/analysis/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/retention-metrics",
+      "file": "src/app/api/growth/retention-metrics/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/revenue-streams",
+      "file": "src/app/api/growth/revenue-streams/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/sales-pipeline/[dealId]/stage",
+      "file": "src/app/api/growth/sales-pipeline/[dealId]/stage/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/sales-pipeline",
+      "file": "src/app/api/growth/sales-pipeline/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/growth/unit-economics",
+      "file": "src/app/api/growth/unit-economics/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/health",
+      "file": "src/app/api/health/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/intelligence/insights",
+      "file": "src/app/api/intelligence/insights/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/intelligence/patterns",
+      "file": "src/app/api/intelligence/patterns/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/intelligence/recommendations",
+      "file": "src/app/api/intelligence/recommendations/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/intelligence/summary",
+      "file": "src/app/api/intelligence/summary/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/alerts/[alertId]/retry-email",
+      "file": "src/app/api/internal/alerts/[alertId]/retry-email/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/build-info",
+      "file": "src/app/api/internal/build-info/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/cron/scheduler",
+      "file": "src/app/api/internal/cron/scheduler/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/debug-engagements-p2007",
+      "file": "src/app/api/internal/debug-engagements-p2007/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/debug-engagements-prisma",
+      "file": "src/app/api/internal/debug-engagements-prisma/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/demo-engagement-proof",
+      "file": "src/app/api/internal/demo-engagement-proof/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/demo-permission-proof",
+      "file": "src/app/api/internal/demo-permission-proof/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/diagnosis-route-proof",
+      "file": "src/app/api/internal/diagnosis-route-proof/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/engagement-dashboard-route-proof",
+      "file": "src/app/api/internal/engagement-dashboard-route-proof/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/engagement-drift-route-proof",
+      "file": "src/app/api/internal/engagement-drift-route-proof/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/engagements-api-runtime-trace",
+      "file": "src/app/api/internal/engagements-api-runtime-trace/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/engagements-route-proof",
+      "file": "src/app/api/internal/engagements-route-proof/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/finance-learning-reconcile",
+      "file": "src/app/api/internal/finance-learning-reconcile/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/login-diagnostic",
+      "file": "src/app/api/internal/login-diagnostic/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/owner-dashboard-runtime-proof",
+      "file": "src/app/api/internal/owner-dashboard-runtime-proof/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/reassessment-scan",
+      "file": "src/app/api/internal/reassessment-scan/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/signup-owner-permission-proof",
+      "file": "src/app/api/internal/signup-owner-permission-proof/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/signup-proof",
+      "file": "src/app/api/internal/signup-proof/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/smoke-cleanup",
+      "file": "src/app/api/internal/smoke-cleanup/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/internal/startup",
+      "file": "src/app/api/internal/startup/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/leads/[leadId]",
+      "file": "src/app/api/leads/[leadId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/leads",
+      "file": "src/app/api/leads/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/liveness",
+      "file": "src/app/api/liveness/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/me",
+      "file": "src/app/api/me/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/metrics/control-effectiveness",
+      "file": "src/app/api/metrics/control-effectiveness/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/metrics/decision-latency",
+      "file": "src/app/api/metrics/decision-latency/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/notifications/[id]",
+      "file": "src/app/api/notifications/[id]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/notifications/preferences",
+      "file": "src/app/api/notifications/preferences/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/notifications",
+      "file": "src/app/api/notifications/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/observability/summary",
+      "file": "src/app/api/observability/summary/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/onboarding/invitations/[invitationId]/resend",
+      "file": "src/app/api/onboarding/invitations/[invitationId]/resend/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/onboarding/invitations/[invitationId]",
+      "file": "src/app/api/onboarding/invitations/[invitationId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/onboarding/invitations",
+      "file": "src/app/api/onboarding/invitations/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/onboarding/invite",
+      "file": "src/app/api/onboarding/invite/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/onboarding/workspace",
+      "file": "src/app/api/onboarding/workspace/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/operator/my-day",
+      "file": "src/app/api/operator/my-day/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/operator/myday",
+      "file": "src/app/api/operator/myday/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/operator/queue",
+      "file": "src/app/api/operator/queue/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/operator",
+      "file": "src/app/api/operator/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/ops/errors",
+      "file": "src/app/api/ops/errors/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/ops/metrics",
+      "file": "src/app/api/ops/metrics/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/ops/readiness",
+      "file": "src/app/api/ops/readiness/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/ops/runtime",
+      "file": "src/app/api/ops/runtime/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/opsiq/consulting-engine/run",
+      "file": "src/app/api/opsiq/consulting-engine/run/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/override",
+      "file": "src/app/api/override/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/action-assignments",
+      "file": "src/app/api/owner/action-assignments/route.ts",
+      "methods": [
+        "POST",
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/action-exposure",
+      "file": "src/app/api/owner/action-exposure/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/action-plan",
+      "file": "src/app/api/owner/action-plan/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/alerts/[id]/read",
+      "file": "src/app/api/owner/alerts/[id]/read/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/alerts/[id]/resolve",
+      "file": "src/app/api/owner/alerts/[id]/resolve/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/alerts",
+      "file": "src/app/api/owner/alerts/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/approval",
+      "file": "src/app/api/owner/approval/route.ts",
+      "methods": [
+        "POST",
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/approvals/memory",
+      "file": "src/app/api/owner/approvals/memory/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/approvals/resolve",
+      "file": "src/app/api/owner/approvals/resolve/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/arbitrate",
+      "file": "src/app/api/owner/arbitrate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/automation/context",
+      "file": "src/app/api/owner/automation/context/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/bcp",
+      "file": "src/app/api/owner/bcp/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/actions/[actionId]/execute",
+      "file": "src/app/api/owner/budget/actions/[actionId]/execute/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/actions/[actionId]",
+      "file": "src/app/api/owner/budget/actions/[actionId]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/actions/[actionId]/verify-outcome",
+      "file": "src/app/api/owner/budget/actions/[actionId]/verify-outcome/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/actions",
+      "file": "src/app/api/owner/budget/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/archetype-metrics",
+      "file": "src/app/api/owner/budget/archetype-metrics/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/authority",
+      "file": "src/app/api/owner/budget/authority/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/forecast",
+      "file": "src/app/api/owner/budget/forecast/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/guidance",
+      "file": "src/app/api/owner/budget/guidance/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/override",
+      "file": "src/app/api/owner/budget/override/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/snapshots",
+      "file": "src/app/api/owner/budget/snapshots/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/spend",
+      "file": "src/app/api/owner/budget/spend/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/budget/working-capital",
+      "file": "src/app/api/owner/budget/working-capital/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/analyze",
+      "file": "src/app/api/owner/businesses/[businessId]/analyze/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/decisions",
+      "file": "src/app/api/owner/businesses/[businessId]/decisions/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/facts-assessment",
+      "file": "src/app/api/owner/businesses/[businessId]/facts-assessment/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/outcome-chain/export",
+      "file": "src/app/api/owner/businesses/[businessId]/outcome-chain/export/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/outcome-chain/process-task-link",
+      "file": "src/app/api/owner/businesses/[businessId]/outcome-chain/process-task-link/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/outcome-chain",
+      "file": "src/app/api/owner/businesses/[businessId]/outcome-chain/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/outcome-chains",
+      "file": "src/app/api/owner/businesses/[businessId]/outcome-chains/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/outcome-contracts",
+      "file": "src/app/api/owner/businesses/[businessId]/outcome-contracts/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/outcomes",
+      "file": "src/app/api/owner/businesses/[businessId]/outcomes/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses/[businessId]/progress",
+      "file": "src/app/api/owner/businesses/[businessId]/progress/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/businesses",
+      "file": "src/app/api/owner/businesses/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/capacity/assess",
+      "file": "src/app/api/owner/capacity/assess/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/actions/[actionId]",
+      "file": "src/app/api/owner/cashflow/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/actions/[actionId]/verify",
+      "file": "src/app/api/owner/cashflow/actions/[actionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/businesses/[businessId]/diagnoses",
+      "file": "src/app/api/owner/cashflow/businesses/[businessId]/diagnoses/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/businesses/[businessId]/snapshots",
+      "file": "src/app/api/owner/cashflow/businesses/[businessId]/snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/dashboard",
+      "file": "src/app/api/owner/cashflow/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/diagnoses/[cycleId]/actions",
+      "file": "src/app/api/owner/cashflow/diagnoses/[cycleId]/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/diagnoses/[cycleId]/findings",
+      "file": "src/app/api/owner/cashflow/diagnoses/[cycleId]/findings/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/diagnoses/[cycleId]",
+      "file": "src/app/api/owner/cashflow/diagnoses/[cycleId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/snapshots/[snapshotId]/amend",
+      "file": "src/app/api/owner/cashflow/snapshots/[snapshotId]/amend/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cashflow/snapshots/[snapshotId]",
+      "file": "src/app/api/owner/cashflow/snapshots/[snapshotId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/collective-decision",
+      "file": "src/app/api/owner/collective-decision/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/command-center",
+      "file": "src/app/api/owner/command-center/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/complaints",
+      "file": "src/app/api/owner/complaints/route.ts",
+      "methods": [
+        "POST",
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/compliance/[itemId]/business",
+      "file": "src/app/api/owner/compliance/[itemId]/business/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/compliance/[itemId]/review",
+      "file": "src/app/api/owner/compliance/[itemId]/review/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/compliance/[itemId]",
+      "file": "src/app/api/owner/compliance/[itemId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/compliance/[itemId]/tasks",
+      "file": "src/app/api/owner/compliance/[itemId]/tasks/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/compliance/classify",
+      "file": "src/app/api/owner/compliance/classify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/compliance",
+      "file": "src/app/api/owner/compliance/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/config",
+      "file": "src/app/api/owner/config/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/connectors",
+      "file": "src/app/api/owner/connectors/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/constraints",
+      "file": "src/app/api/owner/constraints/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/control-center",
+      "file": "src/app/api/owner/control-center/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cost-attribution",
+      "file": "src/app/api/owner/cost-attribution/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/cost-intelligence",
+      "file": "src/app/api/owner/cost-intelligence/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/daily-brief-preference",
+      "file": "src/app/api/owner/daily-brief-preference/route.ts",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/dashboard",
+      "file": "src/app/api/owner/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/dev/seed-archetype",
+      "file": "src/app/api/owner/dev/seed-archetype/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/do-not-repeat/[ruleId]",
+      "file": "src/app/api/owner/do-not-repeat/[ruleId]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/do-not-repeat",
+      "file": "src/app/api/owner/do-not-repeat/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/do-not-repeat/rules",
+      "file": "src/app/api/owner/do-not-repeat/rules/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/equipment",
+      "file": "src/app/api/owner/equipment/route.ts",
+      "methods": [
+        "POST",
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/execution-plan",
+      "file": "src/app/api/owner/execution-plan/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/actions/[actionId]/execute",
+      "file": "src/app/api/owner/finance/actions/[actionId]/execute/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/actions/[actionId]",
+      "file": "src/app/api/owner/finance/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/actions/[actionId]/verify",
+      "file": "src/app/api/owner/finance/actions/[actionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/businesses/[businessId]/diagnoses",
+      "file": "src/app/api/owner/finance/businesses/[businessId]/diagnoses/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/businesses/[businessId]/snapshots",
+      "file": "src/app/api/owner/finance/businesses/[businessId]/snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/dashboard",
+      "file": "src/app/api/owner/finance/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/diagnoses/[cycleId]/actions",
+      "file": "src/app/api/owner/finance/diagnoses/[cycleId]/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/diagnoses/[cycleId]/findings",
+      "file": "src/app/api/owner/finance/diagnoses/[cycleId]/findings/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/diagnoses/[cycleId]",
+      "file": "src/app/api/owner/finance/diagnoses/[cycleId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/service-economics",
+      "file": "src/app/api/owner/finance/service-economics/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/snapshots/[snapshotId]/amend",
+      "file": "src/app/api/owner/finance/snapshots/[snapshotId]/amend/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/finance/snapshots/[snapshotId]",
+      "file": "src/app/api/owner/finance/snapshots/[snapshotId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/financial-actions/[actionId]/plan",
+      "file": "src/app/api/owner/financial-actions/[actionId]/plan/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/accept",
+      "file": "src/app/api/owner/first-run/accept/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/business",
+      "file": "src/app/api/owner/first-run/business/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/cockpit-visit",
+      "file": "src/app/api/owner/first-run/cockpit-visit/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/correct",
+      "file": "src/app/api/owner/first-run/correct/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/feedback",
+      "file": "src/app/api/owner/first-run/feedback/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/improve",
+      "file": "src/app/api/owner/first-run/improve/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/improve-target",
+      "file": "src/app/api/owner/first-run/improve-target/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/next-move",
+      "file": "src/app/api/owner/first-run/next-move/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/next-question",
+      "file": "src/app/api/owner/first-run/next-question/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/result",
+      "file": "src/app/api/owner/first-run/result/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/result/viewed",
+      "file": "src/app/api/owner/first-run/result/viewed/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run",
+      "file": "src/app/api/owner/first-run/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-run/skip-question",
+      "file": "src/app/api/owner/first-run/skip-question/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/first-value",
+      "file": "src/app/api/owner/first-value/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/gates/opt-out",
+      "file": "src/app/api/owner/gates/opt-out/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/goal-arbitration",
+      "file": "src/app/api/owner/goal-arbitration/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/goals/assign",
+      "file": "src/app/api/owner/goals/assign/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/goals",
+      "file": "src/app/api/owner/goals/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/goals/trajectory",
+      "file": "src/app/api/owner/goals/trajectory/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/guardrails/screen",
+      "file": "src/app/api/owner/guardrails/screen/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/guided-choice",
+      "file": "src/app/api/owner/guided-choice/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/home",
+      "file": "src/app/api/owner/home/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/input-guidance",
+      "file": "src/app/api/owner/input-guidance/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/intake/businesses/[businessId]/uploads",
+      "file": "src/app/api/owner/intake/businesses/[businessId]/uploads/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/intake/dashboard",
+      "file": "src/app/api/owner/intake/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/intake/uploads/[intakeId]/confirm",
+      "file": "src/app/api/owner/intake/uploads/[intakeId]/confirm/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/intake/uploads/[intakeId]",
+      "file": "src/app/api/owner/intake/uploads/[intakeId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/integration-events",
+      "file": "src/app/api/owner/integration-events/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/integrations/quickbooks/callback",
+      "file": "src/app/api/owner/integrations/quickbooks/callback/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/integrations/quickbooks/connect",
+      "file": "src/app/api/owner/integrations/quickbooks/connect/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/integrations/quickbooks/disconnect",
+      "file": "src/app/api/owner/integrations/quickbooks/disconnect/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/integrations/quickbooks/status",
+      "file": "src/app/api/owner/integrations/quickbooks/status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/integrations/quickbooks/sync",
+      "file": "src/app/api/owner/integrations/quickbooks/sync/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/inventory/stock-items/[stockItemId]",
+      "file": "src/app/api/owner/inventory/stock-items/[stockItemId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/inventory/stock-items",
+      "file": "src/app/api/owner/inventory/stock-items/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/kpi-ownership",
+      "file": "src/app/api/owner/kpi-ownership/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-admissions",
+      "file": "src/app/api/owner/learning-admissions/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-attribution-reviews",
+      "file": "src/app/api/owner/learning-attribution-reviews/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-candidates/[candidateId]/promote",
+      "file": "src/app/api/owner/learning-candidates/[candidateId]/promote/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-candidates/[candidateId]/reassess",
+      "file": "src/app/api/owner/learning-candidates/[candidateId]/reassess/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-candidates/[candidateId]/reject",
+      "file": "src/app/api/owner/learning-candidates/[candidateId]/reject/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-candidates",
+      "file": "src/app/api/owner/learning-candidates/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-consent",
+      "file": "src/app/api/owner/learning-consent/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-harm-events",
+      "file": "src/app/api/owner/learning-harm-events/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-privacy",
+      "file": "src/app/api/owner/learning-privacy/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-regression-results",
+      "file": "src/app/api/owner/learning-regression-results/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-rejections",
+      "file": "src/app/api/owner/learning-rejections/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-retention",
+      "file": "src/app/api/owner/learning-retention/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-reviews/[reviewId]",
+      "file": "src/app/api/owner/learning-reviews/[reviewId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-reviews",
+      "file": "src/app/api/owner/learning-reviews/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-rollback-events",
+      "file": "src/app/api/owner/learning-rollback-events/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/learning-rollout-flags",
+      "file": "src/app/api/owner/learning-rollout-flags/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/local-mode/status",
+      "file": "src/app/api/owner/local-mode/status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/locations/[locationId]/members",
+      "file": "src/app/api/owner/locations/[locationId]/members/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/locations/[locationId]",
+      "file": "src/app/api/owner/locations/[locationId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/locations",
+      "file": "src/app/api/owner/locations/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/manual-entry",
+      "file": "src/app/api/owner/manual-entry/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/actions/[actionId]",
+      "file": "src/app/api/owner/marketing/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/actions/[actionId]/verify",
+      "file": "src/app/api/owner/marketing/actions/[actionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/businesses/[businessId]/diagnoses",
+      "file": "src/app/api/owner/marketing/businesses/[businessId]/diagnoses/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/businesses/[businessId]/snapshots",
+      "file": "src/app/api/owner/marketing/businesses/[businessId]/snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/campaigns/[campaignId]",
+      "file": "src/app/api/owner/marketing/campaigns/[campaignId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/campaigns",
+      "file": "src/app/api/owner/marketing/campaigns/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/dashboard",
+      "file": "src/app/api/owner/marketing/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/diagnoses/[cycleId]/actions",
+      "file": "src/app/api/owner/marketing/diagnoses/[cycleId]/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/diagnoses/[cycleId]/findings",
+      "file": "src/app/api/owner/marketing/diagnoses/[cycleId]/findings/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/diagnoses/[cycleId]",
+      "file": "src/app/api/owner/marketing/diagnoses/[cycleId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/marketing/snapshots/[snapshotId]",
+      "file": "src/app/api/owner/marketing/snapshots/[snapshotId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/members/[userId]/approval-grant",
+      "file": "src/app/api/owner/members/[userId]/approval-grant/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/members/[userId]/authority",
+      "file": "src/app/api/owner/members/[userId]/authority/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/members/[userId]/manager",
+      "file": "src/app/api/owner/members/[userId]/manager/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/members/[userId]/mfa-reset",
+      "file": "src/app/api/owner/members/[userId]/mfa-reset/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/members",
+      "file": "src/app/api/owner/members/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/memory-export",
+      "file": "src/app/api/owner/memory-export/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/my-delegated-actions",
+      "file": "src/app/api/owner/my-delegated-actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/now-view",
+      "file": "src/app/api/owner/now-view/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/objectives/[objectiveId]",
+      "file": "src/app/api/owner/objectives/[objectiveId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/objectives",
+      "file": "src/app/api/owner/objectives/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/onboarding",
+      "file": "src/app/api/owner/onboarding/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/onboarding-lifecycle",
+      "file": "src/app/api/owner/onboarding-lifecycle/route.ts",
+      "methods": [
+        "POST",
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operating-memory",
+      "file": "src/app/api/owner/operating-memory/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/actions/[actionId]",
+      "file": "src/app/api/owner/operations/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/actions/[actionId]/verify",
+      "file": "src/app/api/owner/operations/actions/[actionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/businesses/[businessId]/capacity-snapshots",
+      "file": "src/app/api/owner/operations/businesses/[businessId]/capacity-snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/businesses/[businessId]/diagnoses",
+      "file": "src/app/api/owner/operations/businesses/[businessId]/diagnoses/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/businesses/[businessId]/snapshots",
+      "file": "src/app/api/owner/operations/businesses/[businessId]/snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/businesses/[businessId]/workload-snapshots",
+      "file": "src/app/api/owner/operations/businesses/[businessId]/workload-snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/dashboard",
+      "file": "src/app/api/owner/operations/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/diagnoses/[cycleId]/actions",
+      "file": "src/app/api/owner/operations/diagnoses/[cycleId]/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/diagnoses/[cycleId]/findings",
+      "file": "src/app/api/owner/operations/diagnoses/[cycleId]/findings/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/diagnoses/[cycleId]",
+      "file": "src/app/api/owner/operations/diagnoses/[cycleId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/operations/snapshots/[snapshotId]",
+      "file": "src/app/api/owner/operations/snapshots/[snapshotId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/opportunities/decide",
+      "file": "src/app/api/owner/opportunities/decide/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/opportunities/execution-task",
+      "file": "src/app/api/owner/opportunities/execution-task/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/opportunities/signals",
+      "file": "src/app/api/owner/opportunities/signals/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/opportunities/validation-outcome",
+      "file": "src/app/api/owner/opportunities/validation-outcome/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/org-units/[unitId]/members",
+      "file": "src/app/api/owner/org-units/[unitId]/members/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/org-units",
+      "file": "src/app/api/owner/org-units/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/outcomes/[outcomeId]/learning-facts",
+      "file": "src/app/api/owner/outcomes/[outcomeId]/learning-facts/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/override-arbitration",
+      "file": "src/app/api/owner/override-arbitration/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/policies/[policyKey]/overrides/[overrideId]",
+      "file": "src/app/api/owner/policies/[policyKey]/overrides/[overrideId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/policies/[policyKey]/overrides",
+      "file": "src/app/api/owner/policies/[policyKey]/overrides/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/policies/[policyKey]",
+      "file": "src/app/api/owner/policies/[policyKey]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/policies",
+      "file": "src/app/api/owner/policies/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/portfolio/actions",
+      "file": "src/app/api/owner/portfolio/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/portfolio/dashboard",
+      "file": "src/app/api/owner/portfolio/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/portfolio/ranking",
+      "file": "src/app/api/owner/portfolio/ranking/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/portfolio/risks",
+      "file": "src/app/api/owner/portfolio/risks/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/pricing-analysis",
+      "file": "src/app/api/owner/pricing-analysis/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/priorities",
+      "file": "src/app/api/owner/priorities/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/process-execution/delegate",
+      "file": "src/app/api/owner/process-execution/delegate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/process-execution",
+      "file": "src/app/api/owner/process-execution/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/process-tasks/[taskKey]/proof",
+      "file": "src/app/api/owner/process-tasks/[taskKey]/proof/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/processes",
+      "file": "src/app/api/owner/processes/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/procurement/purchase-orders/[poId]",
+      "file": "src/app/api/owner/procurement/purchase-orders/[poId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/procurement/purchase-orders/[poId]/transition",
+      "file": "src/app/api/owner/procurement/purchase-orders/[poId]/transition/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/procurement/purchase-orders",
+      "file": "src/app/api/owner/procurement/purchase-orders/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/profit-leak",
+      "file": "src/app/api/owner/profit-leak/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/proof-risk/queue",
+      "file": "src/app/api/owner/proof-risk/queue/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/public-signals",
+      "file": "src/app/api/owner/public-signals/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/reactivation/assess",
+      "file": "src/app/api/owner/reactivation/assess/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/read-tokens/[tokenId]",
+      "file": "src/app/api/owner/read-tokens/[tokenId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/read-tokens",
+      "file": "src/app/api/owner/read-tokens/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/readiness",
+      "file": "src/app/api/owner/readiness/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery/actions/[actionId]",
+      "file": "src/app/api/owner/recovery/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery/actions/[actionId]/verify",
+      "file": "src/app/api/owner/recovery/actions/[actionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery/businesses/[businessId]/cycles",
+      "file": "src/app/api/owner/recovery/businesses/[businessId]/cycles/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery/businesses/[businessId]",
+      "file": "src/app/api/owner/recovery/businesses/[businessId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery/businesses/[businessId]/snapshots",
+      "file": "src/app/api/owner/recovery/businesses/[businessId]/snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery/businesses",
+      "file": "src/app/api/owner/recovery/businesses/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery/cycles/[cycleId]",
+      "file": "src/app/api/owner/recovery/cycles/[cycleId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery/dashboard",
+      "file": "src/app/api/owner/recovery/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/recovery-status",
+      "file": "src/app/api/owner/recovery-status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/resource-pools",
+      "file": "src/app/api/owner/resource-pools/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/risks/[riskId]/review",
+      "file": "src/app/api/owner/risks/[riskId]/review/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/risks/[riskId]",
+      "file": "src/app/api/owner/risks/[riskId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/risks/[riskId]/tasks",
+      "file": "src/app/api/owner/risks/[riskId]/tasks/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/risks",
+      "file": "src/app/api/owner/risks/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/actions/[actionId]",
+      "file": "src/app/api/owner/sales/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/actions/[actionId]/verify",
+      "file": "src/app/api/owner/sales/actions/[actionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/businesses/[businessId]/diagnoses",
+      "file": "src/app/api/owner/sales/businesses/[businessId]/diagnoses/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/businesses/[businessId]/snapshots",
+      "file": "src/app/api/owner/sales/businesses/[businessId]/snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/customers/[customerId]",
+      "file": "src/app/api/owner/sales/customers/[customerId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/customers",
+      "file": "src/app/api/owner/sales/customers/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/dashboard",
+      "file": "src/app/api/owner/sales/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/diagnoses/[cycleId]/actions",
+      "file": "src/app/api/owner/sales/diagnoses/[cycleId]/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/diagnoses/[cycleId]/findings",
+      "file": "src/app/api/owner/sales/diagnoses/[cycleId]/findings/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/diagnoses/[cycleId]",
+      "file": "src/app/api/owner/sales/diagnoses/[cycleId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sales/snapshots/[snapshotId]",
+      "file": "src/app/api/owner/sales/snapshots/[snapshotId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/scheduler-status",
+      "file": "src/app/api/owner/scheduler-status/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/scim-tokens/[tokenId]",
+      "file": "src/app/api/owner/scim-tokens/[tokenId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/scim-tokens",
+      "file": "src/app/api/owner/scim-tokens/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/self-evaluation",
+      "file": "src/app/api/owner/self-evaluation/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sheet-preview",
+      "file": "src/app/api/owner/sheet-preview/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/actions/[actionId]",
+      "file": "src/app/api/owner/sop/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/actions/[actionId]/verify",
+      "file": "src/app/api/owner/sop/actions/[actionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/businesses/[businessId]/diagnoses",
+      "file": "src/app/api/owner/sop/businesses/[businessId]/diagnoses/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/businesses/[businessId]/snapshots",
+      "file": "src/app/api/owner/sop/businesses/[businessId]/snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/dashboard",
+      "file": "src/app/api/owner/sop/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/diagnoses/[cycleId]/actions",
+      "file": "src/app/api/owner/sop/diagnoses/[cycleId]/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/diagnoses/[cycleId]/findings",
+      "file": "src/app/api/owner/sop/diagnoses/[cycleId]/findings/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/diagnoses/[cycleId]",
+      "file": "src/app/api/owner/sop/diagnoses/[cycleId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop/snapshots/[snapshotId]",
+      "file": "src/app/api/owner/sop/snapshots/[snapshotId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop-documents",
+      "file": "src/app/api/owner/sop-documents/route.ts",
+      "methods": [
+        "POST",
+        "PATCH",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sop-intelligence",
+      "file": "src/app/api/owner/sop-intelligence/route.ts",
+      "methods": [
+        "POST",
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/sso",
+      "file": "src/app/api/owner/sso/route.ts",
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/staff-training",
+      "file": "src/app/api/owner/staff-training/route.ts",
+      "methods": [
+        "POST",
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/standing-instructions/[id]/revoke",
+      "file": "src/app/api/owner/standing-instructions/[id]/revoke/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/standing-instructions",
+      "file": "src/app/api/owner/standing-instructions/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/initiatives/[initiativeId]/close",
+      "file": "src/app/api/owner/startup/initiatives/[initiativeId]/close/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/activate",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/activate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/analysis",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/analysis/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/arbitrate",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/arbitrate/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/blueprint",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/blueprint/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/candidates/[batchId]/[conceptIndex]/accept",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/candidates/[batchId]/[conceptIndex]/accept/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/candidates/[batchId]/[conceptIndex]/reject",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/candidates/[batchId]/[conceptIndex]/reject/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/candidates",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/candidates/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/decision",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/decision/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/evidence/freshness",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/evidence/freshness/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/evidence",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/evidence/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/explanation",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/explanation/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/generate-ideas",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/generate-ideas/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/economics",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/economics/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/execution-plan",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/execution-plan/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/market-sizing",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/market-sizing/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/revise",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/revise/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/validation-plan",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/ideas/[ideaId]/validation-plan/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/ideas",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/ideas/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/profile",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/profile/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]/research",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/research/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions/[sessionId]",
+      "file": "src/app/api/owner/startup/sessions/[sessionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup/sessions",
+      "file": "src/app/api/owner/startup/sessions/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/startup-validate",
+      "file": "src/app/api/owner/startup-validate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/actions/[actionId]",
+      "file": "src/app/api/owner/strategy/actions/[actionId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/actions/[actionId]/verify",
+      "file": "src/app/api/owner/strategy/actions/[actionId]/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/businesses/[businessId]/diagnoses",
+      "file": "src/app/api/owner/strategy/businesses/[businessId]/diagnoses/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/businesses/[businessId]/snapshots",
+      "file": "src/app/api/owner/strategy/businesses/[businessId]/snapshots/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/dashboard",
+      "file": "src/app/api/owner/strategy/dashboard/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/diagnoses/[cycleId]/actions",
+      "file": "src/app/api/owner/strategy/diagnoses/[cycleId]/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/diagnoses/[cycleId]/findings",
+      "file": "src/app/api/owner/strategy/diagnoses/[cycleId]/findings/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/diagnoses/[cycleId]",
+      "file": "src/app/api/owner/strategy/diagnoses/[cycleId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/strategy/snapshots/[snapshotId]",
+      "file": "src/app/api/owner/strategy/snapshots/[snapshotId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tasks/[taskId]/proof/review",
+      "file": "src/app/api/owner/tasks/[taskId]/proof/review/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tasks/[taskId]/proof/submit",
+      "file": "src/app/api/owner/tasks/[taskId]/proof/submit/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tasks/[taskId]/reassign",
+      "file": "src/app/api/owner/tasks/[taskId]/reassign/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tasks/[taskId]",
+      "file": "src/app/api/owner/tasks/[taskId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tasks/[taskId]/status",
+      "file": "src/app/api/owner/tasks/[taskId]/status/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tasks/complete",
+      "file": "src/app/api/owner/tasks/complete/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tasks",
+      "file": "src/app/api/owner/tasks/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tender/application-pack",
+      "file": "src/app/api/owner/tender/application-pack/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/tender/screen",
+      "file": "src/app/api/owner/tender/screen/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/trust/audit-trail",
+      "file": "src/app/api/owner/trust/audit-trail/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/trust/cycles",
+      "file": "src/app/api/owner/trust/cycles/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/trust/explanations",
+      "file": "src/app/api/owner/trust/explanations/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/vendor/[vendorId]/approve",
+      "file": "src/app/api/owner/vendor/[vendorId]/approve/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/vendor/[vendorId]/contracts",
+      "file": "src/app/api/owner/vendor/[vendorId]/contracts/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/vendor/[vendorId]/deliveries",
+      "file": "src/app/api/owner/vendor/[vendorId]/deliveries/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/vendor/[vendorId]/performance",
+      "file": "src/app/api/owner/vendor/[vendorId]/performance/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/vendor/[vendorId]/suspend",
+      "file": "src/app/api/owner/vendor/[vendorId]/suspend/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/vendor/assess",
+      "file": "src/app/api/owner/vendor/assess/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/vendor",
+      "file": "src/app/api/owner/vendor/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/waste-leakage/[eventId]/status",
+      "file": "src/app/api/owner/waste-leakage/[eventId]/status/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/waste-leakage",
+      "file": "src/app/api/owner/waste-leakage/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/wealth-command-center",
+      "file": "src/app/api/owner/wealth-command-center/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/wealth-path",
+      "file": "src/app/api/owner/wealth-path/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/whole-business-plan",
+      "file": "src/app/api/owner/whole-business-plan/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/owner/workload",
+      "file": "src/app/api/owner/workload/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/privacy-requests",
+      "file": "src/app/api/privacy-requests/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/product-events",
+      "file": "src/app/api/product-events/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/proof/dispute",
+      "file": "src/app/api/proof/dispute/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/proof/review",
+      "file": "src/app/api/proof/review/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/proof/submit",
+      "file": "src/app/api/proof/submit/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/proof-risk/adjudicate",
+      "file": "src/app/api/proof-risk/adjudicate/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/public/actions",
+      "file": "src/app/api/public/actions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/public/engagements",
+      "file": "src/app/api/public/engagements/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/public/kpis",
+      "file": "src/app/api/public/kpis/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/readiness",
+      "file": "src/app/api/readiness/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/recommendations/[recommendationId]",
+      "file": "src/app/api/recommendations/[recommendationId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/recommendations",
+      "file": "src/app/api/recommendations/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/report",
+      "file": "src/app/api/report/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/run",
+      "file": "src/app/api/run/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/scenario",
+      "file": "src/app/api/scenario/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/scim/v2/ServiceProviderConfig",
+      "file": "src/app/api/scim/v2/ServiceProviderConfig/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/scim/v2/Users/[userId]",
+      "file": "src/app/api/scim/v2/Users/[userId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH",
+        "DELETE"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/scim/v2/Users",
+      "file": "src/app/api/scim/v2/Users/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/startup",
+      "file": "src/app/api/startup/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/supervisor/process-tasks/finalize",
+      "file": "src/app/api/supervisor/process-tasks/finalize/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/supervisor/work-breakdown",
+      "file": "src/app/api/supervisor/work-breakdown/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/users/[userId]/memberships",
+      "file": "src/app/api/users/[userId]/memberships/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/users/[userId]/roles",
+      "file": "src/app/api/users/[userId]/roles/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/users/[userId]",
+      "file": "src/app/api/users/[userId]/route.ts",
+      "methods": [
+        "GET",
+        "PATCH",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/users",
+      "file": "src/app/api/users/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/value/7day",
+      "file": "src/app/api/value/7day/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/value",
+      "file": "src/app/api/value/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/value/summary",
+      "file": "src/app/api/value/summary/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/verify",
+      "file": "src/app/api/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/webhooks/[id]/test",
+      "file": "src/app/api/webhooks/[id]/test/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/webhooks/paddle",
+      "file": "src/app/api/webhooks/paddle/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/webhooks/quickbooks",
+      "file": "src/app/api/webhooks/quickbooks/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/webhooks/resend",
+      "file": "src/app/api/webhooks/resend/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/webhooks/stripe",
+      "file": "src/app/api/webhooks/stripe/route.ts",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "canonicalWrapper": false,
+      "publicMarker": false
+    },
+    {
+      "route": "/api/webhooks/subscribe",
+      "file": "src/app/api/webhooks/subscribe/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "canonicalWrapper": true,
+      "publicMarker": false
+    }
+  ],
+  "deadLinks": [],
+  "deadApiRefs": [],
+  "unlinkedPages": [
+    "/admin/audit",
+    "/admin/beta-cohort",
+    "/admin/beta-programme",
+    "/admin/beta-requests",
+    "/admin/billing",
+    "/admin/customers",
+    "/admin/overview",
+    "/deliverables/[deliverableId]",
+    "/engagements/[engagementId]/business-impact",
+    "/engagements/[engagementId]/decision-evidence",
+    "/engagements/[engagementId]/evidence/[evidenceId]",
+    "/engagements/[engagementId]/evidence/bundles/[bundleId]",
+    "/engagements/[engagementId]/evidence/bundles",
+    "/engagements/[engagementId]/evidence",
+    "/engagements/[engagementId]/experiments",
+    "/engagements/[engagementId]/report",
+    "/my-decisions",
+    "/owner/approvals",
+    "/owner/automation",
+    "/owner/budget",
+    "/owner/compliance/[id]",
+    "/owner/execution",
+    "/owner/first-value",
+    "/owner/growth-pricing",
+    "/owner/integrations/quickbooks/callback",
+    "/owner/learning",
+    "/owner/locations",
+    "/owner/marketing/campaigns",
+    "/owner/marketing",
+    "/owner/my-actions",
+    "/owner/portfolio",
+    "/owner/priorities",
+    "/owner/recovery",
+    "/owner/risks/[id]",
+    "/owner/sales",
+    "/owner/scim",
+    "/owner/sheet-preview",
+    "/owner/sso",
+    "/owner/startup/[sessionId]",
+    "/owner/strategy",
+    "/owner/team",
+    "/owner/team-authority",
+    "/owner/trust",
+    "/owner/wealth",
+    "/scenario",
+    "/settings/security",
+    "/settings/sessions",
+    "/users",
+    "/verify",
+    "/work",
+    "/accept-invite",
+    "/agency",
+    "/control",
+    "/control/today",
+    "/dashboard/decision/[id]",
+    "/dashboard/impact",
+    "/dashboard/onboarding",
+    "/entity",
+    "/firsttry-evidence",
+    "/firsttry-evidence/resources",
+    "/onboarding",
+    "/operator",
+    "/pay",
+    "/preview/financial-performance",
+    "/reset-password",
+    "/tools/agency-capacity-calculator",
+    "/tools/agency-hourly-rate-calculator",
+    "/tools/agency-retainer-pricing-calculator",
+    "/tools/agency-scope-creep-calculator",
+    "/tools/agency-utilization-calculator",
+    "/tools/client-profitability-calculator",
+    "/tools/profit-margin-calculator",
+    "/value",
+    "/verify-email"
+  ],
+  "models": [
+    "Action",
+    "AIProposalSandbox",
+    "AuditEvent",
+    "BillingAccount",
+    "BusinessConditionProfile",
+    "CalibrationRecord",
+    "CanonicalEvent",
+    "ClientAccount",
+    "ClientContact",
+    "DecisionSnapshot",
+    "Deliverable",
+    "EngagementMembership",
+    "Engagement",
+    "Entity",
+    "EntityLink",
+    "Evidence",
+    "EvidenceBundleItem",
+    "EvidenceBundle",
+    "EvidenceItem",
+    "FileBlob",
+    "FinancialBaseline",
+    "Finding",
+    "IdempotencyRecord",
+    "InterventionState",
+    "KPISnapshot",
+    "KPI",
+    "LeadRecord",
+    "OperatorItem",
+    "OverrideRecord",
+    "PlanCapability",
+    "Plan",
+    "RecommendationExpiryPolicy",
+    "Recommendation",
+    "RecommendationLegacy",
+    "Risk",
+    "ScheduledTask",
+    "Session",
+    "PasswordResetToken",
+    "EmailVerificationToken",
+    "PolicyAcceptance",
+    "PlatformFeedback",
+    "PrivacyRequest",
+    "BetaRequest",
+    "PlatformSetting",
+    "CapacityAlertState",
+    "ShockEvent",
+    "SnapshotData",
+    "Stage",
+    "Subscription",
+    "ThresholdConfig",
+    "UsageEvent",
+    "UserRoleAssignment",
+    "User",
+    "WebhookDelivery",
+    "WebhookEvent",
+    "WorkspaceMembership",
+    "ScimToken",
+    "WorkspaceInvitation",
+    "Workspace",
+    "OwnerApprovalMemory",
+    "OwnerComplianceItem",
+    "ComplianceTaskLink",
+    "OwnerDoNotRepeatRule",
+    "OwnerSelfEvaluation",
+    "OwnerProcess",
+    "OwnerEquipment",
+    "OwnerStaffSkill",
+    "OwnerTrainingRecommendation",
+    "OwnerSopDocument",
+    "OwnerStandingInstruction",
+    "Alert",
+    "OwnerAttentionEvent",
+    "ApprovalRequest",
+    "AggregateLock",
+    "StartupStatus",
+    "OwnerStartupSession",
+    "StartupContextProfileVersion",
+    "StartupIdeaRecord",
+    "StartupHypothesis",
+    "StartupEvidenceRecord",
+    "StartupValidationPlan",
+    "StartupExperiment",
+    "StartupBusinessModelVersion",
+    "StartupEconomicModel",
+    "StartupMarketSizing",
+    "StartupReadinessAssessment",
+    "StartupSystemRecommendation",
+    "StartupOwnerDecision",
+    "StartupResearchPlan",
+    "StartupResearchAcquisition",
+    "StartupExecutionBlueprint",
+    "StartupInitiative",
+    "StartupVerificationWindow",
+    "StartupExecutionPlan",
+    "StartupIdeaGenerationBatch",
+    "StartupIdeaCandidate",
+    "OwnerGoal",
+    "OwnerGoalMilestone",
+    "WasteLeakageEvent",
+    "OwnerBusiness",
+    "OwnerMetricSnapshot",
+    "RecoveryCycle",
+    "RecoveryFinding",
+    "RecoveryAction",
+    "RecoveryVerification",
+    "OwnerFinancialSnapshot",
+    "OwnerFinanceCycle",
+    "OwnerFinanceFinding",
+    "OwnerFinanceAction",
+    "OwnerFinanceVerification",
+    "OwnerFinanceOutcomeSignal",
+    "OwnerCashflowSnapshot",
+    "OwnerCashflowCycle",
+    "OwnerCashflowFinding",
+    "OwnerCashflowAction",
+    "OwnerCashflowVerification",
+    "OwnerSalesSnapshot",
+    "OwnerSalesCycle",
+    "OwnerSalesFinding",
+    "OwnerSalesAction",
+    "OwnerSalesVerification",
+    "OwnerOperationsSnapshot",
+    "OwnerOperationsCycle",
+    "OwnerOperationsFinding",
+    "OwnerOperationsAction",
+    "OwnerOperationsVerification",
+    "OwnerSopSnapshot",
+    "OwnerSopCycle",
+    "OwnerSopFinding",
+    "OwnerSopAction",
+    "OwnerSopVerification",
+    "OwnerMarketingSnapshot",
+    "OwnerMarketingCycle",
+    "OwnerMarketingFinding",
+    "OwnerMarketingAction",
+    "OwnerMarketingVerification",
+    "OwnerStrategySnapshot",
+    "OwnerStrategyCycle",
+    "OwnerStrategyFinding",
+    "OwnerStrategyAction",
+    "OwnerStrategyVerification",
+    "OwnerDataIntake",
+    "FactReviewAction",
+    "ExternalProvider",
+    "ExternalImportTemplate",
+    "ExternalRawRecord",
+    "ExternalFieldMapping",
+    "ExternalDataLineage",
+    "ExternalConnection",
+    "ExternalOAuthToken",
+    "ExternalConnectionConsent",
+    "ExternalSyncJob",
+    "ExternalSpreadsheetAllowlist",
+    "BrowserImportSession",
+    "BrowserImportEvent",
+    "BrowserExtractedTable",
+    "BrowserImportConsent",
+    "CaseStudy",
+    "CaseBenchmarkResult",
+    "PublicDataset",
+    "DatasetCalculation",
+    "CalculationLog",
+    "PrivateModeAccess",
+    "OwnerInputRecord",
+    "OwnerInputQualityAssessment",
+    "OwnerActionOutcome",
+    "OwnerReassessmentEvent",
+    "ControlledLearningCandidate",
+    "ControlledLearningCandidateAuditEntry",
+    "ControlledLearningReview",
+    "ControlledLearningAdmission",
+    "ControlledLearningRejection",
+    "ControlledLearningPrivacyControl",
+    "ControlledLearningConsentRecord",
+    "ControlledLearningRetentionPolicy",
+    "ControlledLearningRegressionResult",
+    "ControlledLearningRolloutFlag",
+    "ControlledLearningRollbackEvent",
+    "ControlledLearningHarmEvent",
+    "ControlledLearningAttributionReview",
+    "WorkOrder",
+    "DelegatedTask",
+    "RecommendationBusinessImpact",
+    "OwnerServiceEconomics",
+    "OwnerEmployeeWorkloadSnapshot",
+    "OwnerWorkloadSnapshot",
+    "OwnerCapacitySnapshot",
+    "OwnerGuidanceSnapshot",
+    "OwnerSupplierInventorySnapshot",
+    "TaskStatusHistory",
+    "ProofRequirement",
+    "Proof",
+    "ProofRiskAdjudication",
+    "ExternalOpportunitySignal",
+    "OpportunityValidationOutcome",
+    "OpportunityExecutionTask",
+    "ProcessExecutionTask",
+    "ProcessExecutionTaskProgress",
+    "OperationalEvent",
+    "Escalation",
+    "BudgetPeriod",
+    "BudgetLine",
+    "SpendEntry",
+    "BudgetReassessment",
+    "BudgetPlanSnapshot",
+    "OwnerBudgetOverride",
+    "BudgetAuthority",
+    "VendorRecord",
+    "VendorContract",
+    "VendorDeliveryRecord",
+    "FundedInitiativeOutcome",
+    "OwnerBudgetAction",
+    "OwnerWorkingCapitalItem",
+    "OwnerArchetypeMetric",
+    "BehavioralLearningArtifact",
+    "AcquisitionMetricsRecord",
+    "GrowthPriceTier",
+    "SalesDealRecord",
+    "RevenueStreamRecord",
+    "RetentionCohort",
+    "OperatingPolicy",
+    "OperatingPolicyOverride",
+    "BusinessObjective",
+    "BusinessObjectiveDependency",
+    "GoalArbitrationRecord",
+    "ResourcePool",
+    "ResourceAllocation",
+    "BusinessRiskEntry",
+    "RiskTaskLink",
+    "KPIOwnershipRecord",
+    "DecisionConfidenceRecord",
+    "ConstraintResolutionRecord",
+    "ExplainabilityRecord",
+    "OperatingMemoryEntry",
+    "OwnerArbitrationOverride",
+    "CustomerComplaint",
+    "ComplaintRecoveryAction",
+    "OwnerActionAssignment",
+    "OwnerApprovalRequest",
+    "OwnerApprovalEvidence",
+    "OwnerOnboarding",
+    "OwnerSopTrainingAssignment",
+    "OwnerSopNonComplianceAlert",
+    "OwnerBusinessConditionProfile",
+    "OwnerConnector",
+    "OwnerConnectorToken",
+    "CustomerRecord",
+    "MarketingCampaign",
+    "StockItem",
+    "PurchaseOrder",
+    "RateLimitBucket",
+    "OwnerDecisionRecord",
+    "OwnerOutcomeAssessment",
+    "QboOAuthState",
+    "QboConnection",
+    "QboConnectionToken",
+    "QboResourceLock",
+    "QboSyncState",
+    "QboReportSnapshot",
+    "QboCanonicalProvenance",
+    "OwnerFirstResultInteraction",
+    "PrivacyErasureRequest",
+    "SearchConsoleMetric",
+    "EngagementExperiment",
+    "OutcomeLearningFact",
+    "UserMfaFactor",
+    "UserRecoveryCode",
+    "UserPasskey",
+    "PasskeyChallenge",
+    "MfaLoginChallenge",
+    "WorkspaceLocation",
+    "MembershipLocationScope",
+    "WorkspaceSsoConfig",
+    "SsoLoginState",
+    "UserSsoIdentity",
+    "OrgUnit",
+    "OrgUnitMember",
+    "OwnerDailyBriefPreference",
+    "OwnerReadToken"
+  ],
+  "crons": [
+    {
+      "path": "/api/internal/cron/scheduler",
+      "schedule": "0 3 * * *"
+    }
+  ],
+  "workflows": [
+    "ai-live-smoke.yml",
+    "b02-s2-integration.yml",
+    "b02-s3-db-verification.yml",
+    "b05-s1-db-verification.yml",
+    "b12-business-condition-profile-verification.yml",
+    "b12-s3-db-verification.yml",
+    "b13-db-verification.yml",
+    "b14-db-verification.yml",
+    "b15-db-verification.yml",
+    "b16-s1-db-verification.yml",
+    "b24-s2-db-verification.yml",
+    "chaos-exhaustive.yml",
+    "ci-cd-foundations.yml",
+    "ci.yml",
+    "corpus-final-audit.yml",
+    "customer-vendor-market.yml",
+    "daily-operations.yml",
+    "db-blocker-proof.yml",
+    "db-verification.yml",
+    "deep-proof.yml",
+    "deploy-staging.yml",
+    "finance-cash.yml",
+    "growth-profit-scaling.yml",
+    "gsc-readonly-probe.yml",
+    "lane-b-db-test.yml",
+    "local-legal-professional-boundary.yml",
+    "main-integration.yml",
+    "manual-runtime-validation.yml",
+    "merge-candidate-validation.yml",
+    "migrate-neon-test.yml",
+    "migrate-production.yml",
+    "migrate-staging.yml",
+    "module-1-owner-recovery-migrate.yml",
+    "module-1-owner-recovery-runtime-proof.yml",
+    "module-10-data-intake-migrate.yml",
+    "module-10-data-intake-runtime-proof.yml",
+    "module-11-trust-runtime-proof.yml",
+    "module-12-owner-home-runtime-proof.yml",
+    "module-2-finance-migrate.yml",
+    "module-2-finance-runtime-proof.yml",
+    "module-3-sales-migrate.yml",
+    "module-3-sales-runtime-proof.yml",
+    "module-4-operations-migrate.yml",
+    "module-4-operations-runtime-proof.yml",
+    "module-5-cashflow-migrate.yml",
+    "module-5-cashflow-runtime-proof.yml",
+    "module-6-marketing-migrate.yml",
+    "module-6-marketing-runtime-proof.yml",
+    "module-7-sop-migrate.yml",
+    "module-7-sop-runtime-proof.yml",
+    "module-8-strategy-migrate.yml",
+    "module-8-strategy-runtime-proof.yml",
+    "module-9-portfolio-runtime-proof.yml",
+    "module-migrate.yml",
+    "module-runtime-proof.yml",
+    "mvp-readiness.yml",
+    "owner-baseline.yml",
+    "owner-e2e.yml",
+    "owner-mode-holdout.yml",
+    "owner-pilot-db.yml",
+    "owner-pilot-e2e.yml",
+    "owner-real-world-simulation.yml",
+    "owner-real-world-smb-cases.yml",
+    "p2b-db-verification.yml",
+    "p2c-db-verification.yml",
+    "phase-1-db-tests.yml",
+    "phase-3-slice-2-truth-pass.yml",
+    "phase-d-verification.yml",
+    "production-db-status.yml",
+    "production-owner-acceptance.yml",
+    "production-root-probe.yml",
+    "provision-acceptance-fixture-operator.yml",
+    "provision-administration-operator.yml",
+    "provision-gsc-ingestion-credential.yml",
+    "reconcile-runtime-role.yml",
+    "reset-staging-db.yml",
+    "resolve-failed-migration.yml",
+    "restore-rehearsal-r2.yml",
+    "restore-rehearsal.yml",
+    "reusable-pr-validation.yml",
+    "scheduled-backup-r2.yml",
+    "scheduled-backup.yml",
+    "scheduled-gsc-ingestion.yml",
+    "seed-staging.yml",
+    "sequential-simulations.yml",
+    "smoke-production-dashboard.yml",
+    "smoke-production-diagnosis-dashboard.yml",
+    "smoke-production-login.yml",
+    "smoke-production-signup-dashboard.yml",
+    "staff-proof-anti-gaming.yml",
+    "stage7-capture-control-plane.yml",
+    "stage7-capture.yml",
+    "stage7-owner-attestation.yml",
+    "stage7-trusted-verifier.yml",
+    "stripe-simulation.yml",
+    "ugly-tail-risk-crisis.yml",
+    "unknown-ood.yml",
+    "weekly-management-trend.yml"
+  ]
+}
