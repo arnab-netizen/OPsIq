@@ -22,14 +22,26 @@ const mocks = vi.hoisted(() => ({
   findUniqueSignal: vi.fn(),
   createSignal: vi.fn(),
   updateSignal: vi.fn(),
+  findFirstSignal: vi.fn(),
+  findFirstCandidate: vi.fn(),
+  executeRaw: vi.fn().mockResolvedValue(1),
   createLearningCandidate: vi.fn(),
   emitAuditEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
 // ─── Module mocks ─────────────────────────────────────────────────────────────
 
+// The candidate stage runs in one transaction (advisory lock, re-read of the signal, link of an existing candidate, create, backlink); the double exposes the
+// same operations on the same mocks, so every existing call-count assertion still measures the real calls.
+const txClient = vi.hoisted(() => ({
+  $executeRaw: (...a: unknown[]) => mocks.executeRaw(...a),
+  ownerFinanceOutcomeSignal: { findFirst: (...a: unknown[]) => mocks.findFirstSignal(...a), update: (...a: unknown[]) => mocks.updateSignal(...a) },
+  controlledLearningCandidate: { findFirst: (...a: unknown[]) => mocks.findFirstCandidate(...a) },
+}));
+
 vi.mock("@/lib/db", () => ({
   db: {
+    $transaction: (fn: (tx: unknown) => unknown) => fn(txClient),
     ownerFinanceVerification: {
       findMany: mocks.findManyVerifications,
       findFirst: mocks.findFirstVerification,
@@ -82,6 +94,9 @@ const verificationFixture = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.findFirstSignal.mockResolvedValue({ learningCandidateId: null });
+  mocks.findFirstCandidate.mockResolvedValue(null);
+  mocks.executeRaw.mockResolvedValue(1);
 });
 
 // ─── 6-step scheduled reconciliation proof ───────────────────────────────────
