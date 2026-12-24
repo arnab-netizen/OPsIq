@@ -16,7 +16,8 @@ import { getBusiness } from "@/services/founder-recovery/business.service";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { toAuditActor } from "@/domain/owner-budget/system-actor";
-import { ConflictError, NotFoundError, ValidationError } from "@/infra/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
+import { lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
 import { hasEligibleIndependentVerifier, type VerifierEligibilityDb } from "@/services/workspace/verifier-eligibility.service";
 import { SeparationOfDutyViolationError } from "@/services/owner-mode/owner-outcome-verification.service";
 import {
@@ -383,26 +384,32 @@ export async function verifyBudgetOutcome(actionId: string, input: { actualImpac
   const note = JSON.parse(row.note ?? "{}") as Record<string, unknown> & { verification?: { state?: string; reportedBy?: string } };
   if (note.verification?.state !== "DELEGATE_REPORTED") throw new ValidationError("This outcome is not awaiting independent verification.");
 
-  const participants = new Set<string>();
-  if (note.verification.reportedBy) participants.add(note.verification.reportedBy);
-  for (const e of await db.auditEvent.findMany({ where: { workspaceId, entityId: actionId, eventName: AUDIT_EVENTS.OWNER_BUDGET_ACTION_UPDATED }, select: { actorId: true, payload: true } })) {
-    const st = (e.payload as { status?: string } | null)?.status;
-    if (e.actorId && (st === "in_progress" || st === "blocked" || st === "completed")) participants.add(e.actorId);
-  }
-  for (const id of await financialPackageParticipants(db as never, workspaceId, actionId)) participants.add(id);
-  let state: "INDEPENDENTLY_VERIFIED" | "SELF_ATTESTED" = "INDEPENDENTLY_VERIFIED";
-  if (participants.has(actorId)) {
-    if (await hasEligibleIndependentVerifier(db as unknown as VerifierEligibilityDb, workspaceId, actorId)) throw new SeparationOfDutyViolationError();
-    state = "SELF_ATTESTED";
-  }
-  const priorFailures = await db.fundedInitiativeOutcome.count({ where: { workspaceId, businessId: action.businessId, initiativeLabel: label, outcome: "FAILED" } });
-  const learning = classifyBudgetOutcome({ outcomeVerified: true, expectedImpact: input.expectedImpact ?? row.expectedImpact, actualImpact: input.actualImpact, externalFactor: note.externalFactor === true, overridden: note.ownerOverridden === true, priorFailures });
-  const newNote = JSON.stringify({ ...note, disposition: learning.disposition, confidenceImpact: learning.confidenceImpact, reason: learning.reason, priorFailures, verification: { state, reportedBy: note.verification.reportedBy ?? null, verifiedBy: actorId, verifiedAt: new Date().toISOString() } });
+  const reportedBy: string | null = note.verification?.reportedBy ?? null;
   return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    // Decided inside the transaction, under locks in the fixed order  action row -> verifier membership  (the order the execution guard uses): a concurrent
+    // verifier revocation waits and is judged on its committed result, and participants/independence are read against the same committed state.
+    await lockFinancialSource(tx, workspaceId, actionId);
+    const standing = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM workspace_memberships WHERE workspace_id = ${workspaceId}::uuid AND user_id = ${actorId}::uuid AND is_active = true AND suspended_at IS NULL AND offboarded_at IS NULL FOR SHARE`;
+    if (standing.length === 0) throw new ForbiddenError("You are no longer an active member of this workspace, so you cannot record this verification.");
+    const participants = new Set<string>();
+    if (reportedBy) participants.add(reportedBy);
+    for (const e of await tx.auditEvent.findMany({ where: { workspaceId, entityId: actionId, eventName: AUDIT_EVENTS.OWNER_BUDGET_ACTION_UPDATED }, select: { actorId: true, payload: true } })) {
+      const st = (e.payload as { status?: string } | null)?.status;
+      if (e.actorId && (st === "in_progress" || st === "blocked" || st === "completed")) participants.add(e.actorId);
+    }
+    for (const id of await financialPackageParticipants(tx as never, workspaceId, actionId)) participants.add(id);
+    let state: "INDEPENDENTLY_VERIFIED" | "SELF_ATTESTED" = "INDEPENDENTLY_VERIFIED";
+    if (participants.has(actorId)) {
+      if (await hasEligibleIndependentVerifier(tx as unknown as VerifierEligibilityDb, workspaceId, actorId)) throw new SeparationOfDutyViolationError();
+      state = "SELF_ATTESTED";
+    }
+    const priorFailures = await tx.fundedInitiativeOutcome.count({ where: { workspaceId, businessId: action.businessId, initiativeLabel: label, outcome: "FAILED" } });
+    const learning = classifyBudgetOutcome({ outcomeVerified: true, expectedImpact: input.expectedImpact ?? row.expectedImpact, actualImpact: input.actualImpact, externalFactor: note.externalFactor === true, overridden: note.ownerOverridden === true, priorFailures });
+    const newNote = JSON.stringify({ ...note, disposition: learning.disposition, confidenceImpact: learning.confidenceImpact, reason: learning.reason, priorFailures, verification: { state, reportedBy: reportedBy ?? null, verifiedBy: actorId, verifiedAt: new Date().toISOString() } });
     const res = await tx.fundedInitiativeOutcome.updateMany({ where: { id: row.id, workspaceId, note: row.note, outcome: row.outcome }, data: { outcome: learning.outcome, nextStep: learning.nextStep, safeForLearning: learning.safeForLearning && state === "INDEPENDENTLY_VERIFIED", actualImpact: input.actualImpact, ...(input.expectedImpact !== undefined ? { expectedImpact: input.expectedImpact } : {}), note: newNote } });
     if (res.count !== 1) throw new ConflictError("This outcome was verified or changed concurrently; reload and retry.");
     await tx.ownerBudgetAction.update({ where: { id: actionId }, data: { outcomeClass: learning.outcome } });
-    await emitAuditEvent({ eventName: AUDIT_EVENTS.OWNER_BUDGET_INITIATIVE_CLOSED, actorId, workspaceId, entityType: "OwnerBudgetAction", entityId: actionId, payload: { businessId: action.businessId, outcome: learning.outcome, verification: state, reportedBy: note.verification?.reportedBy ?? null } }, tx);
+    await emitAuditEvent({ eventName: AUDIT_EVENTS.OWNER_BUDGET_INITIATIVE_CLOSED, actorId, workspaceId, entityType: "OwnerBudgetAction", entityId: actionId, payload: { businessId: action.businessId, outcome: learning.outcome, verification: state, reportedBy: reportedBy ?? null } }, tx);
     return { outcome: learning.outcome, verification: state, safeForLearning: learning.safeForLearning && state === "INDEPENDENTLY_VERIFIED" };
   });
 }

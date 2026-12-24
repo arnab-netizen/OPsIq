@@ -52,6 +52,12 @@ vi.mock("@/services/owner-mode/owner-action-gate.service", async (orig) => ({
   recordOwnerGateAssessment: (...a: unknown[]) => mockRecordOwnerGateAssessment(...a),
 }));
 // The execution-time authority guard is exercised against real PostgreSQL (owner-mode/financial-execution-guard.db.test.ts); this unit file mocks the DB.
+// Finance verification now decides inside ONE transaction: it takes the action row lock (lockFinancialSource) and re-checks the verifier's standing
+// ($queryRaw FOR SHARE) and the policy row. This file's double has no raw SQL, so those two primitives are stubbed to the "all current" answers.
+vi.mock("@/services/owner-mode/financial-assignment-source.service", async (orig) => ({
+  ...(await orig<typeof import("@/services/owner-mode/financial-assignment-source.service")>()),
+  lockFinancialSource: vi.fn().mockResolvedValue({ kind: "FINANCE", businessId: "biz-1", status: "in_progress", exposureCents: null, classificationCode: "FINREC" }),
+}));
 vi.mock("@/services/owner-mode/financial-execution-guard.service", async (orig) => ({
   ...(await orig<typeof import("@/services/owner-mode/financial-execution-guard.service")>()),
   assertFinancialExecutionAuthorised: vi.fn().mockResolvedValue(undefined),
@@ -91,6 +97,7 @@ const BASE_VERIFICATION = {
 type TableMock = MockedFunction<(...args: unknown[]) => Promise<unknown>>;
 
 type DbMock = {
+  $queryRaw: TableMock;
   ownerFinanceAction: { findFirst: TableMock; update: TableMock; updateMany: TableMock };
   ownerFinanceCycle: { findFirst: TableMock };
   ownerActionAssignment: { findFirst: TableMock };
@@ -130,6 +137,8 @@ function makeDbMock(): DbMock {
   const mock = {
     // The transition, its audit and the gate assessment commit in one transaction (the mock runs it inline).
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(mock)),
+    // Verifier standing (FOR SHARE) and policy-row lock reads inside the verification transaction: the verifier is a current member.
+    $queryRaw: vi.fn().mockResolvedValue([{ id: "membership-1" }]),
     ownerFinanceAction: makeTable(BASE_ACTION, { ...BASE_ACTION, status: "completed" }),
     ownerFinanceCycle: { findFirst: vi.fn().mockResolvedValue({ snapshotId: "snap-1" }) },
     // Completion closes an open delegation of the action (none here).

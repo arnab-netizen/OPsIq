@@ -8,6 +8,7 @@
  *
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/owner-finance/services.db.test.ts
  */
+import { workspaceWithActiveMember } from "../test-helpers/active-member-workspace";
 import { describe, it, expect, beforeAll } from "vitest";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
@@ -24,7 +25,7 @@ import { recordFinanceVerification } from "@/services/owner-finance/verification
 import { getFinanceDashboard } from "@/services/owner-finance/dashboard.service";
 
 const actor = randomUUID();
-const ws = () => randomUUID();
+const ws = () => workspaceWithActiveMember(actor);
 
 beforeAll(async () => {
   await db.user.upsert({
@@ -59,7 +60,7 @@ function leakySnapshot() {
 
 describe("[db] Owner Finance services", () => {
   it("[db] persists snapshot -> diagnosis -> findings -> actions and a dashboard reads them", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
 
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
@@ -87,7 +88,7 @@ describe("[db] Owner Finance services", () => {
   });
 
   it("[db] executes an action transition and rejects an invalid one", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     const cycle = await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -105,7 +106,7 @@ describe("[db] Owner Finance services", () => {
   });
 
   it("[db] records a before/after verification with a real status", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     const cycle = await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -130,7 +131,7 @@ describe("[db] Owner Finance services", () => {
   });
 
   it("[db] rejects recording an outcome for an action whose work has not started (BIV-09)", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     const cycle = await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -142,7 +143,7 @@ describe("[db] Owner Finance services", () => {
   });
 
   it("[db] records baseline provenance: blank before uses the measured value; a different owner value is kept as OWNER_REPORTED (BIV-10)", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     const cycle = await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -172,11 +173,11 @@ describe("[db] Owner Finance services", () => {
   });
 
   it("[db] enforces workspace isolation (cross-workspace snapshot read is NotFound)", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
 
-    await expect(getFinancialSnapshot(snap.id, ws())).rejects.toThrow();
+    await expect(getFinancialSnapshot(snap.id, randomUUID())).rejects.toThrow();
 
     await teardownOwnerBusiness(businessId);
   });
@@ -196,7 +197,7 @@ describe("[db] Owner Finance services", () => {
   // end against real Postgres, not just by reading the source.
   // ---------------------------------------------------------------------
   it("[db] completing an action stays completed on its own row even though a new latest cycle is created", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     const cycle1 = await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -252,7 +253,7 @@ describe("[db] Owner Finance services", () => {
   });
 
   it("[db] finishing an action left on an older cycle re-diagnoses the LATEST cycle's snapshot, never a stale one (round-3 audit P1-A)", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const july = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     const cycle1 = await runFinanceDiagnosis(businessId, july.id, actor, workspaceId);
@@ -284,7 +285,7 @@ describe("[db] Owner Finance services", () => {
   });
 
   it("[db] after a snapshot amendment the measured baseline follows the corrected data, never the retracted value (round-4 audit P1)", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, { ...leakySnapshot(), discountAmount: 45000 }, actor, workspaceId);
     const cycle1 = await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);

@@ -3,7 +3,7 @@
  * Execution-time authority, independent verification and outcome learning for finance/budget actions (real PostgreSQL).
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/owner-mode/financial-execution-guard.db.test.ts
  */
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { randomUUID } from "crypto";
 import { Pool } from "pg";
 import { db } from "@/lib/db";
@@ -21,6 +21,13 @@ import { planProcessWorkBreakdown, finalizeDelegatedProcessTask } from "@/servic
 import { expandFinancialActionIntoProcessTask, financialTaskKey } from "@/services/owner-mode/financial-process-link.service";
 import { applyProcessExecutionAction } from "@/services/owner-mode/process-execution-bridge.service";
 import { assertFinancialExecutionAuthorised, assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+
+// Test-only fault injection: fail ONLY the budget-verification audit write, and only while the flag is set.
+const auditFault = vi.hoisted(() => ({ failBudgetClose: false }));
+vi.mock("@/infra/audit", async (orig) => {
+  const m = await orig<typeof import("@/infra/audit")>();
+  return { ...m, emitAuditEvent: (i: { eventName: string }, c?: unknown) => (auditFault.failBudgetClose && i.eventName === "owner.budget_initiative_closed" ? Promise.reject(new Error("audit store unavailable")) : (m.emitAuditEvent as (...a: unknown[]) => Promise<string>)(i, c)) };
+});
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () => {
   const ws = randomUUID(); const other = randomUUID(); const biz = randomUUID(); const bizB = randomUUID(); const bizOther = randomUUID();
@@ -188,6 +195,36 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
     expect(await rec()).toMatchObject({ outcome: "SUCCESS", safeForLearning: true });
     await expect(verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).rejects.toBeDefined();
     expect(await db.fundedInitiativeOutcome.count({ where: { workspaceId: ws, note: { contains: id } } })).toBe(1);
+  });
+
+  // HA-06 (budget path): the verifier's standing and the independence decision are taken inside the same transaction as the outcome update and its audit event.
+  const delegateReported = async () => {
+    const id = await assignedKnown("budget");
+    await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
+    await updateBudgetAction(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"], expectedImpact: 100, actualImpact: 100 } as any, staff, ws, { expectedAssignee: staff });
+    return id;
+  };
+  const outcomeOf = async (id: string) => (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws } })).find((o) => (o.note ?? "").includes(id))!;
+  it("HA-06 budget: a verifier suspended concurrently cannot verify, and the outcome stays unverified", async () => {
+    const id = await delegateReported();
+    const racer = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 }); const c = await racer.connect();
+    let settled = false; let p: Promise<unknown> = Promise.resolve();
+    try {
+      await c.query("BEGIN"); await c.query("UPDATE workspace_memberships SET suspended_at = now() WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, sup]);
+      p = verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, sup, ws); p.then(() => { settled = true; }, () => { settled = true; });
+      await new Promise((r) => setTimeout(r, 500));
+      expect(settled, "verification must wait for the uncommitted suspension (membership lock)").toBe(false);
+      await c.query("COMMIT");
+      await expect(p).rejects.toBeDefined();
+      expect(await outcomeOf(id)).toMatchObject({ outcome: "UNVERIFIED", safeForLearning: false });
+    } finally { await c.query("ROLLBACK").catch(() => undefined); c.release(); await racer.end(); await p.catch(() => undefined); await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: sup }, data: { suspendedAt: null } }); }
+  });
+  it("HA-06 budget: a failed mandatory audit write rolls the verification back; the same verification then succeeds", async () => {
+    const id = await delegateReported();
+    auditFault.failBudgetClose = true;
+    try { await expect(verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).rejects.toThrow(/audit store unavailable/); } finally { auditFault.failBudgetClose = false; }
+    expect(await outcomeOf(id), "no verified outcome may survive a failed audit write").toMatchObject({ outcome: "UNVERIFIED", safeForLearning: false });
+    await expect(verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).resolves.toMatchObject({ verification: "INDEPENDENTLY_VERIFIED" });
   });
 
   it("budget: concurrent independent verifications apply once", async () => {
