@@ -14,6 +14,7 @@ import { Button, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/p
 import { useActiveBusiness } from "@/context/active-business-context";
 import { staleEvidenceNotice } from "@/domain/owner-mode/owner-onboarding";
 import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 import {
   computeStartHereSteps, hasEngagedPriorityForBusiness,
   nextStartHereStep,
@@ -53,7 +54,7 @@ function StartHerePageBody() {
   const [canRunFirstDiagnosis, setCanRunFirstDiagnosis] = useState(false);
   const [staleNotice, setStaleNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
@@ -111,7 +112,7 @@ function StartHerePageBody() {
       setCanRunFirstDiagnosis(onboarding.canRunFirstDiagnosis === true);
       setStaleNotice(staleEvidenceNotice(onboarding.evidenceFreshness));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't load your setup progress.");
+      setError(e);
     } finally {
       setLoading(false);
     }
@@ -168,7 +169,7 @@ function StartHerePageBody() {
         <PageHeader title="Start here" description={`Get OpsIQ working for ${businessName}`} />
       </div>
 
-      {error && <p className="text-sm text-destructive mb-4">{error}</p>}
+      {error != null && <p role="alert" className="text-sm text-destructive mb-4" data-testid="start-here-load-error">{toOperatorSafeError(error, "load").error}</p>}
 
       {canRunFirstDiagnosis && (
         <div className="mb-6 border-l-2 pl-5 py-1" style={{ borderColor: "var(--accent-ink)" }} data-testid="start-here-first-read-available">

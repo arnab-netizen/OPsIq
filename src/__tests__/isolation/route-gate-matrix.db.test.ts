@@ -77,7 +77,6 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] A-08 capability-gate matrix outside 
       }
     }
     if (process.env.MATRIX_OUT) writeFileSync(process.env.MATRIX_OUT, JSON.stringify(matrix));
-    writeFileSync("/tmp/claude-0/s/834350825859/scratchpad/matrix-summary.json", JSON.stringify({ gateBreaks, fiveXX }, null, 1));
     expect(gateBreaks).toEqual([]);
     expect(fiveXX).toEqual([]);
   }, 900_000);

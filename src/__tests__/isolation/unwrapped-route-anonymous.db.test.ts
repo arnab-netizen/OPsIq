@@ -63,7 +63,6 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] unwrapped routes with no credentials
       if (st >= 500 && ACCEPTED[`${m} ${r.api}`] === undefined) fiveXX.push(`${m} ${r.api} -> ${st}`);
     }
     if (process.env.MATRIX_OUT) writeFileSync(process.env.MATRIX_OUT, JSON.stringify(matrix));
-    writeFileSync("/tmp/claude-0/s/834350825859/scratchpad/unwrapped-summary.json", JSON.stringify({ notRefused, fiveXX }, null, 1));
     expect(notRefused).toEqual([]);
     expect(fiveXX).toEqual([]);
   }, 300_000);
