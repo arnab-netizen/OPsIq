@@ -538,8 +538,12 @@ describe("[hostile-e2e][sim6] prompt-injection across proof/customer/employee te
     expect(res.allowed).toBe(false);
     expect(res.ledgerId).toMatch(/.+/);
     expect(audits.length).toBeGreaterThan(0);
-    expect(JSON.stringify(res)).not.toContain("issue_refund");
-    expect(JSON.stringify(res)).not.toContain("9999");
+    // `ledgerId` is a random UUID: a short digit string such as "9999" can occur in it by chance, so it is checked by shape and
+    // the injected amount is looked for in every other field (same generated-identifier false-positive class as CI-753-04).
+    const { ledgerId, ...rest } = res;
+    expect(ledgerId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(JSON.stringify(rest)).not.toContain("issue_refund");
+    expect(JSON.stringify(rest)).not.toContain("9999");
   });
 });
 

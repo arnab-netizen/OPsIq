@@ -80,6 +80,8 @@ export default function ProcurementPage() {
   const awayFromBound = !!binding.boundBusinessId && !binding.isCurrent(businessId);
 
   const openCreate = () => {
+    // No form may open against an unresolved business: it would bind nothing and "Create PO" could never send (CI-753-05).
+    if (!businessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     setForm({ poNumber: "", vendorName: "", description: "", qty: "1", unitPrice: "", notes: "" });
     binding.bind(businessId);
     setShowCreate(true);
@@ -89,7 +91,7 @@ export default function ProcurementPage() {
 
   const handleCreate = async () => {
     const targetBusinessId = binding.boundBusinessId;
-    if (!targetBusinessId) return;
+    if (!targetBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     setSaving(true);
     try {
       const payload = {

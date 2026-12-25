@@ -72,7 +72,7 @@
       "status": "verified"
     },
     "src/__tests__/phase-i/phase-i10-diagnosis-error-sanitization.test.ts": {
-      "expectedTests": 8,
+      "expectedTests": 9,
       "vacuousBaseline": 0,
       "status": "verified"
     },

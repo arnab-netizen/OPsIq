@@ -71,12 +71,14 @@ export default function InventoryPage() {
   const awayFromBound = !!binding.boundBusinessId && !binding.isCurrent(businessId);
 
   const openCreate = () => {
+    if (!businessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     binding.bind(businessId);
     setForm({ sku: "", name: "", unit: "unit", currentQty: "0", reorderPoint: "0", safetyStock: "0", leadTimeDays: "0", dailyUsage: "0" });
     setShowCreate(true);
   };
 
   const openEdit = (item: any) => {
+    if (!businessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     binding.bind(businessId);
     setEditItem(item);
     setForm({
@@ -93,7 +95,7 @@ export default function InventoryPage() {
 
   const handleSave = async () => {
     const targetBusinessId = binding.boundBusinessId;
-    if (!targetBusinessId) return;
+    if (!targetBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     setSaving(true);
     try {
       const payload = {

@@ -78,12 +78,14 @@ export default function CampaignsPage() {
   const closeForm = () => { setShowCreate(false); setEditCampaign(null); binding.clear(); };
 
   const openCreate = () => {
+    if (!activeBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     setForm({ name: "", channel: CHANNELS[0], status: "DRAFT", budget: "", spend: "0", leads: "0", conversions: "0", revenue: "0" });
     binding.bind(activeBusinessId);
     setShowCreate(true);
   };
 
   const openEdit = (c: any) => {
+    if (!activeBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     binding.bind(activeBusinessId);
     setEditCampaign(c);
     setForm({
@@ -100,7 +102,7 @@ export default function CampaignsPage() {
 
   const handleSave = async () => {
     const targetBusinessId = binding.boundBusinessId;
-    if (!targetBusinessId) return;
+    if (!targetBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     setSaving(true);
     try {
       const payload = {
