@@ -172,7 +172,10 @@ async function signUpAndVerify(page: Page, opts: { mobile?: boolean } = {}) {
   await verifyButton.click();
 
   // Mailbox proven -> choose the password, accept the policies, and land signed in on first-run.
-  await page.waitForURL(/\/reset-password\?.*setup=1/, { timeout: 15000 });
+  // The product keeps the one-time setup token in the URL FRAGMENT (never sent to the server, so not in access logs or Referer; see
+  // src/app/verify-email/page.tsx). Follow that contract, and prove it: the token must not be in the query string. The token is never printed.
+  await page.waitForURL(/\/reset-password#(?=.*\bsetup=1\b)/, { timeout: 15000 });
+  expect(new URL(page.url()).search, "the setup token must travel in the fragment, not the query string").not.toMatch(/token/i);
   await expect(page.getByText("Choose your password")).toBeVisible();
   if (opts.mobile) {
     await expectNoHorizontalScroll(page, "choose password");
