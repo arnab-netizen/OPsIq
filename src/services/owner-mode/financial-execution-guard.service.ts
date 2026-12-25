@@ -20,6 +20,7 @@ import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, ForbiddenError } from "@/infra/errors";
 import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
 import { assertBusinessEligibility } from "@/services/execution/process-task-delegation.service";
+import { permittedFinancialTaskType } from "@/services/owner-mode/financial-task-type-authority.service";
 import { classifyFinancialCommitment } from "@/domain/owner-mode/financial-action-commitment";
 import { isUuid, lockFinancialSource } from "@/services/owner-mode/financial-assignment-source.service";
 
@@ -93,7 +94,13 @@ export async function assertFinancialExecutionAuthorised(tx: Prisma.TransactionC
       // delegate's authority cannot be shown to cover it (unknown is never zero, and the absence of a spending limit is not a classification).
       throw new FinancialExecutionRefusedError("EXPOSURE_UNKNOWN", "This action's financial exposure has not been established and it is not classified as non-spending, so it cannot be shown to be within your delegated authority.");
     }
-    try { assertWithinDelegatedAuthority({ role: m.role, allowedTaskTypes: [], authorityLimits: m.limits }, null, source.exposureCents); }
+    // Financial authority is the INTERSECTION of every applicable control: the member's ACTUAL task-type restriction (never replaced by an empty list)
+    // applies before, and independently of, the monetary limit. An unrecognised or unmapped action yields no task type and fails closed for a restricted delegate.
+    const allowedTypes = m.allowed ?? [];
+    const taskType = permittedFinancialTaskType(allowedTypes, source.kind, source.classificationCode);
+    try { assertWithinDelegatedAuthority({ role: m.role, allowedTaskTypes: allowedTypes, authorityLimits: null }, taskType, null); }
+    catch { throw new FinancialExecutionRefusedError("TASK_TYPE_NOT_PERMITTED", "This kind of financial action is outside your current delegated authority."); }
+    try { assertWithinDelegatedAuthority({ role: m.role, allowedTaskTypes: allowedTypes, authorityLimits: m.limits }, taskType, source.exposureCents); }
     catch { throw new FinancialExecutionRefusedError("EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY", "This action's exposure is outside your current delegated authority."); }
   }
 

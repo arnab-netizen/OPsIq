@@ -10,8 +10,11 @@
  * key, a role label) is untouched, so every established assignment path keeps working. The source row is locked FOR UPDATE inside the
  * caller's transaction, so concurrent assignments of the same action serialize and the open-assignment rule cannot be raced.
  */
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { ValidationError } from "@/infra/errors";
+import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
+import { assertBusinessEligibility } from "@/services/execution/process-task-delegation.service";
+import { permittedFinancialTaskType } from "@/services/owner-mode/financial-task-type-authority.service";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: string): boolean => UUID_RE.test(v);
@@ -43,9 +46,9 @@ export async function lockFinancialSource(tx: Prisma.TransactionClient, workspac
  * names the action): take the action's own row lock first, the lock every execution transaction holds, so the two serialise in a fixed
  * order (source row, then approval rows). Not a financial action, or an ambiguous identity, is not an error here. Test doubles with no raw client are skipped.
  */
-export async function lockFinancialSourceIfAny(tx: Prisma.TransactionClient, workspaceId: string, actionId: string | null | undefined): Promise<void> {
-  if (!actionId || !UUID_RE.test(actionId) || typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw !== "function") return;
-  try { await lockFinancialSource(tx, workspaceId, actionId); } catch (e) { if (!(e instanceof ValidationError)) throw e; }
+export async function lockFinancialSourceIfAny(tx: Prisma.TransactionClient, workspaceId: string, actionId: string | null | undefined): Promise<FinancialSource | null> {
+  if (!actionId || !UUID_RE.test(actionId) || typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw !== "function") return null;
+  try { return await lockFinancialSource(tx, workspaceId, actionId); } catch (e) { if (!(e instanceof ValidationError)) throw e; return null; }
 }
 
 export async function assertFinancialAssignmentSource(
@@ -68,17 +71,34 @@ export async function assertFinancialAssignmentSource(
   if (CLOSED.has(source.status)) throw new ValidationError(`This ${source.kind.toLowerCase()} action is ${source.status}; it can no longer be assigned.`);
   // Exposure is deliberately NOT required here: assignment is delegation of the work, not authority to spend. The authoritative exposure
   // is established and revalidated at approval and execution time (approval-routing / action-exposure), where a missing exposure refuses.
-  await assertFinancialAssignee(tx, i.workspaceId, i.assignedTo);
+  await assertFinancialAssignee(tx, i.workspaceId, i.assignedTo, source);
   const open = await tx.ownerActionAssignment.findFirst({ where: { workspaceId: i.workspaceId, actionId: i.actionId, status: { in: ["ASSIGNED", "STALLED"] }, idempotencyKey: { not: i.idempotencyKey } }, select: { id: true } });
   if (open) throw new ValidationError("This action already has an open assignment; reassign it instead of creating a second execution authority.");
   return source;
 }
 
-/** A finance/budget action is executed by a real user: the assignee must be a CURRENT active member of this workspace (a role label cannot execute it). */
-export async function assertFinancialAssignee(tx: Prisma.TransactionClient, workspaceId: string, assignedTo: string): Promise<void> {
+/**
+ * A finance/budget action is executed by a real user, so the assignee must be, RIGHT NOW (membership row share-locked until commit, so a concurrent
+ * suspension or offboarding is ordered after this assignment, never between check and commit):
+ *  - a current, active, not-suspended, not-offboarded member of this workspace (a role label cannot execute it);
+ *  - eligible for the action's business under the combined business/site policy (the canonical rule execution applies: an owner/admin, an explicit
+ *    whole-business assignment, or an active site of the business — a financial action has no site of its own);
+ *  - not excluded by a task-type restriction: a restricted delegate must hold a task type derived from the action's recorded classification, and an
+ *    unrecognised classification fails closed (see financialActionTaskTypes).
+ * Assignment is delegation of the work, not authority to spend: monetary limits, approval and exposure are checked at approval and execution time.
+ */
+export async function assertFinancialAssignee(tx: Prisma.TransactionClient, workspaceId: string, assignedTo: string, source: Pick<FinancialSource, "kind" | "businessId" | "classificationCode">): Promise<void> {
   if (!UUID_RE.test(assignedTo)) throw new ValidationError("A finance or budget action must be assigned to a workspace member, not a role label.");
-  const member = await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: assignedTo, isActive: true }, select: { id: true } });
+  const rows = typeof (tx as unknown as { $queryRaw?: unknown }).$queryRaw === "function"
+    ? await tx.$queryRaw<Array<{ role: string; allowed: string[] | null }>>(Prisma.sql`SELECT role, allowed_task_types AS allowed FROM workspace_memberships WHERE workspace_id = ${workspaceId}::uuid AND user_id = ${assignedTo}::uuid AND is_active = true AND suspended_at IS NULL AND offboarded_at IS NULL FOR SHARE`)
+    : [await tx.workspaceMembership.findFirst({ where: { workspaceId, userId: assignedTo, isActive: true, suspendedAt: null, offboardedAt: null }, select: { role: true, allowedTaskTypes: true } }).then((r: { role: string; allowedTaskTypes: string[] } | null) => r && { role: r.role, allowed: r.allowedTaskTypes })].filter(Boolean) as Array<{ role: string; allowed: string[] | null }>;
+  const member = rows[0];
   if (!member) throw new ValidationError("The assignee is not an active member of this workspace.");
+  try { await assertBusinessEligibility(tx as never, workspaceId, source.businessId, assignedTo, null); }
+  catch { throw new ValidationError("The assignee is not eligible for this action's business."); }
+  const taskType = permittedFinancialTaskType(member.allowed, source.kind, source.classificationCode);
+  try { assertWithinDelegatedAuthority({ role: member.role, allowedTaskTypes: member.allowed ?? [], authorityLimits: null }, taskType, null); }
+  catch { throw new ValidationError("This kind of financial action is outside the assignee's delegated task types."); }
 }
 
 /**

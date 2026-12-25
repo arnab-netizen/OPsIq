@@ -20,6 +20,7 @@ import { resolveApproverEligibility } from "@/services/owner-mode/approval-routi
 import type { Prisma } from "@/generated/prisma/client";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/infra/errors";
 import { getBusiness } from "@/services/founder-recovery/business.service";
+import { permittedFinancialTaskType } from "@/services/owner-mode/financial-task-type-authority.service";
 import { assertWithinDelegatedAuthority } from "@/services/execution/task-assignment.service";
 
 // ─── Status machine ──────────────────────────────────────────────────────────
@@ -232,7 +233,7 @@ export async function createApproval(input: CreateApprovalInput): Promise<Public
 
   // The decision class is NOT caller-controlled. It comes from the owner-created assignment of this action (authoritative
   // fact); a non-owner may request only for an action assigned to them, and an action with no assignment is owner-reserved.
-  const member = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId }, select: { role: true, isActive: true, suspendedAt: true, offboardedAt: true, authorityLimits: true } });
+  const member = await db.workspaceMembership.findFirst({ where: { workspaceId, userId: actorId }, select: { role: true, isActive: true, suspendedAt: true, offboardedAt: true, authorityLimits: true, allowedTaskTypes: true } });
   if (!member || !member.isActive || member.suspendedAt || member.offboardedAt) throw new ForbiddenError("Not an active member of this workspace.");
   let actionDomain: string | null = null;
   if (actionId) {
@@ -251,12 +252,20 @@ export async function createApproval(input: CreateApprovalInput): Promise<Public
   }
 
   // The declared exposure is bound to an authoritative fact: a requester can never declare money beyond their OWN delegated
-  // authority (no recorded cap = no money). Task-type limits are irrelevant here, so the type list is passed empty.
+  // authority (no recorded cap = no money). This is the MONEY limit only; the member's task-type restriction is applied below, in the
+  // transaction, once the action's own classification is known (a request about a governed finance/budget action is financial authority).
   assertWithinDelegatedAuthority({ role: member.role, allowedTaskTypes: [], authorityLimits: member.authorityLimits }, null, input.amountCents ?? null);
 
   try {
     return await db.$transaction(async (tx: Prisma.TransactionClient) => {
-      await lockFinancialSourceIfAny(tx, workspaceId, actionId ?? null); // serialise with an execution that relies on the latest approval
+      const financialSource = await lockFinancialSourceIfAny(tx, workspaceId, actionId ?? null); // serialise with an execution that relies on the latest approval
+      if (financialSource) {
+        // The intersection of controls: a task-type-restricted delegate cannot request approval for a financial action outside those types, and an
+        // unrecognised classification fails closed. Owners and administrators are not task-type restricted. The ACTUAL restriction list is used.
+        const taskType = permittedFinancialTaskType(member.allowedTaskTypes, financialSource.kind, financialSource.classificationCode);
+        try { assertWithinDelegatedAuthority({ role: member.role, allowedTaskTypes: member.allowedTaskTypes ?? [], authorityLimits: null }, taskType, null); }
+        catch { throw new ForbiddenError("This kind of financial action is outside your delegated task types."); }
+      }
       const row = await tx.ownerApprovalRequest.create({
         data: {
           workspaceId, idempotencyKey, businessId,

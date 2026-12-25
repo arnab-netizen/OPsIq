@@ -21,6 +21,7 @@ import { planProcessWorkBreakdown, finalizeDelegatedProcessTask } from "@/servic
 import { expandFinancialActionIntoProcessTask, financialTaskKey } from "@/services/owner-mode/financial-process-link.service";
 import { applyProcessExecutionAction } from "@/services/owner-mode/process-execution-bridge.service";
 import { assertFinancialExecutionAuthorised, assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+import { createApproval } from "@/services/owner-mode/approval-resolution.service";
 
 // Test-only fault injection: fail ONLY the budget-verification audit write, and only while the flag is set.
 const auditFault = vi.hoisted(() => ({ failBudgetClose: false }));
@@ -171,6 +172,80 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
   it("HA-05: a delegate whose whole-business assignment was withdrawn is no longer eligible for the action's business", async () => {
     await standingCase("business scope withdrawn", () => db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws, userId: staff2, businessId: biz } }),
       () => db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: staff2, businessId: biz, createdById: owner } }), "DELEGATE_NOT_ELIGIBLE_FOR_BUSINESS");
+  });
+
+
+  // ── Policy 2026-12-24: financial authority is the INTERSECTION of every applicable control; a delegate's ACTUAL task-type restriction is enforced. ──
+  const setTypes = (user: string, types: string[]) => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: user }, data: { allowedTaskTypes: types } });
+  const setCode = (id: string, code: string) => db.ownerFinanceAction.update({ where: { id }, data: { recommendationCode: code } });
+  const taskTypeRefused = (id: string, who: string) => expect(startAs(id, who)).rejects.toMatchObject({ details: { codes: ["TASK_TYPE_NOT_PERMITTED"] } });
+  const statusOf = async (id: string) => (await db.ownerFinanceAction.findUnique({ where: { id }, select: { status: true } }))?.status;
+
+  it("task types: a restricted delegate cannot execute an action outside its permitted types, including an UNRECOGNISED action even when the list names its code; an empty list stays unrestricted", async () => {
+    try {
+      const id = await assigned("finance", staff2); await setExposure("f", id, 0); // recommendationCode REC_A: not a recognised classification
+      const before = await statusOf(id);
+      await setTypes(staff2, ["wash"]); await taskTypeRefused(id, staff2);
+      await setTypes(staff2, ["REC_A", "process_correction"]); await taskTypeRefused(id, staff2); // naming the unrecognised code or the correction type does not bypass
+      expect(await statusOf(id), "a refused start changes nothing").toBe(before);
+      await setTypes(staff2, []);
+      await expect(startAs(id, staff2), "control: an empty list is the canonical 'no restriction'").resolves.toBeDefined();
+    } finally { await setTypes(staff2, []); }
+  });
+
+  it("task types: a recognised action is permitted only through its own classification code, or process_correction for non-committing work; permission follows an execution-time change of the list", async () => {
+    try {
+      const committing = await assigned("finance", staff2); await setExposure("f", committing, 0); await setCode(committing, "FINREC_REDUCE_FIXED_COST");
+      await setTypes(staff2, ["process_correction"]); await taskTypeRefused(committing, staff2); // process_correction never covers committing work
+      await setTypes(staff2, ["FINREC_REDUCE_FIXED_COST"]);
+      await expect(startAs(committing, staff2)).resolves.toBeDefined();
+      await setTypes(staff2, ["wash"]); // revoked after the start: completion is refused too
+      await expect(updateFinanceAction(committing, { status: "completed", completionNotes: "n", completionEvidence: ["e"] } as any, staff2, ws, { expectedAssignee: staff2 })).rejects.toMatchObject({ details: { codes: ["TASK_TYPE_NOT_PERMITTED"] } });
+      expect(await statusOf(committing)).toBe("in_progress");
+      await setTypes(staff2, []); // (assignment itself now refuses a restricted assignee outside the action's types)
+      const nonCommitting = await assigned("finance", staff2); await setExposure("f", nonCommitting, 0); await setCode(nonCommitting, "FINREC_COLLECT_RECEIVABLES");
+      await setTypes(staff2, ["process_correction"]);
+      await expect(startAs(nonCommitting, staff2)).resolves.toBeDefined();
+    } finally { await setTypes(staff2, []); }
+  });
+
+  it("task types: the restriction applies to budget actions, and an owner/administrator is never task-type restricted", async () => {
+    try {
+      const b = await assigned("budget", staff2); await setExposure("b", b, 0); // decisionType REDUCE
+      await setTypes(staff2, ["wash"]);
+      await expect(updateBudgetAction(b, { status: "in_progress" } as any, staff2, ws, { expectedAssignee: staff2 })).rejects.toMatchObject({ details: { codes: ["TASK_TYPE_NOT_PERMITTED"] } });
+      await setTypes(staff2, ["REDUCE"]);
+      await expect(updateBudgetAction(b, { status: "in_progress" } as any, staff2, ws, { expectedAssignee: staff2 })).resolves.toBeDefined();
+      const f = await assigned("finance", sup); await setExposure("f", f, 0); await setTypes(sup, ["wash"]);
+      await expect(startAs(f, sup), "an administrator with a list is not task-type restricted").resolves.toBeDefined();
+    } finally { await setTypes(staff2, []); await setTypes(sup, []); }
+  });
+
+  it("intersection: a permitted type does not waive the monetary limit, and a wrong type is refused before the amount is considered", async () => {
+    try {
+      const id = await assigned("finance", staff2); await setCode(id, "FINREC_REDUCE_FIXED_COST"); await setExposure("f", id, 500);
+      await setCap(staff2, 100);
+      await setTypes(staff2, ["wash"]); await taskTypeRefused(id, staff2);
+      await setTypes(staff2, ["FINREC_REDUCE_FIXED_COST"]);
+      await expect(startAs(id, staff2)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY"] } });
+      await setCap(staff2, 500);
+      await expect(startAs(id, staff2), "control: right type and a sufficient cap").resolves.toBeDefined();
+    } finally { await setTypes(staff2, []); }
+  });
+
+  it("approval request: a task-type restricted delegate cannot raise approval for a financial action outside its types (unrecognised fails closed); no row is written", async () => {
+    try {
+      const id = await assigned("finance", staff2); await setCode(id, "FINREC_REDUCE_FIXED_COST"); await setCap(staff2, 1000);
+      const req = (amountCents = 100) => createApproval({ workspaceId: ws, actorId: staff2, idempotencyKey: randomUUID(), businessId: biz, actionId: id, amountCents });
+      const count = () => db.ownerApprovalRequest.count({ where: { workspaceId: ws, actionId: id } });
+      await setTypes(staff2, ["wash"]);
+      await expect(req()).rejects.toThrow(/delegated task types/); expect(await count()).toBe(0);
+      await setCode(id, "REC_A"); await setTypes(staff2, ["REC_A"]);
+      await expect(req()).rejects.toThrow(/delegated task types/); expect(await count()).toBe(0);
+      await setCode(id, "FINREC_REDUCE_FIXED_COST"); await setTypes(staff2, ["FINREC_REDUCE_FIXED_COST"]);
+      await expect(req(), "control: permitted type").resolves.toBeDefined(); expect(await count()).toBe(1);
+      await expect(req(5000), "the monetary limit still applies").rejects.toThrow();
+    } finally { await setTypes(staff2, []); await setCap(staff2, null); }
   });
 
   it("concurrent completions by the delegate apply exactly once (one outcome, one delegation closure)", async () => {
