@@ -190,14 +190,15 @@ describe("ProcurementPage", () => {
     expect(title).toBeTruthy();
   });
 
+  const posts = () => fetchMock.mock.calls.filter(([u, i]) => String(u).includes("/api/owner/procurement/purchase-orders") && (i as RequestInit | undefined)?.method === "POST" && !String(u).includes("/transition"));
+
   it("submits new PO via POST", async () => {
     const { findByText } = renderPage();
-    const addBtn = await findByText("+ New PO");
-    fireEvent.click(addBtn);
+    await findByText("PO-2026-001"); // the business context and the list have both resolved before the form is used
+    fireEvent.click(await findByText("+ New PO"));
     await findByText("New Purchase Order");
 
-    const createBtn = await findByText("Create PO");
-    fireEvent.click(createBtn);
+    fireEvent.click(await findByText("Create PO"));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
@@ -205,6 +206,66 @@ describe("ProcurementPage", () => {
         expect.objectContaining({ method: "POST" }),
       );
     });
+    // Exactly one submission, addressed to the business the form was opened for.
+    expect(posts()).toHaveLength(1);
+    expect(JSON.parse((posts()[0][1] as RequestInit).body as string)).toMatchObject({ businessId: "biz-uuid-1" });
+  });
+
+  it("a double click on Create PO cannot produce a second POST", async () => {
+    const { findByText } = renderPage();
+    await findByText("PO-2026-001");
+    fireEvent.click(await findByText("+ New PO"));
+    await findByText("New Purchase Order");
+    const create = await findByText("Create PO");
+    fireEvent.click(create);
+    fireEvent.click(create);
+    await waitFor(() => expect(posts().length).toBeGreaterThanOrEqual(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(posts()).toHaveLength(1);
+  });
+
+  it("revoked business access: the server's refusal is shown, nothing is retried and no other business is tried", async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input: string | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/owner/procurement/purchase-orders") && init?.method === "POST") {
+        return Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({ error: "forbidden" }) } as Response);
+      }
+      return base(input, init);
+    });
+    const { findByText, queryByText } = renderPage();
+    await findByText("PO-2026-001");
+    fireEvent.click(await findByText("+ New PO"));
+    await findByText("New Purchase Order");
+    fireEvent.click(await findByText("Create PO"));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(posts()).toHaveLength(1);
+    expect(JSON.parse((posts()[0][1] as RequestInit).body as string).businessId).toBe("biz-uuid-1");
+    expect(queryByText("PO-2026-003")).toBeNull(); // nothing was added to the list
+  });
+
+  // CI-753-05: the header button is rendered before the shared business context has resolved. A click in that window used to bind
+  // `null`, so "Create PO" then returned silently and no POST ever left the page (CI's slower run lost the race).
+  it("does not open a PO form (and sends nothing) while the active business is still unresolved", async () => {
+    let releaseBusinesses!: () => void;
+    const gate = new Promise<void>((r) => { releaseBusinesses = r; });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input: string | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/api/owner/businesses") || url.includes("/api/owner/recovery/businesses")) await gate;
+      return base(input, init);
+    });
+    const { findByText, queryByText } = renderPage();
+    fireEvent.click(await findByText("+ New PO"));
+    expect(queryByText("New Purchase Order")).toBeNull(); // no form opened against "no business"
+    await findByText(/select a business/i);
+    expect(fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
+    releaseBusinesses();
+    await findByText("PO-2026-001");
+    // Once the business resolves the same action works normally.
+    fireEvent.click(await findByText("+ New PO"));
+    await findByText("New Purchase Order");
   });
 
   it("calls transition endpoint when Mark Reviewed is clicked", async () => {
@@ -279,7 +340,7 @@ describe("ProcurementPage", () => {
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
       });
 
-      const { findByText, queryByText, getByTestId } = renderPage();
+      const { findByText, findByRole, queryByText, getByTestId } = renderPage();
       await findByText("PO-2026-001");
 
       fireEvent.change(getByTestId("business-context-selector"), { target: { value: "biz-uuid-2" } });
@@ -287,7 +348,11 @@ describe("ProcurementPage", () => {
       await waitFor(() => {
         expect(queryByText("PO-2026-001")).toBeNull();
       });
-      await findByText("No purchase orders yet");
+      // A failed load is reported as a failure with a retry (A-06: unknown/failed is never presented as "no orders"):
+      // the previous business's orders stay hidden AND the empty state is not shown for a business whose data is unknown.
+      await findByRole("alert");
+      expect(queryByText("Try again")).not.toBeNull();
+      expect(queryByText("No purchase orders yet")).toBeNull();
       expect(queryByText("PO-2026-001")).toBeNull();
     });
 

@@ -5,6 +5,7 @@ import { BusinessContextSelector } from "@/components/owner/BusinessContextSelec
 import { useActiveBusiness } from "@/context/active-business-context";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- dynamic dashboard payloads are untyped; load() fetch-on-mount is intentional */
 
 const STATUS_VARIANT: Record<string, "default-accessible" | "success-accessible" | "warning-accessible" | "destructive-accessible" | "muted-accessible"> = {
@@ -46,7 +47,7 @@ function newIdempotencyKey(): string {
   return `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export default function OwnerApprovalsPage() {
+function OwnerApprovalsPageBody() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const [approvals, setApprovals] = useState<any[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
@@ -321,3 +322,6 @@ export default function OwnerApprovalsPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerApprovalsPageBody);

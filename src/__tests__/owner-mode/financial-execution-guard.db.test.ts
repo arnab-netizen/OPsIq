@@ -3,8 +3,9 @@
  * Execution-time authority, independent verification and outcome learning for finance/budget actions (real PostgreSQL).
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/owner-mode/financial-execution-guard.db.test.ts
  */
-import { describe, it, expect, beforeAll, afterAll, afterEach } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { randomUUID } from "crypto";
+import { Pool } from "pg";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
 import { createFinancialSnapshot } from "@/services/owner-finance/snapshot.service";
@@ -19,7 +20,15 @@ import { bridgeVerificationToLearning } from "@/services/owner-finance/learning-
 import { planProcessWorkBreakdown, finalizeDelegatedProcessTask } from "@/services/execution/process-task-delegation.service";
 import { expandFinancialActionIntoProcessTask, financialTaskKey } from "@/services/owner-mode/financial-process-link.service";
 import { applyProcessExecutionAction } from "@/services/owner-mode/process-execution-bridge.service";
-import { assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+import { assertFinancialExecutionAuthorised, assertTaskKeyNotFinancialSource } from "@/services/owner-mode/financial-execution-guard.service";
+import { createApproval } from "@/services/owner-mode/approval-resolution.service";
+
+// Test-only fault injection: fail ONLY the budget-verification audit write, and only while the flag is set.
+const auditFault = vi.hoisted(() => ({ failBudgetClose: false }));
+vi.mock("@/infra/audit", async (orig) => {
+  const m = await orig<typeof import("@/infra/audit")>();
+  return { ...m, emitAuditEvent: (i: { eventName: string }, c?: unknown) => (auditFault.failBudgetClose && i.eventName === "owner.budget_initiative_closed" ? Promise.reject(new Error("audit store unavailable")) : (m.emitAuditEvent as (...a: unknown[]) => Promise<string>)(i, c)) };
+});
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () => {
   const ws = randomUUID(); const other = randomUUID(); const biz = randomUUID(); const bizB = randomUUID(); const bizOther = randomUUID();
@@ -44,6 +53,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
     for (const u of [owner, sup, staff, staff2]) await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: u, role: u === owner || u === sup ? ROLES.ADMIN_OR_PORTFOLIO_MANAGER : ROLES.ANALYST, scope: "workspace", scopeId: ws, isActive: true } });
     await db.workspaceMembership.create({ data: { userId: outsider, workspaceId: other, role: "member", isActive: true } });
     for (const [id, w] of [[biz, ws], [bizB, ws], [bizOther, other]] as const) await db.ownerBusiness.create({ data: { id, workspaceId: w, name: "b", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    // Combined policy (membership business scopes): a plain member of a business WITHOUT active sites is eligible only through an explicit whole-business assignment.
+    for (const u of [staff, staff2]) for (const b of [biz, bizB]) await db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: u, businessId: b, createdById: owner } });
     const end = new Date(Date.now() - 40 * 86_400_000); const iso = (d: Date) => d.toISOString().slice(0, 10);
     const p = { periodStart: iso(new Date(end.getTime() - 20 * 86_400_000)), periodEnd: iso(end), currency: "INR" };
     await createCashflowSnapshot(biz, { ...p, bankBalance: 0 } as any, owner, ws);
@@ -52,6 +63,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
   });
   afterAll(async () => {
     for (const m of ["delegatedTask", "workOrder", "processExecutionTask", "ownerReassessmentEvent", "ownerApprovalRequest", "ownerFinanceVerification", "ownerFinanceOutcomeSignal", "fundedInitiativeOutcome", "ownerActionAssignment", "ownerFinanceAction", "ownerBudgetAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: { in: [ws, other] } } }).catch(() => undefined);
+    await db.membershipBusinessScope.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
     await db.userRoleAssignment.deleteMany({ where: { scopeId: ws } });
     await db.workspaceMembership.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
   });
@@ -117,6 +129,125 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
     await expect(startAs(id, staff2)).rejects.toThrow(/not currently delegated/);
   });
 
+  // HA-05 (direct financial execution authority): the guard must re-read the delegate's CURRENT standing inside the execution transaction with the SAME
+  // rules the task-assignment path uses (active, not suspended, not offboarded, still eligible for the action's business). Exposure is established as zero
+  // so the ONLY thing that can refuse is the delegate's standing, and a refusal must leave the action untouched.
+  const standingCase = async (name: string, revoke: () => Promise<unknown>, restore: () => Promise<unknown>, code: string) => {
+    const id = await assigned("finance", staff2);
+    await setExposure("f", id, 0);
+    const before = await db.ownerFinanceAction.findUnique({ where: { id }, select: { status: true } });
+    await revoke();
+    try {
+      await expect(startAs(id, staff2), name).rejects.toMatchObject({ details: { codes: [code] } });
+      expect((await db.ownerFinanceAction.findUnique({ where: { id }, select: { status: true } }))?.status, `${name}: refused start must not change the action`).toBe(before?.status);
+    } finally { await restore(); }
+    await expect(startAs(id, staff2), `${name}: control - authority restored, the same start succeeds`).resolves.toBeDefined();
+  };
+  it("HA-05: a SUSPENDED delegate (still marked active) cannot start or complete a financial action", async () => {
+    await standingCase("suspended", () => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { suspendedAt: new Date() } }),
+      () => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { suspendedAt: null } }), "DELEGATE_NOT_ACTIVE_MEMBER");
+  });
+  it("HA-05: an OFFBOARDED delegate (still marked active) cannot start or complete a financial action", async () => {
+    await standingCase("offboarded", () => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { offboardedAt: new Date() } }),
+      () => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { offboardedAt: null } }), "DELEGATE_NOT_ACTIVE_MEMBER");
+  });
+  it("HA-05: a suspension racing an authorised execution is serialised behind the guard's membership lock (no authority change slips between check and effect)", async () => {
+    const id = await assigned("finance", staff2);
+    await setExposure("f", id, 0);
+    const racer = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+    let suspendSettled = false; let suspend: Promise<unknown> = Promise.resolve();
+    try {
+      await db.$transaction(async (tx) => {
+        await assertFinancialExecutionAuthorised(tx as never, { workspaceId: ws, actionId: id, actorId: staff2, toStatus: "in_progress", delegateActorId: staff2 });
+        // A SEPARATE connection (the shared pool may be size 1, which would make "waiting" a pool artefact rather than a row lock).
+        suspend = racer.query("UPDATE workspace_memberships SET suspended_at = now() WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, staff2]).then(() => { suspendSettled = true; });
+        await new Promise((r) => setTimeout(r, 400));
+        expect(suspendSettled, "the revocation must wait for the authorising transaction (FOR SHARE lock held)").toBe(false);
+      });
+      await suspend;
+      expect(suspendSettled).toBe(true);
+      await expect(startAs(id, staff2)).rejects.toMatchObject({ details: { codes: ["DELEGATE_NOT_ACTIVE_MEMBER"] } });
+    } finally { await suspend.catch(() => undefined); await racer.end(); await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: staff2 }, data: { suspendedAt: null } }); }
+  });
+  it("HA-05: a delegate whose whole-business assignment was withdrawn is no longer eligible for the action's business", async () => {
+    await standingCase("business scope withdrawn", () => db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws, userId: staff2, businessId: biz } }),
+      () => db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: staff2, businessId: biz, createdById: owner } }), "DELEGATE_NOT_ELIGIBLE_FOR_BUSINESS");
+  });
+
+
+  // ── Policy 2026-12-24: financial authority is the INTERSECTION of every applicable control; a delegate's ACTUAL task-type restriction is enforced. ──
+  const setTypes = (user: string, types: string[]) => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: user }, data: { allowedTaskTypes: types } });
+  const setCode = (id: string, code: string) => db.ownerFinanceAction.update({ where: { id }, data: { recommendationCode: code } });
+  const taskTypeRefused = (id: string, who: string) => expect(startAs(id, who)).rejects.toMatchObject({ details: { codes: ["TASK_TYPE_NOT_PERMITTED"] } });
+  const statusOf = async (id: string) => (await db.ownerFinanceAction.findUnique({ where: { id }, select: { status: true } }))?.status;
+
+  it("task types: a restricted delegate cannot execute an action outside its permitted types, including an UNRECOGNISED action even when the list names its code; an empty list stays unrestricted", async () => {
+    try {
+      const id = await assigned("finance", staff2); await setExposure("f", id, 0); // recommendationCode REC_A: not a recognised classification
+      const before = await statusOf(id);
+      await setTypes(staff2, ["wash"]); await taskTypeRefused(id, staff2);
+      await setTypes(staff2, ["REC_A", "process_correction"]); await taskTypeRefused(id, staff2); // naming the unrecognised code or the correction type does not bypass
+      expect(await statusOf(id), "a refused start changes nothing").toBe(before);
+      await setTypes(staff2, []);
+      await expect(startAs(id, staff2), "control: an empty list is the canonical 'no restriction'").resolves.toBeDefined();
+    } finally { await setTypes(staff2, []); }
+  });
+
+  it("task types: a recognised action is permitted only through its own classification code, or process_correction for non-committing work; permission follows an execution-time change of the list", async () => {
+    try {
+      const committing = await assigned("finance", staff2); await setExposure("f", committing, 0); await setCode(committing, "FINREC_REDUCE_FIXED_COST");
+      await setTypes(staff2, ["process_correction"]); await taskTypeRefused(committing, staff2); // process_correction never covers committing work
+      await setTypes(staff2, ["FINREC_REDUCE_FIXED_COST"]);
+      await expect(startAs(committing, staff2)).resolves.toBeDefined();
+      await setTypes(staff2, ["wash"]); // revoked after the start: completion is refused too
+      await expect(updateFinanceAction(committing, { status: "completed", completionNotes: "n", completionEvidence: ["e"] } as any, staff2, ws, { expectedAssignee: staff2 })).rejects.toMatchObject({ details: { codes: ["TASK_TYPE_NOT_PERMITTED"] } });
+      expect(await statusOf(committing)).toBe("in_progress");
+      await setTypes(staff2, []); // (assignment itself now refuses a restricted assignee outside the action's types)
+      const nonCommitting = await assigned("finance", staff2); await setExposure("f", nonCommitting, 0); await setCode(nonCommitting, "FINREC_COLLECT_RECEIVABLES");
+      await setTypes(staff2, ["process_correction"]);
+      await expect(startAs(nonCommitting, staff2)).resolves.toBeDefined();
+    } finally { await setTypes(staff2, []); }
+  });
+
+  it("task types: the restriction applies to budget actions, and an owner/administrator is never task-type restricted", async () => {
+    try {
+      const b = await assigned("budget", staff2); await setExposure("b", b, 0); // decisionType REDUCE
+      await setTypes(staff2, ["wash"]);
+      await expect(updateBudgetAction(b, { status: "in_progress" } as any, staff2, ws, { expectedAssignee: staff2 })).rejects.toMatchObject({ details: { codes: ["TASK_TYPE_NOT_PERMITTED"] } });
+      await setTypes(staff2, ["REDUCE"]);
+      await expect(updateBudgetAction(b, { status: "in_progress" } as any, staff2, ws, { expectedAssignee: staff2 })).resolves.toBeDefined();
+      const f = await assigned("finance", sup); await setExposure("f", f, 0); await setTypes(sup, ["wash"]);
+      await expect(startAs(f, sup), "an administrator with a list is not task-type restricted").resolves.toBeDefined();
+    } finally { await setTypes(staff2, []); await setTypes(sup, []); }
+  });
+
+  it("intersection: a permitted type does not waive the monetary limit, and a wrong type is refused before the amount is considered", async () => {
+    try {
+      const id = await assigned("finance", staff2); await setCode(id, "FINREC_REDUCE_FIXED_COST"); await setExposure("f", id, 500);
+      await setCap(staff2, 100);
+      await setTypes(staff2, ["wash"]); await taskTypeRefused(id, staff2);
+      await setTypes(staff2, ["FINREC_REDUCE_FIXED_COST"]);
+      await expect(startAs(id, staff2)).rejects.toMatchObject({ details: { codes: ["EXPOSURE_EXCEEDS_DELEGATED_AUTHORITY"] } });
+      await setCap(staff2, 500);
+      await expect(startAs(id, staff2), "control: right type and a sufficient cap").resolves.toBeDefined();
+    } finally { await setTypes(staff2, []); }
+  });
+
+  it("approval request: a task-type restricted delegate cannot raise approval for a financial action outside its types (unrecognised fails closed); no row is written", async () => {
+    try {
+      const id = await assigned("finance", staff2); await setCode(id, "FINREC_REDUCE_FIXED_COST"); await setCap(staff2, 1000);
+      const req = (amountCents = 100) => createApproval({ workspaceId: ws, actorId: staff2, idempotencyKey: randomUUID(), businessId: biz, actionId: id, amountCents });
+      const count = () => db.ownerApprovalRequest.count({ where: { workspaceId: ws, actionId: id } });
+      await setTypes(staff2, ["wash"]);
+      await expect(req()).rejects.toThrow(/delegated task types/); expect(await count()).toBe(0);
+      await setCode(id, "REC_A"); await setTypes(staff2, ["REC_A"]);
+      await expect(req()).rejects.toThrow(/delegated task types/); expect(await count()).toBe(0);
+      await setCode(id, "FINREC_REDUCE_FIXED_COST"); await setTypes(staff2, ["FINREC_REDUCE_FIXED_COST"]);
+      await expect(req(), "control: permitted type").resolves.toBeDefined(); expect(await count()).toBe(1);
+      await expect(req(5000), "the monetary limit still applies").rejects.toThrow();
+    } finally { await setTypes(staff2, []); await setCap(staff2, null); }
+  });
+
   it("concurrent completions by the delegate apply exactly once (one outcome, one delegation closure)", async () => {
     const id = await assignedKnown("budget");
     await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
@@ -139,6 +270,36 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] governed financial execution", () =>
     expect(await rec()).toMatchObject({ outcome: "SUCCESS", safeForLearning: true });
     await expect(verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).rejects.toBeDefined();
     expect(await db.fundedInitiativeOutcome.count({ where: { workspaceId: ws, note: { contains: id } } })).toBe(1);
+  });
+
+  // HA-06 (budget path): the verifier's standing and the independence decision are taken inside the same transaction as the outcome update and its audit event.
+  const delegateReported = async () => {
+    const id = await assignedKnown("budget");
+    await updateBudgetAction(id, { status: "in_progress" } as any, staff, ws, { expectedAssignee: staff });
+    await updateBudgetAction(id, { status: "completed", completionNotes: "n", completionEvidence: ["e"], expectedImpact: 100, actualImpact: 100 } as any, staff, ws, { expectedAssignee: staff });
+    return id;
+  };
+  const outcomeOf = async (id: string) => (await db.fundedInitiativeOutcome.findMany({ where: { workspaceId: ws } })).find((o) => (o.note ?? "").includes(id))!;
+  it("HA-06 budget: a verifier suspended concurrently cannot verify, and the outcome stays unverified", async () => {
+    const id = await delegateReported();
+    const racer = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 }); const c = await racer.connect();
+    let settled = false; let p: Promise<unknown> = Promise.resolve();
+    try {
+      await c.query("BEGIN"); await c.query("UPDATE workspace_memberships SET suspended_at = now() WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, sup]);
+      p = verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, sup, ws); p.then(() => { settled = true; }, () => { settled = true; });
+      await new Promise((r) => setTimeout(r, 500));
+      expect(settled, "verification must wait for the uncommitted suspension (membership lock)").toBe(false);
+      await c.query("COMMIT");
+      await expect(p).rejects.toBeDefined();
+      expect(await outcomeOf(id)).toMatchObject({ outcome: "UNVERIFIED", safeForLearning: false });
+    } finally { await c.query("ROLLBACK").catch(() => undefined); c.release(); await racer.end(); await p.catch(() => undefined); await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: sup }, data: { suspendedAt: null } }); }
+  });
+  it("HA-06 budget: a failed mandatory audit write rolls the verification back; the same verification then succeeds", async () => {
+    const id = await delegateReported();
+    auditFault.failBudgetClose = true;
+    try { await expect(verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).rejects.toThrow(/audit store unavailable/); } finally { auditFault.failBudgetClose = false; }
+    expect(await outcomeOf(id), "no verified outcome may survive a failed audit write").toMatchObject({ outcome: "UNVERIFIED", safeForLearning: false });
+    await expect(verifyBudgetOutcome(id, { actualImpact: 100, expectedImpact: 100 }, owner, ws)).resolves.toMatchObject({ verification: "INDEPENDENTLY_VERIFIED" });
   });
 
   it("budget: concurrent independent verifications apply once", async () => {

@@ -12,6 +12,7 @@ import { createCashflowSnapshot } from "@/services/owner-cashflow/snapshot.servi
 import { runFinanceDiagnosis } from "@/services/owner-finance/diagnosis.service";
 import { assignAction, reassignAction } from "@/services/owner-mode/owner-action-assignment-lifecycle.service";
 import { ValidationError } from "@/infra/errors";
+import { updateFinanceAction } from "@/services/owner-finance/action.service";
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] finance/budget assignment source validation", () => {
   const ws = randomUUID(); const other = randomUUID(); const biz = randomUUID(); const bizB = randomUUID(); const bizOther = randomUUID();
@@ -35,6 +36,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] finance/budget assignment source val
     for (const u of [owner, staff, staff2]) await db.workspaceMembership.create({ data: { userId: u, workspaceId: ws, role: u === owner ? "admin" : "member", isActive: true } });
     await db.workspaceMembership.create({ data: { userId: outsider, workspaceId: other, role: "member", isActive: true } });
     for (const [id, w] of [[biz, ws], [bizB, ws], [bizOther, other]] as const) await db.ownerBusiness.create({ data: { id, workspaceId: w, name: "b", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    for (const u of [staff, staff2]) await db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: u, businessId: biz } });
     const end = new Date(Date.now() - 40 * 86_400_000); const iso = (d: Date) => d.toISOString().slice(0, 10);
     const p = { periodStart: iso(new Date(end.getTime() - 20 * 86_400_000)), periodEnd: iso(end), currency: "INR" };
     await createCashflowSnapshot(biz, { ...p, bankBalance: 0 } as any, owner, ws);
@@ -43,6 +45,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] finance/budget assignment source val
   });
   afterAll(async () => {
     for (const m of ["ownerActionAssignment", "ownerFinanceAction", "ownerBudgetAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: { in: [ws, other] } } }).catch(() => undefined);
+    await db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws } });
     await db.workspaceMembership.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
   });
 
@@ -127,6 +130,110 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] finance/budget assignment source val
     await expect(r(staff)).rejects.toBeInstanceOf(ValidationError);
     await db.ownerActionAssignment.update({ where: { id: first.id }, data: { status: "COMPLETED" } });
     await expect(r(staff)).rejects.toBeInstanceOf(ValidationError);
+  });
+
+
+  // ── Policy 2026-12-24: assignment must not accumulate invalid assignees (eligibility, standing, task types). Assignment is not authority to spend. ──
+  const setMember = (userId: string, data: Record<string, unknown>) => db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId }, data });
+  const restore = (userId: string) => setMember(userId, { isActive: true, suspendedAt: null, offboardedAt: null, allowedTaskTypes: [] });
+  const refused = async (p: Promise<unknown>, re: RegExp) => { await expect(p).rejects.toBeInstanceOf(ValidationError); await expect(p).rejects.toThrow(re); };
+
+  it("assignment refuses a suspended, offboarded or deactivated member, and accepts them again once restored", async () => {
+    for (const [name, data] of [["suspended", { suspendedAt: new Date() }], ["offboarded", { offboardedAt: new Date() }], ["deactivated", { isActive: false }]] as const) {
+      const id = await mkFinance(); await setMember(staff2, data);
+      await refused(assignAction(a({ actionId: id, actionDomain: "finance", assignedTo: staff2 })), /not an active member/);
+      expect(await db.ownerActionAssignment.count({ where: { workspaceId: ws, actionId: id } }), name).toBe(0);
+      await restore(staff2);
+      await expect(assignAction(a({ actionId: id, actionDomain: "finance", assignedTo: staff2 }))).resolves.toBeTruthy();
+    }
+  });
+
+  it("assignment refuses a member who is not eligible for the action's business (no scope), but accepts an owner/admin and an explicitly scoped member", async () => {
+    const id = await mkFinance({ businessId: bizB }); // staff has a scope on biz only
+    await refused(assignAction(a({ actionId: id, actionDomain: "finance", businessId: bizB, assignedTo: staff })), /not eligible for this action's business/);
+    await expect(assignAction(a({ actionId: id, actionDomain: "finance", businessId: bizB, assignedTo: owner }))).resolves.toBeTruthy(); // admin
+    const id2 = await mkFinance({ businessId: bizB });
+    await db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: staff, businessId: bizB } });
+    try { await expect(assignAction(a({ actionId: id2, actionDomain: "finance", businessId: bizB, assignedTo: staff }))).resolves.toBeTruthy(); }
+    finally { await db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws, userId: staff, businessId: bizB } }); }
+  });
+
+  it("task-type restricted assignee: only a permitted type (the action's own classification, or process_correction for non-committing work); unrecognised actions fail closed", async () => {
+    try {
+      await setMember(staff2, { allowedTaskTypes: ["wash"] });
+      for (const code of ["FINREC_COLLECT_RECEIVABLES", "FINREC_REDUCE_FIXED_COST", "REC_A", "NOT_A_CODE"]) {
+        const id = await mkFinance({ recommendationCode: code });
+        await refused(assignAction(a({ actionId: id, actionDomain: "finance", assignedTo: staff2 })), /delegated task types/);
+      }
+      const nonCommitting = await mkFinance({ recommendationCode: "FINREC_COLLECT_RECEIVABLES" });
+      await setMember(staff2, { allowedTaskTypes: ["process_correction"] });
+      await expect(assignAction(a({ actionId: nonCommitting, actionDomain: "finance", assignedTo: staff2 }))).resolves.toBeTruthy();
+      const committing = await mkFinance({ recommendationCode: "FINREC_REDUCE_FIXED_COST" });
+      await refused(assignAction(a({ actionId: committing, actionDomain: "finance", assignedTo: staff2 })), /delegated task types/); // process_correction never covers committing work
+      await setMember(staff2, { allowedTaskTypes: ["FINREC_REDUCE_FIXED_COST"] });
+      await expect(assignAction(a({ actionId: committing, actionDomain: "finance", assignedTo: staff2 }))).resolves.toBeTruthy();
+      const budget = await mkBudget(); // REDUCE
+      await setMember(staff2, { allowedTaskTypes: ["wash"] });
+      await refused(assignAction(a({ actionId: budget, actionDomain: "budget", assignedTo: staff2 })), /delegated task types/);
+      await setMember(staff2, { allowedTaskTypes: [] }); // empty list keeps its canonical meaning: no restriction
+      await expect(assignAction(a({ actionId: budget, actionDomain: "budget", assignedTo: staff2 }))).resolves.toBeTruthy();
+    } finally { await restore(staff2); }
+  });
+
+  it("reassignment applies the same eligibility, standing and task-type rules to the NEW assignee and leaves the original assignment untouched when refused", async () => {
+    try {
+      const id = await mkFinance({ recommendationCode: "FINREC_REDUCE_FIXED_COST" });
+      const first = await assignAction(a({ actionId: id, actionDomain: "finance", assignedTo: staff }));
+      const reassign = (to: string) => reassignAction({ workspaceId: ws, actorId: owner, assignmentId: first.id, assignedTo: to, reason: "rebalance" } as any);
+      await setMember(staff2, { suspendedAt: new Date() });
+      await refused(reassign(staff2), /not an active member/); await restore(staff2);
+      await db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws, userId: staff2 } });
+      await refused(reassign(staff2), /not eligible for this action's business/);
+      await db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: staff2, businessId: biz } });
+      await setMember(staff2, { allowedTaskTypes: ["wash"] });
+      await refused(reassign(staff2), /delegated task types/);
+      const row = await db.ownerActionAssignment.findUnique({ where: { id: first.id } });
+      expect(row).toMatchObject({ assignedTo: staff, status: "ASSIGNED" });
+      expect((await db.ownerFinanceAction.findUnique({ where: { id } }))?.assignedTo).toBe(staff);
+      await setMember(staff2, { allowedTaskTypes: [] });
+      await expect(reassign(staff2)).resolves.toBeTruthy();
+      expect((await db.ownerFinanceAction.findUnique({ where: { id } }))?.assignedTo).toBe(staff2);
+    } finally { await restore(staff2); }
+  });
+
+
+  it("changing the authoritative action's assignee directly applies the same rules, atomically (the open delegation and the action never diverge)", async () => {
+    try {
+      const id = await mkFinance({ recommendationCode: "FINREC_REDUCE_FIXED_COST" });
+      const first = await assignAction(a({ actionId: id, actionDomain: "finance", assignedTo: staff }));
+      const change = (to: string) => updateFinanceAction(id, { assignedTo: to } as any, owner, ws);
+      await setMember(staff2, { suspendedAt: new Date() });
+      await expect(change(staff2)).rejects.toBeInstanceOf(ValidationError); await restore(staff2);
+      await setMember(staff2, { allowedTaskTypes: ["wash"] });
+      await expect(change(staff2)).rejects.toBeInstanceOf(ValidationError);
+      expect((await db.ownerFinanceAction.findUnique({ where: { id } }))?.assignedTo, "a refused change leaves the action untouched").toBe(staff);
+      expect((await db.ownerActionAssignment.findUnique({ where: { id: first.id } }))?.assignedTo).toBe(staff);
+      await setMember(staff2, { allowedTaskTypes: [] });
+      await expect(change(staff2)).resolves.toBeDefined();
+      expect((await db.ownerActionAssignment.findUnique({ where: { id: first.id } }))?.assignedTo).toBe(staff2);
+    } finally { await restore(staff2); }
+  });
+
+  it("a suspension racing an assignment is serialised behind the assignee's membership lock (the assignment never commits for an already-suspended member)", async () => {
+    const { Pool } = await import("pg");
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 }); const c = await pool.connect();
+    const id = await mkFinance(); let done = false;
+    try {
+      await c.query("BEGIN");
+      await c.query("UPDATE workspace_memberships SET suspended_at = now() WHERE workspace_id = $1 AND user_id = $2", [ws, staff2]); // uncommitted suspension
+      const p = assignAction(a({ actionId: id, actionDomain: "finance", assignedTo: staff2 })).then(() => "assigned", (e) => (e as Error).message);
+      p.then(() => { done = true; });
+      await new Promise((r) => setTimeout(r, 600));
+      expect(done, "the assignment must wait for the concurrent membership change").toBe(false);
+      await c.query("COMMIT");
+      expect(await p).toMatch(/not an active member/);
+    } finally { await c.query("ROLLBACK").catch(() => undefined); c.release(); await pool.end(); await restore(staff2); }
+    expect(await db.ownerActionAssignment.count({ where: { workspaceId: ws, actionId: id } })).toBe(0);
   });
 
   it("a rejected assignment leaves no row and no audit event", async () => {

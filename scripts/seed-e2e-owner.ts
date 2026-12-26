@@ -119,6 +119,12 @@ async function main() {
   // hasData=true → the control center panel (the asserted surface) actually renders.
   const { createFinancialSnapshot } = await import("../src/services/owner-finance/snapshot.service");
   const { runFinanceDiagnosis } = await import("../src/services/owner-finance/diagnosis.service");
+  // The cash-risk fixture states its bank position EXPLICITLY. Since the liquidity rules (a Budget offensive/defensive claim needs COMPLETE
+  // liquidity) an unknown bank balance correctly makes the plan abstain instead of declaring an emergency. The independently calculated position
+  // is: cash in hand 50,000 + bank balance 0 = 50,000 liquid funds, less the 50,000 statutory reserve and the 420,000 payroll due in 5 days
+  // = -420,000 free cash, reserve breached -> EMERGENCY. (Unknown-bank abstention has its own test: owner-budget/emergency-fixture-liquidity.test.ts.)
+  const { createCashflowSnapshot } = await import("../src/services/owner-cashflow/snapshot.service");
+  await createCashflowSnapshot(archetype.businessId, { periodStart: LEAKY_SNAPSHOT.periodStart, periodEnd: LEAKY_SNAPSHOT.periodEnd, currency: businessCurrency, bankBalance: 0 }, USER_ID, WORKSPACE_ID);
   const snap = await createFinancialSnapshot(archetype.businessId, { ...LEAKY_SNAPSHOT, currency: businessCurrency }, USER_ID, WORKSPACE_ID);
   const cycle = await runFinanceDiagnosis(archetype.businessId, snap.id, USER_ID, WORKSPACE_ID);
   console.log(`[seed-e2e] finance diagnosis: cycle ${cycle.id}, findings ${cycle.findings.length}, actions ${cycle.actions.length}`);

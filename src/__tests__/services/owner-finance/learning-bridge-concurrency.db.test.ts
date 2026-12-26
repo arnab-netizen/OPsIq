@@ -18,13 +18,21 @@
  * [db]-gated: TEST_WITH_DB=true + real PostgreSQL required.
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/services/owner-finance/learning-bridge-concurrency.db.test.ts
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { randomUUID } from "crypto";
+import { Pool } from "pg";
 import { db } from "@/lib/db";
 import {
   bridgeVerificationToLearning,
   reconcileMissingFinanceLearningSignals,
 } from "@/services/owner-finance/learning-bridge.service";
+
+// Test-only fault injection: fail candidate creation only while the flag is set (everything else is the real implementation).
+const fault = vi.hoisted(() => ({ failCandidate: false }));
+vi.mock("@/services/controlled-learning-candidate.service", async (orig) => {
+  const m = await orig<typeof import("@/services/controlled-learning-candidate.service")>();
+  return { ...m, createLearningCandidate: (...a: Parameters<typeof m.createLearningCandidate>) => (fault.failCandidate ? Promise.reject(new Error("candidate store unavailable")) : m.createLearningCandidate(...a)) };
+});
 
 // ─── Per-test fixtures (fresh workspace per scenario) ────────────────────────
 
@@ -215,5 +223,132 @@ describe("[db][concurrency] learning bridge — PostgreSQL unique constraint enf
     });
     expect(signalCount).toBe(1);
     expect(clcCount).toBe(1);
+  });
+});
+
+// ─── HA-07: resumable, idempotent recovery of a partially persisted learning link ─────────────────────────────
+
+describe("[db] HA-07 finance learning recovery (signal persisted, candidate link incomplete)", () => {
+  afterEach(() => { fault.failCandidate = false; });
+  const clc = () => db.controlledLearningCandidate.count({ where: { workspaceId } });
+  const signal = () => db.ownerFinanceOutcomeSignal.findUnique({ where: { verificationId } });
+  const seedBareSignal = (ws = workspaceId, biz = businessId, vid = verificationId, act = actionId) => db.ownerFinanceOutcomeSignal.create({
+    data: { id: randomUUID(), workspaceId: ws, businessId: biz, verificationId: vid, actionId: act, findingCode: "FIN_CASH_GAP", recommendationCode: "FINREC_CASH",
+      verificationStatus: "verified_improved", reachedTarget: true, beforeValue: 60, afterValue: 80, recordedAt: new Date() },
+  });
+
+  it("candidate creation fails after the signal is saved: a normal retry completes the link (no early return on the existing signal)", async () => {
+    fault.failCandidate = true;
+    const first = await bridgeVerificationToLearning(verificationId, workspaceId, ACTOR);
+    expect(first.candidateId).toBeNull();
+    expect((await signal())?.learningCandidateId ?? null).toBeNull();
+    expect(await clc()).toBe(0);
+    fault.failCandidate = false;
+    const retry = await bridgeVerificationToLearning(verificationId, workspaceId, ACTOR);
+    expect(retry.candidateId, "the retry must resume the incomplete link").toBeTruthy();
+    expect((await signal())?.learningCandidateId).toBe(retry.candidateId);
+    expect(await clc()).toBe(1);
+  });
+
+  it("scheduled reconciliation finds and completes a signal that has no candidate", async () => {
+    await seedBareSignal();
+    const r = await reconcileMissingFinanceLearningSignals(workspaceId, ACTOR);
+    expect(r.gapsFound).toBe(1);
+    expect(r.gapsBridged).toBe(1);
+    expect(r.errors).toEqual([]);
+    expect((await signal())?.learningCandidateId).toBeTruthy();
+    expect(await clc()).toBe(1);
+  });
+
+  it("an interrupted backlink (candidate exists, signal not linked) re-links the EXISTING candidate and never creates a duplicate", async () => {
+    await bridgeVerificationToLearning(verificationId, workspaceId, ACTOR);
+    const linked = (await signal())!.learningCandidateId!;
+    await db.$executeRaw`UPDATE owner_finance_outcome_signals SET learning_candidate_id = NULL WHERE verification_id = ${verificationId}::uuid`;
+    const r = await reconcileMissingFinanceLearningSignals(workspaceId, ACTOR);
+    expect(r.gapsFound).toBe(1);
+    expect((await signal())?.learningCandidateId).toBe(linked);
+    expect(await clc()).toBe(1);
+  });
+
+  it("concurrent reconciliations and a direct retry on one partial record yield exactly one candidate and one link", async () => {
+    await seedBareSignal();
+    await Promise.all([
+      reconcileMissingFinanceLearningSignals(workspaceId, ACTOR), reconcileMissingFinanceLearningSignals(workspaceId, ACTOR),
+      reconcileMissingFinanceLearningSignals(workspaceId, ACTOR), bridgeVerificationToLearning(verificationId, workspaceId, ACTOR),
+    ]);
+    expect(await clc()).toBe(1);
+    expect(await db.ownerFinanceOutcomeSignal.count({ where: { verificationId } })).toBe(1);
+    expect((await signal())?.learningCandidateId).toBeTruthy();
+  });
+
+  it("the candidate stage is serialised per verification: it waits for the advisory lock another writer holds, then completes exactly once", async () => {
+    await seedBareSignal();
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 }); const c = await pool.connect();
+    let settled = false; let p: Promise<unknown> = Promise.resolve();
+    try {
+      await c.query("BEGIN");
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`finance-learning:${workspaceId}:${verificationId}`]);
+      p = bridgeVerificationToLearning(verificationId, workspaceId, ACTOR); p.then(() => { settled = true; }, () => { settled = true; });
+      await new Promise((r) => setTimeout(r, 600));
+      // (No `db` call while the lock is held: the shared pool may be size 1 and the waiting bridge occupies it.)
+      expect(settled, "the candidate stage must wait for the per-verification lock").toBe(false);
+      await c.query("COMMIT");
+      await p;
+      expect(await clc()).toBe(1);
+      expect((await signal())?.learningCandidateId).toBeTruthy();
+    } finally { await c.query("ROLLBACK").catch(() => undefined); c.release(); await pool.end(); await p.catch(() => undefined); }
+  });
+
+  it("a fully reconciled record is left untouched (no gap, no new writes)", async () => {
+    await bridgeVerificationToLearning(verificationId, workspaceId, ACTOR);
+    const before = await signal();
+    const r = await reconcileMissingFinanceLearningSignals(workspaceId, ACTOR);
+    expect(r.gapsFound).toBe(0);
+    expect(await clc()).toBe(1);
+    expect((await signal())?.learningCandidateId).toBe(before?.learningCandidateId);
+  });
+
+  it("a cancelled action's partial signal is not recovered into a candidate (never learned from)", async () => {
+    await seedBareSignal();
+    await db.ownerFinanceAction.update({ where: { id: actionId }, data: { status: "cancelled" } });
+    const r = await reconcileMissingFinanceLearningSignals(workspaceId, ACTOR);
+    expect(r.gapsFound).toBe(0);
+    expect(await clc()).toBe(0);
+    const direct = await bridgeVerificationToLearning(verificationId, workspaceId, ACTOR);
+    expect(direct.skipped).toBe(true);
+    expect(await clc()).toBe(0);
+  });
+
+  it("recovery preserves provenance and the human-promotion gate: a self-attested verification yields an unreviewed, unpromoted candidate carrying SELF_ATTESTED", async () => {
+    await db.ownerFinanceVerification.update({ where: { id: verificationId }, data: { independence: "SELF_ATTESTED", selfAttestReason: "SOLE_OPERATOR_NO_ELIGIBLE_VERIFIER" } });
+    await seedBareSignal();
+    await reconcileMissingFinanceLearningSignals(workspaceId, ACTOR);
+    const c = await db.controlledLearningCandidate.findFirst({ where: { workspaceId } });
+    expect(c).toBeTruthy();
+    expect(c!.humanReviewed).toBe(false);
+    expect(c!.promotedAt).toBeNull();
+    expect(JSON.parse(c!.metadata).evidenceProvenance.independence).toBe("SELF_ATTESTED");
+  });
+
+  it("recovery in one workspace never touches or links another workspace's records", async () => {
+    const wsB = randomUUID(); const bizB = randomUUID(); const verB = randomUUID(); const actB = randomUUID(); const cycB = randomUUID(); const snapB = randomUUID();
+    await db.clientAccount.create({ data: { id: wsB, name: "other", updatedAt: new Date() } });
+    await db.ownerBusiness.create({ data: { id: bizB, workspaceId: wsB, name: "b", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    await db.ownerFinancialSnapshot.create({ data: { id: snapB, workspaceId: wsB, businessId: bizB, periodStart: new Date("2026-01-01"), periodEnd: new Date("2026-01-31"), currency: "INR", dataConfidenceScore: 80, missingCriticalData: [], updatedAt: new Date() } });
+    await db.ownerFinanceCycle.create({ data: { id: cycB, workspaceId: wsB, businessId: bizB, snapshotId: snapB, sequenceNumber: 1, status: "open", overallHealthScore: 70, survivalRiskScore: 20, growthOpportunityScore: 30, dataConfidenceScore: 80, survivalState: "SAFE", generatedAt: new Date(), updatedAt: new Date() } });
+    await db.ownerFinanceAction.create({ data: { id: actB, workspaceId: wsB, businessId: bizB, cycleId: cycB, recommendationCode: "FINREC_CASH", findingCode: "FIN_CASH_GAP", title: "t", description: "d", ownerRole: "owner", status: "proposed", priorityScore: 50, effortScore: 30, expectedImpactScore: 50, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "m", expectedTimeframeDays: 30, updatedAt: new Date() } });
+    await db.ownerFinanceVerification.create({ data: { id: verB, workspaceId: wsB, businessId: bizB, actionId: actB, verificationMetric: "cashReserve", beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70, status: "verified_improved", verifiedAt: new Date(), confidence: 0.8, evidence: [], updatedAt: new Date() } });
+    try {
+      await seedBareSignal(); await seedBareSignal(wsB, bizB, verB, actB);
+      await reconcileMissingFinanceLearningSignals(workspaceId, ACTOR);
+      expect((await db.ownerFinanceOutcomeSignal.findUnique({ where: { verificationId: verB } }))?.learningCandidateId ?? null, "the other workspace's partial record is not this workspace's to recover").toBeNull();
+      expect(await db.controlledLearningCandidate.count({ where: { workspaceId: wsB } })).toBe(0);
+      expect(await clc()).toBe(1);
+    } finally {
+      await db.ownerFinanceOutcomeSignal.deleteMany({ where: { workspaceId: wsB } }); await db.ownerFinanceVerification.deleteMany({ where: { workspaceId: wsB } });
+      await db.ownerFinanceAction.deleteMany({ where: { workspaceId: wsB } }); await db.ownerFinanceCycle.deleteMany({ where: { workspaceId: wsB } });
+      await db.ownerFinancialSnapshot.deleteMany({ where: { workspaceId: wsB } }); await db.auditEvent.deleteMany({ where: { workspaceId: wsB } });
+      await db.ownerBusiness.deleteMany({ where: { workspaceId: wsB } }); await db.clientAccount.delete({ where: { id: wsB } });
+    }
   });
 });

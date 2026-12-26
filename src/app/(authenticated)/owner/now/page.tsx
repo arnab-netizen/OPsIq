@@ -9,6 +9,7 @@ import { useActiveBusiness } from "@/context/active-business-context";
 import { OwnerDecisionCard } from "@/components/owner/OwnerDecisionCard";
 import type { CurrentOwnerDecision } from "@/domain/owner-spine/owner-decision";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- guidance payload is the service contract (untyped here); load() on mount is intentional */
 
 const FETCH_TIMEOUT_MS = 10_000;
@@ -98,7 +99,7 @@ function humanizeProofType(value: string): string {
  * business here does not change those; this is a known, documented limitation of this endpoint's
  * shape, not something a page-level selector can fix without a service-level change.
  */
-export default function OwnerNowViewPage() {
+function OwnerNowViewPageBody() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const [data, setData] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
@@ -270,3 +271,6 @@ export default function OwnerNowViewPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerNowViewPageBody);

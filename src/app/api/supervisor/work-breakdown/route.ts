@@ -11,7 +11,7 @@ import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
 import { workBreakdownInputSchema } from "@/domain/execution/work-breakdown-input";
-import { planProcessWorkBreakdown, assertBusinessEligibility } from "@/services/execution/process-task-delegation.service";
+import { planProcessWorkBreakdown, assertBusinessEligibility, assertActorMayPlanTask } from "@/services/execution/process-task-delegation.service";
 import { reportingScopeUserIds } from "@/services/execution/task-assignment.service";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +53,7 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const input = await parseRequestBody(ctx.request!, workBreakdownInputSchema);
+    await assertActorMayPlanTask(ctx.verifiedWorkspaceId, ctx.verifiedActorId, input.taskKey, input.packages.map((p) => p.locationId));
     const r = await planProcessWorkBreakdown({
       workspaceId: ctx.verifiedWorkspaceId, actorId: ctx.verifiedActorId, taskKey: input.taskKey,
       packages: input.packages.map((p) => ({ ...p, locationId: p.locationId ?? null, taskType: p.taskType ?? null, amountCents: p.amountCents ?? null })),

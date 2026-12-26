@@ -1,5 +1,3 @@
-import { withEnforcement } from "@/lib/enforced-route";
-
 /**
  * SECURITY: This endpoint is DISABLED.
  *
@@ -22,10 +20,13 @@ import { withEnforcement } from "@/lib/enforced-route";
  * See: AUTH_ADVERSARIAL_REPORT.md - CRITICAL VULN #1
  */
 
-export const POST = withEnforcement(async () => {
-  throw new Error("Endpoint disabled");
-});
+/**
+ * RETIRED CONTRACT (A08-F09): HTTP 410 Gone for the methods it ever exposed (GET, POST). The endpoint is permanently retired and intentionally says
+ * so; it is not a server fault (it previously threw and surfaced as HTTP 500, raising error alerts on every probe). The
+ * handler reads no request data, touches no database, creates no user and mutates nothing. It needs no authentication
+ * because it discloses nothing and performs nothing.
+ */
+const retired = (): Response => Response.json({ error: "This endpoint has been retired." }, { status: 410, headers: { "cache-control": "no-store" } });
 
-export const GET = withEnforcement(async () => {
-  throw new Error("Endpoint disabled");
-});
+export const POST = retired;
+export const GET = retired;

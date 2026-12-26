@@ -60,7 +60,6 @@ async function smokeTest(): Promise<void> {
     console.log(`   GitHub SHA: ${GITHUB_SHA}`);
     console.log(`   Deployed Commit: ${buildInfo.commit}`);
     console.log(`   Environment: ${buildInfo.environment}`);
-    console.log(`   RouteVersion: ${buildInfo.routeVersion}`);
     console.log("");
 
     if (buildInfo.commit !== GITHUB_SHA) {

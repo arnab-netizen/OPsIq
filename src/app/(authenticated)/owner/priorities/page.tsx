@@ -33,6 +33,7 @@ import { useCapabilities } from "@/context/capabilities-context";
 import { canViewConsultingDecisions } from "@/policies/presentation-visibility";
 import { OwnerDecisionCard } from "@/components/owner/OwnerDecisionCard";
 import { ownerDecisionCandidateIdForEntity, ownerTargetHref, type CurrentOwnerDecision } from "@/domain/owner-spine/owner-decision";
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -146,7 +147,7 @@ const RADAR_SOURCE_LABEL: Record<RadarItem["source"], string> = {
   alert: "Unread notifications",
 };
 
-export default function OwnerPrioritiesPage() {
+function OwnerPrioritiesPageBody() {
   const { activeBusinessId, needsBusinessRecovery, businesses } = useActiveBusiness();
   const showConsultingDecisions = canViewConsultingDecisions(useCapabilities());
   const [consultingDecisions, setConsultingDecisions] = useState<ConsultingDecision[]>([]);
@@ -354,3 +355,6 @@ export default function OwnerPrioritiesPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerPrioritiesPageBody);

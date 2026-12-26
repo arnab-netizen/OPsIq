@@ -23,6 +23,7 @@ import {
   reconcilePlanSummary,
 } from "@/domain/owner-spine/owner-imperatives";
 import { formatHumanDate } from "@/lib/format-human-date";
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 /* eslint-disable @typescript-eslint/no-explicit-any, react-hooks/set-state-in-effect -- dynamic command-center payload is untyped; load() fetch-on-mount is intentional */
 
 const MISSING_INPUT_REASON: Record<string, string> = {
@@ -309,7 +310,7 @@ function OwnerActions({ businessId }: { businessId: string | null }) {
   );
 }
 
-export default function OwnerCommandCenterPage() {
+function OwnerCommandCenterPageBody() {
   const { businesses, activeBusinessId, needsBusinessRecovery, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const [data, setData] = useState<any | null>(null);
   const [control, setControl] = useState<any | null>(null);
@@ -933,3 +934,6 @@ export default function OwnerCommandCenterPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerCommandCenterPageBody);

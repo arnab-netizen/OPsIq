@@ -71,7 +71,7 @@ export async function hasEligibleIndependentVerifier(
 ): Promise<boolean> {
   const excluded = typeof excludeUserId === "string" ? [excludeUserId] : [...excludeUserId];
   const otherMembers = await db.workspaceMembership.findMany({
-    where: { workspaceId, isActive: true, userId: typeof excludeUserId === "string" ? { not: excludeUserId } : { notIn: excluded } },
+    where: { workspaceId, isActive: true, suspendedAt: null, offboardedAt: null, userId: typeof excludeUserId === "string" ? { not: excludeUserId } : { notIn: excluded } },
     select: { userId: true, role: true },
   });
   if (otherMembers.length === 0) return false;

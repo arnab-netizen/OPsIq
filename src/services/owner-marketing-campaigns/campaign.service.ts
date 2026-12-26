@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
+import { assertOwnerReferencesInWorkspace } from "@/services/owner-mode/business-scope";
 import { z } from "zod/v4";
 
 export const createCampaignSchema = z.object({
@@ -28,6 +29,7 @@ export async function createCampaign(
   actorId: string,
   workspaceId: string,
 ) {
+  await assertOwnerReferencesInWorkspace(db, workspaceId, { businessId: input.businessId });
   const record = await db.marketingCampaign.create({
     data: {
       workspaceId,

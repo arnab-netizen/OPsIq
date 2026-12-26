@@ -14,9 +14,23 @@
  * ✓ Return generic fallback for non-RuntimeError exceptions
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { RuntimeError, createDBError } from "@/runtime/runtime-errors";
 import { requestContext } from "@/runtime/request-context";
+
+afterEach(() => { vi.useRealTimers(); });
+
+/** Operator-facing fields must carry no technical database detail; the generated identifiers are checked by shape, not by substring. */
+function assertOperatorSafe(response: { correlation_id: string; request_id: string } & Record<string, unknown>): void {
+  const { correlation_id, request_id, ...fields } = response;
+  expect(correlation_id).toMatch(/^corr_\d+_[a-z0-9]+$/);
+  expect(request_id).toMatch(/^req_\d+_[a-z0-9]+$/);
+  const body = JSON.stringify(fields);
+  expect(body).not.toContain("PrismaClientInitializationError");
+  expect(body).not.toContain("database server");
+  expect(body).not.toContain("127.0.0.1");
+  expect(body).not.toContain("5432");
+}
 
 describe("PHASE I10: Diagnosis Route Error Sanitization", () => {
   describe("Error response pattern verification", () => {
@@ -43,12 +57,23 @@ describe("PHASE I10: Diagnosis Route Error Sanitization", () => {
 
       const operatorSafeResponse = technicalError.toOperatorSafeJSON();
 
-      // Operator-safe response must NOT contain technical details
-      const body = JSON.stringify(operatorSafeResponse);
-      expect(body).not.toContain("PrismaClientInitializationError");
-      expect(body).not.toContain("database server");
-      expect(body).not.toContain("127.0.0.1");
-      expect(body).not.toContain("5432");
+      // Operator-safe response must NOT contain technical details. The two correlation identifiers are opaque, GENERATED values
+      // (`corr_<epoch-ms>_<random>`): scanning them for a short digit string such as "5432" is a time-dependent false positive
+      // (CI-753-04), so every OTHER field is scanned in full and the identifiers are checked by shape instead.
+      assertOperatorSafe(operatorSafeResponse);
+    });
+
+    it("CI-753-04: the check is stable when the clock puts '5432' inside the generated identifiers, and still catches a real leak", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(1798155432500); // 2026-12-24T23:37:12.5Z — the epoch milliseconds contain the digits 5432
+      const ctx = requestContext.createErrorContext("ws-1");
+      const safe = createDBError("PrismaClientInitializationError: Can't reach database server at 127.0.0.1:5432", ctx).toOperatorSafeJSON();
+      expect(safe.correlation_id).toContain("5432"); // the generated value really does contain it
+      assertOperatorSafe(safe); // ...and the response is still (correctly) judged safe
+
+      // Negative control: a genuine leak in a non-identifier field is still detected by the same helper.
+      expect(() => assertOperatorSafe({ ...safe, message: "Can't reach database server at 127.0.0.1:5432" })).toThrow();
+      expect(() => assertOperatorSafe({ ...safe, recovery_suggestion: "PrismaClientInitializationError" })).toThrow();
     });
 
     it("generic fallback message should not expose raw error", () => {

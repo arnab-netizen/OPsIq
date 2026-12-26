@@ -28,6 +28,7 @@ vi.mock("@/lib/canonical-route-enforcement", () => ({
       handler(ctx, params),
 }));
 
+import { workspaceWithActiveMember } from "../test-helpers/active-member-workspace";
 import { db } from "@/lib/db";
 import { teardownOwnerBusiness } from "../test-helpers/owner-business-teardown";
 import { createBusiness } from "@/services/founder-recovery/business.service";
@@ -100,7 +101,7 @@ function ctx(workspaceId: string, path: string) {
 
 describe("[db] canonical owner decision — consolidation", () => {
   it("[db] §23 production scenario: verified item excluded, one primary, Finance-vs-Strategy resolved", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Scenario");
     const { minorId } = await seedProductionScenario(workspaceId, businessId);
 
@@ -136,7 +137,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] Home = Cockpit = Command Center = Priorities primary, through the real route handlers", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Invariant");
     await seedProductionScenario(workspaceId, businessId);
     const qs = `?businessId=${businessId}`;
@@ -174,7 +175,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] business switch: each business resolves its own decision with no cross-business leakage", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const a = await newBusiness(workspaceId, "QA Decision A");
     const b = await newBusiness(workspaceId, "QA Decision B");
     await seedProductionScenario(workspaceId, a);
@@ -202,7 +203,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] no information loss: every domain dashboard's top open, unverified action is in the canonical order", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Equivalence");
     const fSnap = await createFinancialSnapshot(businessId, {
       ...period(), currency: "INR", revenue: 100000, fixedCosts: 40000, variableCosts: 40000, discountAmount: 15000, cashOnHand: 50000,
@@ -232,7 +233,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] Finance missing data comes from the DIAGNOSED snapshot, not a later-period undiagnosed one", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Snapshot");
     const p = period();
     // Snapshot A (diagnosed): revenue only — costs and cash missing.
@@ -262,7 +263,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] a superseded unsafe cash reading never wins over a NEWER safe Finance diagnosis", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Cash Supersession");
     // Older cash triage (its evidence period ended 20 days before the Finance one): critical.
     const cfEnd = new Date(Date.now() - 20 * 86_400_000);
@@ -291,7 +292,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] a stale diagnosis becomes an explicit refresh-evidence target, not a 'do this now'", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Stale");
     const cf = await createCashflowSnapshot(businessId, {
       periodStart: "2026-05-01", periodEnd: "2026-05-31", currency: "INR", cashInHand: 5000, bankBalance: 0, dailyCollections: 200, receivables: 20000,
@@ -308,7 +309,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] 'what changed' does not depend on which route was visited (Home only, no Now View visit)", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Memory");
     const sSnap = await createSalesSnapshot(businessId, {
       ...period(), currency: "INR", leads: 200, qualifiedLeads: 100, orders: 5, revenue: 50000, averageOrderValue: 10000,
@@ -340,7 +341,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] concurrent reads record NO decision event: the read path persists nothing", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Concurrency");
     const sSnap = await createSalesSnapshot(businessId, {
       ...period(), currency: "INR", leads: 200, qualifiedLeads: 100, orders: 5, revenue: 50000, averageOrderValue: 10000,
@@ -356,7 +357,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] reproduction: a CURRENT unsafe cash reading whose actions all await new evidence never lets a lower class win silently", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Cash Confirm");
     const cf = await createCashflowSnapshot(businessId, {
       ...period(), currency: "INR", cashInHand: 5000, bankBalance: 0, dailyCollections: 200, receivables: 20000, receivablesOverdue: 15000,
@@ -394,7 +395,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] P1: an open LOWER survival action never hides a more severe survival issue whose action was cancelled", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Issue vs Action");
     const cf = await createCashflowSnapshot(businessId, {
       ...period(), currency: "INR", cashInHand: 5000, bankBalance: 0, dailyCollections: 200, receivables: 20000, receivablesOverdue: 15000,
@@ -422,7 +423,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] P1: stale unsafe cash evidence whose action was cancelled becomes a refresh target — lower-class work never wins", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Stale Survival");
     // Cash flow figures for a period ~100 days ago: out of date (45-day window), still unsafe.
     const end = new Date(Date.now() - 100 * 86_400_000);
@@ -456,7 +457,7 @@ describe("[db] canonical owner decision — consolidation", () => {
   });
 
   it("[db] completed work never appears in the canonical order", async () => {
-    const workspaceId = randomUUID();
+    const workspaceId = await workspaceWithActiveMember(actor);
     const businessId = await newBusiness(workspaceId, "QA Decision Completion");
     const sSnap = await createSalesSnapshot(businessId, {
       ...period(), currency: "INR", leads: 200, qualifiedLeads: 100, orders: 5, revenue: 50000, averageOrderValue: 10000,

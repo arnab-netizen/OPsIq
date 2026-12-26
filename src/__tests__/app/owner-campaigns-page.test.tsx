@@ -172,8 +172,13 @@ describe("CampaignsPage", () => {
     expect(title).toBeTruthy();
   });
 
+  const posts = () => fetchMock.mock.calls.filter(([, init]) => ((init as RequestInit | undefined)?.method ?? "GET").toUpperCase() === "POST");
+
   it("submits new campaign via POST", async () => {
     const { findByText } = renderWithProvider(<CampaignsPage />);
+    // The create form is bound to the resolved active business, so the page must have loaded it (and its campaigns) first. Clicking before
+    // that is refused with a message (see the next test); an earlier version of this test raced that window and failed under load.
+    await findByText("Summer Email Blast");
     const addBtn = await findByText("+ New Campaign");
     fireEvent.click(addBtn);
     await findByText("New Campaign");
@@ -181,12 +186,29 @@ describe("CampaignsPage", () => {
     const createBtn = await findByText("Create campaign");
     fireEvent.click(createBtn);
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining("/api/owner/marketing/campaigns"),
-        expect.objectContaining({ method: "POST" }),
-      );
+    await waitFor(() => { expect(posts()).toHaveLength(1); });
+    const [url, init] = posts()[0];
+    expect(String(url)).toContain("/api/owner/marketing/campaigns");
+    expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({ businessId: "biz-uuid-1" });
+  });
+
+  it("does not open the create form (and sends nothing) while the active business is still unresolved", async () => {
+    let releaseBusinesses: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { releaseBusinesses = resolve; });
+    const inner = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input: string | URL, init?: RequestInit) => {
+      if (String(input).includes("/api/owner/businesses") && (init?.method ?? "GET").toUpperCase() === "GET") await gate;
+      return inner(input, init);
     });
+    const { findByText, queryByText } = renderWithProvider(<CampaignsPage />);
+    fireEvent.click(await findByText("+ New Campaign"));
+    expect(await findByText(/select a business before you add this/i)).toBeTruthy();
+    expect(queryByText("Create campaign")).toBeNull();
+    expect(posts()).toHaveLength(0);
+    releaseBusinesses();
+    await findByText("Summer Email Blast");
+    fireEvent.click(await findByText("+ New Campaign"));
+    expect(await findByText("Create campaign")).toBeTruthy(); // control: once resolved, the same click opens the form
   });
 
   describe("business switch — never shows stale rows tagged as the newly selected business", () => {
@@ -244,7 +266,7 @@ describe("CampaignsPage", () => {
         return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
       });
 
-      const { findByText, queryByText, getByTestId } = renderWithProvider(<CampaignsPage />);
+      const { findByText, findByRole, queryByText, getByTestId } = renderWithProvider(<CampaignsPage />);
       await findByText("Summer Email Blast");
 
       fireEvent.change(getByTestId("business-context-selector"), { target: { value: "biz-uuid-2" } });
@@ -252,8 +274,11 @@ describe("CampaignsPage", () => {
       await waitFor(() => {
         expect(queryByText("Summer Email Blast")).toBeNull();
       });
-      // The failure must surface as an error, not as a silent fallback to the old business's rows.
-      await findByText("No campaigns yet");
+      // The failure must surface as an error with a retry (A-06): never the old business's rows, and never the empty state
+      // "No campaigns yet", which would present unknown data as "none".
+      await findByRole("alert");
+      expect(queryByText("Try again")).not.toBeNull();
+      expect(queryByText("No campaigns yet")).toBeNull();
       expect(queryByText("Summer Email Blast")).toBeNull();
     });
 

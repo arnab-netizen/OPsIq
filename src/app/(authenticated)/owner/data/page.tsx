@@ -38,6 +38,7 @@ import { firstReadStatement } from "@/domain/owner-finance/first-read-statement"
 import { QuickFinancialPicture } from "@/components/owner/QuickFinancialPicture";
 import { QuickBooksConnectionCard } from "@/components/owner/QuickBooksConnectionCard";
 
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 const FETCH_TIMEOUT_MS = 10_000;
 
 /** Used only for a payload from before `firstRead` existed: nothing is flagged as blocking. */
@@ -515,7 +516,7 @@ function CategoryGroups({ groups, firstRead }: { groups: OwnerDataGroupView[]; f
   );
 }
 
-export default function OwnerDataHubPage() {
+function OwnerDataHubPageBody() {
   // My Business is where the owner actually picks their active business — this used to keep
   // that choice only in a same-page ref (survived an in-page edit-triggered reload, but not
   // navigating to Money/Customers/Operations, which each independently re-derived their own
@@ -690,3 +691,6 @@ export default function OwnerDataHubPage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(OwnerDataHubPageBody);

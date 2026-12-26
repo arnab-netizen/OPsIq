@@ -226,7 +226,7 @@ export async function reassignAction(input: ReassignActionInput): Promise<Public
     const source = await lockFinancialSource(tx, workspaceId, cur.actionId);
     if (source) {
       if (source.status === "completed" || source.status === "cancelled") throw new ValidationError(`This ${source.kind.toLowerCase()} action is ${source.status}; it can no longer be reassigned.`);
-      await assertFinancialAssignee(tx, workspaceId, assignedTo);
+      await assertFinancialAssignee(tx, workspaceId, assignedTo, source);
     }
     // Compare-and-set on the status read above (extended unique where): a concurrent outcome record or reassignment makes this
     // fail closed instead of overwriting the newer state.
@@ -376,7 +376,10 @@ export async function followSourceAssignee(
   });
   if (!open || open.assignedTo === input.assignedTo) return;
   if (input.assignedTo === null) throw new ValidationError("An action with an open delegation cannot be left without an assignee; reassign it instead.");
-  await assertFinancialAssignee(tx, input.workspaceId, input.assignedTo);
+  // The authoritative action (already the subject of this owner change) supplies the business and classification the new assignee must be eligible for.
+  const source = await lockFinancialSource(tx, input.workspaceId, input.actionId);
+  if (!source) throw new ValidationError("Action not found in this workspace.");
+  await assertFinancialAssignee(tx, input.workspaceId, input.assignedTo, source);
   const res = await tx.ownerActionAssignment.updateMany({
     where: { id: open.id, workspaceId: input.workspaceId, status: "ASSIGNED" },
     data: { assignedTo: input.assignedTo, assignedById: input.actorId, reassignReason: "The authoritative action was reassigned.", updatedBy: input.actorId },

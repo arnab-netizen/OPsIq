@@ -9,7 +9,7 @@
 
 /* eslint-disable react-hooks/set-state-in-effect -- fetch-on-mount is the intentional pattern */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, EmptyState, TableListSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 import { DelegatedTaskStatus } from "@/domain/execution/delegated-task";
@@ -162,7 +162,13 @@ async function apiFetch(path: string) {
 export default function OwnerTasksPage() {
   const { activeBusinessId } = useActiveBusiness();
   const [tasks, setTasks] = useState<TaskListItem[]>([]);
-  const [ownerWork, setOwnerWork] = useState<OwnerWorkItem[]>([]);
+  const [ownerWorkLoaded, setOwnerWork] = useState<OwnerWorkItem[]>([]);
+  // A-06: shown at RENDER time against the current business, so another business's items never appear after a switch (before the
+  // reload resolves, or when it fails). Workspace-level items (businessId null) belong to every business.
+  const ownerWork = useMemo(
+    () => ownerWorkLoaded.filter((t) => t.businessId === null || t.businessId === activeBusinessId),
+    [ownerWorkLoaded, activeBusinessId],
+  );
   const [ownerWorkError, setOwnerWorkError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

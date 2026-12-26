@@ -9,6 +9,7 @@
  *
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/owner-home/services.db.test.ts
  */
+import { workspaceWithActiveMember } from "../test-helpers/active-member-workspace";
 import { describe, it, expect, beforeAll } from "vitest";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
@@ -37,7 +38,7 @@ import { updateStrategyAction } from "@/services/owner-strategy/action.service";
 import { recordStrategyVerification } from "@/services/owner-strategy/verification.service";
 
 const actor = randomUUID();
-const ws = () => randomUUID();
+const ws = () => workspaceWithActiveMember(actor);
 
 beforeAll(async () => {
   await db.user.upsert({
@@ -103,7 +104,7 @@ function strategyAvoidScenario() {
 
 describe("[db] Owner Home service", () => {
   it("[db] builds the §19 owner-home summary from a real finance cycle", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     const cycle = await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -140,7 +141,7 @@ describe("[db] Owner Home service", () => {
   });
 
   it("[db] surfaces the last verified improvement after a verified action", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     const cycle = await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -166,7 +167,7 @@ describe("[db] Owner Home service", () => {
   });
 
   it("[db] empty business has no summary (nothing invented)", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const home = await getOwnerHome(workspaceId, businessId);
     expect(home.hasData).toBe(false);
@@ -175,14 +176,14 @@ describe("[db] Owner Home service", () => {
   });
 
   it("[db] enforces workspace isolation (cross-workspace business is NotFound)", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createFinancialSnapshot(businessId, leakySnapshot(), actor, workspaceId);
     await runFinanceDiagnosis(businessId, snap.id, actor, workspaceId);
 
     // A different workspace requesting this business id falls back to its own (none) →
     // never returns the foreign business's data.
-    const foreign = await getOwnerHome(ws(), businessId);
+    const foreign = await getOwnerHome(randomUUID(), businessId);
     expect(foreign.selectedBusinessId).toBeNull();
     expect(foreign.hasData).toBe(false);
 
@@ -195,7 +196,7 @@ describe("[db] Owner Home service", () => {
   // the newest cycle's action chain.
 
   it("[db] DC-PROJ-001: sales verified improvement survives re-diagnosis cycle rollover", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createSalesSnapshot(businessId, salesDistressSnapshot(), actor, workspaceId);
     const cycle = await runSalesDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -223,7 +224,7 @@ describe("[db] Owner Home service", () => {
   });
 
   it("[db] DC-PROJ-001: operations verified improvement survives re-diagnosis cycle rollover", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createOperationsSnapshot(businessId, operationsOverloadSnapshot(), actor, workspaceId);
     const cycle = await runOperationsDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -251,7 +252,7 @@ describe("[db] Owner Home service", () => {
   });
 
   it("[db] DC-PROJ-001: sop verified improvement survives re-diagnosis cycle rollover", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createSopSnapshot(businessId, sopBreakdownSnapshot(), actor, workspaceId);
     const cycle = await runSopDiagnosis(businessId, snap.id, actor, workspaceId);
@@ -279,7 +280,7 @@ describe("[db] Owner Home service", () => {
   });
 
   it("[db] DC-PROJ-001: strategy verified improvement survives re-diagnosis cycle rollover", async () => {
-    const workspaceId = ws();
+    const workspaceId = await ws();
     const businessId = await newBusiness(workspaceId);
     const snap = await createStrategySnapshot(businessId, strategyAvoidScenario(), actor, workspaceId);
     const cycle = await runStrategyDiagnosis(businessId, snap.id, actor, workspaceId);

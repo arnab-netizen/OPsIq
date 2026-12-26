@@ -36,7 +36,10 @@ export async function verifyEmailAndChoosePassword(
   // Opening the link must NOT verify anything by itself: only the explicit click does.
   await page.goto(`/verify-email?token=${raw}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Verify my email" }).click();
-  await page.waitForURL(/\/reset-password\?.*setup=1/, { timeout: 15000 });
+  // The product keeps the one-time setup token in the URL FRAGMENT (never sent to the server, so not in access logs or Referer; see
+  // src/app/verify-email/page.tsx). Follow that contract, and prove it: the token must not be in the query string. The token is never printed.
+  await page.waitForURL(/\/reset-password#(?=.*\bsetup=1\b)/, { timeout: 15000 });
+  expect(new URL(page.url()).search, "the setup token must travel in the fragment, not the query string").not.toMatch(/token/i);
 
   await expect(page.getByText("Choose your password")).toBeVisible();
   await page.getByLabel("Password", { exact: true }).fill(opts.password);

@@ -4,13 +4,22 @@
  * a sole operator may self-attest (recorded SELF_ATTESTED, never INDEPENDENT); unknown completer => no independence claim.
  * Run: TEST_WITH_DB=true npx vitest run src/__tests__/services/owner-finance/verification-separation-of-duty.db.test.ts
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { Pool, type PoolClient } from "pg";
+import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { ROLES } from "@/domain/constants/roles";
 import { recordFinanceVerification } from "@/services/owner-finance/verification.service";
 import { FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY, updatePolicy } from "@/services/governance/operating-policy.service";
 import { SeparationOfDutyViolationError } from "@/services/owner-mode/owner-outcome-verification.service";
+
+// Test-only fault injection: fail ONLY the verification audit write, and only when the flag is set (every other audit write passes through).
+const audit = vi.hoisted(() => ({ failVerification: false }));
+vi.mock("@/infra/audit", async (orig) => {
+  const m = await orig<typeof import("@/infra/audit")>();
+  return { ...m, emitAuditEvent: (i: { eventName: string }, c?: unknown) => (audit.failVerification && i.eventName === "owner.finance_outcome_verified" ? Promise.reject(new Error("audit store unavailable")) : (m.emitAuditEvent as (...a: unknown[]) => Promise<string>)(i, c)) };
+});
 
 const input = { beforeValue: 10, afterValue: 20, targetDirection: "up", targetValue: 15, evidence: ["bank statement"] } as never;
 
@@ -173,6 +182,96 @@ describe("finance verification separation of duty [db]", () => {
       expect(row.independence).not.toBe("INDEPENDENT"); // the completer verified every action here
       if (row.independence === "SELF_ATTESTED") expect(row.selfAttestReason).toBe("SOLE_OPERATOR_NO_ELIGIBLE_VERIFIER");
     }
+  });
+
+
+  it("HA-06: a suspended or offboarded member is not an eligible independent verifier (the sole operator is not blocked by someone who cannot verify)", async () => {
+    await member(b, ws);
+    const id = await seedAction(a, "in_progress");
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: b }, data: { suspendedAt: new Date() } });
+    const { verification: v } = await recordFinanceVerification(id, input, a, ws);
+    expect(v.independence).toBe("SELF_ATTESTED");
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: b }, data: { suspendedAt: null, offboardedAt: new Date() } });
+    expect((await recordFinanceVerification(id, input, a, ws)).verification.independence).toBe("SELF_ATTESTED");
+    await db.workspaceMembership.updateMany({ where: { workspaceId: ws, userId: b }, data: { offboardedAt: null } });
+    await expect(recordFinanceVerification(id, input, a, ws), "control: an active eligible verifier restores the block").rejects.toBeInstanceOf(SeparationOfDutyViolationError);
+  });
+
+  // HA-06: mandatory verification state and its audit evidence must be decided against the CURRENT authoritative facts, atomically.
+  // Deterministic interleaving: a SEPARATE connection holds an uncommitted change (what a concurrent writer does) while the verification runs; the
+  // verification must wait for it (row locks) and then judge the committed result, instead of acting on a stale pre-change read.
+  describe("HA-06 transactional consistency (deterministic concurrency)", () => {
+    let pool: Pool; let held: PoolClient | null = null;
+    beforeEach(() => { pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3 }); });
+    afterEach(async () => { if (held) { await held.query("ROLLBACK").catch(() => undefined); held.release(); held = null; } audit.failVerification = false; await pool.end(); });
+    const hold = async (sql: string, params: unknown[]) => { held = await pool.connect(); await held.query("BEGIN"); await held.query(sql, params); };
+    const release = async () => { await held!.query("COMMIT"); held!.release(); held = null; };
+    const settled = (p: Promise<unknown>) => { let s = false; p.then(() => { s = true; }, () => { s = true; }); return () => s; };
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const count = (id: string) => db.ownerFinanceVerification.count({ where: { actionId: id } });
+
+    it("a cancellation racing a verification: the verification waits for it and is then refused (no verification of a cancelled action)", async () => {
+      await member(b, ws);
+      const id = await seedAction(a, "in_progress");
+      await hold("UPDATE owner_finance_actions SET status = 'cancelled' WHERE id = $1::uuid", [id]);
+      const p = recordFinanceVerification(id, input, b, ws); const done = settled(p);
+      await wait(500);
+      expect(done(), "the verification must wait for the uncommitted cancellation (action row lock)").toBe(false);
+      await release();
+      await expect(p).rejects.toThrow(/cancel/i);
+      expect(await count(id)).toBe(0);
+    });
+
+    it("a verifier suspended concurrently cannot record the verification", async () => {
+      await member(b, ws);
+      const id = await seedAction(a, "in_progress");
+      await hold("UPDATE workspace_memberships SET suspended_at = now() WHERE workspace_id = $1::uuid AND user_id = $2::uuid", [ws, b]);
+      const p = recordFinanceVerification(id, input, b, ws); const done = settled(p);
+      await wait(500);
+      expect(done(), "the verification must wait for the uncommitted suspension (membership lock)").toBe(false);
+      await release();
+      await expect(p).rejects.toBeDefined();
+      expect(await count(id)).toBe(0);
+    });
+
+    it("a mandatory-policy change racing a sole-operator verification is applied: the self-attestation is refused and nothing is written", async () => {
+      await updatePolicy(ws, FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY, { hardBlock: false }, a);
+      const id = await seedAction(a, "in_progress");
+      await hold("UPDATE operating_policies SET hard_block = true WHERE workspace_id = $1::uuid AND policy_key = $2", [ws, FINANCE_INDEPENDENT_VERIFICATION_POLICY_KEY]);
+      const p = recordFinanceVerification(id, input, a, ws); const done = settled(p);
+      await wait(500);
+      expect(done(), "the verification must wait for the uncommitted policy change (policy row lock)").toBe(false);
+      await release();
+      await expect(p).rejects.toBeInstanceOf(SeparationOfDutyViolationError);
+      expect(await count(id)).toBe(0);
+    });
+
+    it("a mandatory audit-write failure rolls the verification back (no verification without its audit evidence)", async () => {
+      await member(b, ws);
+      const id = await seedAction(a, "in_progress");
+      audit.failVerification = true;
+      await expect(recordFinanceVerification(id, input, b, ws)).rejects.toThrow(/audit store unavailable/);
+      audit.failVerification = false;
+      expect(await count(id), "no verification row may survive a failed mandatory audit write").toBe(0);
+      expect(await db.auditEvent.count({ where: { workspaceId: ws, eventName: AUDIT_EVENTS.OWNER_FINANCE_OUTCOME_VERIFIED, entityType: "OwnerFinanceVerification" } })).toBe(0);
+      await expect(recordFinanceVerification(id, input, b, ws), "control: with the audit store back, the same verification succeeds").resolves.toBeDefined();
+      expect(await count(id)).toBe(1);
+    });
+
+    it("competing submissions and legitimate repeated observations are all recorded, each with its audit event, without deadlock", async () => {
+      await member(b, ws);
+      const id = await seedAction(a, "in_progress");
+      const results = await Promise.race([
+        Promise.all([recordFinanceVerification(id, input, b, ws), recordFinanceVerification(id, input, b, ws), recordFinanceVerification(id, input, b, ws)]),
+        wait(30_000).then(() => { throw new Error("DEADLOCK_OR_HANG"); }),
+      ]);
+      expect(results).toHaveLength(3);
+      await recordFinanceVerification(id, { ...input, afterValue: 21 } as never, b, ws); // a later observation is legitimate history, not a duplicate
+      const rows = await db.ownerFinanceVerification.findMany({ where: { actionId: id } });
+      expect(rows).toHaveLength(4);
+      expect(rows.every((r) => r.independence === "INDEPENDENT")).toBe(true);
+      expect(await db.auditEvent.count({ where: { workspaceId: ws, eventName: AUDIT_EVENTS.OWNER_FINANCE_OUTCOME_VERIFIED, entityType: "OwnerFinanceVerification" } })).toBe(4);
+    });
   });
 
   describe("mandatory independent verification (OperatingPolicy, hard block)", () => {

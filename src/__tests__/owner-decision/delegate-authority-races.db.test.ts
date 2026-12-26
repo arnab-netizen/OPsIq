@@ -69,6 +69,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegate authority races and binding
       await db.userRoleAssignment.create({ data: { id: randomUUID(), userId: u, role: u === owner ? ROLES.ADMIN_OR_PORTFOLIO_MANAGER : ROLES.ANALYST, scope: "workspace", scopeId: ws, isActive: true } });
     }
     await db.ownerBusiness.create({ data: { id: biz, workspaceId: ws, name: "b", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    for (const u of [staff, staff2]) await db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: u, businessId: biz } });
     await db.ownerBusiness.create({ data: { id: bizOther, workspaceId: other, name: "b2", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
     // Current evidence + a real diagnosis, so the safety gates see the same state they would in operation
     const end = new Date(Date.now() - 40 * 86_400_000); const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -80,6 +81,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] delegate authority races and binding
   beforeEach(() => { hooks.beforeService = undefined; hooks.beforeCas = undefined; hooks.failClosure = false; actor = staff; });
   afterAll(async () => {
     for (const m of ["ownerActionAssignment", "ownerFinanceAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerStandingInstruction", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: { in: [ws, other] } } }).catch(() => undefined);
+    await db.membershipBusinessScope.deleteMany({ where: { workspaceId: ws } });
     await db.userRoleAssignment.deleteMany({ where: { scopeId: ws } });
     await db.workspaceMembership.deleteMany({ where: { workspaceId: ws } });
     await db.clientAccount.deleteMany({ where: { id: { in: [ws, other] } } });

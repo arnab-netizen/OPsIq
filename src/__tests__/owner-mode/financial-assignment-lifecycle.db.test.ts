@@ -38,6 +38,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] finance/budget action <-> delegation
     for (const u of [owner, staff, staff2]) await db.workspaceMembership.create({ data: { userId: u, workspaceId: ws, role: u === owner ? "admin" : "member", isActive: true } });
     await db.workspaceMembership.create({ data: { userId: outsider, workspaceId: other, role: "member", isActive: true } });
     for (const [id, w] of [[biz, ws], [bizB, ws], [bizOther, other]] as const) await db.ownerBusiness.create({ data: { id, workspaceId: w, name: "b", businessType: "generic_local_service", currency: "INR", version: 1, updatedAt: new Date() } });
+    // Combined policy: a plain member of a business WITHOUT active sites executes its financial actions only through an explicit whole-business assignment.
+    for (const u of [staff, staff2]) for (const b of [biz, bizB]) await db.membershipBusinessScope.create({ data: { id: randomUUID(), workspaceId: ws, userId: u, businessId: b, createdById: owner } });
     const end = new Date(Date.now() - 40 * 86_400_000); const iso = (d: Date) => d.toISOString().slice(0, 10);
     const p = { periodStart: iso(new Date(end.getTime() - 20 * 86_400_000)), periodEnd: iso(end), currency: "INR" };
     await createCashflowSnapshot(biz, { ...p, bankBalance: 0 } as any, owner, ws);
@@ -46,6 +48,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] finance/budget action <-> delegation
   });
   afterAll(async () => {
     for (const m of ["ownerActionAssignment", "ownerFinanceAction", "ownerBudgetAction", "ownerFinanceFinding", "ownerFinanceCycle", "ownerFinancialSnapshot", "ownerCashflowSnapshot", "ownerAttentionEvent", "ownerBusiness", "auditEvent"]) await (db as any)[m].deleteMany({ where: { workspaceId: { in: [ws, other] } } }).catch(() => undefined);
+    await db.membershipBusinessScope.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
     await db.workspaceMembership.deleteMany({ where: { workspaceId: { in: [ws, other] } } });
   });
 

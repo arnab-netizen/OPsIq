@@ -295,7 +295,10 @@ describe("UX-01 — canonical ActiveBusinessContext adoption", () => {
     for (const [label, rel] of Object.entries(UX01_REQUEST_SEQ_PAGES)) {
       it(`${label} guards its business-scoped read(s) with a requestSeq out-of-order guard`, () => {
         const src = readOwnerPage(rel);
-        expect(src).toContain("requestSeq");
+        // Contract evolution (A-06): the shared useBusinessScopedData hook is the stronger form of the same invariant
+        // (abort of the obsolete request AND a render-time check that returned data belongs to the selected business),
+        // so a page that has moved onto it satisfies this guard without a hand-rolled counter.
+        expect(src.includes("requestSeq") || src.includes("useBusinessScopedData(")).toBe(true);
       });
     }
 

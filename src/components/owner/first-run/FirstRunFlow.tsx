@@ -60,7 +60,11 @@ function friendly(err: unknown, _context?: "load" | "save" | "action"): string {
 
 export function FirstRunFlow() {
   const { refreshBusinesses, setActiveBusinessId, activeBusinessId, loading: businessContextLoading } = useActiveBusiness();
-  const [ctx, setCtx] = useState<FirstRunContext | null>(null);
+  const [ctxState, setCtx] = useState<FirstRunContext | null>(null);
+  // A-06: the flow is about the ACTIVE business. A context loaded for another business (the previous selection, or one left in state
+  // when the new business's load failed) is never rendered or acted on; a context with no business yet (NEEDS_BUSINESS) is business-less
+  // by definition and stays valid while the owner creates the first one.
+  const ctx = ctxState && (!activeBusinessId || !ctxState.business || ctxState.business.id === activeBusinessId) ? ctxState : null;
   const [loadError, setLoadError] = useState<string | null>(null);
   const [view, setView] = useState<FirstMoneyReadView | null>(null);
   const [mode, setMode] = useState<Mode>("result");

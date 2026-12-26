@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/ui/primitives/button";
 import { EmptyState, LoadingState } from "@/ui/primitives/states";
 import { Modal } from "@/ui/primitives/modal";
@@ -10,6 +10,8 @@ import { PageContainer } from "@/ui/primitives/page-container";
 import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
+import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 async function apiFetch(path: string, init?: RequestInit) {
   const res = await fetch(path, {
@@ -54,73 +56,46 @@ export default function ProcurementPage() {
   // context's own fetch on every mount).
   const { businesses, activeBusinessId, setActiveBusinessId, loading: contextLoading } = useActiveBusiness();
   const businessId = activeBusinessId;
-  const [orders, setOrders] = useState<any[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  // An error belongs to the business it was raised under: it is never shown under another business.
+  const [errorState, setErrorState] = useState<{ businessId: string | null; message: string } | null>(null);
+  const error = errorState && errorState.businessId === businessId ? errorState.message : null;
+  const setError = (message: string) => setErrorState({ businessId, message });
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  // Presentation-only: prevents rendering EmptyState before this business's
-  // orders have actually finished loading (see G8 in the 14 Sep 2026 audit —
-  // this route previously showed a false "No purchase orders yet" flash
-  // while data was still in flight).
-  const [ordersLoading, setOrdersLoading] = useState(true);
-  const loading = contextLoading || ordersLoading;
+  // A PO form stays bound to the business it was opened for, so changing the selector can never retarget the save (A-06).
+  const binding = useBusinessBinding();
 
-  // Presentation-only: guards against two ordering bugs when the owner switches
-  // business via BusinessContextSelector — (a) the previous business's rows
-  // staying on screen while the new business's request is in flight (so the
-  // selector shows business B while the table still shows business A's
-  // orders), and (b) an in-flight request for a business the owner has since
-  // switched away from resolving late and clobbering the newer selection's
-  // rows. requestIdRef makes each loadOrders call ignore any response that
-  // isn't for the most recently started request. No endpoint/param/payload
-  // change — this is purely which local render each response is allowed to
-  // produce.
-  const requestIdRef = useRef(0);
-  const loadOrders = useCallback(async (bid: string) => {
-    const requestId = ++requestIdRef.current;
-    setOrders([]);
-    setOrdersLoading(true);
-    try {
-      const data = await apiFetch(`/api/owner/procurement/purchase-orders?businessId=${bid}`);
-      if (requestIdRef.current !== requestId) return;
-      setOrders(data.orders ?? []);
-    } catch (e: any) {
-      if (requestIdRef.current !== requestId) return;
-      setError(classifyOperatorError(e, { context: "load" }).operatorMessage);
-    } finally {
-      if (requestIdRef.current === requestId) setOrdersLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (contextLoading) return;
-    if (!activeBusinessId) {
-      // No business selected once the context has resolved — nothing else will
-      // clear ordersLoading, so settle it here rather than showing a permanent spinner.
-      // Also invalidate any in-flight request so a late response can't repopulate
-      // orders after we've already decided there's no business to show them for.
-      requestIdRef.current++;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- presentation-only loading-flag settle, not a data fetch.
-      setOrders([]);
-      setOrdersLoading(false);
-      return;
-    }
-    void loadOrders(activeBusinessId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only on context resolution/switch, not on every loadOrders identity change
-  }, [contextLoading, activeBusinessId]);
+  // Business-scoped read: orders are returned only for exactly the selected business (checked at render time), a late or
+  // failed response for another business can never replace them, and "loading", "failed" and "none yet" stay distinct.
+  const ordersQuery = useBusinessScopedData(
+    { businessId },
+    async (signal) => (await apiFetch(`/api/owner/procurement/purchase-orders?businessId=${businessId}`, { signal })).orders as any[] ?? [],
+    { enabled: !contextLoading && !!businessId },
+  );
+  const orders = ordersQuery.data ?? [];
+  const loadError = ordersQuery.status === "error" ? classifyOperatorError(ordersQuery.error, { context: "load" }).operatorMessage : null;
+  const loading = contextLoading || ordersQuery.status === "loading";
+  const boundBusiness = businesses.find((b) => b.id === binding.boundBusinessId) ?? null;
+  const awayFromBound = !!binding.boundBusinessId && !binding.isCurrent(businessId);
 
   const openCreate = () => {
+    // No form may open against an unresolved business: it would bind nothing and "Create PO" could never send (CI-753-05).
+    if (!businessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     setForm({ poNumber: "", vendorName: "", description: "", qty: "1", unitPrice: "", notes: "" });
+    binding.bind(businessId);
     setShowCreate(true);
   };
 
+  const closeCreate = () => { setShowCreate(false); binding.clear(); };
+
   const handleCreate = async () => {
-    if (!businessId) return;
+    const targetBusinessId = binding.boundBusinessId;
+    if (!targetBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
     setSaving(true);
     try {
       const payload = {
-        businessId,
+        businessId: targetBusinessId,
         poNumber: form.poNumber,
         vendorName: form.vendorName || null,
         lineItems: [{
@@ -135,8 +110,8 @@ export default function ProcurementPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      setShowCreate(false);
-      loadOrders(businessId);
+      closeCreate();
+      if (targetBusinessId === businessId) ordersQuery.reload();
     } catch (e: any) {
       setError(classifyOperatorError(e, { context: "save" }).operatorMessage);
     } finally {
@@ -152,7 +127,7 @@ export default function ProcurementPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ toStatus }),
       });
-      loadOrders(businessId);
+      ordersQuery.reload();
     } catch (e: any) {
       setError(classifyOperatorError(e, { context: "action" }).operatorMessage);
     }
@@ -166,7 +141,7 @@ export default function ProcurementPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ toStatus: "CANCELLED" }),
       });
-      loadOrders(businessId);
+      ordersQuery.reload();
     } catch (e: any) {
       setError(classifyOperatorError(e, { context: "action" }).operatorMessage);
     }
@@ -194,9 +169,16 @@ export default function ProcurementPage() {
         <div className="mb-4 p-3 bg-destructive/10 text-destructive rounded text-sm">{error}</div>
       )}
 
+      {loadError && (
+        <div role="alert" className="mb-4 p-3 bg-destructive/10 text-destructive rounded text-sm flex items-center justify-between gap-3">
+          <span>{loadError}</span>
+          <Button variant="outline" onClick={ordersQuery.reload}>Try again</Button>
+        </div>
+      )}
+
       {loading ? (
         <LoadingState message="Loading purchase orders…" />
-      ) : orders.length === 0 ? (
+      ) : ordersQuery.status === "error" ? null : orders.length === 0 ? (
         <EmptyState
           title="No purchase orders yet"
           description="Create your first purchase order to start tracking spend and delivery against a vendor."
@@ -255,8 +237,13 @@ export default function ProcurementPage() {
         </div>
       )}
 
-      <Modal isOpen={showCreate} onClose={() => setShowCreate(false)} title="New Purchase Order">
+      <Modal isOpen={showCreate} onClose={closeCreate} title="New Purchase Order">
         <div className="space-y-3">
+          {awayFromBound && (
+            <p role="status" className="text-sm rounded bg-muted p-2">
+              This order is for <strong>{boundBusiness?.name ?? "the business you started it in"}</strong>, not the business now selected. It will be saved there.
+            </p>
+          )}
           <Input
             label="PO number"
             hint="e.g. PO-2026-001"
@@ -295,7 +282,7 @@ export default function ProcurementPage() {
           />
         </div>
         <div className="flex justify-end gap-2 mt-4">
-          <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+          <Button variant="outline" onClick={closeCreate}>Cancel</Button>
           <Button onClick={handleCreate} disabled={saving}>Create PO</Button>
         </div>
       </Modal>

@@ -13,6 +13,8 @@ import Link from "next/link";
 import { Button, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 import { useActiveBusiness } from "@/context/active-business-context";
 import { staleEvidenceNotice } from "@/domain/owner-mode/owner-onboarding";
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
+import { toOperatorSafeError } from "@/lib/operator-safe-errors";
 import {
   computeStartHereSteps, hasEngagedPriorityForBusiness,
   nextStartHereStep,
@@ -45,14 +47,14 @@ async function api(path: string, init?: RequestInit) {
   }
 }
 
-export default function StartHerePage() {
+function StartHerePageBody() {
   const router = useRouter();
   const { activeBusinessId, activeBusiness, needsBusinessRecovery, loading: contextLoading } = useActiveBusiness();
   const [steps, setSteps] = useState<StartHereStep[] | null>(null);
   const [canRunFirstDiagnosis, setCanRunFirstDiagnosis] = useState(false);
   const [staleNotice, setStaleNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
@@ -110,7 +112,7 @@ export default function StartHerePage() {
       setCanRunFirstDiagnosis(onboarding.canRunFirstDiagnosis === true);
       setStaleNotice(staleEvidenceNotice(onboarding.evidenceFreshness));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't load your setup progress.");
+      setError(e);
     } finally {
       setLoading(false);
     }
@@ -167,7 +169,7 @@ export default function StartHerePage() {
         <PageHeader title="Start here" description={`Get OpsIQ working for ${businessName}`} />
       </div>
 
-      {error && <p className="text-sm text-destructive mb-4">{error}</p>}
+      {error != null && <p role="alert" className="text-sm text-destructive mb-4" data-testid="start-here-load-error">{toOperatorSafeError(error, "load").error}</p>}
 
       {canRunFirstDiagnosis && (
         <div className="mb-6 border-l-2 pl-5 py-1" style={{ borderColor: "var(--accent-ink)" }} data-testid="start-here-first-read-available">
@@ -264,3 +266,6 @@ export default function StartHerePage() {
     </PageContainer>
   );
 }
+
+// A-06: the whole page body is remounted per selected business so no previous-business state can survive a switch.
+export default withBusinessScopeReset(StartHerePageBody);

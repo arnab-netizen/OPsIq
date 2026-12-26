@@ -192,8 +192,13 @@ describe("InventoryPage", () => {
     expect(title).toBeTruthy();
   });
 
+  const posts = () => fetchMock.mock.calls.filter(([, init]) => ((init as RequestInit | undefined)?.method ?? "GET").toUpperCase() === "POST");
+
   it("submits new stock item via POST", async () => {
     const { findByText } = renderPage();
+    // The form is bound to the resolved active business: wait for the page to have loaded it before opening the form (an earlier version raced
+    // that window; clicking before it resolves is refused with a message, see the next test).
+    await findByText("Widget A");
     const addBtn = await findByText("+ Add Item");
     fireEvent.click(addBtn);
     await findByText("Add Stock Item");
@@ -201,12 +206,29 @@ describe("InventoryPage", () => {
     const createBtn = await findByText("Add item");
     fireEvent.click(createBtn);
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledWith(
-        expect.stringContaining("/api/owner/inventory/stock-items"),
-        expect.objectContaining({ method: "POST" }),
-      );
+    await waitFor(() => { expect(posts()).toHaveLength(1); });
+    const [url, init] = posts()[0];
+    expect(String(url)).toContain("/api/owner/inventory/stock-items");
+    expect(JSON.parse(String((init as RequestInit).body))).toMatchObject({ businessId: "biz-uuid-1" });
+  });
+
+  it("does not open the add form (and sends nothing) while the active business is still unresolved", async () => {
+    let releaseBusinesses: () => void = () => {};
+    const gate = new Promise<void>((resolve) => { releaseBusinesses = resolve; });
+    const inner = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input: string | URL, init?: RequestInit) => {
+      if (String(input).includes("/api/owner/businesses") && (init?.method ?? "GET").toUpperCase() === "GET") await gate;
+      return inner(input, init);
     });
+    const { findByText, queryByText } = renderPage();
+    fireEvent.click(await findByText("+ Add Item"));
+    expect(await findByText(/select a business before you add this/i)).toBeTruthy();
+    expect(queryByText("Add Stock Item")).toBeNull();
+    expect(posts()).toHaveLength(0);
+    releaseBusinesses();
+    await findByText("Widget A");
+    fireEvent.click(await findByText("+ Add Item"));
+    expect(await findByText("Add Stock Item")).toBeTruthy(); // control: once resolved, the same click opens the form
   });
 
   describe("business-switch fetch race safety (mount/business-context effect)", () => {
