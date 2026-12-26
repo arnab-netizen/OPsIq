@@ -1,7 +1,7 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-26T13:00Z",
+  "last_updated": "2026-12-26T13:50Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
@@ -52,7 +52,6 @@
     ]
   },
   "actual_blockers": [
-    "Terminal conclusions of post-merge runs 51947045049 and 51947103780 (in progress)",
     "Exact-SHA owner approval for each future merge",
     "Gate 2 / production migration, deployment and RELEASE_HOLD removal (owner-only)",
     "Hosted browser acceptance and human usability validation (not executed)",
@@ -88,15 +87,15 @@
     "post_merge_main_integration": {
       "run_id": 51947045049,
       "sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
-      "dispatched": "2026-12-26T12:22:08Z",
-      "conclusion": "PENDING"
+      "conclusion": "success",
+      "finished": "2026-12-26T13:42:59Z"
     },
     "post_merge_db_verification_lane_b": {
       "run_id": 51947103780,
       "sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
       "use_neon_secrets": "false",
-      "dispatched": "2026-12-26T12:22:40Z",
-      "conclusion": "PENDING"
+      "conclusion": "success",
+      "finished": "2026-12-26T12:58:41Z"
     }
   },
   "competitive_directive_2026-12-15": {

@@ -625,3 +625,10 @@ Other `npm audit --omit=dev` findings (13; 1 critical, 2 high): all trace to `pr
 5. **Duplicate Hugging Face entries** ("Hugging Face" directory entry and "Huggingface" custom) — redundant surface; remove one.
 6. **Failed/idle plugin connectors** (marketing, sales, operations, product-management plugin MCP servers) are blocked by the agent proxy and are inert here; they remain configured. Recommendation: disable plugin families OpsIQ does not use.
 Sequence proposed (owner approval needed for 1–2 and 4): first the CI-token scoping (item 1), then read-only connector profiles (item 2), then settings hardening (item 4).
+
+## Update 2026-12-26 (d): post-merge runs on main fb1c9135 — terminal conclusions
+
+Both owner-authorised runs completed **success** on the exact merge SHA `fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3` (branch `main`, event `workflow_dispatch`):
+- **Main Integration `51947045049`**: 2026-12-26 12:22:08Z → 13:42:59Z. Jobs: Classify change risk (success; MANUAL_DISPATCH path), Full DB Integration Suite (success; blocking suite and the non-blocking quarantine step both success, 0 failed steps), Main Integration Summary (success).
+- **DB Verification `51947103780`** (LANE_B throwaway Postgres, `use_neon_secrets=false`): 12:22:40Z → 12:58:41Z. LANE_B success; LANE_A skipped by design.
+Evidence level for the merge: **CI_PROVEN on main at the merge SHA** (post-merge Main Integration + DB Verification). This is engineering integration evidence only: not hosted evidence, not real-business evidence, not stage acceptance. No bundle is marked CLOSED here (bundle closure needs all four ledger evidence fields and owner acceptance); the two run ids are the `main_integration_run` and `db_verification_run` evidence for this merge. The earlier statement that post-merge acceptance was not executed is superseded by this record; the 403 for the engineering token is unchanged (the dispatches used the owner-linked connector identity, see item (c)1).
