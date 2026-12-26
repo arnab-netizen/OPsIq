@@ -1,7 +1,7 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-17T19:57Z",
+  "last_updated": "2026-12-26T10:00Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
@@ -14,8 +14,8 @@
   "stage_8": "Functionality preserved; original contract text unrecoverable; no authority invented",
   "ledger": "docs/opsiq/status/REMAINING_STAGE_ACCEPTANCE.yaml",
   "ledger_status": "PENDING - four evidence fields null for factory-stage-7-closure; an integrity validator passing against a PENDING ledger is not completion",
-  "main_sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
-  "main_sha_note": "PR #748 merged by owner-authorised exact-SHA merge (head 7fd8b5f4209426b4255c10403bf7b11c24f9f97e, base 8e9ad2956221a230cb82e14745568dd87fdab98f). Financial slice evidence: LOCAL_PROVEN + CI_PROVEN (PR run 50122411928, five checks green on exact head); post-merge Main Integration 50140820858 and DB Verification (LANE_B, use_neon_secrets=false) 50140904228 on the exact merge SHA both completed/success (verified via Actions API). Evidence level CI_PROVEN. NOT hosted-proven, NOT real-business-proven; Stage 7 not closed.",
+  "main_sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
+  "main_sha_note": "PR #753 merged by owner exact-SHA authorization (merge commit fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3, tree 7a58ec285c37009c3dd9cb055487b1256d77038e equal to the reviewed PR head e4898ebd9094e728d896ebffa686f74df7b8e4e4; parents 907a0546df432a70f2aac50cbe454abf1d0ec671 and the PR head). Evidence: CI_PROVEN on the PR head (run 51745867502, all jobs success incl. branch-protection; same tree as main). Post-merge Main Integration and DB Verification runs on the merge SHA are NOT yet executed: workflow_dispatch returned HTTP 403 for the engineering token (owner-only dispatch or a token with actions:write needed). No production deployment, migration or Gate 2 occurred; RELEASE_HOLD ACTIVE.",
   "production": {
     "deployment": "dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 built from c807a485 (release/* commit, not on main)",
     "migration_ledger": "193 rows, newest 20261119140000_subscription_stripe_subscription_created_at, 0 unfinished (re-read 2026-12-09 after M1)"
@@ -23,16 +23,19 @@
   "release_hold": "ACTIVE",
   "gate_2": "NOT EXECUTED. Complete-chain candidate prepared locally (23 pending, not 4): see checkpoint_2026-12-17_gate2_candidate. No production migration authorised.",
   "branches": {
-    "pr_b_candidate": {
-      "name": "claude/r6-integration-candidate",
-      "role": "R6 / PR-B preparation; PR #746 open; deployment suppressed; HEAD see branch_heads.local_integration_head"
-    },
     "main": {
-      "sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
-      "note": "unchanged; no merge authorised"
+      "sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
+      "note": "PR #753 merged 2026-12-26"
+    },
+    "claude/post-753-small-batch": {
+      "role": "current small-batch integration branch from main; deployment suppressed in vercel.json",
+      "status": "LOCAL until pushed"
+    },
+    "claude/finance-assignment-source": {
+      "note": "merged via PR #753; retained"
     }
   },
-  "active_requirement": "Owner directive 2026-12-17 (post-merge verification and Gate 2 controlled migration preparation): consolidated exact-SHA engineering candidate; continue finance/budget execution gap, Stage 7 probe investigation, evidence and pilot preparation, Stage 8 contract recovery. No production action authorised.",
+  "active_requirement": "Owner directive 2026-12-26 (post-#753 continuation): post-merge main acceptance; reconcile state; A-06/A-08/R8; browser specs 06,10,55,56,60 and low-literacy rewrite; business-binding race class; Action phantom-column defect (overdue/critical); security workstreams (Next.js candidate B, A-01, Undici, Node 24.24.0, Preview transition); read-only AI-agent extension supply-chain investigation; small-batch integration policy.",
   "pending_ci": [],
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
@@ -49,64 +52,41 @@
     ]
   },
   "actual_blockers": [
-    "Exact-SHA merge approval for PR #744 (after green checks)",
-    "production-operator approval for DISCOVER run 48135953264 (read-only)",
-    "Preview DATABASE_URL host verification (owner)",
-    "Gate 2 execution approvals",
-    "stage7-evidence-signing environment hardening; AI_BOUNDARY_ATTESTED_SHA; I4/I5/I10 acceptance-account decision"
+    "Post-merge Main Integration + DB Verification dispatch on fb1c9135923e (engineering token has no actions:write: HTTP 403) - owner or authorised token must dispatch",
+    "Exact-SHA owner approval for each future merge",
+    "Gate 2 / production migration, deployment and RELEASE_HOLD removal (owner-only, not authorised)",
+    "Hosted browser acceptance and human usability validation (not executed)",
+    "Stage acceptance (owner-only)"
   ],
-  "next_action": "Finish final validation of the Gate 2 candidate (claude/r6-gate2-package), freeze, record full SHA/tree/main/diff, add deployment suppression for the new branch, push once, open ONE PR, verify automatic CI on the exact SHA, present a separate exact-SHA merge decision (no merge, no production migration).",
+  "next_action": "Continue on branch claude/post-753-small-batch: land the Action effective-fields correction (focused local verification first), then business-binding race class, browser specs, A-06/A-08/R8. Post-merge Main Integration/DB Verification on fb1c9135 await an authorized dispatch.",
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
-    "state": "OWNER_BLOCKED",
-    "actionable_work": [],
+    "state": "ACTIONABLE",
+    "actionable_work": [
+      "Action effective-fields correction (branch claude/post-753-small-batch)",
+      "business-binding race class",
+      "browser specs 06,10,55,56,60 and low-literacy rewrite",
+      "A-06/A-08/R8",
+      "security investigations (read-only)"
+    ],
     "blockers": [
       {
         "kind": "OWNER",
-        "dependency": "Owner decisions: exact-SHA merge/release of PR746/Route A/PR747, production migrations (Gate 2), deployments and RELEASE_HOLD; G7 critical-risk floor; G2/G3 notification semantics and email-preference schema; G6 OAuth registration; G13 agent endpoint strategy; G11 executor scope",
-        "authority_source": "CLAUDE.md owner-only list and owner directive 2026-12-15 (no production migrations, restricted merges or deployments authorised)",
-        "evidence": {
-          "type": "file",
-          "ref": ".claude/active-state.json cross_session_directive_2026-12-15 + docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md sections I-L"
-        },
-        "blocks": [
-          "release of PR746 / Route A / PR747",
-          "G2",
-          "G6",
-          "G7",
-          "G11",
-          "G13"
-        ]
+        "dependency": "post-merge workflow dispatch, merges, Gate 2, deployment, RELEASE_HOLD"
       }
-    ],
-    "note": "All authorised engineering complete on branch evidence: PR747 ab79a7c99, Route A ff6bf9aa5, a11y 0b32e2789, integration f3a357b40 (G5 manifest, governance-scan fixes, G12) green; production ledger/schema fingerprints reconcile with repo 1-193; no hosted/real-user evidence."
+    ]
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
   "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied",
   "active_ci": {
-    "owner_dispatched_post_merge": [
-      {
-        "run_id": 50140820858,
-        "workflow": "Main Integration",
-        "sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
-        "status_when_checked": "completed",
-        "conclusion": "success",
-        "verified_via": "Actions API, head_sha equals merge SHA"
-      },
-      {
-        "run_id": 50140904228,
-        "workflow": "DB Verification",
-        "lane": "LANE_B",
-        "use_neon_secrets": false,
-        "sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
-        "status_when_checked": "completed",
-        "conclusion": "success",
-        "verified_via": "Actions API, head_sha equals merge SHA"
-      }
-    ],
-    "note": "Both owner-dispatched post-merge runs completed/success on 4d3f0ed9 (integration evidence: CI_PROVEN, not hosted/real-business). No CI active."
+    "pr753_head_run": {
+      "run_id": 51745867502,
+      "sha": "e4898ebd9094e728d896ebffa686f74df7b8e4e4",
+      "conclusion": "success"
+    },
+    "post_merge": "NOT_DISPATCHED (403)"
   },
   "competitive_directive_2026-12-15": {
     "deliverable": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md (section: Claude Duet competitive register)",
