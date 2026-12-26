@@ -1,7 +1,7 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-26T10:00Z",
+  "last_updated": "2026-12-26T13:00Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
@@ -52,9 +52,9 @@
     ]
   },
   "actual_blockers": [
-    "Post-merge Main Integration + DB Verification dispatch on fb1c9135923e (engineering token has no actions:write: HTTP 403) - owner or authorised token must dispatch",
+    "Terminal conclusions of post-merge runs 51947045049 and 51947103780 (in progress)",
     "Exact-SHA owner approval for each future merge",
-    "Gate 2 / production migration, deployment and RELEASE_HOLD removal (owner-only, not authorised)",
+    "Gate 2 / production migration, deployment and RELEASE_HOLD removal (owner-only)",
     "Hosted browser acceptance and human usability validation (not executed)",
     "Stage acceptance (owner-only)"
   ],
@@ -64,16 +64,15 @@
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "Action effective-fields correction (branch claude/post-753-small-batch)",
-      "business-binding race class",
       "browser specs 06,10,55,56,60 and low-literacy rewrite",
       "A-06/A-08/R8",
-      "security investigations (read-only)"
+      "connector/plugin/skill permission review (read-only)",
+      "small-batch PR for claude/post-753-small-batch when eligible"
     ],
     "blockers": [
       {
         "kind": "OWNER",
-        "dependency": "post-merge workflow dispatch, merges, Gate 2, deployment, RELEASE_HOLD"
+        "dependency": "merges, Gate 2, deployment, RELEASE_HOLD"
       }
     ]
   },
@@ -86,7 +85,19 @@
       "sha": "e4898ebd9094e728d896ebffa686f74df7b8e4e4",
       "conclusion": "success"
     },
-    "post_merge": "NOT_DISPATCHED (403)"
+    "post_merge_main_integration": {
+      "run_id": 51947045049,
+      "sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
+      "dispatched": "2026-12-26T12:22:08Z",
+      "conclusion": "PENDING"
+    },
+    "post_merge_db_verification_lane_b": {
+      "run_id": 51947103780,
+      "sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
+      "use_neon_secrets": "false",
+      "dispatched": "2026-12-26T12:22:40Z",
+      "conclusion": "PENDING"
+    }
   },
   "competitive_directive_2026-12-15": {
     "deliverable": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md (section: Claude Duet competitive register)",
