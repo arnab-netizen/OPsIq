@@ -13,7 +13,8 @@
       "claude/r6-gate2-package": false,
       "claude/stage7-mfa-probes": false,
       "claude/finance-assignment-source": false,
-      "claude/integration-finance-a06": false
+      "claude/integration-finance-a06": false,
+      "claude/post-753-small-batch": false
     }
   },
   "crons": [
