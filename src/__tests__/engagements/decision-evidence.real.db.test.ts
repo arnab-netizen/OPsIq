@@ -315,6 +315,22 @@ describe("[db] GET /api/engagements/[id]/decision-evidence — real route, real 
       expect(res.data.inputs.actions.overdue).toBe(0);
     });
 
+    it("[db] negative: verified and cancelled actions past their date are finished, not overdue", async () => {
+      await seedAction(e, { status: "verified", dueAt: past() });
+      await seedAction(e, { status: "cancelled", dueAt: past() });
+      const res = await getEvidence(e.admin.token, e.engagementId);
+      expect(res.status, res.text).toBe(200);
+      expect(res.data.inputs.actions.overdue).toBe(0);
+    });
+
+    it("[db] deadline boundary: one minute past is overdue, one minute ahead is not", async () => {
+      await seedAction(e, { status: "in_progress", dueAt: new Date(Date.now() - 60_000) });
+      await seedAction(e, { status: "in_progress", dueAt: new Date(Date.now() + 60_000) });
+      const res = await getEvidence(e.admin.token, e.engagementId);
+      expect(res.status, res.text).toBe(200);
+      expect(res.data.inputs.actions.overdue).toBe(1);
+    });
+
     it("[db] an overdue action linked to a CRITICAL recommendation is critical and overdue, and drives the immediate decision (Rule 2)", async () => {
       const rec = await seedRecommendation(e, "critical");
       await seedAction(e, { status: "in_progress", dueAt: past(), recommendationId: rec });
