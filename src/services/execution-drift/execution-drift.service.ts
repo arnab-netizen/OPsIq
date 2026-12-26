@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { findEngagementActions } from "@/services/actions/engagement-actions";
 import { NotFoundError } from "@/infra/errors";
 import { logger } from "@/infra/logger";
 import { calculateExecutionCertainty } from "../execution-certainty";
@@ -33,9 +34,7 @@ export async function detectExecutionDrift(engagementId: string, workspaceId: st
     db.recommendation.findMany({
       where: { engagementId, engagement: { workspaceId } },
     }),
-    db.action.findMany({
-      where: { engagementId, engagement: { workspaceId } },
-    }),
+    findEngagementActions(engagementId, workspaceId),
     db.businessConditionProfile.findFirst({
       where: { engagementId, isCurrent: true, engagement: { workspaceId } },
       orderBy: { createdAt: "desc" },

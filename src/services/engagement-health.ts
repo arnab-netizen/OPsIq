@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { findEngagementActions } from "@/services/actions/engagement-actions";
 import { NotFoundError } from "@/infra/errors";
 import { logger } from "@/infra/logger";
 import { enforceWorkspaceId } from "@/lib/workspace-validation";
@@ -42,12 +43,7 @@ export async function computeEngagementHealth(engagementId: string, workspaceId:
         engagement: { workspaceId },
       },
     }),
-    db.action.findMany({
-      where: {
-        engagementId,
-        engagement: { workspaceId },
-      },
-    }),
+    findEngagementActions(engagementId, workspaceId),
   ]);
 
   const reasons: string[] = [];

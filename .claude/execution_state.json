@@ -4789,5 +4789,80 @@
         "fix": "separate root-cause class (link underline styling) \u2014 not in website-only copy PR"
       }
     }
+  },
+  "active_state_archive_2026_12_26": {
+    "note": "Verbatim prior current-state fields superseded by the 2026-12-26 reconciliation (PR #753 merged). Nothing deleted.",
+    "fields": {
+      "last_updated": "2026-12-17T19:57Z",
+      "main_sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
+      "main_sha_note": "PR #748 merged by owner-authorised exact-SHA merge (head 7fd8b5f4209426b4255c10403bf7b11c24f9f97e, base 8e9ad2956221a230cb82e14745568dd87fdab98f). Financial slice evidence: LOCAL_PROVEN + CI_PROVEN (PR run 50122411928, five checks green on exact head); post-merge Main Integration 50140820858 and DB Verification (LANE_B, use_neon_secrets=false) 50140904228 on the exact merge SHA both completed/success (verified via Actions API). Evidence level CI_PROVEN. NOT hosted-proven, NOT real-business-proven; Stage 7 not closed.",
+      "active_requirement": "Owner directive 2026-12-17 (post-merge verification and Gate 2 controlled migration preparation): consolidated exact-SHA engineering candidate; continue finance/budget execution gap, Stage 7 probe investigation, evidence and pilot preparation, Stage 8 contract recovery. No production action authorised.",
+      "next_action": "Finish final validation of the Gate 2 candidate (claude/r6-gate2-package), freeze, record full SHA/tree/main/diff, add deployment suppression for the new branch, push once, open ONE PR, verify automatic CI on the exact SHA, present a separate exact-SHA merge decision (no merge, no production migration).",
+      "actual_blockers": [
+        "Exact-SHA merge approval for PR #744 (after green checks)",
+        "production-operator approval for DISCOVER run 48135953264 (read-only)",
+        "Preview DATABASE_URL host verification (owner)",
+        "Gate 2 execution approvals",
+        "stage7-evidence-signing environment hardening; AI_BOUNDARY_ATTESTED_SHA; I4/I5/I10 acceptance-account decision"
+      ],
+      "pending_ci": [],
+      "active_ci": {
+        "owner_dispatched_post_merge": [
+          {
+            "run_id": 50140820858,
+            "workflow": "Main Integration",
+            "sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
+            "status_when_checked": "completed",
+            "conclusion": "success",
+            "verified_via": "Actions API, head_sha equals merge SHA"
+          },
+          {
+            "run_id": 50140904228,
+            "workflow": "DB Verification",
+            "lane": "LANE_B",
+            "use_neon_secrets": false,
+            "sha": "4d3f0ed9126a22d3194d22cbfa55a6be6980926b",
+            "status_when_checked": "completed",
+            "conclusion": "success",
+            "verified_via": "Actions API, head_sha equals merge SHA"
+          }
+        ],
+        "note": "Both owner-dispatched post-merge runs completed/success on 4d3f0ed9 (integration evidence: CI_PROVEN, not hosted/real-business). No CI active."
+      },
+      "stop_control": {
+        "state": "OWNER_BLOCKED",
+        "actionable_work": [],
+        "blockers": [
+          {
+            "kind": "OWNER",
+            "dependency": "Owner decisions: exact-SHA merge/release of PR746/Route A/PR747, production migrations (Gate 2), deployments and RELEASE_HOLD; G7 critical-risk floor; G2/G3 notification semantics and email-preference schema; G6 OAuth registration; G13 agent endpoint strategy; G11 executor scope",
+            "authority_source": "CLAUDE.md owner-only list and owner directive 2026-12-15 (no production migrations, restricted merges or deployments authorised)",
+            "evidence": {
+              "type": "file",
+              "ref": ".claude/active-state.json cross_session_directive_2026-12-15 + docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md sections I-L"
+            },
+            "blocks": [
+              "release of PR746 / Route A / PR747",
+              "G2",
+              "G6",
+              "G7",
+              "G11",
+              "G13"
+            ]
+          }
+        ],
+        "note": "All authorised engineering complete on branch evidence: PR747 ab79a7c99, Route A ff6bf9aa5, a11y 0b32e2789, integration f3a357b40 (G5 manifest, governance-scan fixes, G12) green; production ledger/schema fingerprints reconcile with repo 1-193; no hosted/real-user evidence."
+      },
+      "branches": {
+        "pr_b_candidate": {
+          "name": "claude/r6-integration-candidate",
+          "role": "R6 / PR-B preparation; PR #746 open; deployment suppressed; HEAD see branch_heads.local_integration_head"
+        },
+        "main": {
+          "sha": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
+          "note": "unchanged; no merge authorised"
+        }
+      }
+    }
   }
 }

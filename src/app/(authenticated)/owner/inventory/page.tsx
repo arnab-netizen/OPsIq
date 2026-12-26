@@ -11,6 +11,7 @@ import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
 import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
+import { UNRESOLVED_BUSINESS_MESSAGE } from "@/lib/business-scope/unresolved-business-message";
 import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 async function apiFetch(path: string, init?: RequestInit) {
@@ -71,14 +72,14 @@ export default function InventoryPage() {
   const awayFromBound = !!binding.boundBusinessId && !binding.isCurrent(businessId);
 
   const openCreate = () => {
-    if (!businessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
+    if (!businessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     binding.bind(businessId);
     setForm({ sku: "", name: "", unit: "unit", currentQty: "0", reorderPoint: "0", safetyStock: "0", leadTimeDays: "0", dailyUsage: "0" });
     setShowCreate(true);
   };
 
   const openEdit = (item: any) => {
-    if (!businessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
+    if (!businessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     binding.bind(businessId);
     setEditItem(item);
     setForm({
@@ -95,7 +96,7 @@ export default function InventoryPage() {
 
   const handleSave = async () => {
     const targetBusinessId = binding.boundBusinessId;
-    if (!targetBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
+    if (!targetBusinessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     setSaving(true);
     try {
       const payload = {

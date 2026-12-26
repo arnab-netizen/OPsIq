@@ -17,11 +17,10 @@
  *   - VALIDATION: a malformed engagement id is refused 400 before any read; an unknown (well-formed) id is 404;
  *   - READ-ONLY: generating evidence writes no audit event and no decision snapshot.
  *
- * KNOWN DEFECT (pinned with it.fails, reproduction in the commit message): the evidence/decision services read
- * Action.dueDate and Action.priority, neither of which is a column of the Action table (it has dueAt and no priority). So
- * "overdue action" and "critical action" are never detected, and the "overdue critical action -> immediate decision" rule
- * (Rule 2, also in decision-control and execution-drift) can never fire. The it.fails case below passes while the defect
- * exists and turns red the day the services read the real column, at which point remove `.fails`.
+ * RESOLVED DEFECT (was pinned with it.fails): these read-models read Action.dueDate and Action.priority, neither of which is a column of the
+ * Action table (it has dueAt and no priority), so overdue and critical actions were never detected and "overdue critical action -> immediate"
+ * (Rule 2) could never fire. services/actions/engagement-actions.ts now resolves dueAt and the priority of the linked Recommendation (the
+ * canonical meaning used by services/escalation.ts); the tests below cover positive, negative and regression cases.
  *
  * Callers are a seeded User + WorkspaceMembership + workspace-scoped UserRoleAssignment + live Session; only the Next.js
  * cookie jar is stubbed to carry the session token. Tagged [db]; vitest.config.ts filters [db] tests out of runs without
@@ -102,10 +101,10 @@ async function seedFinding(e: Eng, over: { severity?: string; status?: string; t
   return id;
 }
 
-async function seedAction(e: Eng, over: { status?: string; dueAt?: Date | null } = {}): Promise<string> {
+async function seedAction(e: Eng, over: { status?: string; dueAt?: Date | null; recommendationId?: string | null } = {}): Promise<string> {
   const id = randomUUID();
   await db.action.create({
-    data: { id, engagementId: e.engagementId, title: `${e.tag}-action`, status: over.status ?? "in_progress", dueAt: over.dueAt ?? null, updatedAt: new Date() },
+    data: { id, engagementId: e.engagementId, title: `${e.tag}-action`, status: over.status ?? "in_progress", dueAt: over.dueAt ?? null, recommendationId: over.recommendationId ?? null, updatedAt: new Date() },
   });
   return id;
 }
@@ -293,13 +292,69 @@ describe("[db] GET /api/engagements/[id]/decision-evidence — real route, real 
     });
 
     // KNOWN DEFECT — see the file header. Remove `.fails` when the services read Action.dueAt.
-    it.fails("[db] KNOWN DEFECT: an in-progress action whose dueAt is in the past is counted overdue", async () => {
+    it("[db] an in-progress action whose dueAt is in the past is counted overdue", async () => {
       await seedAction(e, { status: "in_progress", dueAt: new Date(Date.now() - 3 * 86_400_000) });
 
       const res = await getEvidence(e.admin.token, e.engagementId);
 
       expect(res.status, res.text).toBe(200);
       expect(res.data.inputs.actions.overdue).toBe(1);
+    });
+  });
+
+  describe("overdue / critical actions use the real columns (dueAt, linked recommendation priority)", () => {
+    const past = () => new Date(Date.now() - 3 * 86_400_000);
+    const future = () => new Date(Date.now() + 3 * 86_400_000);
+
+    it("[db] negative: a completed action, a future-dated action and an undated action are not overdue", async () => {
+      await seedAction(e, { status: "completed", dueAt: past() });
+      await seedAction(e, { status: "in_progress", dueAt: future() });
+      await seedAction(e, { status: "in_progress", dueAt: null });
+      const res = await getEvidence(e.admin.token, e.engagementId);
+      expect(res.status, res.text).toBe(200);
+      expect(res.data.inputs.actions.overdue).toBe(0);
+    });
+
+    it("[db] negative: verified and cancelled actions past their date are finished, not overdue", async () => {
+      await seedAction(e, { status: "verified", dueAt: past() });
+      await seedAction(e, { status: "cancelled", dueAt: past() });
+      const res = await getEvidence(e.admin.token, e.engagementId);
+      expect(res.status, res.text).toBe(200);
+      expect(res.data.inputs.actions.overdue).toBe(0);
+    });
+
+    it("[db] deadline boundary: one minute past is overdue, one minute ahead is not", async () => {
+      await seedAction(e, { status: "in_progress", dueAt: new Date(Date.now() - 60_000) });
+      await seedAction(e, { status: "in_progress", dueAt: new Date(Date.now() + 60_000) });
+      const res = await getEvidence(e.admin.token, e.engagementId);
+      expect(res.status, res.text).toBe(200);
+      expect(res.data.inputs.actions.overdue).toBe(1);
+    });
+
+    it("[db] an overdue action linked to a CRITICAL recommendation is critical and overdue, and drives the immediate decision (Rule 2)", async () => {
+      const rec = await seedRecommendation(e, "critical");
+      await seedAction(e, { status: "in_progress", dueAt: past(), recommendationId: rec });
+      const res = await getEvidence(e.admin.token, e.engagementId);
+      expect(res.status, res.text).toBe(200);
+      expect(res.data.inputs.actions).toMatchObject({ overdue: 1, critical: 1 });
+      expect(res.data.decisionType).toBe("immediate");
+    });
+
+    it("[db] negative: an overdue action with a non-critical recommendation or none is overdue but NOT critical, and does not trigger Rule 2", async () => {
+      const low = await seedRecommendation(e, "low");
+      await seedAction(e, { status: "in_progress", dueAt: past(), recommendationId: low });
+      await seedAction(e, { status: "in_progress", dueAt: past() });
+      const res = await getEvidence(e.admin.token, e.engagementId);
+      expect(res.status, res.text).toBe(200);
+      expect(res.data.inputs.actions).toMatchObject({ overdue: 2, critical: 0 });
+      expect(res.data.decisionType).not.toBe("immediate");
+    });
+
+    it("[db] a critical recommendation that is not on the action does not make it critical (the link is by id, within the workspace)", async () => {
+      await seedRecommendation(e, "critical"); // exists on the engagement but is not linked to any action
+      await seedAction(e, { status: "in_progress", dueAt: past() });
+      const res = await getEvidence(e.admin.token, e.engagementId);
+      expect(res.data.inputs.actions).toMatchObject({ overdue: 1, critical: 0 });
     });
   });
 

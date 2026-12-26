@@ -1,3 +1,4 @@
+import { withEffectiveActionFields } from "@/services/actions/engagement-actions";
 import { db } from "@/lib/db";
 import { NotFoundError } from "@/infra/errors";
 import { generateBusinessImpact } from "./business-impact.service";
@@ -36,14 +37,15 @@ export interface ImpactDeltaResult {
 }
 
 // Impact level progression for severity reduction
-const severityProgression = ["low", "medium", "high", "critical", "existential"];
+type ImpactSeverity = "low" | "medium" | "high" | "critical" | "existential";
+const severityProgression: readonly ImpactSeverity[] = ["low", "medium", "high", "critical", "existential"];
 
 function reduceSeverity(
   level: "low" | "medium" | "high" | "critical" | "existential"
 ): "low" | "medium" | "high" | "critical" | "existential" {
   const currentIndex = severityProgression.indexOf(level);
   if (currentIndex === 0) return "low";
-  return severityProgression[currentIndex - 1] as any;
+  return severityProgression[currentIndex - 1];
 }
 
 function increaseSeverity(
@@ -51,7 +53,7 @@ function increaseSeverity(
 ): "low" | "medium" | "high" | "critical" | "existential" {
   const currentIndex = severityProgression.indexOf(level);
   if (currentIndex === severityProgression.length - 1) return "existential";
-  return severityProgression[currentIndex + 1] as any;
+  return severityProgression[currentIndex + 1];
 }
 
 function improveProbability(
@@ -108,7 +110,9 @@ export async function calculateImpactDelta(
     low: 0.1, // 10% loss reduction
   };
 
-  const lossReductionPercent = priorityWeights[action.priority] || 0.2;
+  // Action has no priority/dueDate column: resolve them (linked recommendation priority, dueAt).
+  const [effectiveAction] = await withEffectiveActionFields(workspaceId, [action]);
+  const lossReductionPercent = priorityWeights[effectiveAction.priority] || 0.2;
 
   // Build current scenario
   const current: ImpactDeltaScenario = {
@@ -149,8 +153,8 @@ export async function calculateImpactDelta(
 
   // IF DELAYED: Determine delay duration and penalty
   const now = new Date();
-  const daysOverdue = action.dueDate
-    ? Math.max(0, Math.ceil((now.getTime() - action.dueDate.getTime()) / (1000 * 60 * 60 * 24)))
+  const daysOverdue = effectiveAction.dueDate
+    ? Math.max(0, Math.ceil((now.getTime() - effectiveAction.dueDate.getTime()) / (1000 * 60 * 60 * 24)))
     : 0;
   const delayPenaltyDays = Math.min(daysOverdue + 7, 30); // Additional 7 days delay + current overdue
 
