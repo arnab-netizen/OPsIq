@@ -11,6 +11,7 @@ import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
 import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
+import { UNRESOLVED_BUSINESS_MESSAGE } from "@/lib/business-scope/unresolved-business-message";
 import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 async function apiFetch(path: string, init?: RequestInit) {
@@ -81,7 +82,7 @@ export default function ProcurementPage() {
 
   const openCreate = () => {
     // No form may open against an unresolved business: it would bind nothing and "Create PO" could never send (CI-753-05).
-    if (!businessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
+    if (!businessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     setForm({ poNumber: "", vendorName: "", description: "", qty: "1", unitPrice: "", notes: "" });
     binding.bind(businessId);
     setShowCreate(true);
@@ -91,7 +92,7 @@ export default function ProcurementPage() {
 
   const handleCreate = async () => {
     const targetBusinessId = binding.boundBusinessId;
-    if (!targetBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
+    if (!targetBusinessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     setSaving(true);
     try {
       const payload = {
