@@ -94,11 +94,13 @@ interface PendingCall { businessId: string; resolve: (data: unknown) => void; re
 let dashboardCalls: PendingCall[];
 /** Pending POST .../diagnoses calls, for the stale-mutation-intent race tests below. */
 let diagnosisCalls: PendingCall[];
+/** Pending POST .../snapshots calls (financial figures written to a business), for the snapshot-save race tests. */
+let snapshotCalls: PendingCall[];
 
 function installFetchMock() {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: string | URL) => {
+    vi.fn(async (input: string | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input.toString();
       if (url.includes("/api/owner/businesses")) {
         return ok({ businesses: [BIZ_A, BIZ_B] });
@@ -112,6 +114,14 @@ function installFetchMock() {
             resolve: (data) => resolve(ok(data)),
             reject,
           });
+        });
+      }
+      // Writes only: the page also GETs this same URL to list saved periods, which is not a write.
+      const snapMatch = url.match(/\/api\/owner\/finance\/businesses\/([^/]+)\/snapshots$/);
+      if (snapMatch && init?.method === "POST") {
+        const businessId = snapMatch[1]!;
+        return new Promise<Response>((resolve, reject) => {
+          snapshotCalls.push({ businessId, resolve: (data) => resolve(ok(data)), reject });
         });
       }
       const diagMatch = url.match(/\/api\/owner\/finance\/businesses\/([^/]+)\/diagnoses$/);
@@ -163,9 +173,22 @@ async function waitForDiagnosisCall(businessId: string, occurrence = 0): Promise
   return diagnosisCalls.filter((c) => c.businessId === businessId)[occurrence]!;
 }
 
+/** Wait until the (0-indexed) Nth snapshot POST for a given business has been issued. */
+async function waitForSnapshotCall(businessId: string, occurrence = 0): Promise<PendingCall> {
+  await waitFor(
+    () => {
+      const matches = snapshotCalls.filter((c) => c.businessId === businessId);
+      expect(matches.length).toBeGreaterThan(occurrence);
+    },
+    { timeout: 3000 }
+  );
+  return snapshotCalls.filter((c) => c.businessId === businessId)[occurrence]!;
+}
+
 beforeEach(() => {
   dashboardCalls = [];
   diagnosisCalls = [];
+  snapshotCalls = [];
   installFetchMock();
   // jsdom does not reset storage between tests within the same file — every test must start from
   // a clean, unresolved preference so businesses[0] (BIZ_A) is deterministically the initial
@@ -364,6 +387,77 @@ describe("Owner Money — stale business-switch response race (UX-04B)", () => {
       // re-anchor to A.
       expect(screen.getByText("BUSINESS_B_FINANCE_ACTION")).toBeInTheDocument();
       expect(screen.queryByTestId("finance-page-error")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("stale mutation-intent race (financial snapshot save)", () => {
+    async function openSnapshotFormForA() {
+      renderPage();
+      const callA = await waitForCall(BIZ_A.id);
+      await act(async () => { callA.resolve(dashboardFixture("A", BIZ_A.id)); });
+      await flush();
+      await waitFor(() => expect(screen.getByText("BUSINESS_A_FINANCE_ACTION")).toBeInTheDocument());
+      fireEvent.click(screen.getByText("+ Add financial snapshot"));
+      const form = await waitFor(() => {
+        const f = screen.getByText(/^Financial snapshot/).closest("form");
+        expect(f).toBeTruthy();
+        return f as HTMLFormElement;
+      });
+      (form.querySelector('[name="periodStart"]') as HTMLInputElement).value = "2026-11-01";
+      (form.querySelector('[name="periodEnd"]') as HTMLInputElement).value = "2026-11-30";
+      return form;
+    }
+
+    async function switchToB() {
+      fireEvent.click(screen.getByTestId("switch-to-b"));
+      const callB = await waitForCall(BIZ_B.id);
+      await act(async () => { callB.resolve(dashboardFixture("B", BIZ_B.id)); });
+      await flush();
+      await waitFor(() => expect(screen.getByText("BUSINESS_B_FINANCE_ACTION")).toBeInTheDocument());
+    }
+
+    it("a snapshot save submitted for A is sent to A even if the owner switches to B before it resolves, and its late success must not reload, re-anchor or close B's form", async () => {
+      const form = await openSnapshotFormForA();
+      fireEvent.submit(form);
+      const snapA = await waitForSnapshotCall(BIZ_A.id);
+      // The write went to the business the form was opened for -- never to B.
+      expect(snapshotCalls.filter((c) => c.businessId === BIZ_B.id)).toHaveLength(0);
+
+      await switchToB();
+      await act(async () => { snapA.resolve({ id: "snapshot-1" }); });
+      await flush();
+
+      expect(screen.getByText("BUSINESS_B_FINANCE_ACTION")).toBeInTheDocument();
+      expect(screen.queryByText("BUSINESS_A_FINANCE_ACTION")).not.toBeInTheDocument();
+      // A's stale continuation must not start another load for A (it would be a newer generation than B's).
+      expect(dashboardCalls.filter((c) => c.businessId === BIZ_A.id)).toHaveLength(1);
+      // Still no write for B was ever issued by the stale handler.
+      expect(snapshotCalls.filter((c) => c.businessId === BIZ_B.id)).toHaveLength(0);
+    });
+
+    it("a snapshot save for A that FAILS after a switch to B must not surface A's error on B", async () => {
+      const form = await openSnapshotFormForA();
+      fireEvent.submit(form);
+      const snapA = await waitForSnapshotCall(BIZ_A.id);
+
+      await switchToB();
+      await act(async () => { snapA.reject(new Error("Request failed (500)")); });
+      await flush();
+
+      expect(screen.getByText("BUSINESS_B_FINANCE_ACTION")).toBeInTheDocument();
+      expect(screen.queryByTestId("finance-page-error")).not.toBeInTheDocument();
+      // The owner-worded snapshot error element must not appear on B's form (A's failure is not B's).
+      expect(screen.queryByTestId("snapshot-save-error")).not.toBeInTheDocument();
+      expect(snapshotCalls.filter((c) => c.businessId === BIZ_B.id)).toHaveLength(0);
+    });
+
+    it("positive control: the same failure while A is STILL the displayed business does surface the error (the assertion above is not vacuous)", async () => {
+      const form = await openSnapshotFormForA();
+      fireEvent.submit(form);
+      const snapA = await waitForSnapshotCall(BIZ_A.id);
+      await act(async () => { snapA.reject(new Error("Request failed (500)")); });
+      await flush();
+      await waitFor(() => expect(screen.getByTestId("snapshot-save-error")).toBeInTheDocument());
     });
   });
 });
