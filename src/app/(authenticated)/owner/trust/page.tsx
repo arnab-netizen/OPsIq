@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Badge, Button, Select, Disclosure, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
@@ -80,13 +80,28 @@ function OwnerTrustPageBody() {
   const [loading, setLoading] = useState(true);
   const [cardsLoading, setCardsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Stale-response guard. This page body is remounted per business (withBusinessScopeReset), so a
+  // per-instance generation alone is not enough: the OLD instance's counter is never advanced by the
+  // NEW instance. `mountedRef` closes that gap -- without it, a late response for the previous
+  // business would call the context-level setActiveBusinessId() below and pull the whole app back to
+  // the business the owner just left. `loadGenerationRef` covers overlapping loads within one instance.
+  const mountedRef = useRef(true);
+  const loadGenerationRef = useRef(0);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const loadOverview = useCallback(async (businessId?: string | null) => {
+    const generation = ++loadGenerationRef.current;
+    const isStale = () => !mountedRef.current || loadGenerationRef.current !== generation;
     setLoading(true);
     setError(null);
     try {
       const qs = businessId ? `?businessId=${businessId}` : "";
       const data = await api(`/api/owner/trust/cycles${qs}`);
+      // A newer load, or a switch away from this business, has superseded this response: never commit it.
+      if (isStale()) return;
       setOverview(data);
       setSelectedBusiness(data.selectedBusinessId);
       setSelectedDomain(data.cycles?.[0]?.domain ?? null);
@@ -98,11 +113,13 @@ function OwnerTrustPageBody() {
       // of the business selected elsewhere in the app).
       if (data.selectedBusinessId) setActiveBusinessId(data.selectedBusinessId);
     } catch (e) {
+      // A stale failure must never clobber a current, successful render with an error.
+      if (isStale()) return;
       // UX-06 Wave B (Section U): route through the same governed classifier every other
       // audited owner page already uses, instead of showing e.message (a raw exception) verbatim.
       setError(classifyOperatorError(e instanceof Error ? e : new Error("Failed to load"), { context: "load" }).operatorMessage);
     } finally {
-      setLoading(false);
+      if (!isStale()) setLoading(false);
     }
   }, [setActiveBusinessId]);
 
