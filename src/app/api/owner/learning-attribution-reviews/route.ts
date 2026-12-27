@@ -15,17 +15,17 @@ import {
   listAttributionReviewsForCandidate,
 } from "@/services/controlled-learning-attribution.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const attributionReviewSchema = z.object({
   candidateId: z.string().min(1),
   harmEventId: z.string().min(1),
-  reviewedAt: z.string().min(1).transform((s) => new Date(s)),
   verdict: z.enum(["ATTRIBUTED", "NOT_ATTRIBUTED", "PARTIAL", "INCONCLUSIVE"]),
   confidenceScore: z.number().min(0).max(1),
   reviewNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -53,7 +53,7 @@ export const POST = withCanonicalEnforcement(
       candidateId: body.candidateId,
       harmEventId: body.harmEventId,
       reviewedBy: ctx.verifiedActorId,
-      reviewedAt: body.reviewedAt,
+      reviewedAt: new Date(),
       verdict: body.verdict,
       confidenceScore: body.confidenceScore,
       reviewNotes: body.reviewNotes,

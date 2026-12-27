@@ -13,17 +13,17 @@ import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
 import { promoteLearningCandidate } from "@/services/controlled-learning-candidate.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const promoteSchema = z.object({
-  approvedAt: z.string().min(1, "approvedAt timestamp is required"),
   sourceLabel: z.enum([
     "SYNTHETIC_ONLY_CANDIDATE",
     "HUMAN_VERIFIED_CANDIDATE",
     "REAL_SOURCE_BACKED_CANDIDATE",
   ]),
-});
+}).strict();
 
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext, params: Record<string, string>) => {
@@ -37,7 +37,7 @@ export const POST = withCanonicalEnforcement(
 
     const result = await promoteLearningCandidate(db as any, ctx.verifiedWorkspaceId, candidateId, {
       approvedBy: ctx.verifiedActorId,
-      approvedAt: body.approvedAt,
+      approvedAt: new Date().toISOString(),
       sourceLabel: body.sourceLabel,
     });
 

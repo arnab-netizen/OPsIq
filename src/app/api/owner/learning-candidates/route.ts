@@ -13,6 +13,8 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import { BusinessScopeError } from "@/services/owner-mode/business-scope";
+import { NotFoundError } from "@/infra/errors";
 import {
   createLearningCandidate,
   listLearningCandidatesForWorkspace,
@@ -71,8 +73,15 @@ const createCandidateSchema = z.object({
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
-    const candidates = await listLearningCandidatesForWorkspace(db as any, ctx.verifiedWorkspaceId);
-    return canonicalJson(candidates, { status: 200 });
+    // ?businessId=<id> = the selected business (the page's default); no businessId = every business in this workspace.
+    const businessId = new URL(ctx.request!.url).searchParams.get("businessId") ?? undefined;
+    try {
+      const candidates = await listLearningCandidatesForWorkspace(db as any, ctx.verifiedWorkspaceId, { businessId });
+      return canonicalJson(candidates, { status: 200 });
+    } catch (e) {
+      if (e instanceof BusinessScopeError) throw new NotFoundError("Business", businessId ?? "");
+      throw e;
+    }
   },
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
 );
@@ -83,17 +92,24 @@ export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, createCandidateSchema);
 
-    const result = await createLearningCandidate(db as any, {
-      workspaceId: ctx.verifiedWorkspaceId,
-      businessId: body.businessId,
-      sourceRecommendationId: body.sourceRecommendationId,
-      evidenceSummary: body.evidenceSummary,
-      metadata: body.metadata,
-      classificationInput: {
+    let result;
+    try {
+      result = await createLearningCandidate(db as any, {
         workspaceId: ctx.verifiedWorkspaceId,
-        ...body.classificationInput,
-      },
-    });
+        actorId: ctx.verifiedActorId,
+        businessId: body.businessId,
+        sourceRecommendationId: body.sourceRecommendationId,
+        evidenceSummary: body.evidenceSummary,
+        metadata: body.metadata,
+        classificationInput: {
+          workspaceId: ctx.verifiedWorkspaceId,
+          ...body.classificationInput,
+        },
+      });
+    } catch (e) {
+      if (e instanceof BusinessScopeError) throw new NotFoundError("Business", body.businessId);
+      throw e;
+    }
 
     return canonicalJson(
       {

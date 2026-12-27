@@ -9,15 +9,15 @@ import {
   listRejectionsForWorkspace,
 } from "@/services/controlled-learning-rejection.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const rejectSchema = z.object({
   candidateId: z.string().min(1),
-  rejectedAt: z.string().min(1).transform((s) => new Date(s)),
   rejectionReason: z.string().min(1),
   rejectionCode: z.string().min(1),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -34,7 +34,7 @@ export const POST = withCanonicalEnforcement(
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       rejectedBy: ctx.verifiedActorId,
-      rejectedAt: body.rejectedAt,
+      rejectedAt: new Date(),
       rejectionReason: body.rejectionReason,
       rejectionCode: body.rejectionCode,
     });

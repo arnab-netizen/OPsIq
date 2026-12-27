@@ -60,6 +60,7 @@ const makeMockPrisma = () =>
       findFirst: vi.fn(),
       findMany: vi.fn(),
     },
+    controlledLearningRollbackEvent: { findFirst: vi.fn().mockResolvedValue(null) }, // rollback guard: this candidate was not rolled back
     controlledLearningCandidate: {
       findFirst: vi.fn(),
     },

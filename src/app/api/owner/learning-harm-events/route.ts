@@ -15,6 +15,7 @@ import {
   listHarmEventsForCandidate,
 } from "@/services/controlled-learning-harm.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -28,9 +29,8 @@ const harmEventSchema = z.object({
     "SAFETY_RISK",
   ]),
   severity: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]),
-  detectedAt: z.string().min(1).transform((s) => new Date(s)),
   harmDescription: z.string().min(1),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -53,7 +53,7 @@ export const POST = withCanonicalEnforcement(
       harmType: body.harmType,
       severity: body.severity,
       detectedBy: ctx.verifiedActorId,
-      detectedAt: body.detectedAt,
+      detectedAt: new Date(),
       harmDescription: body.harmDescription,
     });
     if (!result.recorded) {

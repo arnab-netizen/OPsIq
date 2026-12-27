@@ -15,13 +15,12 @@ import {
   listRollbackEventsForCandidate,
 } from "@/services/controlled-learning-rollback.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const rollbackEventSchema = z.object({
   candidateId: z.string().min(1),
-  rolledBackBy: z.string().min(1),
-  rolledBackAt: z.string().min(1).transform((s) => new Date(s)),
   rollbackReason: z.string().min(1),
   rollbackCode: z.enum([
     "REGRESSION_DETECTED",
@@ -29,7 +28,7 @@ const rollbackEventSchema = z.object({
     "MANUAL_OVERRIDE",
     "POLICY_VIOLATION",
   ]),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -49,8 +48,8 @@ export const POST = withCanonicalEnforcement(
     const result = await recordRollbackEvent(db as any, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
-      rolledBackBy: body.rolledBackBy,
-      rolledBackAt: body.rolledBackAt,
+      rolledBackBy: ctx.verifiedActorId,
+      rolledBackAt: new Date(),
       rollbackReason: body.rollbackReason,
       rollbackCode: body.rollbackCode,
     });

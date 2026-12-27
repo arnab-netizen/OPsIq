@@ -9,18 +9,17 @@ import {
   listAdmissionsForWorkspace,
 } from "@/services/controlled-learning-admission.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const admitSchema = z.object({
   candidateId: z.string().min(1),
-  admittedBy: z.string().min(1),
-  admittedAt: z.string().min(1).transform((s) => new Date(s)),
   sourceLabel: z.string().min(1),
   evidenceOrigin: z.string().min(1),
   // eligibilityStatus intentionally excluded — service reads it from DB, caller cannot supply it
   admissionNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -36,8 +35,8 @@ export const POST = withCanonicalEnforcement(
     const result = await admitCandidate(db as any, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
-      admittedBy: body.admittedBy,
-      admittedAt: body.admittedAt,
+      admittedBy: ctx.verifiedActorId,
+      admittedAt: new Date(),
       sourceLabel: body.sourceLabel,
       evidenceOrigin: body.evidenceOrigin,
       // eligibilityStatus not passed — service reads from DB

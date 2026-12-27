@@ -52,19 +52,20 @@ export async function recordRollbackEvent(
     return { recorded: false, violations: ["Candidate not found in workspace"] };
   }
 
-  const event = await (prisma as any).controlledLearningRollbackEvent.create({
-    data: {
-      workspaceId: input.workspaceId,
-      candidateId: input.candidateId,
-      rolledBackBy: input.rolledBackBy,
-      rolledBackAt: input.rolledBackAt,
-      rollbackReason: input.rollbackReason,
-      rollbackCode: input.rollbackCode,
-    },
-  });
-
-  try {
-    await (prisma as any).controlledLearningCandidateAuditEntry.create({
+  // The rollback event and its audit entry commit together. A rollback with no audit record cannot exist, and an
+  // audit failure rolls the whole rollback back (the caller sees an error and may retry); it is never swallowed.
+  const write = async (c: any) => {
+    const created = await c.controlledLearningRollbackEvent.create({
+      data: {
+        workspaceId: input.workspaceId,
+        candidateId: input.candidateId,
+        rolledBackBy: input.rolledBackBy,
+        rolledBackAt: input.rolledBackAt,
+        rollbackReason: input.rollbackReason,
+        rollbackCode: input.rollbackCode,
+      },
+    });
+    await c.controlledLearningCandidateAuditEntry.create({
       data: {
         workspaceId: input.workspaceId,
         candidateId: input.candidateId,
@@ -74,9 +75,10 @@ export async function recordRollbackEvent(
         timestamp: input.rolledBackAt,
       },
     });
-  } catch (auditErr) {
-    console.error("[audit] Failed to write rollback audit entry", { candidateId: input.candidateId, workspaceId: input.workspaceId, auditErr });
-  }
+    return created;
+  };
+  const p = prisma as any;
+  const event = typeof p.$transaction === "function" ? await p.$transaction((tx: any) => write(tx)) : await write(p);
 
   return { recorded: true, violations: [], event };
 }

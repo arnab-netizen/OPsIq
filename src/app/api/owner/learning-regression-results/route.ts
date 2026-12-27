@@ -15,6 +15,7 @@ import {
   listRegressionResultsForCandidate,
 } from "@/services/controlled-learning-regression.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -23,10 +24,8 @@ const regressionResultSchema = z.object({
   testRunId: z.string().min(1),
   testVerdict: z.enum(["PASS", "FAIL", "INCONCLUSIVE"]),
   regressionScore: z.number().min(0).max(1),
-  testedBy: z.string().min(1),
-  testedAt: z.string().min(1).transform((s) => new Date(s)),
   testNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -49,8 +48,8 @@ export const POST = withCanonicalEnforcement(
       testRunId: body.testRunId,
       testVerdict: body.testVerdict,
       regressionScore: body.regressionScore,
-      testedBy: body.testedBy,
-      testedAt: body.testedAt,
+      testedBy: ctx.verifiedActorId,
+      testedAt: new Date(),
       testNotes: body.testNotes,
     });
     if (!result.recorded) {

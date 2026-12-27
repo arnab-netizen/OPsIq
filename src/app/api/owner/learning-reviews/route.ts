@@ -10,16 +10,15 @@ import {
   listReviewsForCandidate,
 } from "@/services/controlled-learning-review.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const createReviewSchema = z.object({
   candidateId: z.string().min(1),
-  reviewerId: z.string().min(1),
   decision: z.enum(["APPROVED", "REJECTED", "DEFERRED"]),
   reviewNotes: z.string(),
-  reviewedAt: z.string().min(1).transform((s) => new Date(s)),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -39,10 +38,10 @@ export const POST = withCanonicalEnforcement(
     const result = await createReview(db as any, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
-      reviewerId: body.reviewerId,
+      reviewerId: ctx.verifiedActorId,
       decision: body.decision,
       reviewNotes: body.reviewNotes,
-      reviewedAt: body.reviewedAt,
+      reviewedAt: new Date(),
     });
     if (result.violations?.length) {
       return canonicalJson({ violations: result.violations }, { status: 422 });

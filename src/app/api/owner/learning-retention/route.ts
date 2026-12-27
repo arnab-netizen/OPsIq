@@ -14,14 +14,14 @@ import {
   getRetentionPolicy,
 } from "@/services/controlled-learning-retention.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const retentionSchema = z.object({
   retentionDays: z.number().int().positive(),
-  appliedAt: z.string().min(1).transform((s) => new Date(s)),
   policyNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -38,7 +38,7 @@ export const POST = withCanonicalEnforcement(
       workspaceId: ctx.verifiedWorkspaceId,
       retentionDays: body.retentionDays,
       appliedBy: ctx.verifiedActorId,
-      appliedAt: body.appliedAt,
+      appliedAt: new Date(),
       policyNotes: body.policyNotes,
     });
     if (!result.set) {

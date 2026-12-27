@@ -14,16 +14,16 @@ import {
   listConsentRecords,
 } from "@/services/controlled-learning-consent.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const consentSchema = z.object({
   candidateId: z.string().min(1),
   consentGiven: z.boolean(),
-  consentAt: z.string().min(1).transform((s) => new Date(s)),
   consentScope: z.enum(["WORKSPACE_ONLY", "ANONYMIZED_AGGREGATE", "NONE"]),
   consentNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -43,7 +43,7 @@ export const POST = withCanonicalEnforcement(
       candidateId: body.candidateId,
       consentGiven: body.consentGiven,
       consentBy: ctx.verifiedActorId,
-      consentAt: body.consentAt,
+      consentAt: new Date(),
       consentScope: body.consentScope,
       consentNotes: body.consentNotes,
     });

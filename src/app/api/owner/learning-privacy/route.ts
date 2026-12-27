@@ -15,15 +15,15 @@ import {
   listPrivacyControlsForCandidate,
 } from "@/services/controlled-learning-privacy.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const privacyControlSchema = z.object({
   candidateId: z.string().min(1),
   controlType: z.enum(["ANONYMIZE", "REDACT", "EXCLUDE", "QUARANTINE"]),
-  appliedAt: z.string().min(1).transform((s) => new Date(s)),
   reason: z.string().min(1),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -45,7 +45,7 @@ export const POST = withCanonicalEnforcement(
       candidateId: body.candidateId,
       controlType: body.controlType,
       appliedBy: ctx.verifiedActorId,
-      appliedAt: body.appliedAt,
+      appliedAt: new Date(),
       reason: body.reason,
     });
     if (!result.applied) {

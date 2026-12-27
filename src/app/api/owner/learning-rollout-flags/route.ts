@@ -14,6 +14,7 @@ import {
   listRolloutFlagsForWorkspace,
 } from "@/services/controlled-learning-rollout.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -21,10 +22,8 @@ const rolloutFlagSchema = z.object({
   candidateId: z.string().min(1),
   rolloutStage: z.enum(["SHADOW", "CANARY", "PARTIAL", "FULL", "PAUSED"]),
   rolloutPct: z.number().min(0).max(100),
-  enabledBy: z.string().min(1),
-  enabledAt: z.string().min(1).transform((s) => new Date(s)),
   flagNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -42,8 +41,8 @@ export const POST = withCanonicalEnforcement(
       candidateId: body.candidateId,
       rolloutStage: body.rolloutStage,
       rolloutPct: body.rolloutPct,
-      enabledBy: body.enabledBy,
-      enabledAt: body.enabledAt,
+      enabledBy: ctx.verifiedActorId,
+      enabledAt: new Date(),
       flagNotes: body.flagNotes,
     });
     if (!result.set) {

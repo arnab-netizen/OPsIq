@@ -13,10 +13,10 @@ import {
  * A-08 engineering evidence: governed-learning candidates are tenant-isolated on a REAL database with two tenants.
  *
  * Scope of the claim (stated, not widened): this proves WORKSPACE isolation of list/get/reject/promote on a disposable
- * loopback Postgres. It also pins the CURRENT list semantics -- the service returns every business's candidates inside
- * the caller's workspace (it does not filter by a selected business). Whether the Learning page should narrow to the
- * selected business is a product decision recorded in the ledger, not asserted here. It is not hosted or production
- * evidence, and says nothing about candidate content quality.
+ * loopback Postgres. Called WITHOUT a businessId the service returns every business's candidates inside the caller's
+ * workspace -- this is the explicit "all my businesses" mode (the selected-business default and its server-side business
+ * validation are covered by learning-governance-integrity.db.test.ts). It is not hosted or production evidence, and says
+ * nothing about candidate content quality.
  */
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] learning candidates — two-tenant isolation (A-08)", () => {
   const stamp = randomUUID();

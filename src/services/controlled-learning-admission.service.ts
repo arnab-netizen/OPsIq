@@ -88,6 +88,16 @@ export async function admitCandidate(
     return { admitted: false, violations: ["Cross-workspace admission attempt blocked"] };
   }
 
+  // Guard 2a: a rolled-back candidate was judged harmful or unsafe; rollback is authoritative, so it can never be
+  // (re-)admitted. Read from the DB inside the same call; the caller cannot influence it.
+  const rolledBack = await prisma.controlledLearningRollbackEvent.findFirst({
+    where: { workspaceId, candidateId },
+    select: { id: true },
+  });
+  if (rolledBack) {
+    return { admitted: false, violations: ["Candidate was rolled back and cannot be admitted"] };
+  }
+
   // Guard 2b (HIGH-3): server-side outcome window enforcement — never trust caller-provided flag
   const outcomeRecordedAt: Date | null = candidate.outcomeRecordedAt ?? null;
   if (!outcomeRecordedAt) {
