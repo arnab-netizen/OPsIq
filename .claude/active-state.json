@@ -1,7 +1,7 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-27T14:55Z",
+  "last_updated": "2026-12-27T15:45Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
@@ -24,8 +24,8 @@
   "gate_2": "NOT EXECUTED. Complete-chain candidate prepared locally (23 pending, not 4): see checkpoint_2026-12-17_gate2_candidate. No production migration authorised.",
   "branches": {
     "main": {
-      "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
-      "note": "PR #754 merged 2026-12-27"
+      "sha": "b489cde218c5492cd3abf9712af0182ad77669bb",
+      "note": "PR #756 merged 2026-12-27 by owner exact-SHA authorization"
     },
     "claude/ai-validator-canonicalization": {
       "pr": 755,
@@ -33,11 +33,12 @@
     },
     "claude/business-scope-stale-continuations": {
       "pr": 756,
-      "head": "1b4d45a067165612e06f2d4356961788fcddd990"
+      "status": "MERGED"
     },
     "claude/a08-learning-evidence": {
       "pr": 757,
-      "head": "67a27505a63445be5aea6f89deac137a798c3ea2"
+      "head": "67a27505a63445be5aea6f89deac137a798c3ea2",
+      "status": "CI FAILED (A-06 guard on Learning page); rework: selected-business learning default, owner directive 27 Dec"
     },
     "claude/post-754-ai-oversight": {
       "role": "LOCAL carry branch (unpushed): the source of the three PR branches plus ledger sections (f)-(i); do not push (a push would add a fourth CI run)",
@@ -45,33 +46,7 @@
     }
   },
   "active_requirement": "Owner directive 2026-12-27: post-merge acceptance of #754; evidence corrections (899 skips reclassified, hook limits); CI-cost invariant comparison; AI-oversight assessment (AI-VAL-01 fixed locally); then A-06/A-08/R8, finance loop, secure vertical assignment, binding races, browser specs, low-literacy journey.",
-  "pending_ci": [
-    {
-      "run_id": 52119922664,
-      "workflow": "Main Integration",
-      "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
-      "status_at_checkpoint": "in_progress",
-      "note": "owner-authorized post-merge acceptance of #754; LANE_B not dispatched (merge-ref tree identical to CI-verified tree 47cc4e1c)"
-    },
-    {
-      "run_id": 52125584254,
-      "workflow": "CI (PR #755)",
-      "sha": "9a41a3f5d511ad60fbe02a4ad16246f66256a0a9",
-      "status_at_checkpoint": "in_progress"
-    },
-    {
-      "run_id": 52125584962,
-      "workflow": "CI (PR #756)",
-      "sha": "1b4d45a067165612e06f2d4356961788fcddd990",
-      "status_at_checkpoint": "in_progress"
-    },
-    {
-      "run_id": 52125589654,
-      "workflow": "CI (PR #757)",
-      "sha": "67a27505a63445be5aea6f89deac137a798c3ea2",
-      "status_at_checkpoint": "queued"
-    }
-  ],
+  "pending_ci": [],
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
     "owner_only": [
@@ -92,7 +67,7 @@
     "Hosted browser acceptance and human usability validation (not executed)",
     "Stage acceptance (owner-only)"
   ],
-  "next_action": "Read results of Main Integration 52119922664 and PR CI 52125584254/52125584962/52125589654 once; no re-dispatch, no pushes to the PR branches. Present exact-SHA merge packages for each green PR. Continue: finance operating loop, secure vertical assignment, browser specs 06/10/55/56/60, low-literacy journey; owner decisions pending: merges, CI-dispatch identity, A-08 scoping.",
+  "next_action": "Push reconciled #755 (single fresh CI); fix #757 properly (selected-business learning + server-side eligibility, reproduce source concerns first), reconcile with main; present exact-SHA packages; then finance loop, vertical assignment, browser specs.",
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
@@ -702,5 +677,24 @@
     ],
     "mfa_pr_751": "merged (merge commit 74232da08)",
     "final_local_verification": "guard.db 19/19; link-identity 13/13; affected suites 0 failures; tsc; build; lint:ratchet PASS; preservation verifier PASS (baseline unchanged); playwright 61 7/7"
+  },
+  "completed_ci": {
+    "main_integration_754": {
+      "run": 52119922664,
+      "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
+      "conclusion": "success"
+    },
+    "pr_755": {
+      "run": 52125584254,
+      "conclusion": "success"
+    },
+    "pr_756": {
+      "run": 52125584962,
+      "conclusion": "success"
+    },
+    "pr_757": {
+      "run": 52125589654,
+      "conclusion": "failure"
+    }
   }
 }
