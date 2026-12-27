@@ -7,7 +7,7 @@
  * shows exactly the same progress — there is no separate "seen the tour" flag to lose.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
@@ -57,6 +57,14 @@ function StartHerePageBody() {
   const [error, setError] = useState<unknown>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  // This page body is remounted per business (withBusinessScopeReset). An analysis started for the
+  // previous business can still resolve after the owner switched; its continuation must not navigate
+  // the owner (router.push is a shared side effect that remounting does not neutralise).
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const handleAnalyze = useCallback(async () => {
     if (!activeBusinessId) return;
@@ -69,6 +77,7 @@ function StartHerePageBody() {
       // The route always answers 200 with a per-domain result -- HTTP success alone does not mean
       // analysis happened. Only navigate to the cockpit when at least one domain actually produced
       // a new result; otherwise this would silently claim success on a run that analyzed nothing.
+      if (!mountedRef.current) return;
       if (result.analyzed.length > 0) {
         router.push("/owner/cockpit");
         return;
@@ -80,6 +89,7 @@ function StartHerePageBody() {
       );
       setAnalyzing(false);
     } catch {
+      if (!mountedRef.current) return;
       // Never the caught error's own .message here (not a governed public-safe string) --
       // the entered data is untouched either way, only the analyze call itself failed.
       setAnalyzeError(ANALYZE_FAILURE_FALLBACK);
