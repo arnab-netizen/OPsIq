@@ -1,7 +1,7 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-27T14:50Z",
+  "last_updated": "2026-12-27T14:55Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
@@ -27,12 +27,21 @@
       "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
       "note": "PR #754 merged 2026-12-27"
     },
-    "claude/post-754-ai-oversight": {
-      "role": "current small-batch branch from main; LOCAL until pushed; vercel.json suppression + freeze test must list it before any push",
-      "status": "LOCAL"
+    "claude/ai-validator-canonicalization": {
+      "pr": 755,
+      "head": "9a41a3f5d511ad60fbe02a4ad16246f66256a0a9"
     },
-    "claude/post-753-small-batch": {
-      "note": "merged via PR #754; two docs commits carried to the successor branch"
+    "claude/business-scope-stale-continuations": {
+      "pr": 756,
+      "head": "1b4d45a067165612e06f2d4356961788fcddd990"
+    },
+    "claude/a08-learning-evidence": {
+      "pr": 757,
+      "head": "67a27505a63445be5aea6f89deac137a798c3ea2"
+    },
+    "claude/post-754-ai-oversight": {
+      "role": "LOCAL carry branch (unpushed): the source of the three PR branches plus ledger sections (f)-(i); do not push (a push would add a fourth CI run)",
+      "status": "LOCAL"
     }
   },
   "active_requirement": "Owner directive 2026-12-27: post-merge acceptance of #754; evidence corrections (899 skips reclassified, hook limits); CI-cost invariant comparison; AI-oversight assessment (AI-VAL-01 fixed locally); then A-06/A-08/R8, finance loop, secure vertical assignment, binding races, browser specs, low-literacy journey.",
@@ -41,9 +50,26 @@
       "run_id": 52119922664,
       "workflow": "Main Integration",
       "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
-      "dispatched": "2026-12-27T14:04:33Z",
       "status_at_checkpoint": "in_progress",
-      "note": "owner-authorized post-merge acceptance; LANE_B not dispatched (merge-ref tree identical to CI-verified tree 47cc4e1c)"
+      "note": "owner-authorized post-merge acceptance of #754; LANE_B not dispatched (merge-ref tree identical to CI-verified tree 47cc4e1c)"
+    },
+    {
+      "run_id": 52125584254,
+      "workflow": "CI (PR #755)",
+      "sha": "9a41a3f5d511ad60fbe02a4ad16246f66256a0a9",
+      "status_at_checkpoint": "in_progress"
+    },
+    {
+      "run_id": 52125584962,
+      "workflow": "CI (PR #756)",
+      "sha": "1b4d45a067165612e06f2d4356961788fcddd990",
+      "status_at_checkpoint": "in_progress"
+    },
+    {
+      "run_id": 52125589654,
+      "workflow": "CI (PR #757)",
+      "sha": "67a27505a63445be5aea6f89deac137a798c3ea2",
+      "status_at_checkpoint": "queued"
     }
   ],
   "authority": {
@@ -66,16 +92,19 @@
     "Hosted browser acceptance and human usability validation (not executed)",
     "Stage acceptance (owner-only)"
   ],
-  "next_action": "Read Main Integration 52119922664 result (no re-dispatch); add vercel.json + freeze-test entry for claude/post-754-ai-oversight before any push; continue A-06/A-08/R8 and the finance operating-loop in independent small batches.",
+  "next_action": "Read results of Main Integration 52119922664 and PR CI 52125584254/52125584962/52125589654 once; no re-dispatch, no pushes to the PR branches. Present exact-SHA merge packages for each green PR. Continue: finance operating loop, secure vertical assignment, browser specs 06/10/55/56/60, low-literacy journey; owner decisions pending: merges, CI-dispatch identity, A-08 scoping.",
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
+      "finance operating-loop acceptance",
+      "secure vertical operational assignment/proof/verification/outcome/learning",
       "browser specs 06,10,55,56,60 and low-literacy rewrite",
-      "A-06/A-08/R8",
-      "connector/plugin/skill permission review (read-only)",
-      "small-batch PR for claude/post-753-small-batch when eligible"
+      "A-06 per-page switch tests for the 12 remounted pages, A-08/R8",
+      "pre-push hook limitations batch",
+      "AI hostile tests: non-English directives",
+      "Next.js candidate B / Undici / Node PR preparation"
     ],
     "blockers": [
       {

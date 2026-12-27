@@ -706,3 +706,16 @@ From OpenAI's launch post (2026-12-21), model page and system card (search excer
 
 ### Other security workstreams
 A-01, Next.js candidate B (`claude/security-next-16.5.2-r2.2`), Undici, Node 24.24.0, Preview isolation and the extension supply-chain inventory are unchanged since sections (b) and (c); no new evidence was obtained this turn and unchanged code was not re-audited. Their applicability and urgency conclusions stand (candidate B P2 routine, dependency tooling P3, A-01 not deployed and owner-gated).
+
+## Update 2026-12-27 (i): integration packaging, A-06 audit result, A-08 evidence (local record)
+Threshold reached (6 substantive commits). Packaged as three independent PRs from main `b44f2644`, each with its own deployment-suppression entry and paired freeze test, each verified from its own checkout (tsc clean, targeted suites green, `lint:ratchet` 0 changed-file errors, pairing check OK):
+| PR | Head | Class | Evidence |
+| --- | --- | --- | --- |
+| #755 `claude/ai-validator-canonicalization` | `9a41a3f5d511ad60fbe02a4ad16246f66256a0a9` | AI-VAL-01 fail-open text guardrail; carries the (f)-(h) evidence records | hostile test 38/38 (28/38 fail without the fix); 20 files / 365 passed / 7 skipped |
+| #756 `claude/business-scope-stale-continuations` | `1b4d45a067165612e06f2d4356961788fcddd990` | A-06 stale continuations (trust re-anchor, Start Here navigation) + finance snapshot race evidence | race tests 3/3, 2/2, 11/11; 27 files / 215 passed |
+| #757 `claude/a08-learning-evidence` | `67a27505a63445be5aea6f89deac137a798c3ea2` | A-08 real two-tenant isolation evidence + business-name label | 6/6 DB (3 fail without the filters); 4 files / 19 passed |
+Automatic PR CI runs: #755 `52125584254`, #756 `52125584962`, #757 `52125589654` (no dispatch). Post-merge Main Integration for #754 (`52119922664`, merge SHA `b44f2644`) in progress at this record.
+
+**A-06 (still open):** the mutation audit classified 13 unbound write pages and found two real defects, both the same mechanism (a stale continuation's shared side effect after a per-business remount): `trust` re-anchored the app to the previous business; `start-here` navigated the owner after a switch. Both reproduced before fixing. The 12 remounted pages still have no per-page behavioural switch tests.
+
+**A-08 (still open):** (1) tenancy: two-tenant isolation of list/get/reject/promote proven on a real loopback database (engineering evidence only; not hosted; the register's BLOCKED label referred to a hosted two-tenant environment, which remains unproven). (2) comprehension: the page printed a raw business UUID; fixed. (3) **Owner decision needed, not taken:** the Learning page and API list candidates for every business in the workspace. Recommendation: default to the selected business with an explicit "all my businesses" choice, showing names; workspace-wide review may be intentional for governed learning, so this is not changed unilaterally.
