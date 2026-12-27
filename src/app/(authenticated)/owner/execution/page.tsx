@@ -17,6 +17,7 @@ import {
   type VerificationValues,
 } from "@/components/owner/DomainActionInlineForms";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { UNRESOLVED_BUSINESS_MESSAGE } from "@/lib/business-scope/unresolved-business-message";
 import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 import { useFormDraft } from "@/lib/business-scope/use-form-draft";
 
@@ -264,7 +265,7 @@ export default function OwnerExecutionPage() {
 
   async function addSnapshot(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!(snapshotBinding.boundBusinessId ?? selected)) return;
+    if (!(snapshotBinding.boundBusinessId ?? selected)) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     // Capture which business this save is FOR before the await -- the owner may switch business
     // while this request is in flight, and `selected` itself will have moved on by the time it
     // resolves. See activeBusinessIdRef's doc comment.

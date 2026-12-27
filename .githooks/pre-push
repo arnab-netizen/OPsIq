@@ -1,0 +1,4 @@
+#!/bin/sh
+# Opt-in pre-push guard (enable once per clone: git config core.hooksPath .githooks).
+# Blocks a push whose vercel.json git.deploymentEnabled change is not paired with a passing freeze-test update.
+exec node scripts/check-deployment-suppression-pairing.mjs origin/main

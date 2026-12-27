@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { findEngagementActions } from "@/services/actions/engagement-actions";
 import { NotFoundError } from "@/infra/errors";
 import { calculateExecutionCertainty } from "../execution-certainty";
 import { detectExecutionDrift } from "../execution-drift/execution-drift.service";
@@ -105,7 +106,7 @@ export async function getDecisionEvidence(engagementId: string, workspaceId: str
     businessImpactResult,
   ] = await Promise.all([
     db.engagement.findUnique({ where: { id: engagementId, workspaceId } }),
-    db.action.findMany({ where: { engagementId, engagement: { workspaceId } } }),
+    findEngagementActions(engagementId, workspaceId),
     db.finding.findMany({ where: { engagementId, engagement: { workspaceId } } }),
     db.recommendation.findMany({ where: { engagementId, engagement: { workspaceId } } }),
     db.businessConditionProfile.findFirst({
@@ -130,7 +131,8 @@ export async function getDecisionEvidence(engagementId: string, workspaceId: str
     priority: a.priority,
     status: a.status,
     dueDate: a.dueDate?.toISOString(),
-    isOverdue: a.dueDate ? a.dueDate < now : false,
+    // Only still-open work can be overdue: a completed, verified or cancelled action past its date is finished, not late.
+    isOverdue: a.dueDate && a.status !== "completed" && a.status !== "verified" && a.status !== "cancelled" ? a.dueDate < now : false,
     isBlocked: a.status === "blocked",
   }));
 

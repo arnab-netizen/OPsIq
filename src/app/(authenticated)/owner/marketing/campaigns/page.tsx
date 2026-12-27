@@ -12,6 +12,7 @@ import { classifyOperatorError } from "@/lib/operator-error-governance";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
 import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
+import { UNRESOLVED_BUSINESS_MESSAGE } from "@/lib/business-scope/unresolved-business-message";
 import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 
 async function apiFetch(path: string, init?: RequestInit) {
@@ -78,14 +79,14 @@ export default function CampaignsPage() {
   const closeForm = () => { setShowCreate(false); setEditCampaign(null); binding.clear(); };
 
   const openCreate = () => {
-    if (!activeBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
+    if (!activeBusinessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     setForm({ name: "", channel: CHANNELS[0], status: "DRAFT", budget: "", spend: "0", leads: "0", conversions: "0", revenue: "0" });
     binding.bind(activeBusinessId);
     setShowCreate(true);
   };
 
   const openEdit = (c: any) => {
-    if (!activeBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
+    if (!activeBusinessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     binding.bind(activeBusinessId);
     setEditCampaign(c);
     setForm({
@@ -102,7 +103,7 @@ export default function CampaignsPage() {
 
   const handleSave = async () => {
     const targetBusinessId = binding.boundBusinessId;
-    if (!targetBusinessId) { setError("Select a business before you add this. Your list is still loading or no business is selected."); return; }
+    if (!targetBusinessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     setSaving(true);
     try {
       const payload = {

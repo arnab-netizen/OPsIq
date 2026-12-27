@@ -8,6 +8,7 @@ import { BUSINESS_TYPE_OPTIONS } from "@/domain/owner-mode/owner-data-hub";
 import { BusinessContextSelector } from "@/components/owner/BusinessContextSelector";
 import { useActiveBusiness } from "@/context/active-business-context";
 import { useBusinessScopedData } from "@/lib/business-scope/use-business-scoped-data";
+import { UNRESOLVED_BUSINESS_MESSAGE } from "@/lib/business-scope/unresolved-business-message";
 import { useBusinessBinding } from "@/lib/business-scope/use-business-binding";
 import { useFormDraft } from "@/lib/business-scope/use-form-draft";
 
@@ -162,7 +163,7 @@ export default function OwnerRecoveryPage() {
   async function addSnapshot(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const targetBusinessId = snapshotBinding.boundBusinessId ?? activeBusinessId;
-    if (!targetBusinessId) return;
+    if (!targetBusinessId) { setError(UNRESOLVED_BUSINESS_MESSAGE); return; }
     setBusy(true);
     setError(null);
     const fd = new FormData(e.currentTarget);

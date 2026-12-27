@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { findEngagementActions } from "@/services/actions/engagement-actions";
 import { NotFoundError } from "@/infra/errors";
 import { detectExecutionDrift } from "../execution-drift/execution-drift.service";
 import { computeDecisionConfidence } from "../decision-confidence/decision-confidence.service";
@@ -21,9 +22,7 @@ export async function getPrimaryDecision(engagementId: string, workspaceId: stri
     db.engagement.findUnique({
       where: { id: engagementId, workspaceId },
     }),
-    db.action.findMany({
-      where: { engagementId, engagement: { workspaceId } },
-    }),
+    findEngagementActions(engagementId, workspaceId),
     db.finding.findMany({
       where: { engagementId, engagement: { workspaceId } },
     }),
@@ -180,9 +179,7 @@ export async function getPrimaryDecisionWithSnapshot(engagementId: string, works
     db.engagement.findUnique({
       where: { id: engagementId, workspaceId },
     }),
-    db.action.findMany({
-      where: { engagementId, engagement: { workspaceId } },
-    }),
+    findEngagementActions(engagementId, workspaceId),
     db.finding.findMany({
       where: { engagementId, engagement: { workspaceId } },
     }),

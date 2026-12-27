@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { findEngagementActions } from "@/services/actions/engagement-actions";
 import type { CanonicalAuthContext } from "@/lib/canonical-route-enforcement";
 import { NotFoundError } from "@/infra/errors";
 import { logger } from "@/infra/logger";
@@ -87,9 +88,7 @@ export async function getOwnerDashboard(
     db.recommendation.findMany({
       where: { engagementId, engagement: { workspaceId } },
     }),
-    db.action.findMany({
-      where: { engagementId, engagement: { workspaceId } },
-    }),
+    findEngagementActions(engagementId, workspaceId),
     db.businessConditionProfile.findFirst({
       where: { engagementId, isCurrent: true, engagement: { workspaceId } },
       orderBy: { createdAt: "desc" },
@@ -154,7 +153,7 @@ export async function getOwnerDashboard(
       priority: a.priority,
       status: a.status,
       dueDate: a.dueDate?.toISOString(),
-      urgency: "overdue",
+      urgency: "overdue" as const,
     }))
     .sort((a: DashboardAction, b: DashboardAction) => {
       const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -256,7 +255,7 @@ export async function getOwnerDashboard(
   // Compute business impact
   const businessImpact = computeBusinessImpact(
     findings,
-    actions,
+    actions.map((a) => ({ ...a, dueDate: a.dueDate ?? undefined })),
     recommendations,
     executionCertainty,
     healthStatus

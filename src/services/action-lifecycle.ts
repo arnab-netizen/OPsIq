@@ -1,3 +1,4 @@
+import { withEffectiveActionFields } from "@/services/actions/engagement-actions";
 import { db } from "@/lib/db";
 import { NotFoundError, ValidationError, ConflictError } from "@/infra/errors";
 import { emitAuditEvent } from "@/infra/audit";
@@ -232,8 +233,10 @@ export async function transitionActionState(
     visibility: "internal",
   });
 
-  // Trigger re-evaluation based on state transition
-  if (nextState === "blocked" && action.priority === "critical") {
+  // Trigger re-evaluation based on state transition. The Action row has no priority column: the effective
+  // priority is the linked recommendation's (services/actions/engagement-actions.ts).
+  const [effective] = await withEffectiveActionFields(context.workspaceId, [action]);
+  if (nextState === "blocked" && effective.priority === "critical") {
     await triggerReEvaluation({
       changeType: "unresolved_critical_blocker",
       entityType: "action",
@@ -261,14 +264,22 @@ export async function getActionsByEngagementAndState(
   state: ActionLifecycleState,
   workspaceId: string
 ): Promise<Action[]> {
-  return db.action.findMany({
+  // Action has neither a priority nor a dueDate column (Prisma rejects such an orderBy). Order by dueAt in the
+  // database, then by the effective (linked recommendation) priority, most urgent first, keeping the dueAt order within a priority.
+  const rows: Action[] = await db.action.findMany({
     where: {
       engagementId,
       status: state,
       engagement: { workspaceId },
     },
-    orderBy: [{ priority: "desc" }, { dueDate: "asc" }],
+    orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }],
   });
+  const withPriority = await withEffectiveActionFields(workspaceId, rows);
+  const rank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+  return withPriority
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => (rank[x.a.priority] ?? 4) - (rank[y.a.priority] ?? 4) || x.i - y.i)
+    .map(({ a }) => a);
 }
 
 export async function getActionsByState(state: ActionLifecycleState, workspaceId: string): Promise<Action[]> {
