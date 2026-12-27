@@ -14,7 +14,8 @@
       "claude/stage7-mfa-probes": false,
       "claude/finance-assignment-source": false,
       "claude/integration-finance-a06": false,
-      "claude/post-753-small-batch": false
+      "claude/post-753-small-batch": false,
+      "claude/ai-validator-canonicalization": false
     }
   },
   "crons": [
