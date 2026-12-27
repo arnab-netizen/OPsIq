@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 import { useActiveBusiness } from "@/context/active-business-context";
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- dynamic dashboard payloads are untyped */
 
@@ -62,6 +63,12 @@ const ROLLBACK_CODE_LABEL: Record<string, string> = Object.fromEntries(
   ROLLBACK_CODES.map((c) => [c.value, c.label])
 );
 
+const INDEPENDENCE_LABEL: Record<string, string> = {
+  INDEPENDENT: "Independent review",
+  SELF: "Self-review (same person who submitted it, not independent)",
+  UNKNOWN: "Reviewer independence not recorded",
+};
+
 async function api(path: string, init?: RequestInit) {
   const res = await fetch(path, {
     ...init,
@@ -72,12 +79,15 @@ async function api(path: string, init?: RequestInit) {
   return data;
 }
 
-export default function OwnerLearningGovernancePage() {
-  const { businesses } = useActiveBusiness();
+function OwnerLearningGovernancePage() {
+  const { businesses, activeBusinessId } = useActiveBusiness();
   // Owners act on business names, never internal ids. A candidate whose business is not in the owner's
   // active list (archived, or another location they cannot switch to) gets a plain label, not its id.
   const businessLabel = (businessId: string): string =>
     businesses.find((b) => b.id === businessId)?.name ?? "Another business";
+  // Default: the selected business only. "All my businesses" is an explicit choice for this visit; switching
+  // business remounts the page (withBusinessScopeReset), which returns it to the selected-business default.
+  const [showAll, setShowAll] = useState(false);
   const [candidates, setCandidates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -89,21 +99,32 @@ export default function OwnerLearningGovernancePage() {
   const [reviewFormFor, setReviewFormFor] = useState<string | null>(null);
   const [rollbackFormFor, setRollbackFormFor] = useState<string | null>(null);
 
+  const scopeBusinessId = showAll ? null : activeBusinessId;
+  const noBusinessSelected = !showAll && !activeBusinessId;
+  // Latest-request guard within this page instance (the page remounts on a business switch, which covers the cross-business case).
+  const loadSeq = useRef(0);
   const loadCandidates = useCallback(async () => {
-    const data = await api("/api/owner/learning-candidates");
-    setCandidates(data);
-  }, []);
+    const seq = ++loadSeq.current;
+    if (noBusinessSelected) {
+      setCandidates([]);
+      return;
+    }
+    const qs = scopeBusinessId ? `?businessId=${encodeURIComponent(scopeBusinessId)}` : "";
+    const data = await api(`/api/owner/learning-candidates${qs}`);
+    if (seq === loadSeq.current) setCandidates(data);
+  }, [scopeBusinessId, noBusinessSelected]);
 
   useEffect(() => {
+    const seq = loadSeq.current + 1;
     (async () => {
       setLoading(true);
       setError(null);
       try {
         await loadCandidates();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to load");
+        if (seq === loadSeq.current) setError(e instanceof Error ? e.message : "Failed to load");
       } finally {
-        setLoading(false);
+        if (seq === loadSeq.current) setLoading(false);
       }
     })();
   }, [loadCandidates]);
@@ -138,7 +159,7 @@ export default function OwnerLearningGovernancePage() {
     try {
       await api(`/api/owner/learning-candidates/${candidateId}/promote`, {
         method: "POST",
-        body: JSON.stringify({ approvedAt: new Date().toISOString(), sourceLabel: fd.get("sourceLabel") }),
+        body: JSON.stringify({ sourceLabel: fd.get("sourceLabel") }),
       });
       setPromoteFormFor(null);
       await loadCandidates();
@@ -180,10 +201,8 @@ export default function OwnerLearningGovernancePage() {
         method: "POST",
         body: JSON.stringify({
           candidateId,
-          reviewerId: fd.get("reviewerId"),
           decision: fd.get("decision"),
           reviewNotes: fd.get("reviewNotes") || "",
-          reviewedAt: new Date().toISOString(),
         }),
       });
       setReviewFormFor(null);
@@ -206,8 +225,6 @@ export default function OwnerLearningGovernancePage() {
         method: "POST",
         body: JSON.stringify({
           candidateId,
-          rolledBackBy: fd.get("rolledBackBy"),
-          rolledBackAt: new Date().toISOString(),
           rollbackReason: fd.get("rollbackReason"),
           rollbackCode: fd.get("rollbackCode"),
         }),
@@ -233,13 +250,26 @@ export default function OwnerLearningGovernancePage() {
         />
       </div>
 
+      <div className="mb-4 flex items-center gap-3 text-sm" data-testid="learning-scope">
+        <span>
+          {showAll ? "Showing learning for all your businesses." : `Showing learning for ${businesses.find((b) => b.id === activeBusinessId)?.name ?? "your selected business"}.`}
+        </span>
+        <Button type="button" variant="secondary" onClick={() => setShowAll((v) => !v)} data-testid="learning-scope-toggle">
+          {showAll ? "Show only this business" : "Show all my businesses"}
+        </Button>
+      </div>
+
       {error && (
         <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}
 
-      {candidates.length === 0 ? (
+      {noBusinessSelected ? (
+        <div className="border rounded-lg p-8 text-center text-muted-foreground" data-testid="learning-no-business">
+          Choose a business to see its learning, or show all your businesses.
+        </div>
+      ) : candidates.length === 0 ? (
         <div className="border rounded-lg p-8 text-center text-muted-foreground">
           No learning candidates yet. Candidates appear here once a domain records a verified
           outcome (e.g. Finance&rsquo;s action-verification loop).
@@ -304,7 +334,6 @@ export default function OwnerLearningGovernancePage() {
                 {reviewFormFor === c.id && (
                   <form onSubmit={(e) => submitReview(e, c.id)} className="mt-3 border rounded-lg p-3 bg-background space-y-3">
                     <div className="grid grid-cols-2 gap-3">
-                      <Input name="reviewerId" label="Reviewer" required />
                       <Select name="decision" label="Decision" required options={REVIEW_DECISIONS} />
                     </div>
                     <Input name="reviewNotes" label="Review notes" />
@@ -315,7 +344,6 @@ export default function OwnerLearningGovernancePage() {
                 {rollbackFormFor === c.id && (
                   <form onSubmit={(e) => submitRollback(e, c.id)} className="mt-3 border rounded-lg p-3 bg-background space-y-3">
                     <div className="grid grid-cols-2 gap-3">
-                      <Input name="rolledBackBy" label="Rolled back by" required />
                       <Select name="rollbackCode" label="Rollback code" required options={ROLLBACK_CODES} />
                     </div>
                     <Input name="rollbackReason" label="Rollback reason" required />
@@ -332,7 +360,7 @@ export default function OwnerLearningGovernancePage() {
                       <div className="space-y-2">
                         {(reviewsByCandidate[c.id] ?? []).map((r: any) => (
                           <div key={r.id} className="border-l-4 pl-3 py-1" style={{ borderColor: "#94a3b8" }}>
-                            <div className="text-xs font-medium">{r.reviewerId} &middot; {REVIEW_DECISION_LABEL[r.decision] ?? r.decision}</div>
+                            <div className="text-xs font-medium">{REVIEW_DECISION_LABEL[r.decision] ?? r.decision} &middot; {INDEPENDENCE_LABEL[r.independence] ?? INDEPENDENCE_LABEL.UNKNOWN}</div>
                             {r.reviewNotes && <div className="text-xs text-muted-foreground">{r.reviewNotes}</div>}
                           </div>
                         ))}
@@ -348,7 +376,7 @@ export default function OwnerLearningGovernancePage() {
                       <div className="space-y-2">
                         {(rollbacksByCandidate[c.id] ?? []).map((rb: any) => (
                           <div key={rb.id} className="border-l-4 pl-3 py-1" style={{ borderColor: "#f59e0b" }}>
-                            <div className="text-xs font-medium">{ROLLBACK_CODE_LABEL[rb.rollbackCode] ?? rb.rollbackCode} &middot; by {rb.rolledBackBy}</div>
+                            <div className="text-xs font-medium">{ROLLBACK_CODE_LABEL[rb.rollbackCode] ?? rb.rollbackCode}</div>
                             <div className="text-xs text-muted-foreground">{rb.rollbackReason}</div>
                           </div>
                         ))}
@@ -367,3 +395,5 @@ export default function OwnerLearningGovernancePage() {
     </PageContainer>
   );
 }
+
+export default withBusinessScopeReset(OwnerLearningGovernancePage);
