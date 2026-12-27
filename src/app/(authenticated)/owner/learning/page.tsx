@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
+import { useActiveBusiness } from "@/context/active-business-context";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- dynamic dashboard payloads are untyped */
 
@@ -72,6 +73,11 @@ async function api(path: string, init?: RequestInit) {
 }
 
 export default function OwnerLearningGovernancePage() {
+  const { businesses } = useActiveBusiness();
+  // Owners act on business names, never internal ids. A candidate whose business is not in the owner's
+  // active list (archived, or another location they cannot switch to) gets a plain label, not its id.
+  const businessLabel = (businessId: string): string =>
+    businesses.find((b) => b.id === businessId)?.name ?? "Another business";
   const [candidates, setCandidates] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -249,7 +255,7 @@ export default function OwnerLearningGovernancePage() {
                 <div className="flex flex-wrap justify-between items-start gap-2">
                   <div>
                     <div className="text-xs uppercase text-muted-foreground">
-                      Business {c.businessId}
+                      {businessLabel(c.businessId)}
                     </div>
                     <div className="text-sm mt-1">{c.evidenceSummary}</div>
                     <div className="text-xs text-muted-foreground mt-1">
