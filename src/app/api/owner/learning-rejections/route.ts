@@ -4,6 +4,7 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   rejectCandidateFinal,
   listRejectionsForWorkspace,
@@ -21,7 +22,7 @@ const rejectSchema = z.object({
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
-    const data = await listRejectionsForWorkspace(db as any, ctx.verifiedWorkspaceId);
+    const data = await listRejectionsForWorkspace(db as unknown as PrismaClient, ctx.verifiedWorkspaceId);
     return canonicalJson(data, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
@@ -30,7 +31,7 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, rejectSchema);
-    const result = await rejectCandidateFinal(db as any, {
+    const result = await rejectCandidateFinal(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       rejectedBy: ctx.verifiedActorId,

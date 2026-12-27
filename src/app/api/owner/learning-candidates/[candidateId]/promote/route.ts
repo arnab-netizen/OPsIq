@@ -11,6 +11,7 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { promoteLearningCandidate } from "@/services/controlled-learning-candidate.service";
 
 // Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
@@ -35,7 +36,7 @@ export const POST = withCanonicalEnforcement(
 
     const body = await parseRequestBody(ctx.request!, promoteSchema);
 
-    const result = await promoteLearningCandidate(db as any, ctx.verifiedWorkspaceId, candidateId, {
+    const result = await promoteLearningCandidate(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId, {
       approvedBy: ctx.verifiedActorId,
       approvedAt: new Date().toISOString(),
       sourceLabel: body.sourceLabel,

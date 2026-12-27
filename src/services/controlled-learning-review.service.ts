@@ -18,7 +18,9 @@ export function classifyReviewIndependence(submitterId: string | null | undefine
   return submitterId === reviewerId ? "SELF" : "INDEPENDENT";
 }
 
-async function findSubmitterId(db: any, workspaceId: string, candidateId: string): Promise<string | null> {
+type SubmitterReader = { controlledLearningCandidateAuditEntry: { findFirst(args: unknown): Promise<{ actorId: string | null } | null> } };
+
+async function findSubmitterId(db: SubmitterReader, workspaceId: string, candidateId: string): Promise<string | null> {
   const entry = await db.controlledLearningCandidateAuditEntry.findFirst({
     where: { workspaceId, candidateId, action: { in: ["SUBMITTED", "REJECTED"] } },
     orderBy: { timestamp: "asc" },
@@ -92,7 +94,7 @@ export async function createReview(
   };
   const p = prisma as unknown as Tx & { $transaction?: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> };
   const insert = async (c: Tx) => {
-    const independence = classifyReviewIndependence(await findSubmitterId(c, workspaceId, candidateId), reviewerId);
+    const independence = classifyReviewIndependence(await findSubmitterId(c as unknown as SubmitterReader, workspaceId, candidateId), reviewerId);
     const created = await c.controlledLearningReview.create({
       data: { workspaceId, candidateId, reviewerId, decision, reviewNotes, reviewedAt },
       select: { id: true, workspaceId: true, candidateId: true, reviewerId: true, decision: true, reviewNotes: true, reviewedAt: true, createdAt: true },
@@ -130,7 +132,7 @@ export async function listReviewsForCandidate(
     where: { workspaceId, candidateId },
     orderBy: { reviewedAt: "desc" },
   });
-  const submitterId = await findSubmitterId(prisma, workspaceId, candidateId);
+  const submitterId = await findSubmitterId(prisma as unknown as SubmitterReader, workspaceId, candidateId);
   return reviews.map((r) => ({ ...r, independence: classifyReviewIndependence(submitterId, r.reviewerId) }));
 }
 

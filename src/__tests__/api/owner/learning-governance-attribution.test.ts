@@ -13,9 +13,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const VERIFIED_ACTOR = "ac000001-0000-4000-8000-0000000000aa";
 const WS = "aaaaaaaa-aaaa-4000-8000-cccccccccccc";
 
-const m = vi.hoisted(() => ({ calls: [] as Array<{ fn: string; arg: any }> }));
+const m = vi.hoisted(() => ({ calls: [] as Array<{ fn: string; arg: Record<string, unknown> }> }));
 const svc = (fn: string, ok: Record<string, unknown>) =>
-  vi.fn(async (...a: unknown[]) => { m.calls.push({ fn, arg: a[a.length - 1] }); return ok; });
+  vi.fn(async (...a: unknown[]) => { m.calls.push({ fn, arg: a[a.length - 1] as Record<string, unknown> }); return ok; });
 
 vi.mock("@/lib/db", () => ({ db: {}, getDbInstance: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/lib/canonical-json-response", () => ({ canonicalJson: (b: unknown, i?: { status?: number }) => ({ body: b, status: i?.status ?? 200 }) }));

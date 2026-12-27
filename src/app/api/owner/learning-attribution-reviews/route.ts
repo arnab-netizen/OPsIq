@@ -9,6 +9,7 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   recordAttributionReview,
   listAttributionReviewsForHarmEvent,
@@ -34,9 +35,9 @@ export const GET = withCanonicalEnforcement(
     const candidateId = url.searchParams.get("candidateId");
     let data: object[];
     if (harmEventId) {
-      data = await listAttributionReviewsForHarmEvent(db as any, ctx.verifiedWorkspaceId, harmEventId);
+      data = await listAttributionReviewsForHarmEvent(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, harmEventId);
     } else if (candidateId) {
-      data = await listAttributionReviewsForCandidate(db as any, ctx.verifiedWorkspaceId, candidateId);
+      data = await listAttributionReviewsForCandidate(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId);
     } else {
       data = [];
     }
@@ -48,7 +49,7 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, attributionReviewSchema);
-    const result = await recordAttributionReview(db as any, {
+    const result = await recordAttributionReview(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       harmEventId: body.harmEventId,

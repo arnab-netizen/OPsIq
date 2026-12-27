@@ -99,7 +99,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] learning governance integrity", () =
     const failingAudit = new Proxy(db as object, {
       get(target, prop, recv) {
         if (prop === "$transaction") {
-          return (fn: (tx: unknown) => Promise<unknown>) => (db as any).$transaction((tx: any) => fn(new Proxy(tx, { get(t, p, r) { return p === "controlledLearningCandidateAuditEntry" ? { create: async () => { throw new Error("audit store unavailable"); } } : Reflect.get(t, p, r); } })));
+          return (fn: (tx: unknown) => Promise<unknown>) => db.$transaction((tx) => fn(new Proxy(tx as object, { get(t, p, r) { return p === "controlledLearningCandidateAuditEntry" ? { create: async () => { throw new Error("audit store unavailable"); } } : Reflect.get(t, p, r); } })));
         }
         return Reflect.get(target, prop, recv);
       },

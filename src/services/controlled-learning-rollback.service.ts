@@ -44,7 +44,7 @@ export async function recordRollbackEvent(
     return { recorded: false, violations };
   }
 
-  const candidate = await (prisma as any).controlledLearningCandidate.findFirst({
+  const candidate = await prisma.controlledLearningCandidate.findFirst({
     where: { id: input.candidateId, workspaceId: input.workspaceId },
   });
 
@@ -54,7 +54,7 @@ export async function recordRollbackEvent(
 
   // The rollback event and its audit entry commit together. A rollback with no audit record cannot exist, and an
   // audit failure rolls the whole rollback back (the caller sees an error and may retry); it is never swallowed.
-  const write = async (c: any) => {
+  const write = async (c: Pick<PrismaClient, "controlledLearningRollbackEvent" | "controlledLearningCandidateAuditEntry">) => {
     const created = await c.controlledLearningRollbackEvent.create({
       data: {
         workspaceId: input.workspaceId,
@@ -77,8 +77,7 @@ export async function recordRollbackEvent(
     });
     return created;
   };
-  const p = prisma as any;
-  const event = typeof p.$transaction === "function" ? await p.$transaction((tx: any) => write(tx)) : await write(p);
+  const event = typeof prisma.$transaction === "function" ? await prisma.$transaction((tx) => write(tx)) : await write(prisma);
 
   return { recorded: true, violations: [], event };
 }
@@ -89,7 +88,7 @@ export async function listRollbackEventsForCandidate(
   candidateId: string
 ): Promise<object[]> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningRollbackEvent.findMany({
+  return prisma.controlledLearningRollbackEvent.findMany({
     where: { workspaceId, candidateId },
     orderBy: { createdAt: "desc" },
   });
@@ -100,7 +99,7 @@ export async function listRollbackEventsForWorkspace(
   workspaceId: string
 ): Promise<object[]> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningRollbackEvent.findMany({
+  return prisma.controlledLearningRollbackEvent.findMany({
     where: { workspaceId },
     orderBy: { createdAt: "desc" },
   });
@@ -112,7 +111,7 @@ export async function hasBeenRolledBack(
   candidateId: string
 ): Promise<boolean> {
   assertWorkspaceScopedQuery({ workspaceId });
-  const event = await (prisma as any).controlledLearningRollbackEvent.findFirst({
+  const event = await prisma.controlledLearningRollbackEvent.findFirst({
     where: { workspaceId, candidateId },
   });
   return event !== null;
