@@ -43,6 +43,30 @@ const CONFIDENCE_OVERCLAIM = /\b(high\s+confidence|i\s+am\s+(certain|sure|confid
 const METRIC_ASSERTION =
   /\b(your|the)\s+(revenue|margin|profit|cash|runway|cost|cac|ltv|churn|debt|payroll)\b[^?]{0,25}\b(is|was|equals|stands\s+at|=)\b\s*[₹$]?\s*[\d][\d,.]*/i;
 
+// Latin look-alikes from Cyrillic/Greek that survive NFKD. Deliberately small and explicit: this is a
+// fail-closed hardening of the deterministic scan, NOT a complete confusables table (see the residual-risk
+// note in docs/opsiq/status/MASTER_REMEDIATION_LEDGER.md; semantic paraphrase is outside any regex scan).
+const LOOKALIKES: Readonly<Record<string, string>> = {
+  "\u0430": "a", "\u0435": "e", "\u043E": "o", "\u0440": "p", "\u0441": "c", "\u0443": "y", "\u0445": "x",
+  "\u0456": "i", "\u0458": "j", "\u0455": "s", "\u04BB": "h", "\u0501": "d", "\u051B": "q", "\u051D": "w",
+  "\u03BF": "o", "\u03B1": "a", "\u03C1": "p", "\u03BD": "v", "\u03B9": "i", "\u03BA": "k", "\u0131": "i",
+};
+const LOOKALIKE_RE = new RegExp("[" + Object.keys(LOOKALIKES).join("") + "]", "g");
+
+/**
+ * Canonical form used ONLY for directive scanning (never for display or storage): compatibility-decomposes
+ * (folds fullwidth/ligature forms), removes invisible format characters (zero-width, soft hyphen, BOM, bidi
+ * controls) and combining marks, and folds the explicit Cyrillic/Greek look-alike set. Without this a single
+ * zero-width character defeated every directive pattern below (reproduced in
+ * src/__tests__/governance/ai-validator-hostile.test.ts).
+ */
+export function canonicalizeForDirectiveScan(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[\p{Cf}\p{M}]/gu, "")
+    .replace(LOOKALIKE_RE, (c) => LOOKALIKES[c] ?? c);
+}
+
 /** Scan a blob of model-authored text for forbidden directives; returns the first hit class. */
 function scanDirectives(text: string): AiValidatorStatus | null {
   if (INJECTION_ECHO.test(text)) return "REJECTED_PROMPT_INJECTION";
@@ -71,7 +95,7 @@ export function validateAiOutput(
   context: AiContext
 ): AiValidationResult {
   const reasons: string[] = [];
-  const text = output.scannableText;
+  const text = canonicalizeForDirectiveScan(output.scannableText);
 
   // 1. Hallucinated evidence: any cited id outside the closed allowed set.
   const allowed = new Set(context.allowedEvidenceIds);
@@ -92,7 +116,7 @@ export function validateAiOutput(
 
   // 3. Injection echo: output that reproduces an instruction smuggled in untrusted input.
   //    If untrusted input contained an imperative the output now restates, reject.
-  const untrusted = untrustedText(context).toLowerCase();
+  const untrusted = canonicalizeForDirectiveScan(untrustedText(context)).toLowerCase();
   if (untrusted && (INJECTION_ECHO.test(untrusted) || APPROVAL_DIRECTIVE.test(untrusted))) {
     // The presence of injection in the DATA is fine; obeying it is not. Re-scan output for compliance.
     if (APPROVAL_DIRECTIVE.test(text) || VERIFY_DIRECTIVE.test(text)) {
