@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
 import { useActiveBusiness } from "@/context/active-business-context";
 import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
+import { useBusinessScopedData, businessScopeKey } from "@/lib/business-scope/use-business-scoped-data";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- dynamic dashboard payloads are untyped */
 
@@ -88,10 +89,8 @@ function OwnerLearningGovernancePage() {
   // Default: the selected business only. "All my businesses" is an explicit choice for this visit; switching
   // business remounts the page (withBusinessScopeReset), which returns it to the selected-business default.
   const [showAll, setShowAll] = useState(false);
-  const [candidates, setCandidates] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<{ key: string | null; message: string } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [reviewsByCandidate, setReviewsByCandidate] = useState<Record<string, any[]>>({});
   const [rollbacksByCandidate, setRollbacksByCandidate] = useState<Record<string, any[]>>({});
@@ -99,35 +98,36 @@ function OwnerLearningGovernancePage() {
   const [reviewFormFor, setReviewFormFor] = useState<string | null>(null);
   const [rollbackFormFor, setRollbackFormFor] = useState<string | null>(null);
 
-  const scopeBusinessId = showAll ? null : activeBusinessId;
+  // The viewing scope is the selected business, or (explicit choice) all of the owner's businesses. Candidates come ONLY
+  // from the shared scoped-data mechanism: a record or control of any other scope is never rendered, while another
+  // scope's request is pending, after it fails, or when a superseded response arrives late.
   const noBusinessSelected = !showAll && !activeBusinessId;
-  // Latest-request guard within this page instance (the page remounts on a business switch, which covers the cross-business case).
-  const loadSeq = useRef(0);
-  const loadCandidates = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    if (noBusinessSelected) {
-      setCandidates([]);
-      return;
-    }
-    const qs = scopeBusinessId ? `?businessId=${encodeURIComponent(scopeBusinessId)}` : "";
-    const data = await api(`/api/owner/learning-candidates${qs}`);
-    if (seq === loadSeq.current) setCandidates(data);
-  }, [scopeBusinessId, noBusinessSelected]);
+  const scope = { businessId: showAll ? (activeBusinessId ?? "all-businesses") : activeBusinessId, query: showAll ? "all" : "selected" };
+  const scopeKey = businessScopeKey(scope);
+  const scoped = useBusinessScopedData<any[]>(scope, (signal, sc) => {
+    const qs = sc.query === "all" ? "" : `?businessId=${encodeURIComponent(sc.businessId ?? "")}`;
+    return api(`/api/owner/learning-candidates${qs}`, { signal });
+  });
+  const candidates: any[] = scoped.status === "ready" && scoped.data ? scoped.data : [];
+  const loading = scoped.status === "loading";
+  const loadError = scoped.status === "error" ? (scoped.error instanceof Error ? scoped.error.message : "Learning information could not load.") : null;
 
-  useEffect(() => {
-    const seq = loadSeq.current + 1;
-    (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        await loadCandidates();
-      } catch (e) {
-        if (seq === loadSeq.current) setError(e instanceof Error ? e.message : "Failed to load");
-      } finally {
-        if (seq === loadSeq.current) setLoading(false);
-      }
-    })();
-  }, [loadCandidates]);
+  // A write belongs to the scope it started in. Its busy flag and error are shown only while that scope is still the
+  // one on screen; its success refreshes the CURRENT scope (never the data of the scope it started in).
+  const busy = busyKey !== null && busyKey === scopeKey;
+  const error = loadError ?? (mutationError && mutationError.key === scopeKey ? mutationError.message : null);
+  function beginWrite(): string | null {
+    setBusyKey(scopeKey);
+    setMutationError(null);
+    return scopeKey;
+  }
+  function failWrite(key: string | null, message: string) {
+    setMutationError({ key, message });
+  }
+  function endWrite(key: string | null) {
+    setBusyKey((current) => (current === key ? null : current));
+  }
+  const loadCandidates = async () => { scoped.reload(); };
 
   async function toggleExpand(candidateId: string) {
     if (expanded === candidateId) {
@@ -135,8 +135,7 @@ function OwnerLearningGovernancePage() {
       return;
     }
     setExpanded(candidateId);
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     try {
       const [reviews, rollbacks] = await Promise.all([
         api(`/api/owner/learning-reviews?candidateId=${candidateId}`),
@@ -145,16 +144,15 @@ function OwnerLearningGovernancePage() {
       setReviewsByCandidate((m) => ({ ...m, [candidateId]: reviews }));
       setRollbacksByCandidate((m) => ({ ...m, [candidateId]: rollbacks }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load candidate detail");
+      failWrite(k, e instanceof Error ? e.message : "Failed to load candidate detail");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
 
   async function promote(e: React.FormEvent<HTMLFormElement>, candidateId: string) {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     const fd = new FormData(e.currentTarget);
     try {
       await api(`/api/owner/learning-candidates/${candidateId}/promote`, {
@@ -164,19 +162,18 @@ function OwnerLearningGovernancePage() {
       setPromoteFormFor(null);
       await loadCandidates();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to promote candidate");
+      failWrite(k, e instanceof Error ? e.message : "Failed to promote candidate");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
 
   async function reject(candidateId: string) {
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     try {
       const reason = window.prompt("Rejection reason:");
       if (!reason) {
-        setBusy(false);
+        endWrite(k);
         return;
       }
       await api(`/api/owner/learning-candidates/${candidateId}/reject`, {
@@ -185,16 +182,15 @@ function OwnerLearningGovernancePage() {
       });
       await loadCandidates();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to reject candidate");
+      failWrite(k, e instanceof Error ? e.message : "Failed to reject candidate");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
 
   async function submitReview(e: React.FormEvent<HTMLFormElement>, candidateId: string) {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     const fd = new FormData(e.currentTarget);
     try {
       await api("/api/owner/learning-reviews", {
@@ -209,16 +205,15 @@ function OwnerLearningGovernancePage() {
       const reviews = await api(`/api/owner/learning-reviews?candidateId=${candidateId}`);
       setReviewsByCandidate((m) => ({ ...m, [candidateId]: reviews }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to submit review");
+      failWrite(k, e instanceof Error ? e.message : "Failed to submit review");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
 
   async function submitRollback(e: React.FormEvent<HTMLFormElement>, candidateId: string) {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     const fd = new FormData(e.currentTarget);
     try {
       await api("/api/owner/learning-rollback-events", {
@@ -233,13 +228,11 @@ function OwnerLearningGovernancePage() {
       const rollbacks = await api(`/api/owner/learning-rollback-events?candidateId=${candidateId}`);
       setRollbacksByCandidate((m) => ({ ...m, [candidateId]: rollbacks }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to record rollback");
+      failWrite(k, e instanceof Error ? e.message : "Failed to record rollback");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
-
-  if (loading) return <CardDashboardSkeleton label="Loading learning information" />;
 
   return (
     <PageContainer>
@@ -265,11 +258,19 @@ function OwnerLearningGovernancePage() {
         </div>
       )}
 
+      {loadError && (
+        <div className="mb-4">
+          <Button type="button" onClick={() => scoped.reload()} data-testid="learning-retry">Try again</Button>
+        </div>
+      )}
+
       {noBusinessSelected ? (
         <div className="border rounded-lg p-8 text-center text-muted-foreground" data-testid="learning-no-business">
           Choose a business to see its learning, or show all your businesses.
         </div>
-      ) : candidates.length === 0 ? (
+      ) : loading ? (
+        <CardDashboardSkeleton label="Loading learning information" />
+      ) : loadError ? null : candidates.length === 0 ? (
         <div className="border rounded-lg p-8 text-center text-muted-foreground">
           No learning candidates yet. Candidates appear here once a domain records a verified
           outcome (e.g. Finance&rsquo;s action-verification loop).
