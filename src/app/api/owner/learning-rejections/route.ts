@@ -4,24 +4,26 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import { assertActorMayAccessCandidate, filterByCandidateToActorScope } from "@/services/controlled-learning-actor-scope";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   rejectCandidateFinal,
   listRejectionsForWorkspace,
 } from "@/services/controlled-learning-rejection.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const rejectSchema = z.object({
   candidateId: z.string().min(1),
-  rejectedAt: z.string().min(1).transform((s) => new Date(s)),
   rejectionReason: z.string().min(1),
   rejectionCode: z.string().min(1),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
-    const data = await listRejectionsForWorkspace(db as any, ctx.verifiedWorkspaceId);
+    const data = await filterByCandidateToActorScope(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, (await listRejectionsForWorkspace(db as unknown as PrismaClient, ctx.verifiedWorkspaceId)) as Array<{ candidateId: string }>);
     return canonicalJson(data, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
@@ -30,11 +32,12 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, rejectSchema);
-    const result = await rejectCandidateFinal(db as any, {
+    await assertActorMayAccessCandidate(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, body.candidateId);
+    const result = await rejectCandidateFinal(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       rejectedBy: ctx.verifiedActorId,
-      rejectedAt: body.rejectedAt,
+      rejectedAt: new Date(),
       rejectionReason: body.rejectionReason,
       rejectionCode: body.rejectionCode,
     });

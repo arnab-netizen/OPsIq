@@ -20,6 +20,7 @@ const mocks = {
   },
   controlledLearningCandidateAuditEntry: {
     create: vi.fn(),
+    findFirst: vi.fn().mockResolvedValue(null), // submitter lookup for review independence
   },
 };
 const mockPrisma = mocks as unknown as PrismaClient;
@@ -52,7 +53,7 @@ describe("createReview audit atomicity", () => {
     const tx = {
       $queryRaw: vi.fn().mockResolvedValue([]),
       controlledLearningReview: { create: vi.fn(async () => ({ ...mockReview, decision: "REJECTED" })) },
-      controlledLearningCandidateAuditEntry: { create: vi.fn(async () => { if (auditFails) throw new Error("audit store unavailable"); }) },
+      controlledLearningCandidateAuditEntry: { findFirst: vi.fn().mockResolvedValue(null), create: vi.fn(async () => { if (auditFails) throw new Error("audit store unavailable"); }) },
     };
     const client = {
       controlledLearningCandidate: { findFirst: vi.fn().mockResolvedValue(mockCandidate) },

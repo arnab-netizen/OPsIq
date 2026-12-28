@@ -9,27 +9,28 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   recordConsent,
   listConsentRecords,
 } from "@/services/controlled-learning-consent.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const consentSchema = z.object({
   candidateId: z.string().min(1),
   consentGiven: z.boolean(),
-  consentAt: z.string().min(1).transform((s) => new Date(s)),
   consentScope: z.enum(["WORKSPACE_ONLY", "ANONYMIZED_AGGREGATE", "NONE"]),
   consentNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const url = new URL(ctx.request!.url);
     const candidateId = url.searchParams.get("candidateId") ?? "";
-    const data = await listConsentRecords(db as any, ctx.verifiedWorkspaceId, candidateId);
+    const data = await listConsentRecords(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId);
     return canonicalJson(data, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
@@ -38,12 +39,12 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, consentSchema);
-    const result = await recordConsent(db as any, {
+    const result = await recordConsent(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       consentGiven: body.consentGiven,
       consentBy: ctx.verifiedActorId,
-      consentAt: body.consentAt,
+      consentAt: new Date(),
       consentScope: body.consentScope,
       consentNotes: body.consentNotes,
     });

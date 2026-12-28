@@ -4,6 +4,31 @@ import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
 
 export type ReviewDecision = "APPROVED" | "REJECTED" | "DEFERRED";
 
+/**
+ * Whether a review is independent of whoever submitted the candidate.
+ *   SELF        reviewer is the same authenticated actor that submitted the candidate (legitimate for a sole operator,
+ *               but never to be presented as independent verification)
+ *   INDEPENDENT reviewer differs from the recorded submitter
+ *   UNKNOWN     the submitter was not recorded (candidates created before attribution existed)
+ */
+export type ReviewIndependence = "SELF" | "INDEPENDENT" | "UNKNOWN";
+
+export function classifyReviewIndependence(submitterId: string | null | undefined, reviewerId: string): ReviewIndependence {
+  if (!submitterId) return "UNKNOWN";
+  return submitterId === reviewerId ? "SELF" : "INDEPENDENT";
+}
+
+type SubmitterReader = { controlledLearningCandidateAuditEntry: { findFirst(args: unknown): Promise<{ actorId: string | null } | null> } };
+
+async function findSubmitterId(db: SubmitterReader, workspaceId: string, candidateId: string): Promise<string | null> {
+  const entry = await db.controlledLearningCandidateAuditEntry.findFirst({
+    where: { workspaceId, candidateId, action: { in: ["SUBMITTED", "REJECTED"] } },
+    orderBy: { timestamp: "asc" },
+    select: { actorId: true },
+  });
+  return entry?.actorId ?? null;
+}
+
 const VALID_DECISIONS: ReviewDecision[] = ["APPROVED", "REJECTED", "DEFERRED"];
 
 export interface CreateReviewInput {
@@ -25,9 +50,11 @@ export interface ReviewRecord {
   reviewedAt: Date;
   createdAt: Date;
   updatedAt?: Date;
+  independence?: ReviewIndependence;
 }
 
 export interface CreateReviewResult {
+  independence?: ReviewIndependence;
   violations?: string[];
   id?: string;
   workspaceId?: string;
@@ -67,15 +94,16 @@ export async function createReview(
   };
   const p = prisma as unknown as Tx & { $transaction?: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T> };
   const insert = async (c: Tx) => {
+    const independence = classifyReviewIndependence(await findSubmitterId(c as unknown as SubmitterReader, workspaceId, candidateId), reviewerId);
     const created = await c.controlledLearningReview.create({
       data: { workspaceId, candidateId, reviewerId, decision, reviewNotes, reviewedAt },
       select: { id: true, workspaceId: true, candidateId: true, reviewerId: true, decision: true, reviewNotes: true, reviewedAt: true, createdAt: true },
     });
     // The review and its audit entry commit together: a decision with no audit record cannot exist.
     await c.controlledLearningCandidateAuditEntry.create({
-      data: { workspaceId, candidateId, action: `REVIEW_${decision}`, actorId: reviewerId, detail: `Review recorded: decision=${decision} by reviewer=${reviewerId}`, timestamp: reviewedAt },
+      data: { workspaceId, candidateId, action: `REVIEW_${decision}`, actorId: reviewerId, detail: `Review recorded: decision=${decision} by reviewer=${reviewerId} independence=${independence}`, timestamp: reviewedAt },
     });
-    return created;
+    return { ...created, independence };
   };
 
   // Same candidate row lock as promotion: a review decision and a promotion are strictly ordered.
@@ -100,10 +128,12 @@ export async function listReviewsForCandidate(
     return [];
   }
 
-  return prisma.controlledLearningReview.findMany({
+  const reviews = await prisma.controlledLearningReview.findMany({
     where: { workspaceId, candidateId },
     orderBy: { reviewedAt: "desc" },
   });
+  const submitterId = await findSubmitterId(prisma as unknown as SubmitterReader, workspaceId, candidateId);
+  return reviews.map((r) => ({ ...r, independence: classifyReviewIndependence(submitterId, r.reviewerId) }));
 }
 
 export async function listReviewsForWorkspace(

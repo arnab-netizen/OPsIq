@@ -9,12 +9,14 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   recordHarmEvent,
   listHarmEventsForWorkspace,
   listHarmEventsForCandidate,
 } from "@/services/controlled-learning-harm.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -28,17 +30,16 @@ const harmEventSchema = z.object({
     "SAFETY_RISK",
   ]),
   severity: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]),
-  detectedAt: z.string().min(1).transform((s) => new Date(s)),
   harmDescription: z.string().min(1),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const url = new URL(ctx.request!.url);
     const candidateId = url.searchParams.get("candidateId");
     const data = candidateId
-      ? await listHarmEventsForCandidate(db as any, ctx.verifiedWorkspaceId, candidateId)
-      : await listHarmEventsForWorkspace(db as any, ctx.verifiedWorkspaceId);
+      ? await listHarmEventsForCandidate(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId)
+      : await listHarmEventsForWorkspace(db as unknown as PrismaClient, ctx.verifiedWorkspaceId);
     return canonicalJson(data, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
@@ -47,13 +48,13 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, harmEventSchema);
-    const result = await recordHarmEvent(db as any, {
+    const result = await recordHarmEvent(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       harmType: body.harmType,
       severity: body.severity,
       detectedBy: ctx.verifiedActorId,
-      detectedAt: body.detectedAt,
+      detectedAt: new Date(),
       harmDescription: body.harmDescription,
     });
     if (!result.recorded) {
