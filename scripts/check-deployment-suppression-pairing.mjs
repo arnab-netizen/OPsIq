@@ -5,13 +5,14 @@
  *
  * Usage: node scripts/check-deployment-suppression-pairing.mjs [baseRef=origin/main] [--no-run] [--pre-push]
  * --pre-push (used by .githooks/pre-push; reads git's "<local ref> <local sha> <remote ref> <remote sha>" lines on stdin) evaluates the
- * COMMIT BEING PUSHED, not the working tree, and requires that commit to carry a false suppression entry for its own branch.
+ * COMMIT BEING PUSHED, not the working tree, and requires that commit to carry a false suppression entry for its own branch. A pushed ref whose
+ * suppression map differs from the base is executable-validated only when it is the checked-out HEAD; any other such ref fails closed.
  * Local test run needs a loopback TEST_DATABASE_URL (the test-database guard refuses anything else); without one the check fails
  * closed unless OPSIQ_PREPUSH_STATIC_ONLY=1. --no-run performs only the static pairing check. Exit 0 = ok or unchanged; 1 = violation or test failure.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { evaluatePairing, evaluatePushedBranchSuppression, FREEZE_TEST_PATH, ZERO_SHA } from "./lib/deployment-suppression-pairing.mjs";
+import { evaluatePairing, evaluatePushedBranchSuppression, deploymentRulesChanged, FREEZE_TEST_PATH, ZERO_SHA } from "./lib/deployment-suppression-pairing.mjs";
 
 const args = process.argv.slice(2);
 const noRun = args.includes("--no-run");
@@ -36,6 +37,12 @@ if (args.includes("--pre-push")) {
     let changedFiles = [];
     try { changedFiles = git("diff", "--name-only", `${base}...${sha}`).split("\n").filter(Boolean); } catch { changedFiles = []; }
     problems.push(...evaluatePairing({ baseConfig: baseConfigPP, headConfig, changedFiles, testSource }).problems.map((p) => `${branch}: ${p}`));
+    // The executable freeze-test stage below runs against the CHECKED-OUT tree. When this ref's suppression map differs from the
+    // base, that stage must therefore run on exactly this commit; any other ref (non-HEAD, or a second ref in a multi-ref push)
+    // cannot be validated here, so it fails closed with instructions instead of passing on static evidence alone.
+    if (sha !== head && deploymentRulesChanged(baseConfigPP, headConfig)) {
+      problems.push(`${branch}: its git.deploymentEnabled map differs from ${base}, so the freeze test must pass on exactly the commit being pushed (${sha.slice(0, 9)}), which is not the checked-out HEAD${head ? ` (${head.slice(0, 9)})` : ""}. Check out ${branch} (clean working tree), then push that one governed branch on its own.`);
+    }
     if (sha === head) {
       let drift = "";
       try { drift = git("diff", "--name-only", sha, "--", "vercel.json", FREEZE_TEST_PATH).trim(); } catch { drift = "unknown"; }

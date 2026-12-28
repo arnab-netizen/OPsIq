@@ -18,7 +18,8 @@
       "claude/business-scope-stale-continuations": false,
       "claude/ci-db-verification-timeout-55": false,
       "claude/a08-learning-evidence": false,
-      "claude/prepush-branch-suppression-guard": false
+      "claude/prepush-branch-suppression-guard": false,
+      "claude/prepush-non-head-push-guard": false
     }
   },
   "crons": [

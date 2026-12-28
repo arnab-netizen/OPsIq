@@ -168,3 +168,85 @@ describe("pre-push CLI evaluates the pushed commit, not the working tree", () =>
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
+
+/**
+ * Confirmed residual control defect (independent reproduction on the merged #759 scripts): presenting a NON-HEAD branch to
+ * the pre-push script passed static validation, then the executable stage inspected the checked-out tree (main), concluded the
+ * suppression map was unchanged and returned 0 without ever running the freeze test against the pushed tree.
+ */
+describe("pre-push CLI: executable validation applies to the pushed tree or fails closed (non-HEAD and multi-ref pushes)", () => {
+  const script = path.resolve(process.cwd(), "scripts/check-deployment-suppression-pairing.mjs");
+  const zero = "0".repeat(40);
+  const freeze = (keys: string[]) => source(keys, keys.filter((k) => k !== "main"));
+  /** main is checked out; each given branch is a separate, never-checked-out line with its own paired suppression key. */
+  function repo(branches: string[]) {
+    const dir = mkdtempSync(path.join(tmpdir(), "opsiq-prepush-nonhead-"));
+    const run = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    run("init", "-q", "-b", "main"); run("config", "user.email", "t@example.invalid"); run("config", "user.name", "t");
+    mkdirSync(path.join(dir, path.dirname(FREEZE_TEST_PATH)), { recursive: true });
+    const write = (keys: string[]) => {
+      const rules: Record<string, boolean> = Object.fromEntries(keys.map((k) => [k, false]));
+      writeFileSync(path.join(dir, "vercel.json"), JSON.stringify(cfg(rules)));
+      writeFileSync(path.join(dir, FREEZE_TEST_PATH), freeze([...keys].sort()));
+    };
+    write(["main"]); run("add", "-A"); run("commit", "-q", "-m", "base");
+    const shas: Record<string, string> = {};
+    for (const b of branches) {
+      run("checkout", "-q", "-b", b, "main"); write(["main", b]); run("add", "-A"); run("commit", "-q", "-m", b);
+      shas[b] = run("rev-parse", "HEAD").trim();
+    }
+    run("checkout", "-q", "main");
+    return { dir, shas, run };
+  }
+  // No loopback test database in the child environment: any path that reaches the executable stage must fail closed, never pass.
+  const childEnv = () => { const e = { ...process.env }; delete e.TEST_DATABASE_URL; delete e.OPSIQ_PREPUSH_STATIC_ONLY; return e; };
+  const push = (dir: string, refs: Array<[string, string]>) =>
+    spawnSync("node", [script, "main", "--pre-push"], {
+      cwd: dir, encoding: "utf8", env: childEnv(),
+      input: refs.map(([b, sha]) => `refs/heads/${b} ${sha} refs/heads/${b} ${zero}`).join("\n") + "\n",
+    });
+
+  it("REGRESSION: a paired non-HEAD branch is not accepted on static evidence alone while main is checked out", () => {
+    const { dir, shas } = repo(["claude/topic"]);
+    try {
+      const r = push(dir, [["claude/topic", shas["claude/topic"]]]);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/claude\/topic: .*not the checked-out HEAD/);
+      expect(r.stderr).toMatch(/Check out claude\/topic/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("REGRESSION: a multi-ref push cannot satisfy the executable check for a branch other than HEAD", () => {
+    const { dir, shas, run } = repo(["claude/one", "claude/two"]);
+    try {
+      run("checkout", "-q", "claude/one");
+      const r = push(dir, [["claude/one", shas["claude/one"]], ["claude/two", shas["claude/two"]]]);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/claude\/two: .*not the checked-out HEAD/);
+      expect(r.stderr).not.toMatch(/claude\/one: .*not the checked-out HEAD/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("does not claim success for a HEAD push when the executable stage cannot run (fails closed, no test database)", () => {
+    const { dir, shas, run } = repo(["claude/topic"]);
+    try {
+      run("checkout", "-q", "claude/topic");
+      const r = push(dir, [["claude/topic", shas["claude/topic"]]]);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(/freeze test must pass locally/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("a non-HEAD ref whose suppression map equals the base needs no executable stage (its own key already exists on main)", () => {
+    const { dir, run } = repo([]);
+    try {
+      run("checkout", "-q", "-b", "main-copy"); run("checkout", "-q", "main");
+      const sha = run("rev-parse", "main-copy").trim();
+      const base = JSON.parse(run("show", "main:vercel.json"));
+      expect(Object.keys(base.git.deploymentEnabled)).toContain("main");
+      const r = spawnSync("node", [script, "main", "--pre-push"], { cwd: dir, encoding: "utf8", env: childEnv(), input: `refs/heads/main ${sha} refs/heads/main ${zero}\n` });
+      expect(r.status).toBe(0);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
