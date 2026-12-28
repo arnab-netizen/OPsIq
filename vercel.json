@@ -16,7 +16,7 @@
       "claude/integration-finance-a06": false,
       "claude/post-753-small-batch": false,
       "claude/business-scope-stale-continuations": false,
-      "claude/a08-learning-evidence": false
+      "claude/ci-db-verification-timeout-55": false
     }
   },
   "crons": [

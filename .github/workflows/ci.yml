@@ -468,7 +468,14 @@ jobs:
     needs: classify
     if: needs.classify.outputs.db_required == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Job cap raised 40 -> 55 minutes (owner-authorised 2026-12-28). Measured, not assumed: DB Verification
+    # succeeded in 32m46s (run 52142195818, DB suite 1559s) and was cancelled by THIS cap at 40m07s
+    # (run 52136504830, suite 1927s) and 40m12s (run 52255732930, suite 1997s), each time with every
+    # completed step green and later mandatory proofs not yet executed. No step, proof or failure condition
+    # changed; this only stops the cap from deciding the result. It does not explain the variance
+    # (open: runner variability vs test growth vs setup vs contention).
+    # See docs/opsiq/ci/DB_VERIFICATION_CAPACITY.md.
+    timeout-minutes: 55
 
     services:
       postgres:
