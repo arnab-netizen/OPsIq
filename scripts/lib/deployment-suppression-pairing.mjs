@@ -48,3 +48,21 @@ export function evaluatePairing({ baseConfig, headConfig, changedFiles, testSour
   }
   return { ok: problems.length === 0, changed: true, problems };
 }
+
+/**
+ * Pushed-branch rule (added after the PR #757 reconcile incident): the commit being pushed must itself carry a
+ * `false` git.deploymentEnabled entry for its own branch, otherwise Vercel builds a Preview for it. The pairing rules
+ * above only fire when the map differs from the base, so a commit that simply omits its own key passed unnoticed.
+ */
+export const ZERO_SHA = /^0+$/;
+
+export function evaluatePushedBranchSuppression({ branch, headConfig }) {
+  const rules = rulesOf(headConfig);
+  const problems = [];
+  if (!Object.prototype.hasOwnProperty.call(rules, branch)) {
+    problems.push(`Pushed branch "${branch}" has no git.deploymentEnabled entry in the commit being pushed; Vercel would build a Preview for it. Add "${branch}": false to vercel.json (with the freeze-test update) and commit both before pushing.`);
+  } else if (rules[branch] !== false) {
+    problems.push(`Pushed branch "${branch}" is not false in the commit being pushed (RELEASE_HOLD: deployment must stay suppressed).`);
+  }
+  return { ok: problems.length === 0, problems };
+}
