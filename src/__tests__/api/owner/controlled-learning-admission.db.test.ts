@@ -40,6 +40,7 @@ function makePrisma(overrides: Record<string, unknown> = {}) {
     controlledLearningHarmEvent: {
       findFirst: vi.fn().mockResolvedValue(null),
     },
+    controlledLearningCandidateAuditEntry: { create: vi.fn().mockResolvedValue({}) },
     controlledLearningAdmission: {
       findFirst: vi.fn().mockResolvedValue(null),
       findMany: vi.fn().mockResolvedValue([]),

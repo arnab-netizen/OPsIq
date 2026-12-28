@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
+import { lockCandidateRow } from "@/services/controlled-learning-candidate.service";
 import {
   EVIDENCE_ORIGIN_FORBIDDEN,
   ELIGIBILITY_ALLOWS_PROMOTION,
@@ -234,31 +235,50 @@ export async function admitCandidate(
     };
   }
 
-  // Guard 6: duplicate admission guard
-  const existing = await prisma.controlledLearningAdmission.findFirst({
-    where: { workspaceId, candidateId },
-    select: { id: true },
-  });
-  if (existing) {
-    return { admitted: false, violations: ["Candidate already admitted"] };
-  }
-
-  // All guards passed — write admission using DB eligibilityStatus, not caller input
-  const admission = await prisma.controlledLearningAdmission.create({
-    data: {
-      workspaceId,
-      candidateId,
-      admittedBy,
-      admittedAt,
-      sourceLabel,
-      evidenceOrigin,
-      eligibilityStatus: dbEligibilityStatus, // authoritative value from DB
-      admissionNotes,
-    },
-  });
-
-  try {
-    await prisma.controlledLearningCandidateAuditEntry.create({
+  // Commit step. Every guard above read state outside any lock, so each can be stale by the time the row is written
+  // (a rollback, a superseding review, a new harm event or another admission may have committed in between). The
+  // decisive checks are therefore repeated here, inside one transaction holding the candidate row lock that rollback
+  // and review writes also take. Under that lock the state cannot change until this commit, so an admission can never
+  // be written against a rollback (or superseding review / unmitigated critical harm) that is already committed, and a
+  // concurrent duplicate is refused cleanly instead of failing on the unique index.
+  type Tx = Pick<PrismaClient, "controlledLearningRollbackEvent" | "controlledLearningReview" | "controlledLearningHarmEvent" | "controlledLearningAdmission" | "controlledLearningCandidateAuditEntry"> &
+    { $queryRaw?: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> };
+  const commit = async (tx: Tx): Promise<AdmitCandidateResult> => {
+    if (typeof tx.$queryRaw === "function") await lockCandidateRow(tx as { $queryRaw: NonNullable<Tx["$queryRaw"]> }, workspaceId, candidateId);
+    if (await tx.controlledLearningRollbackEvent.findFirst({ where: { workspaceId, candidateId }, select: { id: true } })) {
+      return { admitted: false, violations: ["Candidate was rolled back and cannot be admitted"] };
+    }
+    const latest = await tx.controlledLearningReview.findFirst({
+      where: { candidateId, workspaceId },
+      orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      select: { decision: true },
+    });
+    if (latest?.decision !== "APPROVED") {
+      return { admitted: false, violations: ["No APPROVED review found for candidate — a review must be completed and approved before admission"] };
+    }
+    if (await tx.controlledLearningHarmEvent.findFirst({ where: { candidateId, workspaceId, severity: "CRITICAL", mitigated: false }, select: { id: true } })) {
+      return { admitted: false, violations: ["Candidate has an unmitigated CRITICAL harm event — admission blocked until harm is mitigated"] };
+    }
+    // Guard 6: duplicate admission guard
+    if (await tx.controlledLearningAdmission.findFirst({ where: { workspaceId, candidateId }, select: { id: true } })) {
+      return { admitted: false, violations: ["Candidate already admitted"] };
+    }
+    // All guards passed — write admission using DB eligibilityStatus, not caller input
+    const admission = await tx.controlledLearningAdmission.create({
+      data: {
+        workspaceId,
+        candidateId,
+        admittedBy,
+        admittedAt,
+        sourceLabel,
+        evidenceOrigin,
+        eligibilityStatus: dbEligibilityStatus, // authoritative value from DB
+        admissionNotes,
+      },
+    });
+    // The admission and its audit entry commit together: an admission with no audit record cannot exist, and an audit
+    // failure rolls the admission back (the caller sees an error and may retry). It is never swallowed.
+    await tx.controlledLearningCandidateAuditEntry.create({
       data: {
         workspaceId,
         candidateId,
@@ -268,11 +288,12 @@ export async function admitCandidate(
         timestamp: admittedAt,
       },
     });
-  } catch (auditErr) {
-    console.error("[audit] Failed to write admission audit entry", { candidateId, workspaceId, auditErr });
-  }
-
-  return { admitted: true, violations: [], admission };
+    return { admitted: true, violations: [], admission };
+  };
+  const outcome = typeof prisma.$transaction === "function"
+    ? await prisma.$transaction((tx) => commit(tx as unknown as Tx))
+    : await commit(prisma as unknown as Tx);
+  return outcome;
 }
 
 export async function getAdmission(

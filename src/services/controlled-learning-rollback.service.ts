@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { lockCandidateRow } from "@/services/controlled-learning-candidate.service";
 import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
 
 const VALID_ROLLBACK_CODES = [
@@ -54,7 +55,10 @@ export async function recordRollbackEvent(
 
   // The rollback event and its audit entry commit together. A rollback with no audit record cannot exist, and an
   // audit failure rolls the whole rollback back (the caller sees an error and may retry); it is never swallowed.
-  const write = async (c: Pick<PrismaClient, "controlledLearningRollbackEvent" | "controlledLearningCandidateAuditEntry">) => {
+  const write = async (c: Pick<PrismaClient, "controlledLearningRollbackEvent" | "controlledLearningCandidateAuditEntry"> & { $queryRaw?: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> }) => {
+    // Serialise with admission and review on the candidate row (the same lock they take), explicitly rather than
+    // relying on the foreign-key row lock the insert happens to take.
+    if (typeof c.$queryRaw === "function") await lockCandidateRow(c as { $queryRaw: NonNullable<typeof c.$queryRaw> }, input.workspaceId, input.candidateId);
     const created = await c.controlledLearningRollbackEvent.create({
       data: {
         workspaceId: input.workspaceId,
