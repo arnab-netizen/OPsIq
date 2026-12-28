@@ -13,6 +13,7 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import { assertActorMayAccessBusiness, filterCandidatesToActorScope } from "@/services/controlled-learning-actor-scope";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { BusinessScopeError } from "@/services/owner-mode/business-scope";
 import { NotFoundError } from "@/infra/errors";
@@ -77,8 +78,9 @@ export const GET = withCanonicalEnforcement(
     // ?businessId=<id> = the selected business (the page's default); no businessId = every business in this workspace.
     const businessId = new URL(ctx.request!.url).searchParams.get("businessId") ?? undefined;
     try {
+      if (businessId) await assertActorMayAccessBusiness(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, businessId);
       const candidates = await listLearningCandidatesForWorkspace(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, { businessId });
-      return canonicalJson(candidates, { status: 200 });
+      return canonicalJson(await filterCandidatesToActorScope(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, candidates as Array<{ businessId: string }>), { status: 200 });
     } catch (e) {
       if (e instanceof BusinessScopeError) throw new NotFoundError("Business", businessId ?? "");
       throw e;
@@ -95,6 +97,7 @@ export const POST = withCanonicalEnforcement(
 
     let result;
     try {
+      await assertActorMayAccessBusiness(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, body.businessId);
       result = await createLearningCandidate(db as unknown as PrismaClient, {
         workspaceId: ctx.verifiedWorkspaceId,
         actorId: ctx.verifiedActorId,

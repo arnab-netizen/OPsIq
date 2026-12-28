@@ -29,6 +29,13 @@ import {
   type AdmitCandidateInput,
 } from "@/services/controlled-learning-admission.service";
 
+vi.mock("@/services/controlled-learning-actor-scope", () => ({
+  assertActorMayAccessCandidate: vi.fn(async () => undefined),
+  assertActorMayAccessBusiness: vi.fn(async () => undefined),
+  filterCandidatesToActorScope: vi.fn(async (_d: unknown, _w: string, _a: string, rows: unknown[]) => rows),
+  filterByCandidateToActorScope: vi.fn(async (_d: unknown, _w: string, _a: string, rows: unknown[]) => rows),
+}));
+
 // Real implementation used by service unit tests — bypasses the vi.mock above
 type SvcModule = typeof import("@/services/controlled-learning-admission.service");
 const { admitCandidate: realAdmitCandidate } = await vi.importActual<SvcModule>(
@@ -149,6 +156,7 @@ function makePrisma(overrides: Record<string, unknown> = {}) {
 
   return {
     controlledLearningRollbackEvent: { findFirst: vi.fn().mockResolvedValue(null) }, // rollback guard: this candidate was not rolled back
+    controlledLearningCandidateAuditEntry: { create: vi.fn().mockResolvedValue({}) },
     controlledLearningCandidate: {
       findFirst: vi.fn().mockResolvedValue(eligibleCandidate),
     },

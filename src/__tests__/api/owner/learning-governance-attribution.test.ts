@@ -10,6 +10,13 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("@/services/controlled-learning-actor-scope", () => ({
+  assertActorMayAccessCandidate: vi.fn(async () => undefined),
+  assertActorMayAccessBusiness: vi.fn(async () => undefined),
+  filterCandidatesToActorScope: vi.fn(async (_d: unknown, _w: string, _a: string, rows: unknown[]) => rows),
+  filterByCandidateToActorScope: vi.fn(async (_d: unknown, _w: string, _a: string, rows: unknown[]) => rows),
+}));
+
 const VERIFIED_ACTOR = "ac000001-0000-4000-8000-0000000000aa";
 const WS = "aaaaaaaa-aaaa-4000-8000-cccccccccccc";
 

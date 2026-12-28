@@ -11,6 +11,7 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import { assertActorMayAccessCandidate } from "@/services/controlled-learning-actor-scope";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { promoteLearningCandidate } from "@/services/controlled-learning-candidate.service";
 
@@ -35,6 +36,7 @@ export const POST = withCanonicalEnforcement(
     }
 
     const body = await parseRequestBody(ctx.request!, promoteSchema);
+    await assertActorMayAccessCandidate(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, candidateId);
 
     const result = await promoteLearningCandidate(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId, {
       approvedBy: ctx.verifiedActorId,

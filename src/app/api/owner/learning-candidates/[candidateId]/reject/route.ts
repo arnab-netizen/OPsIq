@@ -11,6 +11,7 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import { assertActorMayAccessCandidate } from "@/services/controlled-learning-actor-scope";
 import { rejectLearningCandidate } from "@/services/controlled-learning-candidate.service";
 
 export const dynamic = "force-dynamic";
@@ -28,6 +29,7 @@ export const POST = withCanonicalEnforcement(
     }
 
     const body = await parseRequestBody(ctx.request!, rejectSchema);
+    await assertActorMayAccessCandidate(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, candidateId);
 
     const result = await rejectLearningCandidate(
       db as any,
