@@ -241,10 +241,17 @@ export async function admitCandidate(
   // and review writes also take. Under that lock the state cannot change until this commit, so an admission can never
   // be written against a rollback (or superseding review / unmitigated critical harm) that is already committed, and a
   // concurrent duplicate is refused cleanly instead of failing on the unique index.
-  type Tx = Pick<PrismaClient, "controlledLearningRollbackEvent" | "controlledLearningReview" | "controlledLearningHarmEvent" | "controlledLearningAdmission" | "controlledLearningCandidateAuditEntry"> &
+  type Tx = Pick<PrismaClient, "controlledLearningCandidate" | "controlledLearningRollbackEvent" | "controlledLearningReview" | "controlledLearningHarmEvent" | "controlledLearningAdmission" | "controlledLearningCandidateAuditEntry"> &
     { $queryRaw?: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> };
   const commit = async (tx: Tx): Promise<AdmitCandidateResult> => {
     if (typeof tx.$queryRaw === "function") await lockCandidateRow(tx as { $queryRaw: NonNullable<Tx["$queryRaw"]> }, workspaceId, candidateId);
+    // Eligibility and the promotion lock were read before this lock; a demotion or an invalidation of the evidence may have
+    // committed since. Re-read the stored status under the lock, re-apply the same rule and persist only the locked value.
+    const locked = await tx.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { eligibilityStatus: true } });
+    const lockedStatus = locked?.eligibilityStatus as ControlledLearningEligibilityStatus | undefined;
+    if (!lockedStatus || !(ELIGIBILITY_ALLOWS_PROMOTION[lockedStatus] ?? false)) {
+      return { admitted: false, violations: [`Candidate DB eligibility status does not allow admission: ${lockedStatus ?? "candidate not found"}`] };
+    }
     if (await tx.controlledLearningRollbackEvent.findFirst({ where: { workspaceId, candidateId }, select: { id: true } })) {
       return { admitted: false, violations: ["Candidate was rolled back and cannot be admitted"] };
     }
@@ -272,7 +279,7 @@ export async function admitCandidate(
         admittedAt,
         sourceLabel,
         evidenceOrigin,
-        eligibilityStatus: dbEligibilityStatus, // authoritative value from DB
+        eligibilityStatus: lockedStatus, // authoritative value, re-read under the candidate lock
         admissionNotes,
       },
     });
@@ -284,7 +291,7 @@ export async function admitCandidate(
         candidateId,
         action: "ADMISSION_CREATED",
         actorId: admittedBy,
-        detail: `Candidate admitted: eligibilityStatus=${dbEligibilityStatus} sourceLabel=${sourceLabel} evidenceOrigin=${evidenceOrigin}`,
+        detail: `Candidate admitted: eligibilityStatus=${lockedStatus} sourceLabel=${sourceLabel} evidenceOrigin=${evidenceOrigin}`,
         timestamp: admittedAt,
       },
     });
