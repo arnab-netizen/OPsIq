@@ -27,6 +27,7 @@ const mockUpdateMany = vi.fn();
 const mockAuditCreate = vi.fn();
 
 const mockPrisma = {
+  ownerBusiness: { findFirst: vi.fn() }, // business must belong to the workspace (default set in beforeEach)
   controlledLearningCandidate: {
     create: mockCreate,
     findFirst: mockFindFirst,
@@ -94,6 +95,7 @@ function makeCandidateRecord(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  (mockPrisma as unknown as { ownerBusiness: { findFirst: ReturnType<typeof vi.fn> } }).ownerBusiness.findFirst.mockResolvedValue({ id: "business-in-workspace" });
   mockCreate.mockResolvedValue(makeCandidateRecord());
   mockFindFirst.mockResolvedValue(null);
   mockFindMany.mockResolvedValue([]);

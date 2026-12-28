@@ -8,6 +8,13 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 
+vi.mock("@/services/controlled-learning-actor-scope", () => ({
+  assertActorMayAccessCandidate: vi.fn(async () => undefined),
+  assertActorMayAccessBusiness: vi.fn(async () => undefined),
+  filterCandidatesToActorScope: vi.fn(async (_d: unknown, _w: string, _a: string, rows: unknown[]) => rows),
+  filterByCandidateToActorScope: vi.fn(async (_d: unknown, _w: string, _a: string, rows: unknown[]) => rows),
+}));
+
 // ─── Hoisted mock state ───────────────────────────────────────────────────────
 
 const {

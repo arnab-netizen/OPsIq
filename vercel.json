@@ -16,6 +16,10 @@
       "claude/integration-finance-a06": false,
       "claude/post-753-small-batch": false,
       "claude/business-scope-stale-continuations": false,
+      "claude/ci-db-verification-timeout-55": false,
+      "claude/a08-learning-evidence": false,
+      "claude/prepush-branch-suppression-guard": false,
+      "claude/prepush-non-head-push-guard": false,
       "claude/ai-validator-canonicalization": false
     }
   },

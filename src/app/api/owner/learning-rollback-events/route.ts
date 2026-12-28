@@ -9,19 +9,20 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import { assertActorMayAccessCandidate, filterByCandidateToActorScope } from "@/services/controlled-learning-actor-scope";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   recordRollbackEvent,
   listRollbackEventsForWorkspace,
   listRollbackEventsForCandidate,
 } from "@/services/controlled-learning-rollback.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const rollbackEventSchema = z.object({
   candidateId: z.string().min(1),
-  rolledBackBy: z.string().min(1),
-  rolledBackAt: z.string().min(1).transform((s) => new Date(s)),
   rollbackReason: z.string().min(1),
   rollbackCode: z.enum([
     "REGRESSION_DETECTED",
@@ -29,15 +30,16 @@ const rollbackEventSchema = z.object({
     "MANUAL_OVERRIDE",
     "POLICY_VIOLATION",
   ]),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const url = new URL(ctx.request!.url);
     const candidateId = url.searchParams.get("candidateId");
+    if (candidateId) await assertActorMayAccessCandidate(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, candidateId);
     const data = candidateId
-      ? await listRollbackEventsForCandidate(db as any, ctx.verifiedWorkspaceId, candidateId)
-      : await listRollbackEventsForWorkspace(db as any, ctx.verifiedWorkspaceId);
+      ? await listRollbackEventsForCandidate(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId)
+      : await filterByCandidateToActorScope(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, (await listRollbackEventsForWorkspace(db as unknown as PrismaClient, ctx.verifiedWorkspaceId)) as Array<{ candidateId: string }>);
     return canonicalJson(data, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
@@ -46,11 +48,12 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, rollbackEventSchema);
-    const result = await recordRollbackEvent(db as any, {
+    await assertActorMayAccessCandidate(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, body.candidateId);
+    const result = await recordRollbackEvent(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
-      rolledBackBy: body.rolledBackBy,
-      rolledBackAt: body.rolledBackAt,
+      rolledBackBy: ctx.verifiedActorId,
+      rolledBackAt: new Date(),
       rollbackReason: body.rollbackReason,
       rollbackCode: body.rollbackCode,
     });

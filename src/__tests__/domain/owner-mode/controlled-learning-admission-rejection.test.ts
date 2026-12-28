@@ -60,6 +60,7 @@ const makeMockPrisma = () =>
       findFirst: vi.fn(),
       findMany: vi.fn(),
     },
+    controlledLearningRollbackEvent: { findFirst: vi.fn().mockResolvedValue(null) }, // rollback guard: this candidate was not rolled back
     controlledLearningCandidate: {
       findFirst: vi.fn(),
     },
@@ -933,7 +934,7 @@ describe("audit emission — admitCandidate", () => {
     );
   });
 
-  it("audit emission failure does not block admission success", async () => {
+  it("success-path audit failure is NOT swallowed: the admission is not reported as admitted (it commits atomically with its audit entry; see the [db] integrity test)", async () => {
     mocks(mockPrisma).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
     mocks(mockPrisma).controlledLearningReview.findFirst.mockResolvedValue({ id: "rev-1", decision: "APPROVED" });
     mocks(mockPrisma).controlledLearningHarmEvent.findFirst.mockResolvedValue(null);
@@ -943,7 +944,7 @@ describe("audit emission — admitCandidate", () => {
       new Error("DB down")
     );
 
-    const result = await admitCandidate(mockPrisma, {
+    await expect(admitCandidate(mockPrisma, {
       workspaceId: "ws-1",
       candidateId: "cand-1",
       admittedBy: "user-1",
@@ -951,9 +952,7 @@ describe("audit emission — admitCandidate", () => {
       sourceLabel: "outcome-review",
       evidenceOrigin: "KPI-drop",
       admissionNotes: "Solid evidence",
-    });
-
-    expect(result.admitted).toBe(true);
+    })).rejects.toThrow("DB down");
   });
 
   it("audit entry includes workspaceId on success", async () => {

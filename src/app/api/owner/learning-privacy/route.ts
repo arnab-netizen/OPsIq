@@ -9,29 +9,30 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   applyPrivacyControl,
   listPrivacyControlsForWorkspace,
   listPrivacyControlsForCandidate,
 } from "@/services/controlled-learning-privacy.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const privacyControlSchema = z.object({
   candidateId: z.string().min(1),
   controlType: z.enum(["ANONYMIZE", "REDACT", "EXCLUDE", "QUARANTINE"]),
-  appliedAt: z.string().min(1).transform((s) => new Date(s)),
   reason: z.string().min(1),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const url = new URL(ctx.request!.url);
     const candidateId = url.searchParams.get("candidateId");
     const data = candidateId
-      ? await listPrivacyControlsForCandidate(db as any, ctx.verifiedWorkspaceId, candidateId)
-      : await listPrivacyControlsForWorkspace(db as any, ctx.verifiedWorkspaceId);
+      ? await listPrivacyControlsForCandidate(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId)
+      : await listPrivacyControlsForWorkspace(db as unknown as PrismaClient, ctx.verifiedWorkspaceId);
     return canonicalJson(data, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
@@ -40,12 +41,12 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, privacyControlSchema);
-    const result = await applyPrivacyControl(db as any, {
+    const result = await applyPrivacyControl(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       controlType: body.controlType,
       appliedBy: ctx.verifiedActorId,
-      appliedAt: body.appliedAt,
+      appliedAt: new Date(),
       reason: body.reason,
     });
     if (!result.applied) {
