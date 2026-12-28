@@ -9,23 +9,24 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   recordAttributionReview,
   listAttributionReviewsForHarmEvent,
   listAttributionReviewsForCandidate,
 } from "@/services/controlled-learning-attribution.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const attributionReviewSchema = z.object({
   candidateId: z.string().min(1),
   harmEventId: z.string().min(1),
-  reviewedAt: z.string().min(1).transform((s) => new Date(s)),
   verdict: z.enum(["ATTRIBUTED", "NOT_ATTRIBUTED", "PARTIAL", "INCONCLUSIVE"]),
   confidenceScore: z.number().min(0).max(1),
   reviewNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
@@ -34,9 +35,9 @@ export const GET = withCanonicalEnforcement(
     const candidateId = url.searchParams.get("candidateId");
     let data: object[];
     if (harmEventId) {
-      data = await listAttributionReviewsForHarmEvent(db as any, ctx.verifiedWorkspaceId, harmEventId);
+      data = await listAttributionReviewsForHarmEvent(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, harmEventId);
     } else if (candidateId) {
-      data = await listAttributionReviewsForCandidate(db as any, ctx.verifiedWorkspaceId, candidateId);
+      data = await listAttributionReviewsForCandidate(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId);
     } else {
       data = [];
     }
@@ -48,12 +49,12 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, attributionReviewSchema);
-    const result = await recordAttributionReview(db as any, {
+    const result = await recordAttributionReview(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       harmEventId: body.harmEventId,
       reviewedBy: ctx.verifiedActorId,
-      reviewedAt: body.reviewedAt,
+      reviewedAt: new Date(),
       verdict: body.verdict,
       confidenceScore: body.confidenceScore,
       reviewNotes: body.reviewNotes,

@@ -8,6 +8,13 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 
+vi.mock("@/services/controlled-learning-actor-scope", () => ({
+  assertActorMayAccessCandidate: vi.fn(async () => undefined),
+  assertActorMayAccessBusiness: vi.fn(async () => undefined),
+  filterCandidatesToActorScope: vi.fn(async (_d: unknown, _w: string, _a: string, rows: unknown[]) => rows),
+  filterByCandidateToActorScope: vi.fn(async (_d: unknown, _w: string, _a: string, rows: unknown[]) => rows),
+}));
+
 // ─── Hoisted mock state ───────────────────────────────────────────────────────
 
 const {
@@ -198,9 +205,11 @@ describe("GET /api/owner/learning-candidates — non-DB mock tests", () => {
 
     it("calls listLearningCandidatesForWorkspace with workspaceId", async () => {
       await candidatesGet(makeCtx());
+      // No ?businessId= means the explicit "all my businesses" mode (businessId undefined); the page's default sends one.
       expect(mockListLearningCandidatesForWorkspace).toHaveBeenCalledWith(
         expect.anything(),
-        WS_A
+        WS_A,
+        { businessId: undefined }
       );
     });
 
@@ -218,7 +227,8 @@ describe("GET /api/owner/learning-candidates — non-DB mock tests", () => {
       await candidatesGet(makeCtx({ verifiedWorkspaceId: WS_B }));
       expect(mockListLearningCandidatesForWorkspace).toHaveBeenCalledWith(
         expect.anything(),
-        WS_B
+        WS_B,
+        { businessId: undefined }
       );
     });
 

@@ -1,7 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Badge, Button, Input, Select, CardDashboardSkeleton, PageHeader, PageContainer } from "@/ui/primitives";
+import { useActiveBusiness } from "@/context/active-business-context";
+import { withBusinessScopeReset } from "@/lib/business-scope/with-business-scope-reset";
+import { useBusinessScopedData, businessScopeKey } from "@/lib/business-scope/use-business-scoped-data";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- dynamic dashboard payloads are untyped */
 
@@ -61,6 +64,12 @@ const ROLLBACK_CODE_LABEL: Record<string, string> = Object.fromEntries(
   ROLLBACK_CODES.map((c) => [c.value, c.label])
 );
 
+const INDEPENDENCE_LABEL: Record<string, string> = {
+  INDEPENDENT: "Independent review",
+  SELF: "Self-review (same person who submitted it, not independent)",
+  UNKNOWN: "Reviewer independence not recorded",
+};
+
 async function api(path: string, init?: RequestInit) {
   const res = await fetch(path, {
     ...init,
@@ -71,11 +80,17 @@ async function api(path: string, init?: RequestInit) {
   return data;
 }
 
-export default function OwnerLearningGovernancePage() {
-  const [candidates, setCandidates] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function OwnerLearningGovernancePage() {
+  const { businesses, activeBusinessId } = useActiveBusiness();
+  // Owners act on business names, never internal ids. A candidate whose business is not in the owner's
+  // active list (archived, or another location they cannot switch to) gets a plain label, not its id.
+  const businessLabel = (businessId: string): string =>
+    businesses.find((b) => b.id === businessId)?.name ?? "Another business";
+  // Default: the selected business only. "All my businesses" is an explicit choice for this visit; switching
+  // business remounts the page (withBusinessScopeReset), which returns it to the selected-business default.
+  const [showAll, setShowAll] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<{ key: string | null; text: string } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [reviewsByCandidate, setReviewsByCandidate] = useState<Record<string, any[]>>({});
   const [rollbacksByCandidate, setRollbacksByCandidate] = useState<Record<string, any[]>>({});
@@ -83,24 +98,36 @@ export default function OwnerLearningGovernancePage() {
   const [reviewFormFor, setReviewFormFor] = useState<string | null>(null);
   const [rollbackFormFor, setRollbackFormFor] = useState<string | null>(null);
 
-  const loadCandidates = useCallback(async () => {
-    const data = await api("/api/owner/learning-candidates");
-    setCandidates(data);
-  }, []);
+  // The viewing scope is the selected business, or (explicit choice) all of the owner's businesses. Candidates come ONLY
+  // from the shared scoped-data mechanism: a record or control of any other scope is never rendered, while another
+  // scope's request is pending, after it fails, or when a superseded response arrives late.
+  const noBusinessSelected = !showAll && !activeBusinessId;
+  const scope = { businessId: showAll ? (activeBusinessId ?? "all-businesses") : activeBusinessId, query: showAll ? "all" : "selected" };
+  const scopeKey = businessScopeKey(scope);
+  const scoped = useBusinessScopedData<any[]>(scope, (signal, sc) => {
+    const qs = sc.query === "all" ? "" : `?businessId=${encodeURIComponent(sc.businessId ?? "")}`;
+    return api(`/api/owner/learning-candidates${qs}`, { signal });
+  });
+  const candidates: any[] = scoped.status === "ready" && scoped.data ? scoped.data : [];
+  const loading = scoped.status === "loading";
+  const loadError = scoped.status === "error" ? "Learning information could not load. Please try again." : null;
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        await loadCandidates();
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to load");
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [loadCandidates]);
+  // A write belongs to the scope it started in. Its busy flag and error are shown only while that scope is still the
+  // one on screen; its success refreshes the CURRENT scope (never the data of the scope it started in).
+  const busy = busyKey !== null && busyKey === scopeKey;
+  const error = loadError ?? (mutationError && mutationError.key === scopeKey ? mutationError.text : null);
+  function beginWrite(): string | null {
+    setBusyKey(scopeKey);
+    setMutationError(null);
+    return scopeKey;
+  }
+  function failWrite(key: string | null, text: string) {
+    setMutationError({ key, text });
+  }
+  function endWrite(key: string | null) {
+    setBusyKey((current) => (current === key ? null : current));
+  }
+  const loadCandidates = async () => { scoped.reload(); };
 
   async function toggleExpand(candidateId: string) {
     if (expanded === candidateId) {
@@ -108,8 +135,7 @@ export default function OwnerLearningGovernancePage() {
       return;
     }
     setExpanded(candidateId);
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     try {
       const [reviews, rollbacks] = await Promise.all([
         api(`/api/owner/learning-reviews?candidateId=${candidateId}`),
@@ -118,38 +144,36 @@ export default function OwnerLearningGovernancePage() {
       setReviewsByCandidate((m) => ({ ...m, [candidateId]: reviews }));
       setRollbacksByCandidate((m) => ({ ...m, [candidateId]: rollbacks }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load candidate detail");
+      failWrite(k, e instanceof Error ? e.message : "Failed to load candidate detail");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
 
   async function promote(e: React.FormEvent<HTMLFormElement>, candidateId: string) {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     const fd = new FormData(e.currentTarget);
     try {
       await api(`/api/owner/learning-candidates/${candidateId}/promote`, {
         method: "POST",
-        body: JSON.stringify({ approvedAt: new Date().toISOString(), sourceLabel: fd.get("sourceLabel") }),
+        body: JSON.stringify({ sourceLabel: fd.get("sourceLabel") }),
       });
       setPromoteFormFor(null);
       await loadCandidates();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to promote candidate");
+      failWrite(k, e instanceof Error ? e.message : "Failed to promote candidate");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
 
   async function reject(candidateId: string) {
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     try {
       const reason = window.prompt("Rejection reason:");
       if (!reason) {
-        setBusy(false);
+        endWrite(k);
         return;
       }
       await api(`/api/owner/learning-candidates/${candidateId}/reject`, {
@@ -158,50 +182,44 @@ export default function OwnerLearningGovernancePage() {
       });
       await loadCandidates();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to reject candidate");
+      failWrite(k, e instanceof Error ? e.message : "Failed to reject candidate");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
 
   async function submitReview(e: React.FormEvent<HTMLFormElement>, candidateId: string) {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     const fd = new FormData(e.currentTarget);
     try {
       await api("/api/owner/learning-reviews", {
         method: "POST",
         body: JSON.stringify({
           candidateId,
-          reviewerId: fd.get("reviewerId"),
           decision: fd.get("decision"),
           reviewNotes: fd.get("reviewNotes") || "",
-          reviewedAt: new Date().toISOString(),
         }),
       });
       setReviewFormFor(null);
       const reviews = await api(`/api/owner/learning-reviews?candidateId=${candidateId}`);
       setReviewsByCandidate((m) => ({ ...m, [candidateId]: reviews }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to submit review");
+      failWrite(k, e instanceof Error ? e.message : "Failed to submit review");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
 
   async function submitRollback(e: React.FormEvent<HTMLFormElement>, candidateId: string) {
     e.preventDefault();
-    setBusy(true);
-    setError(null);
+    const k = beginWrite();
     const fd = new FormData(e.currentTarget);
     try {
       await api("/api/owner/learning-rollback-events", {
         method: "POST",
         body: JSON.stringify({
           candidateId,
-          rolledBackBy: fd.get("rolledBackBy"),
-          rolledBackAt: new Date().toISOString(),
           rollbackReason: fd.get("rollbackReason"),
           rollbackCode: fd.get("rollbackCode"),
         }),
@@ -210,13 +228,11 @@ export default function OwnerLearningGovernancePage() {
       const rollbacks = await api(`/api/owner/learning-rollback-events?candidateId=${candidateId}`);
       setRollbacksByCandidate((m) => ({ ...m, [candidateId]: rollbacks }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to record rollback");
+      failWrite(k, e instanceof Error ? e.message : "Failed to record rollback");
     } finally {
-      setBusy(false);
+      endWrite(k);
     }
   }
-
-  if (loading) return <CardDashboardSkeleton label="Loading learning information" />;
 
   return (
     <PageContainer>
@@ -227,13 +243,34 @@ export default function OwnerLearningGovernancePage() {
         />
       </div>
 
+      <div className="mb-4 flex items-center gap-3 text-sm" data-testid="learning-scope">
+        <span>
+          {showAll ? "Showing learning for all your businesses." : `Showing learning for ${businesses.find((b) => b.id === activeBusinessId)?.name ?? "your selected business"}.`}
+        </span>
+        <Button type="button" variant="secondary" onClick={() => setShowAll((v) => !v)} data-testid="learning-scope-toggle">
+          {showAll ? "Show only this business" : "Show all my businesses"}
+        </Button>
+      </div>
+
       {error && (
         <div className="mb-4 rounded-md border border-destructive/20 bg-destructive/5 p-3 text-sm text-[var(--destructive-text)]">
           {error}
         </div>
       )}
 
-      {candidates.length === 0 ? (
+      {loadError && (
+        <div className="mb-4">
+          <Button type="button" onClick={() => scoped.reload()} data-testid="learning-retry">Try again</Button>
+        </div>
+      )}
+
+      {noBusinessSelected ? (
+        <div className="border rounded-lg p-8 text-center text-muted-foreground" data-testid="learning-no-business">
+          Choose a business to see its learning, or show all your businesses.
+        </div>
+      ) : loading ? (
+        <CardDashboardSkeleton label="Loading learning information" />
+      ) : loadError ? null : candidates.length === 0 ? (
         <div className="border rounded-lg p-8 text-center text-muted-foreground">
           No learning candidates yet. Candidates appear here once a domain records a verified
           outcome (e.g. Finance&rsquo;s action-verification loop).
@@ -249,7 +286,7 @@ export default function OwnerLearningGovernancePage() {
                 <div className="flex flex-wrap justify-between items-start gap-2">
                   <div>
                     <div className="text-xs uppercase text-muted-foreground">
-                      Business {c.businessId}
+                      {businessLabel(c.businessId)}
                     </div>
                     <div className="text-sm mt-1">{c.evidenceSummary}</div>
                     <div className="text-xs text-muted-foreground mt-1">
@@ -298,7 +335,6 @@ export default function OwnerLearningGovernancePage() {
                 {reviewFormFor === c.id && (
                   <form onSubmit={(e) => submitReview(e, c.id)} className="mt-3 border rounded-lg p-3 bg-background space-y-3">
                     <div className="grid grid-cols-2 gap-3">
-                      <Input name="reviewerId" label="Reviewer" required />
                       <Select name="decision" label="Decision" required options={REVIEW_DECISIONS} />
                     </div>
                     <Input name="reviewNotes" label="Review notes" />
@@ -309,7 +345,6 @@ export default function OwnerLearningGovernancePage() {
                 {rollbackFormFor === c.id && (
                   <form onSubmit={(e) => submitRollback(e, c.id)} className="mt-3 border rounded-lg p-3 bg-background space-y-3">
                     <div className="grid grid-cols-2 gap-3">
-                      <Input name="rolledBackBy" label="Rolled back by" required />
                       <Select name="rollbackCode" label="Rollback code" required options={ROLLBACK_CODES} />
                     </div>
                     <Input name="rollbackReason" label="Rollback reason" required />
@@ -326,7 +361,7 @@ export default function OwnerLearningGovernancePage() {
                       <div className="space-y-2">
                         {(reviewsByCandidate[c.id] ?? []).map((r: any) => (
                           <div key={r.id} className="border-l-4 pl-3 py-1" style={{ borderColor: "#94a3b8" }}>
-                            <div className="text-xs font-medium">{r.reviewerId} &middot; {REVIEW_DECISION_LABEL[r.decision] ?? r.decision}</div>
+                            <div className="text-xs font-medium">{REVIEW_DECISION_LABEL[r.decision] ?? r.decision} &middot; {INDEPENDENCE_LABEL[r.independence] ?? INDEPENDENCE_LABEL.UNKNOWN}</div>
                             {r.reviewNotes && <div className="text-xs text-muted-foreground">{r.reviewNotes}</div>}
                           </div>
                         ))}
@@ -342,7 +377,7 @@ export default function OwnerLearningGovernancePage() {
                       <div className="space-y-2">
                         {(rollbacksByCandidate[c.id] ?? []).map((rb: any) => (
                           <div key={rb.id} className="border-l-4 pl-3 py-1" style={{ borderColor: "#f59e0b" }}>
-                            <div className="text-xs font-medium">{ROLLBACK_CODE_LABEL[rb.rollbackCode] ?? rb.rollbackCode} &middot; by {rb.rolledBackBy}</div>
+                            <div className="text-xs font-medium">{ROLLBACK_CODE_LABEL[rb.rollbackCode] ?? rb.rollbackCode}</div>
                             <div className="text-xs text-muted-foreground">{rb.rollbackReason}</div>
                           </div>
                         ))}
@@ -361,3 +396,5 @@ export default function OwnerLearningGovernancePage() {
     </PageContainer>
   );
 }
+
+export default withBusinessScopeReset(OwnerLearningGovernancePage);

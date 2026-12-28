@@ -21,6 +21,7 @@ import {
   ControlledLearningEligibilityStatus,
 } from "../domain/owner-mode/controlled-learning";
 import { assertWorkspaceScopedQuery } from "../domain/owner-mode/security-rules";
+import { assertBusinessInWorkspace } from "./owner-mode/business-scope";
 
 // ─── Input Types ──────────────────────────────────────────────────────────────
 
@@ -35,6 +36,8 @@ export interface CreateLearningCandidateInput {
   // Stored server-side so admission service can enforce the 30-day outcome window
   // without trusting the caller-controlled outcomeWindowElapsed boolean.
   outcomeRecordedAt?: Date;
+  /** Authenticated actor submitting the candidate (verified session, never a request field). Recorded in the audit trail. */
+  actorId?: string;
 }
 
 export interface PromoteLearningCandidateInput {
@@ -72,6 +75,9 @@ export async function createLearningCandidate(
       "Cross-tenant violation: classificationInput.workspaceId does not match input.workspaceId"
     );
   }
+
+  // The business must be a real business inside the verified workspace; refused before anything is written.
+  await assertBusinessInWorkspace(prisma as never, input.workspaceId, input.businessId);
 
   const classification = classifyLearningCandidate(input.classificationInput);
 
@@ -115,7 +121,7 @@ export async function createLearningCandidate(
       workspaceId: input.workspaceId,
       candidateId: candidate.id,
       action: auditAction,
-      actorId: null,
+      actorId: input.actorId ?? null,
       detail: auditDetail,
       timestamp: new Date(now),
     },
@@ -155,12 +161,20 @@ export async function getLearningCandidate(
 
 export async function listLearningCandidatesForWorkspace(
   prisma: PrismaClient,
-  workspaceId: string
+  workspaceId: string,
+  opts: { businessId?: string } = {}
 ): Promise<unknown[]> {
   assertWorkspaceScopedQuery({ workspaceId });
 
+  // Selected-business view: the business must belong to the verified workspace (a foreign or unknown id is refused,
+  // not silently returned as an empty list). Without a businessId the caller is explicitly asking for every
+  // business in its own workspace.
+  if (opts.businessId !== undefined) {
+    await assertBusinessInWorkspace(prisma as never, workspaceId, opts.businessId);
+  }
+
   return prisma.controlledLearningCandidate.findMany({
-    where: { workspaceId },
+    where: opts.businessId !== undefined ? { workspaceId, businessId: opts.businessId } : { workspaceId },
     orderBy: { createdAt: "desc" },
   });
 }

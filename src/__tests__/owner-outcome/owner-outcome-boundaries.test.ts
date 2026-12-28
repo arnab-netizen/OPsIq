@@ -20,6 +20,7 @@ describe("FINANCE_LEARNING_DECISION_ID_MIGRATION=DEFERRED", () => {
   it("the controlled-learning candidate fingerprint is still workspace::decision::action::outcome", async () => {
     const created: Array<Record<string, unknown>> = [];
     const prisma = {
+      ownerBusiness: { findFirst: async () => ({ id: "b-1" }) },
       controlledLearningCandidate: { create: async (a: { data: Record<string, unknown> }) => { created.push(a.data); return { id: "cand-1" }; } },
       controlledLearningCandidateAuditEntry: { create: async () => ({}) },
     };

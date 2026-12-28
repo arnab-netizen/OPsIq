@@ -9,12 +9,14 @@ import { canonicalJson } from "@/lib/canonical-json-response";
 import { CAPABILITIES } from "@/domain/constants/capabilities";
 import { parseRequestBody } from "@/lib/validation";
 import { db } from "@/lib/db";
+import type { PrismaClient } from "@/generated/prisma/client";
 import {
   recordRegressionResult,
   listRegressionResultsForWorkspace,
   listRegressionResultsForCandidate,
 } from "@/services/controlled-learning-regression.service";
 
+// Actor and time are server-established (verified session, server clock); a client-supplied value is rejected (.strict()).
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -23,18 +25,16 @@ const regressionResultSchema = z.object({
   testRunId: z.string().min(1),
   testVerdict: z.enum(["PASS", "FAIL", "INCONCLUSIVE"]),
   regressionScore: z.number().min(0).max(1),
-  testedBy: z.string().min(1),
-  testedAt: z.string().min(1).transform((s) => new Date(s)),
   testNotes: z.string(),
-});
+}).strict();
 
 export const GET = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const url = new URL(ctx.request!.url);
     const candidateId = url.searchParams.get("candidateId");
     const data = candidateId
-      ? await listRegressionResultsForCandidate(db as any, ctx.verifiedWorkspaceId, candidateId)
-      : await listRegressionResultsForWorkspace(db as any, ctx.verifiedWorkspaceId);
+      ? await listRegressionResultsForCandidate(db as unknown as PrismaClient, ctx.verifiedWorkspaceId, candidateId)
+      : await listRegressionResultsForWorkspace(db as unknown as PrismaClient, ctx.verifiedWorkspaceId);
     return canonicalJson(data, { status: 200 });
   },
   { requireCapabilities: [CAPABILITIES.OWNER_VIEW], requireWorkspace: true }
@@ -43,14 +43,14 @@ export const GET = withCanonicalEnforcement(
 export const POST = withCanonicalEnforcement(
   async (ctx: CanonicalAuthContext) => {
     const body = await parseRequestBody(ctx.request!, regressionResultSchema);
-    const result = await recordRegressionResult(db as any, {
+    const result = await recordRegressionResult(db as unknown as PrismaClient, {
       workspaceId: ctx.verifiedWorkspaceId,
       candidateId: body.candidateId,
       testRunId: body.testRunId,
       testVerdict: body.testVerdict,
       regressionScore: body.regressionScore,
-      testedBy: body.testedBy,
-      testedAt: body.testedAt,
+      testedBy: ctx.verifiedActorId,
+      testedAt: new Date(),
       testNotes: body.testNotes,
     });
     if (!result.recorded) {
