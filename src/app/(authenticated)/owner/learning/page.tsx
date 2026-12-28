@@ -90,7 +90,7 @@ function OwnerLearningGovernancePage() {
   // business remounts the page (withBusinessScopeReset), which returns it to the selected-business default.
   const [showAll, setShowAll] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [mutationError, setMutationError] = useState<{ key: string | null; message: string } | null>(null);
+  const [mutationError, setMutationError] = useState<{ key: string | null; text: string } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [reviewsByCandidate, setReviewsByCandidate] = useState<Record<string, any[]>>({});
   const [rollbacksByCandidate, setRollbacksByCandidate] = useState<Record<string, any[]>>({});
@@ -110,19 +110,19 @@ function OwnerLearningGovernancePage() {
   });
   const candidates: any[] = scoped.status === "ready" && scoped.data ? scoped.data : [];
   const loading = scoped.status === "loading";
-  const loadError = scoped.status === "error" ? (scoped.error instanceof Error ? scoped.error.message : "Learning information could not load.") : null;
+  const loadError = scoped.status === "error" ? "Learning information could not load. Please try again." : null;
 
   // A write belongs to the scope it started in. Its busy flag and error are shown only while that scope is still the
   // one on screen; its success refreshes the CURRENT scope (never the data of the scope it started in).
   const busy = busyKey !== null && busyKey === scopeKey;
-  const error = loadError ?? (mutationError && mutationError.key === scopeKey ? mutationError.message : null);
+  const error = loadError ?? (mutationError && mutationError.key === scopeKey ? mutationError.text : null);
   function beginWrite(): string | null {
     setBusyKey(scopeKey);
     setMutationError(null);
     return scopeKey;
   }
-  function failWrite(key: string | null, message: string) {
-    setMutationError({ key, message });
+  function failWrite(key: string | null, text: string) {
+    setMutationError({ key, text });
   }
   function endWrite(key: string | null) {
     setBusyKey((current) => (current === key ? null : current));
