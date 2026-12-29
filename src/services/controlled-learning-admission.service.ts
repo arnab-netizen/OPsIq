@@ -78,6 +78,9 @@ export async function admitCandidate(
       outcomeRecordedAt: true,
       metadata: true,
       auditFingerprint: true,
+      businessId: true,
+      sourceActionId: true,
+      sourceOutcomeId: true,
     },
   });
 
@@ -100,8 +103,33 @@ export async function admitCandidate(
     return { admitted: false, violations: ["Candidate was rolled back and cannot be admitted"] };
   }
 
+  // Guard 2c: a governed candidate's stored status must follow its current evidence/review before it is read (stale approvals, withdrawn proof),
+  // and admission - a NEW action - must rest on evidence that is valid NOW, even for an already promoted (immutable) record. The observation
+  // window is counted from the server's current authoritative outcome time, never from a stored copy that re-verification may have outdated.
+  let authoritativeOutcomeAt: Date | null | undefined;
+  const { isApiIntakeFingerprint } = await import("@/services/controlled-learning-intake-identity");
+  if (isApiIntakeFingerprint((candidate as { auditFingerprint?: string | null }).auditFingerprint) || /"domain":"(finance|process_execution)"/.test((candidate as { metadata?: string }).metadata ?? "")) {
+    const { reconcileCandidateEligibility, liveEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
+    const r = await reconcileCandidateEligibility(workspaceId, admittedBy, candidateId);
+    candidate.eligibilityStatus = r.to;
+    const live = await liveEligibility(workspaceId, candidateId);
+    if (live.applicable) {
+      if (!live.eligible) {
+        try {
+          await prisma.controlledLearningCandidateAuditEntry.create({
+            data: { workspaceId, candidateId, action: "ADMISSION_BLOCKED_EVIDENCE_NOT_CURRENT", actorId: admittedBy, detail: "Admission blocked: the current server evidence and review no longer establish eligibility", timestamp: admittedAt },
+          });
+        } catch (auditErr) {
+          console.error("[audit] Failed to write admission-blocked-evidence-not-current audit entry", { candidateId, workspaceId, auditErr });
+        }
+        return { admitted: false, violations: ["Candidate evidence no longer establishes eligibility (revoked, withdrawn, stale or changed evidence); admission refused"] };
+      }
+      authoritativeOutcomeAt = live.outcomeRecordedAt;
+    }
+  }
+
   // Guard 2b (HIGH-3): server-side outcome window enforcement — never trust caller-provided flag
-  const outcomeRecordedAt: Date | null = candidate.outcomeRecordedAt ?? null;
+  const outcomeRecordedAt: Date | null = (authoritativeOutcomeAt !== undefined ? authoritativeOutcomeAt : candidate.outcomeRecordedAt) ?? null;
   if (!outcomeRecordedAt) {
     try {
       await prisma.controlledLearningCandidateAuditEntry.create({
@@ -142,14 +170,6 @@ export async function admitCandidate(
       admitted: false,
       violations: [`Outcome window not elapsed: ${OUTCOME_WINDOW_MIN_DAYS} days required, ${daysSinceOutcome.toFixed(1)} days elapsed`],
     };
-  }
-
-  // Guard 2c: a finance or process-execution candidate's stored status must follow its current evidence/review before it is read (stale approvals, withdrawn proof).
-  const { isApiIntakeFingerprint } = await import("@/services/controlled-learning-intake-identity");
-  if (isApiIntakeFingerprint((candidate as { auditFingerprint?: string | null }).auditFingerprint) || /"domain":"(finance|process_execution)"/.test((candidate as { metadata?: string }).metadata ?? "")) {
-    const { reconcileCandidateEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
-    const r = await reconcileCandidateEligibility(workspaceId, admittedBy, candidateId);
-    candidate.eligibilityStatus = r.to;
   }
 
   // Guard 3: revalidate eligibility using stored DB status — caller-provided status is never used
@@ -246,6 +266,9 @@ export async function admitCandidate(
   type Tx = Pick<PrismaClient, "controlledLearningCandidate" | "controlledLearningRollbackEvent" | "controlledLearningReview" | "controlledLearningHarmEvent" | "controlledLearningAdmission" | "controlledLearningCandidateAuditEntry"> &
     { $queryRaw?: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> };
   const commit = async (tx: Tx): Promise<AdmitCandidateResult> => {
+    // Same lock order as promotion: the outcome lock (across sibling candidates), then this candidate's row lock.
+    const { lockOutcome, outcomeLockKey } = await import("@/services/controlled-learning-candidate.service");
+    if (typeof (tx as { $executeRaw?: unknown }).$executeRaw === "function") await lockOutcome(tx as never, outcomeLockKey(workspaceId, (candidate as { businessId: string }).businessId, (candidate as { sourceActionId: string }).sourceActionId, (candidate as { sourceOutcomeId: string }).sourceOutcomeId));
     if (typeof tx.$queryRaw === "function") await lockCandidateRow(tx as { $queryRaw: NonNullable<Tx["$queryRaw"]> }, workspaceId, candidateId);
     // Eligibility and the promotion lock were read before this lock; a demotion or an invalidation of the evidence may have
     // committed since. Re-read the stored status under the lock, re-apply the same rule and persist only the locked value.

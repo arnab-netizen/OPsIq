@@ -86,6 +86,18 @@ export async function hasOtherEffectiveLearning(
   return siblings.some((s) => !rolledBack.has(s.id) && (s.promotionLocked || admitted.has(s.id)));
 }
 
+/**
+ * Serialises every effective-Learning decision (promotion, admission) for one underlying outcome across DIFFERENT candidate ids. A row lock
+ * on one candidate cannot order two siblings, so each takes this transaction-scoped advisory lock first (always before its own row lock, so
+ * lock order is identical everywhere and cannot deadlock); the sibling check that follows then sees the other's committed effect.
+ */
+export function outcomeLockKey(workspaceId: string, businessId: string, actionId: string, outcomeId: string): string {
+  return `learning-outcome:${workspaceId}:${businessId}:${actionId}:${outcomeId}`;
+}
+export async function lockOutcome(tx: { $executeRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> }, key: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+}
+
 /** Row lock serialising promotion against review decisions for one candidate (released at commit). */
 export async function lockCandidateRow(tx: { $queryRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> }, workspaceId: string, candidateId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM controlled_learning_candidates WHERE id = ${candidateId} AND "workspaceId" = ${workspaceId}::uuid FOR UPDATE`;
@@ -287,6 +299,7 @@ export async function promoteLearningCandidate(
   // promotion can never commit on a review that was already withdrawn, and the lock and its audit entry are atomic.
   const governed = apiIntake || (typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata));
   const write = async (c: PrismaClient): Promise<{ promoted: boolean; violations: string[] }> => {
+    if (typeof c.$executeRaw === "function") await lockOutcome(c, outcomeLockKey(workspaceId, candidate.businessId, candidate.sourceActionId, candidate.sourceOutcomeId));
     if (typeof c.$queryRaw === "function") await lockCandidateRow(c, workspaceId, candidateId);
     if (governed) {
       const latest = await c.controlledLearningReview.findFirst({

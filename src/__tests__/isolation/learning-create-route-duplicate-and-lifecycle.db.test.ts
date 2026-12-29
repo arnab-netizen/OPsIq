@@ -364,4 +364,51 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] create route: terminal preservation,
     await new Promise((r) => setTimeout(r, 1200)); expect((await review(reviewer, id, "APPROVED")).status).toBe(201); await reassess(reviewer, id);
     expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
   });
+
+  // ── 5. Consolidated adversarial verification (API-intake) ───────────────────────────────────────────────────────────────────────────
+  it("post-promotion admission: a revoked approval after promotion refuses admission and leaves the promoted record untouched", async () => {
+    const c = await seedChain(); const id = await eligibleApiCandidate(c); expect((await promote(reviewer, id)).status).toBe(200);
+    await db.ownerApprovalMemory.update({ where: { id: c.decisionId }, data: { approvalStatus: "revoked" } as never });
+    expect((await admit(reviewer, id)).status).toBe(422);
+    const after = (await row(id))!; expect(after.promotionLocked).toBe(true); expect(after.eligibilityStatus).toBe(HUMAN);
+    expect(await db.controlledLearningAdmission.count({ where: { candidateId: id } })).toBe(0);
+  });
+
+  it("post-promotion admission: withdrawn verification, and a re-verification newer than the approval, each refuse admission", async () => {
+    const a = await seedChain(); const ida = await eligibleApiCandidate(a); await promote(reviewer, ida);
+    await db.ownerActionOutcome.update({ where: { id: a.outcomeId }, data: { verifiedAt: null } });
+    expect((await admit(reviewer, ida)).status).toBe(422);
+    const b = await seedChain(); const idb = await eligibleApiCandidate(b); await promote(reviewer, idb);
+    await db.ownerActionOutcome.update({ where: { id: b.outcomeId }, data: { verifiedAt: new Date(Date.now() + 1000) } });
+    expect((await admit(reviewer, idb)).status).toBe(422);
+  });
+
+  it("authoritative timestamp: re-verification with unchanged eligibility status restarts the observation window at admission", async () => {
+    const c = await seedChain(); const id = await eligibleApiCandidate(c); expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
+    // Re-verified 5 days ago (a later authoritative time), then re-approved AFTER it, without any intermediate reassess: the status never changes.
+    await db.ownerActionOutcome.update({ where: { id: c.outcomeId }, data: { verifiedAt: new Date(Date.now() - 5 * DAY) } });
+    await new Promise((r) => setTimeout(r, 50)); expect((await review(reviewer, id, "APPROVED")).status).toBe(201);
+    const r = await admit(reviewer, id); expect(r.status).toBe(422);                                    // stored outcomeRecordedAt is 40 days old; authoritative is 5 days
+    expect(await db.controlledLearningAdmission.count({ where: { candidateId: id } })).toBe(0);
+  });
+
+  const mismatch: Array<[string, Record<string, unknown>]> = [
+    ["owner decision workspace mismatch", { ownerDecisionWorkspaceId: randomUUID() }],
+    ["action workspace mismatch", { actionWorkspaceId: randomUUID() }],
+    ["outcome workspace mismatch", { outcomeWorkspaceId: randomUUID() }],
+  ];
+  for (const [label, over] of mismatch) {
+    it(`mandatory violation is preserved when an unverified candidate is reassessed after evidence arrives: ${label}`, async () => {
+      const { createLearningCandidate } = await import("@/services/controlled-learning-candidate.service");
+      const c = await seedChain({ outcomeVerified: false, taskCompleted: false });
+      const b = body({ rec: { ...chainRec(c), ...over } }).classificationInput as Record<string, unknown>;
+      const made = await createLearningCandidate(db as never, { workspaceId: f.w1, businessId: f.bizA, evidenceSummary: "v", actorId: f.owner1.userId, referencesVerified: false, classificationInput: { workspaceId: f.w1, ...b } } as never);
+      created.push(made.id);
+      await db.processExecutionTask.update({ where: { id: c.actionId }, data: { status: "COMPLETED", completedAt: new Date(Date.now() - 41 * DAY) } });
+      await db.ownerActionOutcome.update({ where: { id: c.outcomeId }, data: { verifiedAt: new Date(Date.now() - 40 * DAY) } });
+      await review(reviewer, made.id, "APPROVED"); await reassess(reviewer, made.id);
+      expect((await row(made.id))!.eligibilityStatus).not.toBe(HUMAN); expect((await promote(reviewer, made.id)).status).toBe(422);
+      expect(JSON.parse((await row(made.id))!.rejectionReasons)).toContain("RECORD_VALIDATION_FAILED");
+    });
+  }
 });

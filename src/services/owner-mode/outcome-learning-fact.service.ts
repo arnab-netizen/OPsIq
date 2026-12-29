@@ -8,6 +8,7 @@
  */
 import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
+import type { Prisma } from "@/generated/prisma/client";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, NotFoundError } from "@/infra/errors";
 import { resolveServerRecordFacts } from "@/services/controlled-learning-server-record-facts.service";
@@ -254,6 +255,41 @@ export async function reassessLearningEligibility(workspaceId: string, actorId: 
   return a;
 }
 
+/**
+ * Read-only verdict on whether the candidate's CURRENT server evidence and latest review establish eligibility, with the authoritative
+ * outcome time. Never changes the candidate (a promoted record is immutable); used by admission, which is a new action. `applicable` is false
+ * for candidates with no governed evidence path.
+ */
+export async function liveEligibility(workspaceId: string, candidateId: string): Promise<{ applicable: boolean; eligible: boolean; outcomeRecordedAt: Date | null }> {
+  const c = (await db.controlledLearningCandidate.findFirst({
+    where: { id: candidateId, workspaceId },
+    select: { id: true, businessId: true, metadata: true, auditFingerprint: true, sourceOwnerDecisionId: true, sourceActionId: true, sourceOutcomeId: true, evidenceSourceType: true },
+  })) as (ApiIntakeRow & { metadata: string; auditFingerprint: string }) | null;
+  if (!c) return { applicable: false, eligible: false, outcomeRecordedAt: null };
+  const meta = JSON.parse(c.metadata || "{}") as { domain?: string; verificationId?: string; outcomeId?: string };
+  const failed = { applicable: true, eligible: false, outcomeRecordedAt: null };
+  try {
+    if (meta.domain === "finance") {
+      const { a } = await assessFinance(workspaceId, c as never);
+      const v = meta.verificationId ? await db.ownerFinanceVerification.findFirst({ where: { id: meta.verificationId, workspaceId }, select: { verifiedAt: true } }) : null;
+      return { applicable: true, eligible: a.eligible === true, outcomeRecordedAt: v?.verifiedAt ?? null };
+    }
+    if (isApiIntakeFingerprint(c.auditFingerprint)) {
+      const { a } = await assessApiIntake(workspaceId, c.id);
+      const facts = await resolveServerRecordFacts(db, { workspaceId, businessId: c.businessId, ownerDecisionId: c.sourceOwnerDecisionId, actionId: c.sourceActionId, outcomeId: c.sourceOutcomeId });
+      return { applicable: true, eligible: a.eligible === true, outcomeRecordedAt: facts.outcomeRecordedAt };
+    }
+    if (meta.domain === "process_execution") {
+      const { a } = await assess(workspaceId, c);
+      const o = meta.outcomeId ? await db.ownerActionOutcome.findFirst({ where: { id: meta.outcomeId, workspaceId }, select: { verifiedAt: true } }) : null;
+      return { applicable: true, eligible: a.eligible === true, outcomeRecordedAt: o?.verifiedAt ?? null };
+    }
+  } catch {
+    return failed;     // evidence that cannot be read is not evidence
+  }
+  return { applicable: false, eligible: false, outcomeRecordedAt: null };
+}
+
 const ELIGIBLE = new Set(["LEARNING_ELIGIBLE_VERIFIED_OUTCOME", "LEARNING_ELIGIBLE_HUMAN_REVIEWED"]);
 
 /**
@@ -330,7 +366,7 @@ export async function reconcileCandidateEligibility(workspaceId: string, actorId
   if (ELIGIBILITY_IS_TERMINAL[from as ControlledLearningEligibilityStatus]) return { from, to: from, changed: false };
   const isFinance = (JSON.parse(candidate.metadata || "{}") as { domain?: string }).domain === "finance";
   const isApi = !isFinance && (await isApiIntakeCandidate(workspaceId, candidate.id));
-  if (candidate.promotionLocked && (isFinance || isApi)) return { from, to: from, changed: false }; // a promoted candidate is immutable
+  if (candidate.promotionLocked) return { from, to: from, changed: false }; // a promoted candidate is immutable; admission checks live evidence read-only (liveEligibility)
   const { a, outcomeId } = isFinance ? await assessFinance(workspaceId, candidate) : isApi ? await assessApiIntake(workspaceId, candidate.id) : await assess(workspaceId, candidate);
   let to = from;
   if (a.eligible && a.reviewerId) {
@@ -351,14 +387,17 @@ export async function reconcileCandidateEligibility(workspaceId: string, actorId
       data.rejectionReasons = JSON.stringify(["AWAITING_HUMAN_APPROVAL"]);
     }
   }
-  const res = await db.controlledLearningCandidate.updateMany({ where: { id: candidateId, workspaceId, eligibilityStatus: from }, data });
-  if (res.count !== 1) throw new ConflictError("Candidate eligibility changed concurrently; reassess", { candidateId });
-  await db.controlledLearningCandidateAuditEntry.create({
-    data: { workspaceId, candidateId, action: "ELIGIBILITY_TRANSITION", actorId, detail: `eligibilityStatus ${from} -> ${to} (outcome ${outcomeId})`, timestamp: new Date() },
-  });
-  await emitAuditEvent({
-    eventName: AUDIT_EVENTS.OWNER_OUTCOME_LEARNING_REASSESSED, actorId, entityType: "controlled_learning_candidate", entityId: candidateId, workspaceId,
-    payload: { outcomeId, from, to, ...a }, visibility: "internal",
+  // The transition, its candidate audit entry and the audit-chain event commit together: no eligibility change exists without its audit trail.
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    const res = await tx.controlledLearningCandidate.updateMany({ where: { id: candidateId, workspaceId, eligibilityStatus: from }, data });
+    if (res.count !== 1) throw new ConflictError("Candidate eligibility changed concurrently; reassess", { candidateId });
+    await tx.controlledLearningCandidateAuditEntry.create({
+      data: { workspaceId, candidateId, action: "ELIGIBILITY_TRANSITION", actorId, detail: `eligibilityStatus ${from} -> ${to} (outcome ${outcomeId})`, timestamp: new Date() },
+    });
+    await emitAuditEvent({
+      eventName: AUDIT_EVENTS.OWNER_OUTCOME_LEARNING_REASSESSED, actorId, entityType: "controlled_learning_candidate", entityId: candidateId, workspaceId,
+      payload: { outcomeId, from, to, ...a }, visibility: "internal",
+    }, tx as never);
   });
   return { from, to, changed: true };
 }
