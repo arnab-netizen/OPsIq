@@ -17,6 +17,7 @@ import { assertActorMayAccessBusiness, filterCandidatesToActorScope } from "@/se
 import type { PrismaClient } from "@/generated/prisma/client";
 import { BusinessScopeError } from "@/services/owner-mode/business-scope";
 import { NotFoundError } from "@/infra/errors";
+import { clientCandidateMetadataSchema } from "@/services/controlled-learning-client-metadata";
 import {
   createLearningCandidate,
   listLearningCandidatesForWorkspace,
@@ -46,7 +47,8 @@ const createCandidateSchema = z.object({
   businessId: z.string().min(1),
   sourceRecommendationId: z.string().optional(),
   evidenceSummary: z.string().min(1),
-  metadata: z.record(z.string(), z.unknown()).optional(),
+  // Provenance keys are written only by the server bridges; a request body may not carry them at any depth.
+  metadata: clientCandidateMetadataSchema,
   classificationInput: z.object({
     sourceLabel: z.enum([
       "SYNTHETIC_ONLY_CANDIDATE",
