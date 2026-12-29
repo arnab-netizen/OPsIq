@@ -1,7 +1,17 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-27T15:45Z",
+  "last_updated": "2026-12-29T06:24Z",
+  "_reconciliation": {
+    "utc": "2026-12-29T06:24Z",
+    "sources": [
+      "GitHub REST API (repo, branches, pulls, actions runs, rulesets)",
+      "Vercel read-only API (deployments list/get)",
+      "owner exact-SHA authorizations 2026-12-28/29"
+    ],
+    "prior_content": "execution_state.json -> active_state_archive_2026_12_29 (verbatim)",
+    "rule": "Fields marked UNVERIFIED carry their last-verified date and must be re-read from the authoritative source before use. This file never authorises a merge, dispatch, deployment, migration or acceptance; only an owner message at an exact SHA does."
+  },
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
@@ -14,39 +24,76 @@
   "stage_8": "Functionality preserved; original contract text unrecoverable; no authority invented",
   "ledger": "docs/opsiq/status/REMAINING_STAGE_ACCEPTANCE.yaml",
   "ledger_status": "PENDING - four evidence fields null for factory-stage-7-closure; an integrity validator passing against a PENDING ledger is not completion",
-  "main_sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
-  "main_sha_note": "PR #754 merged by owner exact-SHA authorization 2026-12-27 (parents fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3 + acc5ae3124cc1d6ba51976f99e962770f44545e7; tree 47cc4e1c21bf0a522b8fccbf5dbdd439bb5c9f97 = PR head tree).",
-  "production": {
-    "deployment": "dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 built from c807a485 (release/* commit, not on main)",
-    "migration_ledger": "193 rows, newest 20261119140000_subscription_stripe_subscription_created_at, 0 unfinished (re-read 2026-12-09 after M1)"
+  "main": {
+    "sha": "d5ebefc0f5f8332ce25c97fabf384e8d1a7ce2d8",
+    "tree": "8a82a66708497f9b6992c0eab412eb48061e4039",
+    "verified_utc": "2026-12-29T06:24Z",
+    "source": "GitHub API; merge of #761 (owner exact-SHA)",
+    "merge_lineage_this_period": [
+      "b489cde2 #756",
+      "fe8a73aa #758",
+      "a27583b1 #757",
+      "9cf5f76ad #759",
+      "f8459296 #760",
+      "f30840afd #755",
+      "d5ebefc0f #761"
+    ],
+    "protection": "ruleset 23054096 active: deletion, non_fast_forward, pull_request, required check branch-protection; no bypass actors (verified 2026-12-29)"
   },
   "release_hold": "ACTIVE",
-  "gate_2": "NOT EXECUTED. Complete-chain candidate prepared locally (23 pending, not 4): see checkpoint_2026-12-17_gate2_candidate. No production migration authorised.",
-  "branches": {
-    "main": {
-      "sha": "b489cde218c5492cd3abf9712af0182ad77669bb",
-      "note": "PR #756 merged 2026-12-27 by owner exact-SHA authorization"
-    },
-    "claude/ai-validator-canonicalization": {
-      "pr": 755,
-      "head": "9a41a3f5d511ad60fbe02a4ad16246f66256a0a9"
-    },
-    "claude/business-scope-stale-continuations": {
-      "pr": 756,
-      "status": "MERGED"
-    },
-    "claude/a08-learning-evidence": {
-      "pr": 757,
-      "head": "67a27505a63445be5aea6f89deac137a798c3ea2",
-      "status": "CI FAILED (A-06 guard on Learning page); rework: selected-business learning default, owner directive 27 Dec"
-    },
-    "claude/post-754-ai-oversight": {
-      "role": "LOCAL carry branch (unpushed): the source of the three PR branches plus ledger sections (f)-(i); do not push (a push would add a fourth CI run)",
-      "status": "LOCAL"
-    }
+  "pilot_and_hotfix": "Formal owner pilot: NO-GO. A-01 hotfix: NO-GO for deployment; A-01 branches withheld (never published).",
+  "production": {
+    "serving": "release/* website lineage, not main: dpl_H8nvWm3W5w3QZk7PnVWNPXgEj274 (release/website-acquisition-r2.2 @ 0bd9be9bd6f3), READY, newest production deployment",
+    "rollback": "dpl_HMZxgGyCSvQSUiVU9aDjtAwmKbJN (r2.1 @ 4e1d7f22f040), READY, rollback candidate",
+    "verified_utc": "2026-12-29T06:24Z",
+    "source": "Vercel read-only list_deployments target=production",
+    "main_deployed": false,
+    "migration_ledger": "UNVERIFIED this period; last read-only read 2026-12-17: 193 finished, 0 unfinished, 0 rolled back (anchor md5 74fc34dd70bc94acd6f699b4eab1e58d)"
   },
-  "active_requirement": "Owner directive 2026-12-27: post-merge acceptance of #754; evidence corrections (899 skips reclassified, hook limits); CI-cost invariant comparison; AI-oversight assessment (AI-VAL-01 fixed locally); then A-06/A-08/R8, finance loop, secure vertical assignment, binding races, browser specs, low-literacy journey.",
+  "preview_incident": {
+    "deployment": "dpl_2AVmJ8Ppc3wAnfW1wkAmuesce6yy",
+    "source_sha": "6db02c2e2f6eda27fef348958215aa7ef9765429",
+    "status": "CLOSED_VERIFIED",
+    "verified": "Deployment id returns 404 (re-read by this session 2026-12-29 via Vercel get_deployment); owner readback: former branch alias 404, no remaining Preview for the branch, production R2.2 and rollback R2.1 unchanged and Ready; no Preview deployments created since 2026-12-28 16:00Z through the #761 merge",
+    "root_cause": "reconcile merge commit omitted the branch's own vercel.json suppression key (index vs working tree); corrected by f1aca86bb and controls #759/#760",
+    "history": "ledger updates (m), (n), (o), (p)"
+  },
+  "gate_2": "NOT EXECUTED. Complete-chain candidate prepared locally (23 pending, not 4): see checkpoint_2026-12-17_gate2_candidate. No production migration authorised.",
+  "open_prs": [],
+  "branches": {
+    "claude/learning-provenance-outcome-time": {
+      "role": "current batch: trusted Learning provenance (server-owned metadata keys) + this state reconciliation",
+      "pushed": false
+    },
+    "local_only_withheld": "claude/a01-diagnostic-credential, claude/a01-hotfix-r22 (never publish); older local security/Node 24/human-rejection branches need their own suppression entry before any push"
+  },
+  "active_requirement": "Learning corrective batch (A-08): trusted candidate provenance (reserved server-owned metadata keys refused on the create route: this batch), authoritative outcome timestamps and the hard-coded outcomeWindowElapsed assertion (next), per-actor eligibility on remaining Learning surfaces, best-effort audit writes, proof that effective Learning state cannot influence recommendations. Priority: 8 January finance and operations milestone (roadmap audit: AT RISK).",
   "pending_ci": [],
+  "completed_ci": {
+    "main_integration_accepted": {
+      "run": 52355373578,
+      "sha": "9cf5f76ad7ef070df590e5dfa51b20ec7d154247",
+      "conclusion": "success",
+      "scope": "cumulative post-merge engineering acceptance through #759 only; not the later merges; not production readiness",
+      "full_db_job_min": "57.97",
+      "suite_step_min": "55.17"
+    },
+    "merged_without_post_merge_run": [
+      "f8459296 (#760)",
+      "f30840afd (#755)",
+      "d5ebefc0f (#761)"
+    ],
+    "pr_head_runs": {
+      "758": "52266062298",
+      "757": "52308963527",
+      "759": "52322357279",
+      "760": "52357998539",
+      "755": "52394910313",
+      "761": "52456967025"
+    },
+    "db_suite_seconds_range": "1545-2081 (cause unestablished; 55-minute cap unchanged; do not raise or reduce coverage)"
+  },
+  "next_main_integration": "One cumulative run on the exact main SHA after the next authorised batch; requires its own bounded exact-revision owner dispatch authorization; no redundant historical runs.",
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
     "owner_only": [
@@ -58,643 +105,42 @@
       "account reset/provisioning",
       "expenditure / live billing",
       "stage acceptance",
-      "protected-environment approvals (incl. DISCOVER run 48135953264)"
+      "protected-environment approvals (incl. DISCOVER run 48135953264)",
+      "bounded workflow dispatch at an exact revision",
+      "deployment deletion"
     ]
   },
   "actual_blockers": [
     "Exact-SHA owner approval for each future merge",
     "Gate 2 / production migration, deployment and RELEASE_HOLD removal (owner-only)",
     "Hosted browser acceptance and human usability validation (not executed)",
-    "Stage acceptance (owner-only)"
+    "Stage acceptance (owner-only)",
+    "Bounded exact-revision authorization for the next cumulative Main Integration run"
   ],
-  "next_action": "Push reconciled #755 (single fresh CI); fix #757 properly (selected-business learning + server-side eligibility, reproduce source concerns first), reconcile with main; present exact-SHA packages; then finance loop, vertical assignment, browser specs.",
-  "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
-  "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
+  "next_action": "Gate and push this batch (single checked-out branch), open its PR, await exact-head CI, present the exact-SHA merge package; then authoritative outcome timestamps and the outcomeWindowElapsed assertion, remaining per-actor scope, audit integrity; finance operating loop for 8 January.",
+  "resources": "disk and memory measured this session (see checkpoint); context and token budget UNKNOWN (not exposed)",
+  "history": ".claude/execution_state.json -> active_state_archive_2026_12_10, _16, _26, _29 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/MASTER_REMEDIATION_LEDGER.md",
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
-      "finance operating-loop acceptance",
+      "Learning corrective batch: authoritative outcome timestamps and outcomeWindowElapsed assertion, remaining per-actor scope, audit integrity, effective-state controls",
+      "finance operating-loop acceptance (8 January milestone)",
       "secure vertical operational assignment/proof/verification/outcome/learning",
       "browser specs 06,10,55,56,60 and low-literacy rewrite",
       "A-06 per-page switch tests for the 12 remounted pages, A-08/R8",
-      "pre-push hook limitations batch",
-      "AI hostile tests: non-English directives",
-      "Next.js candidate B / Undici / Node PR preparation"
+      "AI hostile tests: non-English directives and confusable coverage",
+      "security and supply-chain assessment completion, Dependabot re-triage",
+      "Next.js candidate B / Undici / Node PR preparation",
+      "per-file and per-step CI timing measurements"
     ],
     "blockers": [
       {
         "kind": "OWNER",
-        "dependency": "merges, Gate 2, deployment, RELEASE_HOLD"
+        "dependency": "exact-SHA merges, Gate 2, deployment, RELEASE_HOLD, bounded Main Integration dispatch"
       }
     ]
   },
   "lint_authority": "Owner decision 2026-12-10: npm run lint:ratchet is the authorised lint acceptance gate (CLAUDE.md rule 6; PR_COST_AND_ROOT_CAUSE_POLICY.md rule 6)",
   "database_safety": "Shell may inherit a remote DATABASE_URL (observed: Neon host, not used). Engineering acceptance only with explicit loopback DATABASE_URL/TEST_DATABASE_URL; verify host before any DB operation.",
-  "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied",
-  "active_ci": {
-    "pr753_head_run": {
-      "run_id": 51745867502,
-      "sha": "e4898ebd9094e728d896ebffa686f74df7b8e4e4",
-      "conclusion": "success"
-    },
-    "post_merge_main_integration": {
-      "run_id": 51947045049,
-      "sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
-      "conclusion": "success",
-      "finished": "2026-12-26T13:42:59Z"
-    },
-    "post_merge_db_verification_lane_b": {
-      "run_id": 51947103780,
-      "sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
-      "use_neon_secrets": "false",
-      "conclusion": "success",
-      "finished": "2026-12-26T12:58:41Z"
-    },
-    "post_merge_754_main_integration": {
-      "run_id": 52119922664,
-      "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
-      "conclusion": null,
-      "status": "in_progress"
-    }
-  },
-  "competitive_directive_2026-12-15": {
-    "deliverable": "docs/internal-reference/owner-cheatcode/DOMAIN_BENCHMARK_LEDGER.md (section: Claude Duet competitive register)",
-    "status": "IMPLEMENTED_UNVERIFIED (documentation; Duet DOCUMENTED_ONLY, not hands-on tested)",
-    "gaps": [
-      "G1 release gap (owner)",
-      "G2 brief wiring (IX)",
-      "G3 notification producers",
-      "G4 cadence unverified",
-      "G5 PWA",
-      "G6 inbox/calendar missing",
-      "G7 approval parity test",
-      "G8 memory reset UX",
-      "G9 real users",
-      "G10 Duet hands-on needs owner expenditure"
-    ]
-  },
-  "cross_session_directive_2026-12-15": {
-    "pr747": {
-      "head": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
-      "policy": "cold-visitor policy retained: direct signup only when OPEN_BETA positively established; unknown/failed lookup keeps request-access with mode-neutral wording",
-      "runs": {
-        "merge_candidate": "49564999349 success",
-        "lane_b": "49564999469 success"
-      },
-      "a11y_link_in_text_block": "pre-existing on production c807a485 (/ and /signup, serious); recorded against existing accessibility requirement; separate root-cause fix (link underline) pending, not in PR 747"
-    },
-    "route_a": {
-      "branch": "claude/route-a-reconciliation",
-      "head": "ff6bf9aa59b0fccfd0c0570eb03197d96d7bf7f0",
-      "base": "main e3b8d5da + 9 cherry-picked production-only commits (no conflicts; 45 files byte-identical to c807a485)",
-      "runs": {
-        "merge_candidate": 49553752986,
-        "lane_b": 49553753330
-      },
-      "migrations": "4 pending verified additive; manifest offline checks 0 failures; ledger anchor over 193 committed baseline migrations matches manifest; 197 migrations apply in order on clean local PG; production-baseline code DB tests 7/7 on 197-schema (limited compat sample); production ledger checksum comparison UNVERIFIED (Neon MCP unavailable)",
-      "lane_b": "49553753330 success",
-      "merge_candidate_49562873974": "cancelled (superseded by concurrent dispatch, not failed); re-dispatched",
-      "next": "await re-dispatched merge-candidate; await Duet-session read-only production ledger/schema result; reconcile 4 pending vs PR746 17 migrations",
-      "merge_candidate": "49585412188 success (base main)",
-      "lane_b_earlier_head": "49553753330 success at 3b9d51887 (test-only delta since)",
-      "failed_run_49577693559": "1 failed test (vercel-release-hold-freeze exact-key guard) caused by my own vercel.json suppression key; fixed in ff6bf9aa5",
-      "production_ledger_reconciliation": {
-        "source": "read-only SELECT by the Duet session 2026-12-15 ~14:31Z, Neon project OPSIQ NEW (patient-lake-61323111) default branch neondb; production-DB-host identity UNCONFIRMED (needs DATABASE_URL host check by owner)",
-        "prod": "_prisma_migrations 193 applied, 0 unfinished, 0 rolled back, last 20261119140000_subscription_stripe_subscription_created_at; 262 base tables, 4082 columns",
-        "ledger_fingerprint_prod": "1dab18ef4e243a75d59985a466ae605f",
-        "ledger_fingerprint_repo_first193": "1dab18ef4e243a75d59985a466ae605f (md5 of name:sha256(migration.sql) joined by comma, C order, repo dirs 1-193) => EXACT MATCH",
-        "schema_fingerprint_prod": "ae9e8d6673e318cd500a8904f2649786",
-        "schema_fingerprint_local_193_plus__prisma_migrations": "ae9e8d6673e318cd500a8904f2649786 => EXACT MATCH (262 tables, 4082 columns; local DB opsiq_anchor193, loopback)",
-        "pending_exactly": "repo migrations 194-197 (20261206000000, 20261206010000, 20261206020000, 20261207010000) are all newer than prod last and absent from prod ledger",
-        "pr746_17_files": "all newer than the 4 pending; apply cleanly in order on top of the 193 + 4 (21 applied, 0 failures, local loopback)",
-        "non_additive_in_17": "20261212070000 amount_cents TYPE BIGINT and 20261212130000 DROP INDEX act only on tables created in the same series (absent from production); guards migration adds function/trigger",
-        "route_a_and_integration_shared_197": "0 checksum differences",
-        "evidence_level": "LOCAL_PROVEN against read-only production fingerprints; production application of any migration remains owner-only"
-      },
-      "lane_b_at_final_head": "49628148269 success at ff6bf9aa5 (exact head)"
-    },
-    "pr746": "not separable: +17 migrations incl. non-additive DDL (amount_cents TYPE BIGINT, DROP INDEX on same-series table) and function/trigger guards; Route B own batch; merges cleanly into main",
-    "register": "DOMAIN_BENCHMARK_LEDGER.md section I (3b9f65cc0)",
-    "a11y_link_in_text_block": {
-      "branch": "claude/a11y-link-in-text-block",
-      "head": "0b32e27895bfdded22fea031e17adedc51e19a19",
-      "base": "production c807a485 (release/firsttry-3-0-0-page-status-2)",
-      "runs": {
-        "merge_candidate": "49593505721 success",
-        "lane_b": "49593506090 success"
-      },
-      "local": "axe wcag2a/aa 390px / and /signup clean; landing-page 47/47",
-      "scope_note": "only axe-reported instances fixed; other hover:underline links (57 files) not scanned; no PR opened; not merged/deployed"
-    }
-  },
-  "g5_pwa": {
-    "head": "2de557b64ad812af62d9ac16d6e89b3a8b06990f",
-    "note": "manifest + 192/512 icons on integration branch; CI dispatched (merge-candidate base main + LANE_B); installability metadata only",
-    "evidence_level": "CI_PROVEN (merge-candidate + LANE_B at f3a357b40, branch only)",
-    "lane_b": "49600060898 success at 2de557b64",
-    "merge_candidate_49602265523": "failed at Governance compliance scan (see governance_scan_finding), not at tests"
-  },
-  "governance_scan_finding": {
-    "discovered": "2026-12-15",
-    "head": "fa3949e5f783094aa28090b0f0bbd83f70f97c29",
-    "what": "npm run governance:scan:strict: 38 NEW findings not in .claude/governance-baseline.json (26 frozen matched) on the integration branch, reproduced locally on the stashed baseline, i.e. not caused by the G5 change; merge-candidate (and therefore the PR #746 CI gate) fails at this step. LANE_B does not run this scan, so candidates 5-22 never exercised it.",
-    "classes": "unsafe-mutation (fetch mutation without useOperatorMutation) 16; unsafe-error-render 20; raw-error-message 1 (owner-outcome-verification.service.ts:733); sso.service.ts:128; client-idempotency.ts:89; scim-http.ts:20-21",
-    "files": "MfaChallengeForm, MemberAuthority, LocationsManager, SsoSettings, ReassignTask, ScimTokens, TwoStepSettings, SessionList, PasskeySettings, accept-invite page + route, mfa/verify route, MandatoryVerificationControl, work, work-breakdown, verify, my-decisions pages, scim-http, client-idempotency, sso.service, owner-outcome-verification.service",
-    "required": "root-cause fix (route through useOperatorMutation / operator-error-governance / toOperatorSafeError), NOT baseline inflation; one commit per root-cause class; re-run governance:scan:strict + auth scan + affected vitest + lint:ratchet; then merge-candidate at the exact head",
-    "status": "FIXED: 38 findings fixed in 3 root-cause commits (6d02bbc0e, 74fab038d, 9a3519279); strict scan 26 frozen/26 matched/0 new; auth scan compliant; baseline/scanner/eslint untouched",
-    "ci": {
-      "head": "f3a357b405555a92097debd5099c7983714c5d84",
-      "merge_candidate_base_main": "49622788971 success",
-      "lane_b": "49622788817 success",
-      "earlier_failures": "49612321039 (2 test failures: cron test missing Paddle producer mock; service-economics test race) and 49617192640 (race fix incomplete) fixed in 645700bfe and f3a357b40; test-only"
-    }
-  },
-  "queue_exhaustion_check_2026-12-15": [
-    {
-      "item": "PR747 policy correction",
-      "status": "DONE",
-      "evidence": "ab79a7c99; runs 49564999349, 49564999469 success"
-    },
-    {
-      "item": "Route A",
-      "status": "DONE (branch CI)",
-      "evidence": "ff6bf9aa5; merge-candidate 49585412188, LANE_B 49553753330 (prior head, test-only delta)"
-    },
-    {
-      "item": "4 pending vs PR746 17 migrations vs production",
-      "status": "DONE (local proof vs read-only prod fingerprints)",
-      "evidence": "commit 244defa79; ledger md5 1dab18ef.. and schema md5 ae9e8d66.. match; 21 migrations apply cleanly"
-    },
-    {
-      "item": "link-in-text-block",
-      "status": "DONE (branch CI)",
-      "evidence": "0b32e2789; runs 49593505721, 49593506090"
-    },
-    {
-      "item": "governance scan (PR746 CI gate)",
-      "status": "DONE",
-      "evidence": "6d02bbc0e,74fab038d,9a3519279; integration f3a357b40 runs 49622788971, 49622788817 success"
-    },
-    {
-      "item": "G12 stale comments",
-      "status": "DONE",
-      "evidence": "f4294f378"
-    },
-    {
-      "item": "G5 manifest",
-      "status": "DONE (branch CI)",
-      "evidence": "2de557b64; LANE_B + merge-candidate green at f3a357b40"
-    },
-    {
-      "item": "G11",
-      "status": "DESIGN DONE; code blocked",
-      "blocker": "depends on G7 policy decision and a governed outbound executor that does not exist; owner authority needed for external actions"
-    },
-    {
-      "item": "G2",
-      "status": "BLOCKED owner",
-      "blocker": "closed AlertType union has no fitting type; unsolicited owner notifications = customer-facing communication; email digest needs owner-gated schema"
-    },
-    {
-      "item": "G3",
-      "status": "PARTIAL: approvals-pending DONE (5f7222e54, CI green); overdue-outcome notices need index migration (owner-gated); email needs preference schema (owner-gated)",
-      "evidence": "design: ledger section M (501193b18); uses Alert path, no new AlertType needed; owner gate = unsolicited notices",
-      "finding_overdue_outcomes": "grep of owner-outcome services shows no canonical \"outcome overdue\" state (only verificationStatus values such as observation_window_open); defining overdue (e.g. period ended and unverified) would invent product semantics, so it needs the owner to define the rule before code; then index migration if volume warrants"
-    },
-    {
-      "item": "G6",
-      "status": "BLOCKED owner/external",
-      "blocker": "Google/Microsoft OAuth app registration and credentials are owner-only",
-      "evidence": "design: ledger section M"
-    },
-    {
-      "item": "G7",
-      "status": "BLOCKED owner",
-      "blocker": "approval-policy change is owner-only"
-    },
-    {
-      "item": "G13",
-      "status": "BLOCKED owner",
-      "blocker": "ledger records it as an owner strategic choice; no work until chosen",
-      "evidence": "design: ledger section M"
-    },
-    {
-      "item": "release/merge/deploy/Gate 2/RELEASE_HOLD",
-      "status": "BLOCKED owner",
-      "blocker": "owner exact-SHA authorisation required"
-    }
-  ],
-  "g3_approval_alerts": {
-    "head": "5f7222e546a1b8e54cbe2c629158213c120e0b0e",
-    "what": "approval-waiting in-app alerts via scheduled scan (service, handler approval-pending-scan, producer, cron wiring, DB test 3/3)",
-    "ci": {
-      "merge_candidate": "49636280547 success",
-      "lane_b": "49636280633 success"
-    },
-    "evidence_level": "CI_PROVEN (branch only; unreleased)",
-    "correction": "Earlier blocker text treated in-app alerts to owners as a customer-facing communication; the overdue-risk scan already raises in-app owner alerts, so approvals-pending alerts follow that precedent and were implemented. Still owner-gated: email delivery, G2 daily-brief alert semantics, and overdue-outcome notices needing an index migration."
-  },
-  "a11y_link_in_text_block_sweep_2026-12-15": {
-    "status": "DONE_BRANCH_EVIDENCE",
-    "root_cause": "in-paragraph links colour + hover-only underline (axe link-in-text-block) and notice text-muted-foreground on bg-muted (color-contrast)",
-    "instances_before": {
-      "/": 1,
-      "/terms": 4,
-      "/privacy": 6,
-      "/refund-policy": 2,
-      "/beta": 4,
-      "/signup": 2,
-      "color-contrast pages": 4
-    },
-    "after": "axe wcag2a/aa none on 13 public routes at 390px (rebuilt integration branch)",
-    "guard": "src/__tests__/a11y/inline-link-underline.test.ts (10 tests)",
-    "not_done": "authenticated/app pages with hover:underline links not axe-scanned",
-    "evidence_level": "CI_PROVEN (branch only)",
-    "final_code_head": "0dd86f77c72547f356a96667b2dd99a2e45321db",
-    "ci": {
-      "merge_candidate": "49660419093 success",
-      "db_verification": "49660418959 success"
-    },
-    "extra": "firsttry-evidence/resources prose links fixed (static triage, not axe-rendered)",
-    "authenticated_scan": {
-      "routes": 25,
-      "login": "seeded owner via scripts/seed-e2e-owner.ts on loopback opsiq_gate_clean2",
-      "rules": "link-in-text-block,color-contrast",
-      "link_in_text_block": "0 instances",
-      "color_contrast_finding": "FIXED: text-destructive on bg-destructive/5 (52 sites, 40 files) -> --destructive-text; ErrorState message -> --muted-foreground-accessible. Rebuilt + re-axe on the 9 affected routes: none.",
-      "note": "error banners appeared because local run lacked full data; design token decision (error banner contrast) left for follow-up"
-    }
-  },
-  "pr747_release_gates_2026-12-16": {
-    "owner_review": "code correction confirmed satisfactory at ab79a7c9 (owner relay 2026-12-15T15:06Z); not reopened",
-    "head": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
-    "pr_state": "open, draft, mergeable",
-    "hosted_preview": "none exists: branch deployment suppressed in vercel.json (standing rule); enabling it would change the reviewed SHA",
-    "owner_action": "ONE: authorise hosted acceptance of PR #747 (preview deployment at an exact SHA, then Gate 2/merge at exact SHA). Agent cannot deploy or merge.",
-    "route_a_reconciliation": "DONE (production ledger/schema fingerprints match repo 1-193; pending 194-197; 17 PR#746 migrations apply cleanly)"
-  },
-  "owner_queue_2026-12-16": {
-    "g7": "DONE: critical-risk floor (c81c5f1ed), tests 69/69, lint ratchet pass",
-    "levels_3_4": "classifier branches + ProposedAction passthrough + withDerivedAuthorityBasis (reuses evaluateStandingAuthority); 33 + 6 tests; command-center service wires it (no-op without standingAuthority descriptor); no outbound executor added",
-    "convergence_path": "ledger section N",
-    "dry_run_conflicts": "route-a into integration: 2 conflicts only (vercel-release-hold-freeze test, firsttry-evidence/resources page)",
-    "ci": {
-      "at_54a75243b": "49712006525 + 49712006324 success",
-      "at_dad8144fa": "49716223578 + 49716223655 success"
-    },
-    "convergence_step_3": "DONE: Route A merged into integration at dad8144fa; CI merge-candidate 49716223578 + DB 49716223655 success",
-    "g8_export": "BUILT: a45592109 + 03bc6547a; CI 49726352198 + 49726352193 success; reset unbuilt (owner-gated)",
-    "ci_latest": {
-      "head": "03bc6547a8c62b5ceaceb0393a6ab662af42f456",
-      "merge_candidate": "49726352198 success",
-      "db_verification": "49726352193 success"
-    }
-  },
-  "ci_cost_review_2026-12-16": {
-    "automatic_triggers": "ci.yml on pull_request to main (opened/synchronize/reopened/ready_for_review; concurrency ci-pr-<ref> cancel-in-progress; no path filters) fires on every push to PR #746 branch; legacy push triggers apply only to obsolete branch names; schedules: restore-rehearsal monthly, scheduled-backup daily, scheduled-gsc-ingestion daily; all other workflows workflow_dispatch only.",
-    "recent_usage_wall_clock_minutes_since_2026-12-14": {
-      "CI - Build & Test": {
-        "runs": 60,
-        "min": 827
-      },
-      "DB Verification": {
-        "runs": 17,
-        "min": 479
-      },
-      "Merge Candidate Validation": {
-        "runs": 23,
-        "min": 587
-      }
-    },
-    "billing": "UNKNOWN: billing API not reachable from this session (repo-scoped endpoints only). Repository is public (standard-runner minutes are not metered for public repos, to be confirmed by owner).",
-    "policy": "No remote CI dispatched or pushes to PR-linked branch until a frozen candidate is justified; local commits 3d9f0a2f4, f1b141e30, 33346500e are unpushed with local evidence only."
-  },
-  "local_unpushed_batch_2026-12-16": {
-    "G7": "3d9f0a2f4 fail-closed risk floor (authorisation + execution revalidation) + CLAUDE.md CI-cost paragraph",
-    "G3": "f1b141e30 overdue-outcome alerts (AlertType overdue, scheduler outcome-overdue-scan, keys outcome_overdue_<id>/_esc_<id>)",
-    "G2": "33346500e opt-in in-app daily briefing (OwnerDailyBriefPreference + additive migration 20261216000000 PREPARED not applied to production; AlertType briefing; daily-brief task; /api/owner/daily-brief-preference)",
-    "verification": "tsc clean, prisma validate, targeted vitest incl. db tests on loopback, lint:ratchet 0 changed-file errors",
-    "next": "G6 Google Sheets read-only (simulated provider), G11 Level 3/4 simulated execution consumers; then ONE consolidated frozen candidate + CI-necessity record (est. runner minutes from history: CI-Build&Test ~14 min/run, Merge Candidate ~26, DB Verification ~28); prepared migrations pending owner Gate 2: 20261216000000_owner_daily_brief_preference, 20261216010000_owner_read_tokens",
-    "G13": "62686d260 read-only agent access: OwnerReadToken + additive migration 20261216010000 PREPARED not applied; /api/owner/read-tokens (OWNER_MANAGE), GET-only /api/agent/owner/[resource] allowlist priorities+alerts; public-route exemption added with reason; governance:scan:auth clean",
-    "G11_gate": "9d49c1ceb pure Level 3/4 execution gate (runtime consumer wiring still open)",
-    "G6": "governed-sheet-read service (simulated provider tests); live OAuth needs owner credentials",
-    "G11_consumer_open": null,
-    "convergence_package": "0ebaf0486 ledger section P",
-    "G11_consumer": "runSimulatedTransferExecution over ProcessExecutionTask (simulated only, idempotent, audited, fail-closed); db test 4/4"
-  },
-  "checkpoint_2026-12-16_hosted_and_migration": {
-    "utc": "2026-12-16T08:52Z",
-    "branch": "claude/r6-integration-candidate",
-    "head": "8a45ceee2",
-    "unpushed_commits": 18,
-    "remote_ci_dispatched": false,
-    "pr747_preview": {
-      "deployment": "dpl_D8pRy19u7BYcZEbXCrYXuewkcrzU",
-      "sha": "ab79a7c992070a7d64f63ceaeb723d690eaddb45",
-      "target": "preview",
-      "state": "READY",
-      "static_checks": "home+login+signup SSR ok; hydrated admission-mode not tested (needs Vercel bypass for browser)",
-      "db_url": "owner-created branch-scoped sensitive preview var; host unverifiable by agent"
-    },
-    "pr746_migration_signal": {
-      "run": "49726354515",
-      "root_cause": "destructive-pattern gate on 20261212070000 and 20261212110000",
-      "fix": "c27cf21df folded into 040000/100000; signal exit 0 locally; fresh DB deploy ok",
-      "status": "LOCAL_PROVEN"
-    },
-    "wording_branch": {
-      "branch": "claude/firsttry-evidence-wording-correction",
-      "commit": "240ddbd783696fd27d2353e443006076b53fa949",
-      "local_acceptance": "LOCAL_PROVEN (dev server HTML)",
-      "pushed": false,
-      "blocker": "no branch-scoped non-production preview DATABASE_URL; owner decision"
-    },
-    "bounded_int_param": "8a45ceee2 LOCAL_PROVEN",
-    "next_action": "owner: confirm PR747 preview DB, decide wording-branch env, authorise one CI run of batch; then push once"
-  },
-  "frozen_candidate_2026-12-16b": {
-    "utc": "2026-12-16T09:58Z",
-    "branch": "claude/r6-integration-candidate",
-    "base_remote_head": "b810eadf5969835131cb2c458b2ea5626403df7b",
-    "commits_ahead": 24,
-    "material_changes_since_last_verified_remote": [
-      "G7 critical-risk floor",
-      "G3 overdue-outcome alerts (+starvation fix)",
-      "G2 daily brief (+prepared migration 20261216000000)",
-      "G13 read tokens (+prepared migration 20261216010000)",
-      "G11 simulated transfer gate",
-      "G6 sheet preview (simulated read)",
-      "migration fold c27cf21df (PR746 release-signal fix)",
-      "boundedIntParam on 7 routes",
-      "approval-pending starvation fix",
-      "supervisor finalize scope enforcement",
-      "governance-hook UI fixes"
-    ],
-    "local_verification": {
-      "tsc": "clean",
-      "lint_ratchet": "0 changed-file errors (1744 errors vs 2344 baseline)",
-      "governance_scan_strict": "0 new",
-      "governance_scan_auth": "clean",
-      "build": "passed at supervisor-fix commit (UI-only edits after; tsc clean)",
-      "release_signal_vs_PR746_base_e3b8d5da": "exit 0",
-      "db_tests": "approval-pending 4/4, overdue-outcome 13/13, supervisor-finalize-scope 1/1, delegation suites 6/6, sso+delegate-authority 11/11, route suites 167+45",
-      "fresh_db_migrate_deploy": "214 migrations ok (loopback)"
-    },
-    "migration_fold_verification": {
-      "folded_migrations_present_on_main": false,
-      "applied_to_production_neon_OPSIQ_NEW": "0 of 4 affected names; production has 193 migrations, latest 20261119140000",
-      "migrate_workflows_ran_only_from_main": true,
-      "only_applied_to": "throwaway CI Postgres + local loopback"
-    },
-    "ci_plan": {
-      "push_triggers": "ci.yml pull_request only (db-verification.yml and merge-candidate-validation.yml are workflow_dispatch only; ci.yml includes a throwaway-Postgres DB Verification job)",
-      "do_not_dispatch": [
-        "db-verification.yml",
-        "merge-candidate-validation.yml",
-        "LANE_B"
-      ],
-      "historic_ci_wall_clock_minutes_per_run": "21-35 (code changes)",
-      "actions_billing": "UNKNOWN (public repo; billing API 403)"
-    },
-    "recovery_bundle": "scratchpad/recovery/opsiq-local-2026-12-16.bundle (credential-free, includes firsttry wording branch 240ddbd7)",
-    "wording_branch": "240ddbd783696fd27d2353e443006076b53fa949 kept local per owner; no push/preview/db request",
-    "pr747": "preview dpl_D8pRy19u7BYcZEbXCrYXuewkcrzU preserved; no further hosted interaction until DB/external isolation established",
-    "stop_hook_conflict": "stop hook demands CI; owner directive forbids discretionary CI; recorded once, not triggering"
-  },
-  "checkpoint_2026-12-16_approval_hardening": {
-    "utc": "2026-12-16T12:45Z",
-    "head": "426cc0f41d2f79aeaab31a65e1b78fc28f3162ea",
-    "tree": "9a48b280186a32f678239292c0829b89fee7382c",
-    "remote_head": "2ed7ef1a8983e3923ec7ca0be3f3d49eca8bdddb",
-    "pushed": false,
-    "commits_unpushed": [
-      "624aff049 A7.7 DC-19/DC-20",
-      "74d66a146 owner list GET capability pin test",
-      "0e9955d78 approval lifecycle hardening",
-      "80b1ae38d approval route matrix",
-      "e5d80c61d mfa audit-outage test",
-      "lint prefer-const fix"
-    ],
-    "owner_decision": "5 additive GETs conditionally approved; APPROVAL_REQUEST narrowing accepted; approval GET/PATCH gate removal WITHHELD pending hostile review; baseline NOT regenerated; no push/CI authorised",
-    "next_action": "issue one consolidated decision package; await owner decision on approval GET/PATCH gate removal and baseline regeneration"
-  },
-  "commercial_checkpoint_2026-12-14": null,
-  "branch_heads": {
-    "local_integration_head": "b1badb1a286802d15736cdf95626358431e688ea",
-    "remote_integration_head": "2ed7ef1a8983e3923ec7ca0be3f3d49eca8bdddb",
-    "remote_main": "e3b8d5da88efb7003a01b2746064b2e65eb647ff",
-    "pr746": "open, head 2ed7ef1a8 (remote); local branch is ahead by unpushed commits awaiting owner push authority",
-    "pr747": "open draft, head ab79a7c992070a7d64f63ceaeb723d690eaddb45",
-    "firsttry_wording": "240ddbd783696fd27d2353e443006076b53fa949 local only (claude/firsttry-evidence-wording-correction)"
-  },
-  "checkpoint_2026-12-16_hostile_audit": {
-    "utc": "2026-12-16T20:23Z",
-    "last_code_commit": "3bc5417bbf444d0b668d2a29173d044d856aa6f7",
-    "remote_head": "2ed7ef1a8983e3923ec7ca0be3f3d49eca8bdddb",
-    "pushed": false,
-    "commits_this_directive": [
-      "ed4e75355 owner-only actions require verified workspace owner (7 hardcoded actorIsOwner:true sites; 403 not 500)",
-      "53e14f187 route-test alignment",
-      "18360214e supervisor finalization scope-before-disclosure",
-      "6eab1ff22 privileged assurance by authority, omitted/expired session no longer skips gate",
-      "b1badb1a2 atomic recoverable approval signals + live action binding + scheduler recovery producer/handler",
-      "GET-handler runtime proof",
-      "concurrent authority-change variants"
-    ],
-    "local_gates": "tsc 0; build 0; lint:ratchet 0 changed-file errors (raw lint 1741 errors vs 2344 baseline, reported not hidden); governance:scan:strict 0 new; governance:scan:auth clean; governance:scan:a77 20/20; preservation verifier = same 9 intended violations, unit 33/33; stop-hook tests 13/13; approval-hardening.db 15/15; owner route+owner-mode+auth+stage8 suites pass after fixture updates",
-    "postgres_termination": "Local PG 'terminations' = sandbox VM restore (4 'not properly shut down' recoveries; no SIGTERM/PANIC/OOM; 16 GB RAM, 50 GB disk free). CI PG topology not affected; no production DB touched. Mitigation: pg_isready before each run.",
-    "not_authorised": "push, remote CI, baseline regeneration, merge, deploy, production migration, expenditure",
-    "next_action": "Owner decisions only (see stop_control blockers); then one corrective push + one automatic ci.yml run once authorised.",
-    "final_directive_2026-12-16": {
-      "frozen_code_head": "0c47e5eb84caecb57ece85963f4dd1506586b8e7",
-      "h01_financial": "Declared exposure never trusted; delegated approval = zero-declared + unchanged bound assignment in delegable domain, otherwise owner-only; replay cannot re-present an approval; amounts immutable; restriction registered in PERMANENT_PRODUCT_OBJECTIVE section 7",
-      "route_tests": "owner-only-route-matrix.db 5/5 (all 7 former actorIsOwner sites; admin/inactive/suspended refused; cross-workspace)",
-      "concurrency": "approval-hardening.db 18/18 incl. revoke/expire/suspend/offboard/reporting-line/assignment-change in flight and evidence-vs-decision race",
-      "local_gates": "tsc 0; prisma validate 0; build 0 (one transient Google Fonts fetch failure on first attempt, passed on retry); lint:ratchet 0 changed-file errors; strict/auth/a77 clean 20/20; preservation unit 33/33; wide owner/auth/stage8/supervisor suites pass after fixing 2 regression files",
-      "push": "NOT pushed; conditional approval requires explicit owner acceptance of the preservation contract changes first"
-    }
-  },
-  "checkpoint_2026-12-17_h01_trusted_facts": {
-    "utc": "2026-12-17",
-    "commit": "173336bd5",
-    "summary": "Delegated approval eligibility requires trusted server facts (process task recorded zero cost, non-owner approvalLevel, no finance/budget id, unchanged assignment, declared 0). Interim restriction recorded in PERMANENT_PRODUCT_OBJECTIVE section 7 with closure dependency (authoritative exposure, ceilings, approval-to-execution binding, execution-time revalidation; possible additive schema change under Gate 2 owner-only).",
-    "local_evidence": "owner-mode+api/owner+api/supervisor 313 files / 7554 tests pass; tsc 0",
-    "next": "single authorised push of claude/r6-integration-candidate; read ci.yml result on exact SHA",
-    "freeze_gates": "tsc 0; prisma validate ok; build 0; lint:ratchet 0 changed-file errors; governance strict/auth/a77 0; preservation verifier PASS + 33/33; owner-mode/api-owner/api-supervisor 313 files 7554 tests pass"
-  },
-  "checkpoint_2026-12-17_ci_49969422920_correction": {
-    "utc": "2026-12-17",
-    "failed_run": "49969422920 on 534a28d6b (consumed one-push authorisation)",
-    "corrected": "F01 raw-SQL read/write discrimination with negative controls; F02 OwnerDailyBriefPreference+OwnerReadToken registered; F03 stage3 rejection test follows atomic rescope contract; F04 owner fixture genuine owner + admin/delegate 403 control; H05 task-row FOR SHARE (race reproduced then closed)",
-    "local_evidence": "four exact tests pass; vitest related on 23 changed files 968/972 files pass (1 load-sensitive timing test passes isolated 5/5); governance dir 18 files/251 tests; runtime-proof manifest 33 files/474 tests; tsc 0; prisma validate; build 0; lint:ratchet 0; governance strict/auth/a77 0; preservation verifier PASS",
-    "not_delivered": "authoritative per-action exposure, monetary ceilings, approval-to-execution binding, execution-time revalidation",
-    "next": "await owner authorisation for one corrective push + ci.yml; no push/CI/dispatch now",
-    "push": "608ae9811 pushed 2026-12-17 under owner authorisation; awaiting ci.yml run"
-  },
-  "open_findings_2026-12-17": [
-    "diagnosis-cash-lock T3: ROOT CAUSE found and fixed locally (probe matched any advisory waiter; scoped to the business lock key; reproduced deterministically); CI 49982174923 on 608ae9811 green incl. all DB proofs; fix not yet pushed",
-    "Finance/budget record absence safety must be supported by verified identity and creation invariants (not UUID uniqueness assumptions alone)",
-    "Mandatory: authoritative per-action financial exposure, owner-defined monetary ceilings, approval-to-execution binding, execution-time revalidation"
-  ],
-  "ci_49982174923": "success on 608ae9811 incl. runtime-proof, restore, portability, QBO erasure, least-privilege, GSC, PgBouncer",
-  "release_convergence_2026-12-17": {
-    "package": "docs/opsiq/status/RELEASE_CONVERGENCE_DECISION_PACKAGE_2026-12-17.md",
-    "verified_sha": "608ae9811de42765e2cc3708c5c85df5f549c19b",
-    "ci_run": "49982174923",
-    "unpushed_after_verified": [
-      "b572cf774",
-      "f05308698",
-      "692b2d71b",
-      "2c06edd90",
-      "this state/doc commit"
-    ],
-    "identity_invariants": "LOCAL_PROVEN via src/__tests__/governance/finance-budget-action-identity.test.ts",
-    "next_action": "Design approval-to-execution binding + execution-time revalidation within existing backbone; schema change only as Gate2/owner dependency D5. No push/CI without new owner SHA authorization."
-  },
-  "merge_2026-12-17": {
-    "pr": 746,
-    "pr_sha": "608ae9811de42765e2cc3708c5c85df5f549c19b",
-    "merge_sha": "8e9ad2956221a230cb82e14745568dd87fdab98f",
-    "merge_method": "merge commit, sha-pinned",
-    "authority": "owner directive EXACT-SHA INTEGRATION AND COMPLETION DIRECTIVE 2026-12-17",
-    "main_integration_run": "50017656231",
-    "db_verification_run": "50017722026",
-    "post_merge_blocker": "RESOLVED: owner dispatched both runs manually; verify both complete/success against exact merge SHA before recording any closure",
-    "bundle_status": "bundle-r6-integration CLOSED in ledger (integration only); nothing else closed",
-    "successor_local_branch": "claude/r6-successor-local (5 unpushed commits preserved; bundle opsiq-local-2026-12-17c.bundle)",
-    "owner_dispatched_runs": {
-      "main_integration": "50017656231",
-      "db_verification": "50017722026",
-      "sha": "8e9ad2956221a230cb82e14745568dd87fdab98f",
-      "status_at_checkpoint": "in_progress"
-    }
-  },
-  "successor_work_2026-12-17": {
-    "branch": "claude/r6-successor-local (local only, unpushed)",
-    "commits": [
-      "079846798 approval binding (additive migration 20261217000000, Gate 2 dependency)",
-      "1317a0f8f ceilings vs authoritative exposure",
-      "approval-request ledger consumer at START/DELEGATE"
-    ],
-    "remaining": [
-      "owner route/UI to record finance/budget exposure",
-      "Gate 2 for 20261217000000 and 20261217010000",
-      "push/CI/merge of successor (owner SHA authorization)",
-      "hosted and real-business evidence"
-    ]
-  },
-  "checkpoint_utc": "2026-12-17T12:41:24Z",
-  "successor_candidate": {
-    "branch_local": "claude/r6-successor-local",
-    "proposed_remote_branch": "claude/r6-financial-successor",
-    "status": "LOCAL_PROVEN; budget exposure control delivered; NOT pushed; awaiting one combined owner authorization (exact-SHA push + PR to main)",
-    "base": "origin/main 8e9ad2956 merged in",
-    "migration_proof": "fresh loopback DB: plain prisma migrate deploy applied 216 migrations incl. both new; checksums match; no drift for new columns; upgrade-from-main test preserved rows with NULL new columns; rp2/rp3 62/62 without migrate resolve",
-    "gates": "tsc 0; prisma validate ok; lint:ratchet pass 0 changed-file errors; governance strict 0 new; auth + a77 pass; preservation verifier PASS (baseline unchanged); node preservation tests 33/33; build exit 0; budget control tests pass; raw lint 1741 errors/827 warnings (historical, below baseline 2344/871), ratchet pass; beta-capacity failures reproduced as parallel-file shared-state (14 fail parallel, 49/49 serial) and clean-DB 31/31"
-  },
-  "checkpoint_2026-12-17_gate2_candidate": {
-    "branch": "claude/r6-gate2-package (local only, unpushed)",
-    "head": "3a33220d0 on origin/main 4d3f0ed9 (+ cherry-pick 15a55320f policy note)",
-    "production_identity": {
-      "neon_project": "patient-lake-61323111",
-      "branch": "br-purple-boat-ayjn6zl6",
-      "database": "neondb",
-      "read_write_endpoint_host": "ep-empty-sky-ay1e6c27.c-5.us-east-2.aws.neon.tech",
-      "pg_version": "18.7",
-      "deployed_app": "dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 built from c807a485 (verified READY, newest production deployment 2026-12-17)"
-    },
-    "ledger": {
-      "finished": 193,
-      "unfinished": 0,
-      "rolled_back": 0,
-      "anchor_md5": "74fc34dd70bc94acd6f699b4eab1e58d",
-      "anchor_sha256": "633630d1ea76f700f26ec986ba14a98b09b8f1135bde695381478d045411305d",
-      "pending": 23,
-      "local_chain": 216
-    },
-    "production_row_counts_read_only": {
-      "owner_approval_requests": 0,
-      "sessions": 210,
-      "delegated_tasks": 1,
-      "work_orders": 0
-    },
-    "candidate": "schemaVersion 2 manifest .claude/production-migration-batches/2026-12-17-complete-pending-chain-23.json; statement-pinned exceptions for 7 migrations; additive scanner unchanged (still rejects all 7).",
-    "local_evidence": "production-complete-chain-migration.db.test.ts 19/19 (real prisma migrate deploy of 23 on PG16 loopback); chain-exceptions + batch-gates 63/63; prior batch suites 222/222; ci-risk-classifier + main-batch-safety 150/150; tsc clean; lint:ratchet 0 changed-file errors (3 changed files, committed tree); governance:scan:strict exit 0; raw lint run reported separately.",
-    "evidence_level": "LOCAL_PROVEN for the candidate; nothing CI_PROVEN or HOSTED_PROVEN; not rehearsed on PostgreSQL 18.",
-    "stage7_probe_finding": "I4/I5/I10(C) probes have no MFA path; login returns 200 mfaRequired without a session for a factor-enrolled account (STAGE7_OWNER_APPROVAL_PACKAGE.md section 17 addendum). 2026-09-06 HTTP 401 cause still undetermined.",
-    "recovery": "Neon retention 21600 s; only snapshot snap-calm-wind-ayw5rdka (2026-11-22, 84.7 MB) stale; no schedule; maintenance window 2026-12-28 09:00 UTC. Fresh snapshot and restore drill require owner authorisation.",
-    "owner_decisions": [
-      "D1 push candidate/PR/CI/exact-SHA merge",
-      "D2 snapshot + restore drill",
-      "D3 confirm expected_database_host vs OPERATOR_DATABASE_URL",
-      "D4 authorise dispatch + production-operator approval",
-      "D5 accept PG16-only rehearsal"
-    ],
-    "next_action": "await owner decisions; continue independent work (finance/budget execution gap, Stage 8 contract recovery, pilot/evidence preparation).",
-    "finance_budget_execution_gap_analysis": {
-      "exists": "budget/finance actions are tracked and gated: centralized owner-action safety gate on material transitions, owner-recorded exposure, approval-to-execution binding, completion requires notes + evidence, outcome learning (src/services/owner-budget/action-link.service.ts updateBudgetAction).",
-      "absent": "no payment/banking write path exists in src (search for initiatePayment/createPayout/transferFunds/payBill/executePayment: no non-test hit). Actions are executed OUTSIDE OpsIQ and attested by completion evidence.",
-      "closing_without_money_movement": "reuse-first: (a) delegated execution of finance/budget actions through DelegatedTask + the existing approval binding, (b) proof-of-execution via the Proof link already used for process tasks (migration 20261206020000_proof_process_task_link), (c) reassessment/learning on completion (already present).",
-      "owner_only": "any connector that moves money or posts to a ledger is an external financial transaction/expenditure: owner authorization required; not started."
-    },
-    "stage8_recovery": "docs/opsiq/status/STAGE8_CONTRACT_RECOVERY_2026-12-17.md (PARTIAL: reconstructed; original text not recovered; ratification owner-only)"
-  },
-  "gate2_pr750_corrective": {
-    "status": "LOCAL_PROVEN corrective candidate; NOT pushed (owner push authorization requested)",
-    "pr_head_ci_green": "6deca1a60d9dd47f9c2cb74883b552ef47bece51 (run 50329516795)",
-    "findings": [
-      "preflight did not verify applied-prefix definitions",
-      "trigger enablement / index validity not verified",
-      "guard dependency function pinned by existence only",
-      "docs described whole-file guard exception as statement-pinned"
-    ],
-    "next": "owner corrective-push authorization for PR750; then continue isolated Stage 7 probe, finance/budget execution, recovery readiness"
-  },
-  "financial_execution_candidate_2026-12-20": {
-    "branch": "claude/finance-assignment-source",
-    "head": "c715acd7efba32a446ae9525bc3300ad55a315e1",
-    "tree": "b219369df56c05122b126dc0c9c0e3a9f43466ca",
-    "base_main": "74232da08299563ee3f81b00117e4d17770ea554",
-    "pushed": false,
-    "ci_dispatched": false,
-    "commits": [
-      "3f811195e",
-      "17578a3e9",
-      "70ed500ee",
-      "8dca4f771"
-    ],
-    "evidence_level": "LOCAL_PROVEN",
-    "local_verification": "financial-execution-guard.db 15/15; ai-mutation-boundary 5/5; regression 14090 pass; tsc clean; build OK; lint:ratchet PASS; playwright 61 7/7",
-    "next_action": "push once, open isolated PR, await the single automatic PR CI; no dispatch",
-    "expected_main": "edc48e45ee355df91178e4f77bd23584ee3ddc96",
-    "push_authorised": "once, conditional (owner 2026-12-20); no merge authorised",
-    "new_since_92a6b84e6": [
-      "durable FINANCIAL_ACTION process-task link",
-      "aggregate exposure + approval binding at plan/start/finalise",
-      "cancellation propagation + reassessment",
-      "owner Plan work packages control",
-      "Playwright flow 61 (7/7, loopback PG)"
-    ],
-    "mfa_pr_751": "merged (merge commit 74232da08)",
-    "final_local_verification": "guard.db 19/19; link-identity 13/13; affected suites 0 failures; tsc; build; lint:ratchet PASS; preservation verifier PASS (baseline unchanged); playwright 61 7/7"
-  },
-  "completed_ci": {
-    "main_integration_754": {
-      "run": 52119922664,
-      "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
-      "conclusion": "success"
-    },
-    "pr_755": {
-      "run": 52125584254,
-      "conclusion": "success"
-    },
-    "pr_756": {
-      "run": 52125584962,
-      "conclusion": "success"
-    },
-    "pr_757": {
-      "run": 52125589654,
-      "conclusion": "failure"
-    }
-  }
+  "sso_oidc": "LOCAL_PROVEN fake IdP only (d1115481f); migration 20261212100000 unapplied"
 }

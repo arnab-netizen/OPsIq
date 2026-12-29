@@ -21,7 +21,8 @@
       "claude/prepush-branch-suppression-guard": false,
       "claude/prepush-non-head-push-guard": false,
       "claude/ai-validator-canonicalization": false,
-      "claude/learning-admission-stale-eligibility-v2": false
+      "claude/learning-admission-stale-eligibility-v2": false,
+      "claude/learning-provenance-outcome-time": false
     }
   },
   "crons": [
