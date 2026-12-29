@@ -1028,7 +1028,10 @@ describe("audit emission — rejectCandidateFinal", () => {
     );
   });
 
-  it("audit emission failure does not block rejection success", async () => {
+  // Owner-approved requirement (29 Dec): a final rejection and its durable audit record commit atomically. The previous
+  // best-effort specification ("audit failure does not block rejection success") is superseded. A mock cannot prove the rollback;
+  // the real-database proof is src/__tests__/isolation/learning-final-rejection-lifecycle.db.test.ts (audit-store failure case).
+  it("audit emission failure fails the rejection: it is never reported as committed without its audit record", async () => {
     mocks(mockPrisma).controlledLearningCandidate.findFirst.mockResolvedValue(makeCandidate());
     mocks(mockPrisma).controlledLearningRejection.findFirst.mockResolvedValue(null);
     mocks(mockPrisma).controlledLearningAdmission.findFirst.mockResolvedValue(null);
@@ -1037,15 +1040,13 @@ describe("audit emission — rejectCandidateFinal", () => {
       new Error("DB down")
     );
 
-    const result = await rejectCandidateFinal(mockPrisma, {
+    await expect(rejectCandidateFinal(mockPrisma, {
       workspaceId: "ws-1",
       candidateId: "cand-1",
       rejectedBy: "user-1",
       rejectedAt: new Date(),
       rejectionReason: "reason",
       rejectionCode: "CODE",
-    });
-
-    expect(result.rejected).toBe(true);
+    })).rejects.toThrow("DB down");
   });
 });
