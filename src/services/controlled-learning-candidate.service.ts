@@ -258,13 +258,19 @@ export async function promoteLearningCandidate(
         }
       }
     }
+    // The compare-and-set also binds the CURRENT stored eligibility (read under the row lock by this very statement): a demotion that
+    // committed after the pre-lock read above cannot be promoted over.
     const locked = await c.controlledLearningCandidate.updateMany({
-      where: { id: candidateId, workspaceId, promotionLocked: false },
+      where: { id: candidateId, workspaceId, promotionLocked: false, eligibilityStatus: { in: allowedStatuses } },
       data: {
         promotionLocked: true, promotedAt: new Date(promotionInput.approvedAt), humanReviewed: true, reviewerId: promotionInput.approvedBy,
       },
     });
-    if (locked.count !== 1) return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
+    if (locked.count !== 1) {
+      const now = await c.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { promotionLocked: true, eligibilityStatus: true } });
+      if (now && !now.promotionLocked) return { promoted: false, violations: [`Candidate eligibilityStatus ${now.eligibilityStatus} no longer allows promotion`] };
+      return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
+    }
     await c.controlledLearningCandidateAuditEntry.create({
       data: { workspaceId, candidateId, action: "PROMOTED", actorId: promotionInput.approvedBy, detail: `Promoted by ${promotionInput.approvedBy} at ${promotionInput.approvedAt}`, timestamp: new Date(promotionInput.approvedAt) },
     });
