@@ -19,9 +19,11 @@ import {
   ControlledLearningPromotionInput,
   CandidateAuditEntry,
   ControlledLearningEligibilityStatus,
+  ELIGIBILITY_IS_TERMINAL,
 } from "../domain/owner-mode/controlled-learning";
 import { assertWorkspaceScopedQuery } from "../domain/owner-mode/security-rules";
 import { assertBusinessInWorkspace } from "./owner-mode/business-scope";
+import { apiIntakeFingerprint, isApiIntakeFingerprint } from "./controlled-learning-intake-identity";
 
 // ─── Input Types ──────────────────────────────────────────────────────────────
 
@@ -55,7 +57,7 @@ export interface PromoteLearningCandidateInput {
 
 // ─── Fingerprint ──────────────────────────────────────────────────────────────
 
-function computeAuditFingerprint(
+export function computeAuditFingerprint(
   workspaceId: string,
   sourceOwnerDecisionId: string,
   sourceActionId: string,
@@ -88,18 +90,18 @@ export async function createLearningCandidate(
 
   const classification = classifyLearningCandidate(input.classificationInput);
   if (input.referencesVerified === false) {
-    classification.status = "LEARNING_INELIGIBLE_UNVERIFIED";
+    // Missing server verification can only hold a candidate back, never weaken a prohibition: a terminal classification (cross-tenant,
+    // AI-generated, synthetic, safety-related) and every recorded rejection reason are preserved as classified.
+    if (!ELIGIBILITY_IS_TERMINAL[classification.status as ControlledLearningEligibilityStatus]) classification.status = "LEARNING_INELIGIBLE_UNVERIFIED";
     classification.eligible = false;
     if (!classification.rejectionReasons.includes("REFERENCES_NOT_VERIFIED_BY_SERVER")) classification.rejectionReasons.push("REFERENCES_NOT_VERIFIED_BY_SERVER");
   }
 
   const rec = input.classificationInput.candidateRecord;
-  const fingerprint = computeAuditFingerprint(
-    input.workspaceId,
-    rec.ownerDecisionId,
-    rec.actionId,
-    rec.outcomeId
-  );
+  const fingerprint =
+    input.referencesVerified !== undefined
+      ? apiIntakeFingerprint(input.workspaceId, input.businessId, rec.ownerDecisionId, rec.actionId, rec.outcomeId)
+      : computeAuditFingerprint(input.workspaceId, rec.ownerDecisionId, rec.actionId, rec.outcomeId);
 
   const now = new Date().toISOString();
 
@@ -224,7 +226,8 @@ export async function promoteLearningCandidate(
   let eligibilityStatus = candidate.eligibilityStatus as ControlledLearningEligibilityStatus;
   // The stored status must follow CURRENT review and evidence (a later rejection, withdrawn proof or changed verification demotes it)
   // before it is read: re-run the governed reconciliation for the domains that have one.
-  if (typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata)) {
+  const apiIntake = isApiIntakeFingerprint(candidate.auditFingerprint);
+  if (apiIntake || (typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata))) {
     const { reconcileCandidateEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
     try {
       eligibilityStatus = (await reconcileCandidateEligibility(workspaceId, promotionInput.approvedBy, candidateId)).to as ControlledLearningEligibilityStatus;
@@ -262,7 +265,7 @@ export async function promoteLearningCandidate(
   // One transaction: candidate row lock -> latest review re-read -> compare-and-set -> PROMOTED audit entry.
   // createReview takes the same lock, so a concurrent withdrawal (REJECTED/DEFERRED) is ordered strictly before or after promotion:
   // promotion can never commit on a review that was already withdrawn, and the lock and its audit entry are atomic.
-  const governed = typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata);
+  const governed = apiIntake || (typeof candidate.metadata === "string" && /"domain":"(finance|process_execution)"/.test(candidate.metadata));
   const write = async (c: PrismaClient): Promise<{ promoted: boolean; violations: string[] }> => {
     if (typeof c.$queryRaw === "function") await lockCandidateRow(c, workspaceId, candidateId);
     if (governed) {
@@ -271,6 +274,12 @@ export async function promoteLearningCandidate(
       });
       if (latest?.decision !== "APPROVED") return { promoted: false, violations: ["The latest review is no longer APPROVED; promotion refused"] };
       // The reviewer's independence is part of the decision being committed: re-verify it on the review that is latest under the lock.
+      if (apiIntake) {
+        const { apiReviewerIsConflicted } = await import("@/services/owner-mode/outcome-learning-fact.service");
+        if (await apiReviewerIsConflicted(c, candidate, latest.reviewerId)) {
+          return { promoted: false, violations: ["The latest approving reviewer is not independent of the submission, the action and its verification (separation of duty); promotion refused"] };
+        }
+      }
       if (/"domain":"finance"/.test(candidate.metadata)) {
         const { financeReviewerIsConflicted } = await import("@/services/owner-mode/outcome-learning-fact.service");
         if (await financeReviewerIsConflicted(c, workspaceId, candidate.metadata, latest.reviewerId)) {

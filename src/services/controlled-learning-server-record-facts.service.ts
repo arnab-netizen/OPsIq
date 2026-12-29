@@ -23,10 +23,13 @@ export interface ServerRecordFacts {
   outcomeRecorded: boolean;
   /** The server record's own verification time; null unless the references are verified. Never a client value. */
   outcomeRecordedAt: Date | null;
+  /** The actors the server recorded as having completed the action and verified the outcome (null when unknown): a reviewer must be neither. */
+  completedByUserId: string | null;
+  verifiedByActorId: string | null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NONE: ServerRecordFacts = { referencesVerified: false, ownerDecisionApproved: false, actionTaken: false, outcomeRecorded: false, outcomeRecordedAt: null };
+const NONE: ServerRecordFacts = { referencesVerified: false, ownerDecisionApproved: false, actionTaken: false, outcomeRecorded: false, outcomeRecordedAt: null, completedByUserId: null, verifiedByActorId: null };
 
 export async function resolveServerRecordFacts(
   prisma: Pick<PrismaClient, "processExecutionTask" | "ownerActionOutcome" | "ownerApprovalMemory">,
@@ -37,8 +40,8 @@ export async function resolveServerRecordFacts(
 
   const [approval, task, outcome] = await Promise.all([
     prisma.ownerApprovalMemory.findFirst({ where: { id: ref.ownerDecisionId, workspaceId: ref.workspaceId }, select: { id: true, approvalStatus: true } }),
-    prisma.processExecutionTask.findFirst({ where: { id: ref.actionId, workspaceId: ref.workspaceId }, select: { id: true, taskKey: true, businessId: true, completedAt: true, outcomeId: true, approvalMemoryId: true } }),
-    prisma.ownerActionOutcome.findFirst({ where: { id: ref.outcomeId, workspaceId: ref.workspaceId }, select: { id: true, taskKey: true, businessId: true, verifiedAt: true } }),
+    prisma.processExecutionTask.findFirst({ where: { id: ref.actionId, workspaceId: ref.workspaceId }, select: { id: true, taskKey: true, businessId: true, completedAt: true, completedByUserId: true, outcomeId: true, approvalMemoryId: true } }),
+    prisma.ownerActionOutcome.findFirst({ where: { id: ref.outcomeId, workspaceId: ref.workspaceId }, select: { id: true, taskKey: true, businessId: true, verifiedAt: true, verifiedByActorId: true } }),
   ]);
   if (!approval || !task || !outcome) return NONE;
 
@@ -59,5 +62,7 @@ export async function resolveServerRecordFacts(
     actionTaken,
     outcomeRecorded,
     outcomeRecordedAt: ownerDecisionApproved && actionTaken && outcomeRecorded ? outcome.verifiedAt : null,
+    completedByUserId: task.completedByUserId ?? null,
+    verifiedByActorId: outcome.verifiedByActorId ?? null,
   };
 }

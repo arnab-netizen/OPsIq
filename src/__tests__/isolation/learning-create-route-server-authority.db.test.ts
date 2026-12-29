@@ -137,11 +137,14 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] learning create route: server author
     expect(r.eligible).toBe(false); expect(r.reasons).toContain("REFERENCES_NOT_VERIFIED_BY_SERVER"); expect(r.outcomeRecordedAt).toBeNull();
   });
 
-  it("duplicate submission of the same references is handled idempotently without exposing a server error", async () => {
+  it("duplicate submission of the same references returns the same candidate: 200, duplicate:true, one row, one creation audit entry", async () => {
     const c = await seedChain(); const b = body({ ownerDecisionId: c.decisionId, actionId: c.actionId, outcomeId: c.outcomeId });
     const first = await callRoute(CANDS, "POST", f.owner1, { path: "/api/owner/learning-candidates", body: b });
     const second = await callRoute(CANDS, "POST", f.owner1, { path: "/api/owner/learning-candidates", body: b });
     if (first.json?.candidateId) created.push(String(first.json.candidateId)); if (second.json?.candidateId) created.push(String(second.json.candidateId));
-    expect(first.status).toBe(201); expect(second.status).toBeLessThan(500);
+    expect(first.status).toBe(201); expect(second.status).toBe(200); expect(second.json?.duplicate).toBe(true);
+    expect(second.json?.candidateId).toBe(first.json?.candidateId);
+    expect(await db.controlledLearningCandidate.count({ where: { workspaceId: f.w1, sourceOutcomeId: c.outcomeId } })).toBe(1);
+    expect(await db.controlledLearningCandidateAuditEntry.count({ where: { candidateId: String(first.json?.candidateId), action: { in: ["SUBMITTED", "REJECTED"] } } })).toBe(1);
   });
 });

@@ -10,6 +10,9 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { ConflictError, NotFoundError } from "@/infra/errors";
+import { resolveServerRecordFacts } from "@/services/controlled-learning-server-record-facts.service";
+import { findSubmitterId, type SubmitterReader } from "@/services/controlled-learning-review.service";
+import { isApiIntakeFingerprint, API_INTAKE_FINGERPRINT_PREFIX } from "@/services/controlled-learning-intake-identity";
 import { proofGateStatusFor, recoverProcessLearningFacts } from "./process-learning-facts.service";
 import { ELIGIBILITY_IS_TERMINAL, classifyLearningCandidate, type ControlledLearningEligibilityStatus } from "@/domain/owner-mode/controlled-learning";
 import {
@@ -138,6 +141,70 @@ type Assessment =
   | { ok: true; verdict: string; eligible: boolean; reviewerId: string | null }
   | { ok: false; unprovenFacts: string[]; eligible: false; reviewerId: string | null };
 
+async function isApiIntakeCandidate(workspaceId: string, candidateId: string): Promise<boolean> {
+  const row = await db.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { auditFingerprint: true } });
+  return isApiIntakeFingerprint(row?.auditFingerprint);
+}
+
+type ApiIntakeRow = { id: string; businessId: string; eligibilityStatus: string; rejectionReasons: string; evidenceSourceType: string; sourceOwnerDecisionId: string; sourceActionId: string; sourceOutcomeId: string };
+const API_INTAKE_HOLD_REASONS = new Set(["AWAITING_HUMAN_APPROVAL", "REFERENCES_NOT_VERIFIED_BY_SERVER"]);
+
+/**
+ * Separation of duty for a candidate created through the public API, evaluated against ANY client (module client or a transaction): the
+ * approving reviewer must be neither the actor who submitted it, nor the one who completed the action, nor the one who verified the outcome.
+ * Fail closed when the submitter or the server records cannot be established.
+ */
+export async function apiReviewerIsConflicted(client: typeof db, candidate: Pick<ApiIntakeRow, "id" | "businessId" | "sourceOwnerDecisionId" | "sourceActionId" | "sourceOutcomeId"> & { workspaceId: string }, reviewerId: string): Promise<boolean> {
+  const submitterId = await findSubmitterId(client as unknown as SubmitterReader, candidate.workspaceId, candidate.id);
+  if (!submitterId || submitterId === reviewerId) return true;
+  const facts = await resolveServerRecordFacts(client, { workspaceId: candidate.workspaceId, businessId: candidate.businessId, ownerDecisionId: candidate.sourceOwnerDecisionId, actionId: candidate.sourceActionId, outcomeId: candidate.sourceOutcomeId });
+  if (!facts.referencesVerified) return true;
+  return facts.completedByUserId === reviewerId || facts.verifiedByActorId === reviewerId;
+}
+
+/**
+ * Eligibility for a candidate created through the public API. Everything comes from server records: the references must verify against the
+ * server's own process-execution chain, the latest review must be an APPROVED one by an actor independent of the submitter, the task
+ * completer and the outcome verifier, and the unchanged classifier decides. A candidate held for any reason other than "awaiting
+ * verification / human approval" (a recorded violation, conflicting evidence, a terminal classification) is never advanced.
+ */
+async function assessApiIntake(workspaceId: string, candidateId: string): Promise<{ a: { eligible: boolean; reviewerId: string | null; verdict: string }; outcomeId: string }> {
+  const c = (await db.controlledLearningCandidate.findFirst({
+    where: { id: candidateId, workspaceId },
+    select: { id: true, businessId: true, eligibilityStatus: true, rejectionReasons: true, evidenceSourceType: true, sourceOwnerDecisionId: true, sourceActionId: true, sourceOutcomeId: true },
+  })) as ApiIntakeRow | null;
+  if (!c) throw new NotFoundError("ControlledLearningCandidate", candidateId);
+  const none = { outcomeId: c.sourceOutcomeId, a: { eligible: false, reviewerId: null as string | null, verdict: "LEARNING_INELIGIBLE_UNVERIFIED" } };
+  const reasons = (JSON.parse(c.rejectionReasons || "[]") as string[]);
+  const heldOnlyForVerification = reasons.every((r) => API_INTAKE_HOLD_REASONS.has(r));
+  const status = c.eligibilityStatus as ControlledLearningEligibilityStatus;
+  const advanceable = status === "LEARNING_INELIGIBLE_UNVERIFIED" || ELIGIBLE.has(status);
+  if (!heldOnlyForVerification || !advanceable) return none;
+  // One learning signal per outcome: when a server-bridge candidate exists for the same outcome in this business, that candidate is the governed
+  // one and this API candidate never becomes eligible alongside it.
+  const bridged = await db.controlledLearningCandidate.findFirst({
+    where: { workspaceId, businessId: c.businessId, sourceOutcomeId: c.sourceOutcomeId, sourceActionId: c.sourceActionId, id: { not: c.id }, NOT: { auditFingerprint: { startsWith: API_INTAKE_FINGERPRINT_PREFIX } } },
+    select: { id: true },
+  });
+  if (bridged) return none;
+  const review = await latestLearningReview(workspaceId, c.id);
+  if (!review || review.decision !== "APPROVED") return none;
+  const facts = await resolveServerRecordFacts(db, { workspaceId, businessId: c.businessId, ownerDecisionId: c.sourceOwnerDecisionId, actionId: c.sourceActionId, outcomeId: c.sourceOutcomeId });
+  if (!facts.referencesVerified) return none;
+  if (await apiReviewerIsConflicted(db, { ...c, workspaceId }, review.reviewerId)) return none;
+  const verdict = classifyLearningCandidate({
+    workspaceId, sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: c.evidenceSourceType as never,
+    publicSourceFullTextVerified: false, originatingWorkspaceId: workspaceId, involvesSafetyRelatedFailure: false, hasConflictingEvidence: false,
+    candidateRecord: {
+      ownerDecisionId: c.sourceOwnerDecisionId, ownerDecisionVerdict: "approved", ownerDecisionWorkspaceId: workspaceId,
+      actionId: c.sourceActionId, actionWasTaken: true, actionWorkspaceId: workspaceId,
+      outcomeId: c.sourceOutcomeId, outcomeWindowElapsed: true, outcomeWorkspaceId: workspaceId,
+      humanApprovedBy: review.reviewerId, humanApprovedAt: review.reviewedAt.toISOString(), humanReviewWorkspaceId: workspaceId,
+    },
+  } as never);
+  return { outcomeId: c.sourceOutcomeId, a: { eligible: verdict.eligible, reviewerId: review.reviewerId, verdict: verdict.status } };
+}
+
 /** Pure read: re-run the unchanged gate with the facts and the latest review now on record. An approval older than any attestation is stale (PENDING). */
 async function assess(workspaceId: string, candidate: { id: string; metadata: string }): Promise<{ a: Assessment; outcomeId: string }> {
   const meta = JSON.parse(candidate.metadata || "{}") as { domain?: string; outcomeId?: string; verificationClassification?: OwnerOutcomeClassificationName };
@@ -167,7 +234,8 @@ export async function reassessLearningEligibility(workspaceId: string, actorId: 
   const candidate = await db.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { id: true, metadata: true, sourceOwnerDecisionId: true, sourceActionId: true, sourceOutcomeId: true, evidenceSourceType: true } });
   if (!candidate) throw new NotFoundError("ControlledLearningCandidate", candidateId);
   const isFinance = (JSON.parse(candidate.metadata || "{}") as { domain?: string }).domain === "finance";
-  const { a, outcomeId } = isFinance ? await assessFinance(workspaceId, candidate) : await assess(workspaceId, candidate);
+  const isApi = !isFinance && (await isApiIntakeCandidate(workspaceId, candidate.id));
+  const { a, outcomeId } = isFinance ? await assessFinance(workspaceId, candidate) : isApi ? await assessApiIntake(workspaceId, candidate.id) : await assess(workspaceId, candidate);
   await emitAuditEvent({
     eventName: AUDIT_EVENTS.OWNER_OUTCOME_LEARNING_REASSESSED, actorId, entityType: "controlled_learning_candidate", entityId: candidateId, workspaceId,
     payload: { outcomeId, ...a }, visibility: "internal",
@@ -251,7 +319,8 @@ export async function reconcileCandidateEligibility(workspaceId: string, actorId
   if (ELIGIBILITY_IS_TERMINAL[from as ControlledLearningEligibilityStatus]) return { from, to: from, changed: false };
   const isFinance = (JSON.parse(candidate.metadata || "{}") as { domain?: string }).domain === "finance";
   if (candidate.promotionLocked && isFinance) return { from, to: from, changed: false }; // a promoted candidate is immutable
-  const { a, outcomeId } = isFinance ? await assessFinance(workspaceId, candidate) : await assess(workspaceId, candidate);
+  const isApi = !isFinance && (await isApiIntakeCandidate(workspaceId, candidate.id));
+  const { a, outcomeId } = isFinance ? await assessFinance(workspaceId, candidate) : isApi ? await assessApiIntake(workspaceId, candidate.id) : await assess(workspaceId, candidate);
   let to = from;
   if (a.eligible && a.reviewerId) {
     to = "LEARNING_ELIGIBLE_HUMAN_REVIEWED"; // classifier rule CL-RULE-15: human approval present, evidence owner-supplied, window elapsed

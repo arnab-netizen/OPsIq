@@ -24,6 +24,8 @@ import {
   createLearningCandidate,
   listLearningCandidatesForWorkspace,
 } from "@/services/controlled-learning-candidate.service";
+import { computeAuditFingerprint } from "@/services/controlled-learning-candidate.service";
+import { apiIntakeFingerprint } from "@/services/controlled-learning-intake-identity";
 import { resolveServerRecordFacts } from "@/services/controlled-learning-server-record-facts.service";
 import { ELIGIBILITY_ALLOWS_PROMOTION, type ControlledLearningEligibilityStatus } from "@/domain/owner-mode/controlled-learning";
 
@@ -115,6 +117,25 @@ export const POST = withCanonicalEnforcement(
         actionId: claimed.actionId,
         outcomeId: claimed.outcomeId,
       });
+      // A chain the server has verified is governed by its bridge candidate (one learning signal per outcome): when that candidate exists
+      // in THIS business and the actor may see it, it is returned instead of creating a parallel candidate for the same outcome.
+      if (facts.referencesVerified) {
+        const governed = await db.controlledLearningCandidate.findFirst({
+          where: { workspaceId: ctx.verifiedWorkspaceId, businessId: body.businessId, auditFingerprint: computeAuditFingerprint(ctx.verifiedWorkspaceId, claimed.ownerDecisionId, claimed.actionId, claimed.outcomeId) },
+          select: { id: true, businessId: true, eligibilityStatus: true },
+        });
+        if (governed && (await filterCandidatesToActorScope(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, [governed])).length === 1) {
+          return canonicalJson(
+            {
+              candidateId: governed.id,
+              eligibilityStatus: governed.eligibilityStatus,
+              eligible: ELIGIBILITY_ALLOWS_PROMOTION[governed.eligibilityStatus as ControlledLearningEligibilityStatus] === true,
+              duplicate: true,
+            },
+            { status: 200 }
+          );
+        }
+      }
       const input = {
         workspaceId: ctx.verifiedWorkspaceId,
         actorId: ctx.verifiedActorId,
@@ -143,11 +164,19 @@ export const POST = withCanonicalEnforcement(
         // The same decision, action and outcome were already submitted (workspace-unique fingerprint): answer with the existing
         // candidate instead of a server error. Nothing is created or changed.
         if ((e as { code?: string })?.code !== "P2002") throw e;
+        // The API identity is scoped to the business (see apiIntakeFingerprint), so a recovered duplicate can only be this business's own
+        // earlier submission; the actor's scope over it is re-verified through the canonical mechanism before anything is returned.
         const existing = await db.controlledLearningCandidate.findFirst({
-          where: { workspaceId: ctx.verifiedWorkspaceId, sourceOwnerDecisionId: claimed.ownerDecisionId, sourceActionId: claimed.actionId, sourceOutcomeId: claimed.outcomeId },
-          select: { id: true, eligibilityStatus: true },
+          where: {
+            workspaceId: ctx.verifiedWorkspaceId,
+            businessId: body.businessId,
+            auditFingerprint: apiIntakeFingerprint(ctx.verifiedWorkspaceId, body.businessId, claimed.ownerDecisionId, claimed.actionId, claimed.outcomeId),
+          },
+          select: { id: true, businessId: true, eligibilityStatus: true },
         });
         if (!existing) throw e;
+        const visible = await filterCandidatesToActorScope(db, ctx.verifiedWorkspaceId, ctx.verifiedActorId, [existing]);
+        if (visible.length !== 1) throw e;
         return canonicalJson(
           {
             candidateId: existing.id,
