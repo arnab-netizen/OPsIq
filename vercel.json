@@ -23,7 +23,8 @@
       "claude/ai-validator-canonicalization": false,
       "claude/learning-admission-stale-eligibility-v2": false,
       "claude/learning-provenance-outcome-time": false,
-      "claude/learning-authoritative-outcome": false
+      "claude/learning-authoritative-outcome": false,
+      "claude/learning-blocked-admission-fault-evidence": false
     }
   },
   "crons": [
