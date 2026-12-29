@@ -189,6 +189,25 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] learning governance integrity", () =
       expect((await rollback).recorded).toBe(true);
     });
 
+    it("REPRODUCTION: eligibility demoted under the candidate lock after the admission's pre-lock read - an admission must not be written with the stale ELIGIBLE status", async () => {
+      const id = await ready("stale-elig");
+      const [h, a, probe] = [await client(), await client(), await client()];
+      // The holder demotes eligibility inside the lock, exactly as a concurrent invalidation of the evidence would, and commits on release.
+      const holder = await holdLock(h, id, async (tx: never) => {
+        await (tx as Client).controlledLearningCandidate.update({ where: { id }, data: { eligibilityStatus: "LEARNING_INELIGIBLE_UNVERIFIED" } as never });
+      });
+      expect(await settled(probe.controlledLearningCandidate.count({ where: { workspaceId: wsA } }), 2000)).toBe(true);
+      // The admission reads the candidate outside the lock (still ELIGIBLE: the demotion is uncommitted), passes the eligibility guard, then blocks on the lock.
+      const admission = admitCandidate(a as never, admitInput(id) as never);
+      expect(await settled(admission, 700)).toBe(false);
+      await holder.release();
+      const r = await admission;
+      const stored = await db.controlledLearningCandidate.findUnique({ where: { id }, select: { eligibilityStatus: true } });
+      expect(stored?.eligibilityStatus).toBe("LEARNING_INELIGIBLE_UNVERIFIED");
+      // Correct behaviour: the demotion committed first, so the admission is refused and no admission row exists.
+      expect({ admitted: r.admitted, rows: await db.controlledLearningAdmission.count({ where: { candidateId: id } }) }).toEqual({ admitted: false, rows: 0 });
+    });
+
     it("two concurrent admissions of one candidate: exactly one is admitted, the other is refused cleanly (no thrown unique violation)", async () => {
       const id = await ready("dup");
       const [a, b] = [await client(), await client()];
