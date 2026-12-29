@@ -38,6 +38,13 @@ export interface CreateLearningCandidateInput {
   outcomeRecordedAt?: Date;
   /** Authenticated actor submitting the candidate (verified session, never a request field). Recorded in the audit trail. */
   actorId?: string;
+  /**
+   * API intake only: whether the server verified the referenced decision, action and outcome against its own records
+   * (see controlled-learning-server-record-facts.service). When explicitly false the candidate is held at the non-terminal
+   * "awaiting verification" status with the reason recorded, whatever the submitted record claims. Server bridges that
+   * construct their own verified records leave it unset.
+   */
+  referencesVerified?: boolean;
 }
 
 export interface PromoteLearningCandidateInput {
@@ -80,6 +87,11 @@ export async function createLearningCandidate(
   await assertBusinessInWorkspace(prisma as never, input.workspaceId, input.businessId);
 
   const classification = classifyLearningCandidate(input.classificationInput);
+  if (input.referencesVerified === false) {
+    classification.status = "LEARNING_INELIGIBLE_UNVERIFIED";
+    classification.eligible = false;
+    if (!classification.rejectionReasons.includes("REFERENCES_NOT_VERIFIED_BY_SERVER")) classification.rejectionReasons.push("REFERENCES_NOT_VERIFIED_BY_SERVER");
+  }
 
   const rec = input.classificationInput.candidateRecord;
   const fingerprint = computeAuditFingerprint(
