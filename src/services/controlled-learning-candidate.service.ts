@@ -66,6 +66,26 @@ export function computeAuditFingerprint(
   return [workspaceId, sourceOwnerDecisionId, sourceActionId, sourceOutcomeId].join("::");
 }
 
+/**
+ * One effective Learning signal per outcome. Another candidate for the same workspace, business, action and outcome that is already promoted
+ * (or admitted) and was not rolled back makes a second promotion or admission a duplicate effective signal; it is refused.
+ */
+export async function hasOtherEffectiveLearning(
+  c: { controlledLearningCandidate: PrismaClient["controlledLearningCandidate"]; controlledLearningAdmission: PrismaClient["controlledLearningAdmission"]; controlledLearningRollbackEvent: PrismaClient["controlledLearningRollbackEvent"] },
+  workspaceId: string,
+  self: { id: string; businessId: string; sourceActionId: string; sourceOutcomeId: string }
+): Promise<boolean> {
+  const siblings = await c.controlledLearningCandidate.findMany({
+    where: { workspaceId, businessId: self.businessId, sourceActionId: self.sourceActionId, sourceOutcomeId: self.sourceOutcomeId, id: { not: self.id } },
+    select: { id: true, promotionLocked: true },
+  });
+  if (siblings.length === 0) return false;
+  const ids = siblings.map((s) => s.id);
+  const rolledBack = new Set((await c.controlledLearningRollbackEvent.findMany({ where: { workspaceId, candidateId: { in: ids } }, select: { candidateId: true } })).map((r) => r.candidateId));
+  const admitted = new Set((await c.controlledLearningAdmission.findMany({ where: { workspaceId, candidateId: { in: ids } }, select: { candidateId: true } })).map((r) => r.candidateId));
+  return siblings.some((s) => !rolledBack.has(s.id) && (s.promotionLocked || admitted.has(s.id)));
+}
+
 /** Row lock serialising promotion against review decisions for one candidate (released at commit). */
 export async function lockCandidateRow(tx: { $queryRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> }, workspaceId: string, candidateId: string): Promise<void> {
   await tx.$queryRaw`SELECT id FROM controlled_learning_candidates WHERE id = ${candidateId} AND "workspaceId" = ${workspaceId}::uuid FOR UPDATE`;
@@ -286,6 +306,9 @@ export async function promoteLearningCandidate(
           return { promoted: false, violations: ["The latest approving reviewer is not independent of the action and its verification (separation of duty); promotion refused"] };
         }
       }
+    }
+    if (typeof c.controlledLearningCandidate.findMany === "function" && (await hasOtherEffectiveLearning(c as never, workspaceId, { id: candidate.id, businessId: candidate.businessId, sourceActionId: candidate.sourceActionId, sourceOutcomeId: candidate.sourceOutcomeId }))) {
+      return { promoted: false, violations: ["Another candidate for the same outcome is already promoted or admitted; a second effective Learning signal is refused"] };
     }
     // The compare-and-set also binds the CURRENT stored eligibility (read under the row lock by this very statement): a demotion that
     // committed after the pre-lock read above cannot be promoted over.

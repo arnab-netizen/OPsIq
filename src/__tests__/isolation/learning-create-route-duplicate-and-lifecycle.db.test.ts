@@ -55,17 +55,17 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] create route: terminal preservation,
   const track = (r: { json: Record<string, unknown> | null }) => { if (r.json?.candidateId) created.push(String(r.json.candidateId)); return r; };
   const row = (id: string) => db.controlledLearningCandidate.findUnique({ where: { id }, select: { eligibilityStatus: true, rejectionReasons: true, businessId: true, metadata: true, promotionLocked: true, auditFingerprint: true } });
 
-  async function seedChain(over: { outcomeVerified?: boolean; businessId?: string } = {}) {
+  async function seedChain(over: { outcomeVerified?: boolean; businessId?: string; completedBy?: string | null; verifiedBy?: string | null; taskCompleted?: boolean } = {}) {
     const verifiedAt = new Date(Date.now() - 40 * DAY); const taskKey = `dl_${randomUUID().slice(0, 8)}`; const taskId = randomUUID(); const outcomeId = randomUUID();
     const approval = await db.ownerApprovalMemory.create({ data: { workspaceId: f.w1, scope: `dl-${randomUUID()}`, contentHash: randomUUID(), riskClass: "LOW", approvalStatus: "approved", approvedByUserId: f.owner1.userId } as never });
     approvals.push(approval.id);
     await db.ownerActionOutcome.create({ data: { id: outcomeId, workspaceId: f.w1, businessId: over.businessId ?? f.bizA, outcomeStatus: "worked", taskKey, taskType: "process_execution",
-      verificationStatus: "verified", verificationClassification: "SUCCESS", verifiedAt: over.outcomeVerified === false ? null : verifiedAt, verifiedByActorId: f.owner1.userId } as never });
+      verificationStatus: "verified", verificationClassification: "SUCCESS", verifiedAt: over.outcomeVerified === false ? null : verifiedAt, verifiedByActorId: over.verifiedBy === undefined ? f.owner1.userId : over.verifiedBy } as never });
     outcomes.push(outcomeId);
     await db.processExecutionTask.create({ data: { id: taskId, workspaceId: f.w1, businessId: over.businessId ?? f.bizA, taskKey, sourceFamily: "OPERATIONS", sourceFindingKey: "gap",
-      executionRoute: "CREATE_CORRECTION_TASK", actionOwner: "OWNER", approvalLevel: "NONE", status: "COMPLETED", requiredEvidence: ["a"], evidenceRefs: [],
+      executionRoute: "CREATE_CORRECTION_TASK", actionOwner: "OWNER", approvalLevel: "NONE", status: over.taskCompleted === false ? "IN_PROGRESS" : "COMPLETED", requiredEvidence: ["a"], evidenceRefs: [],
       completionCriteria: "Done.", reassessmentTrigger: "Re-check.", riskIfIgnored: "Drift.", ownerVisibleSummary: "Fix it", severity: "MEDIUM", priorityRank: 2, costEstimate: 100,
-      completedAt: new Date(Date.now() - 41 * DAY), completedByUserId: f.owner1.userId, outcomeId, approvalMemoryId: approval.id, updatedAt: new Date() } as never });
+      completedAt: over.taskCompleted === false ? null : new Date(Date.now() - 41 * DAY), completedByUserId: over.completedBy === undefined ? f.owner1.userId : over.completedBy, outcomeId, approvalMemoryId: approval.id, updatedAt: new Date() } as never });
     tasks.push(taskId);
     return { decisionId: approval.id, actionId: taskId, outcomeId, taskKey };
   }
@@ -83,6 +83,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] create route: terminal preservation,
   afterAll(async () => {
     if (!f) return;
     const w = { workspaceId: f.w1 };
+    await db.controlledLearningAdmission.deleteMany({ where: w }); await db.controlledLearningRollbackEvent.deleteMany({ where: w });
     await db.controlledLearningReview.deleteMany({ where: w }); await db.controlledLearningCandidateAuditEntry.deleteMany({ where: w });
     await db.ownerFinanceOutcomeSignal.deleteMany({ where: { id: { in: fin.signals } } });
     await db.controlledLearningCandidate.deleteMany({ where: { workspaceId: f.w1, OR: [{ id: { in: created } }, { sourceOutcomeId: { in: [...outcomes, ...fin.verifs] } }] } });
@@ -265,5 +266,102 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] create route: terminal preservation,
     const aid = String(ai.json?.candidateId); const aBefore = (await row(aid))!.eligibilityStatus;
     await review(reviewer, aid, "APPROVED"); await reassess(reviewer, aid);
     expect((await row(aid))!.eligibilityStatus).toBe(aBefore); expect((await promote(reviewer, aid)).status).toBe(422);
+  });
+
+  // ── 4. Lifecycle hardening (owner review of the API-intake eligibility lifecycle) ───────────────────────────────────────────────────
+  const admit = (as: Identity, id: string) => callRoute(ADM, "POST", as, { path: "/x", body: { candidateId: id, sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", admissionNotes: "n" } });
+  async function eligibleApiCandidate(c: { decisionId: string; actionId: string; outcomeId: string }, input?: Record<string, unknown>) {
+    const api = track(await post(f.owner1, body({ rec: chainRec(c), input }))); const id = String(api.json?.candidateId);
+    expect((await review(reviewer, id, "APPROVED")).status).toBe(201); await reassess(reviewer, id);
+    return id;
+  }
+
+  it("control: an eligible API candidate with a current APPROVED independent review is admitted", async () => {
+    const id = await eligibleApiCandidate(await seedChain()); expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
+    expect((await admit(reviewer, id)).status).toBe(201);
+  });
+
+  it("admission re-derives eligibility from current server records: revoked approval after an APPROVED review blocks admission and demotes", async () => {
+    const c = await seedChain(); const id = await eligibleApiCandidate(c); expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
+    await db.ownerApprovalMemory.update({ where: { id: c.decisionId }, data: { approvalStatus: "revoked" } as never });
+    const r = await admit(reviewer, id); expect(r.status).toBe(422);
+    expect((await row(id))!.eligibilityStatus).toBe(UNVERIFIED);
+    expect(await db.controlledLearningAdmission.count({ where: { candidateId: id } })).toBe(0);
+  });
+
+  it("admission refuses an API candidate whose verification was withdrawn after approval (no stale admission)", async () => {
+    const c = await seedChain(); const id = await eligibleApiCandidate(c);
+    await db.ownerActionOutcome.update({ where: { id: c.outcomeId }, data: { verifiedAt: null } });
+    expect((await admit(reviewer, id)).status).toBe(422); expect((await row(id))!.eligibilityStatus).toBe(UNVERIFIED);
+  });
+
+  for (const [label, over] of [["task completer unknown", { completedBy: null }], ["outcome verifier unknown", { verifiedBy: null }]] as const) {
+    it(`missing identity does not establish independent review: ${label}`, async () => {
+      const c = await seedChain(over); const id = await eligibleApiCandidate(c);
+      expect((await row(id))!.eligibilityStatus).toBe(UNVERIFIED); expect((await promote(reviewer, id)).status).toBe(422); expect((await admit(reviewer, id)).status).toBe(422);
+    });
+  }
+
+  it("a promoted API candidate is immutable: later evidence changes do not rewrite its governed status", async () => {
+    const c = await seedChain(); const id = await eligibleApiCandidate(c); expect((await promote(reviewer, id)).status).toBe(200);
+    await db.ownerApprovalMemory.update({ where: { id: c.decisionId }, data: { approvalStatus: "revoked" } as never });
+    await reassess(reviewer, id);
+    const after = (await row(id))!; expect(after.promotionLocked).toBe(true); expect(after.eligibilityStatus).toBe(HUMAN);
+  });
+
+  it("bridge creation after an API candidate was promoted is not obstructed, and the bridge candidate cannot add a second effective signal", async () => {
+    const c = await seedChain(); const apiId = await eligibleApiCandidate(c); expect((await promote(reviewer, apiId)).status).toBe(200);
+    const bridgeId = String(await determineAndCreateLearningCandidate(f.w1, c.outcomeId, "SUCCESS", f.owner1.userId)); created.push(bridgeId);
+    expect(bridgeId).not.toBe(apiId);                                                                    // the bridge is not obstructed
+    // The bridge candidate's own process-fact path is not seeded here, so force its stored status to eligible: the sibling guard, not the
+    // evidence path, must be what refuses it (synthetic setup for the guard only).
+    await db.controlledLearningCandidate.update({ where: { id: bridgeId }, data: { eligibilityStatus: HUMAN } });
+    await db.controlledLearningCandidate.update({ where: { id: bridgeId }, data: { metadata: "{}" } });  // no governed reconciliation: isolates the sibling guard
+    await review(reviewer, bridgeId, "APPROVED");
+    expect((await promote(reviewer, bridgeId)).status).toBe(422);
+    expect((await admit(reviewer, bridgeId)).status).toBe(422);
+    expect(await db.controlledLearningCandidate.count({ where: { workspaceId: f.w1, sourceOutcomeId: c.outcomeId, promotionLocked: true } })).toBe(1);
+  });
+
+  it("a rolled-back effective candidate does not block a replacement for the same outcome", async () => {
+    const c = await seedChain(); const apiId = await eligibleApiCandidate(c); expect((await promote(reviewer, apiId)).status).toBe(200);
+    await db.controlledLearningRollbackEvent.create({ data: { workspaceId: f.w1, candidateId: apiId, rolledBackBy: reviewer.userId, rolledBackAt: new Date(), rollbackReason: "test", rollbackCode: "MANUAL_OVERRIDE" } as never });
+    const other = String(await determineAndCreateLearningCandidate(f.w1, c.outcomeId, "SUCCESS", f.owner1.userId)); created.push(other);
+    await db.controlledLearningCandidate.update({ where: { id: other }, data: { eligibilityStatus: HUMAN, metadata: "{}" } });
+    await review(reviewer, other, "APPROVED");
+    expect((await promote(reviewer, other)).status).toBe(200);
+  });
+
+  it("a candidate submitted before its evidence existed keeps a governed route forward once authoritative evidence is recorded", async () => {
+    const c = await seedChain({ outcomeVerified: false, taskCompleted: false });
+    const api = track(await post(f.owner1, body({ rec: chainRec(c) }))); const id = String(api.json?.candidateId);
+    expect((await row(id))!.eligibilityStatus).toBe(UNVERIFIED);
+    // Authoritative evidence arrives: task completed, outcome verified (server records).
+    await db.processExecutionTask.update({ where: { id: c.actionId }, data: { status: "COMPLETED", completedAt: new Date(Date.now() - 41 * DAY) } });
+    await db.ownerActionOutcome.update({ where: { id: c.outcomeId }, data: { verifiedAt: new Date(Date.now() - 40 * DAY) } });
+    expect((await review(reviewer, id, "APPROVED")).status).toBe(201); await reassess(reviewer, id);
+    expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
+    const stored = await db.controlledLearningCandidate.findUnique({ where: { id }, select: { outcomeRecordedAt: true } });
+    expect(stored?.outcomeRecordedAt).toBeTruthy();                                                      // authoritative timestamp from the server record
+    expect((await admit(reviewer, id)).status).toBe(201);
+  });
+
+  it("the forward route never overrides a terminal prohibition or a recorded violation", async () => {
+    const c = await seedChain({ outcomeVerified: false, taskCompleted: false });
+    const ai = String(track(await post(f.owner1, body({ rec: chainRec(c), input: { evidenceOrigin: "ai_generated" } }))).json?.candidateId);
+    const conf = String(track(await post(f.owner1, body({ rec: chainRec(await seedChain({ outcomeVerified: false })), input: { hasConflictingEvidence: true } }))).json?.candidateId);
+    await db.processExecutionTask.update({ where: { id: c.actionId }, data: { status: "COMPLETED", completedAt: new Date(Date.now() - 41 * DAY) } });
+    await db.ownerActionOutcome.update({ where: { id: c.outcomeId }, data: { verifiedAt: new Date(Date.now() - 40 * DAY) } });
+    for (const id of [ai, conf]) { await review(reviewer, id, "APPROVED"); await reassess(reviewer, id); expect((await row(id))!.eligibilityStatus).not.toBe(HUMAN); expect((await promote(reviewer, id)).status).toBe(422); }
+    expect((await row(ai))!.eligibilityStatus).toBe("LEARNING_INELIGIBLE_AI_GENERATED");
+  });
+
+  it("an earlier approval does not authorise evidence that changed after it: re-verification makes it stale until re-approved", async () => {
+    const c = await seedChain(); const id = await eligibleApiCandidate(c); expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
+    await db.ownerActionOutcome.update({ where: { id: c.outcomeId }, data: { verifiedAt: new Date(Date.now() + 1000) } });   // re-verified after the review
+    await reassess(reviewer, id); expect((await row(id))!.eligibilityStatus).toBe(UNVERIFIED);
+    expect((await promote(reviewer, id)).status).toBe(422);
+    await new Promise((r) => setTimeout(r, 1200)); expect((await review(reviewer, id, "APPROVED")).status).toBe(201); await reassess(reviewer, id);
+    expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
   });
 });

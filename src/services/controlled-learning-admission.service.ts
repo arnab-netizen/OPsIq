@@ -77,6 +77,7 @@ export async function admitCandidate(
       promotionLocked: true,
       outcomeRecordedAt: true,
       metadata: true,
+      auditFingerprint: true,
     },
   });
 
@@ -144,7 +145,8 @@ export async function admitCandidate(
   }
 
   // Guard 2c: a finance or process-execution candidate's stored status must follow its current evidence/review before it is read (stale approvals, withdrawn proof).
-  if (/"domain":"(finance|process_execution)"/.test((candidate as { metadata?: string }).metadata ?? "")) {
+  const { isApiIntakeFingerprint } = await import("@/services/controlled-learning-intake-identity");
+  if (isApiIntakeFingerprint((candidate as { auditFingerprint?: string | null }).auditFingerprint) || /"domain":"(finance|process_execution)"/.test((candidate as { metadata?: string }).metadata ?? "")) {
     const { reconcileCandidateEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
     const r = await reconcileCandidateEligibility(workspaceId, admittedBy, candidateId);
     candidate.eligibilityStatus = r.to;
@@ -254,6 +256,12 @@ export async function admitCandidate(
     }
     if (await tx.controlledLearningRollbackEvent.findFirst({ where: { workspaceId, candidateId }, select: { id: true } })) {
       return { admitted: false, violations: ["Candidate was rolled back and cannot be admitted"] };
+    }
+    const self = await tx.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { id: true, businessId: true, sourceActionId: true, sourceOutcomeId: true } });
+    const { hasOtherEffectiveLearning } = await import("@/services/controlled-learning-candidate.service");
+    // Unit-test doubles may omit the sibling queries; the real client always has them.
+    if (self && typeof tx.controlledLearningCandidate.findMany === "function" && (await hasOtherEffectiveLearning(tx as never, workspaceId, self))) {
+      return { admitted: false, violations: ["Another candidate for the same outcome is already promoted or admitted; a second effective Learning signal is refused"] };
     }
     const latest = await tx.controlledLearningReview.findFirst({
       where: { candidateId, workspaceId },

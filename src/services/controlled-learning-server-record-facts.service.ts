@@ -26,10 +26,12 @@ export interface ServerRecordFacts {
   /** The actors the server recorded as having completed the action and verified the outcome (null when unknown): a reviewer must be neither. */
   completedByUserId: string | null;
   verifiedByActorId: string | null;
+  /** When the server recorded the action as completed (null when not established). */
+  actionCompletedAt: Date | null;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NONE: ServerRecordFacts = { referencesVerified: false, ownerDecisionApproved: false, actionTaken: false, outcomeRecorded: false, outcomeRecordedAt: null, completedByUserId: null, verifiedByActorId: null };
+const NONE: ServerRecordFacts = { referencesVerified: false, ownerDecisionApproved: false, actionTaken: false, outcomeRecorded: false, outcomeRecordedAt: null, completedByUserId: null, verifiedByActorId: null, actionCompletedAt: null };
 
 export async function resolveServerRecordFacts(
   prisma: Pick<PrismaClient, "processExecutionTask" | "ownerActionOutcome" | "ownerApprovalMemory">,
@@ -62,6 +64,7 @@ export async function resolveServerRecordFacts(
     actionTaken,
     outcomeRecorded,
     outcomeRecordedAt: ownerDecisionApproved && actionTaken && outcomeRecorded ? outcome.verifiedAt : null,
+    actionCompletedAt: ownerDecisionApproved && actionTaken ? task.completedAt : null,
     completedByUserId: task.completedByUserId ?? null,
     verifiedByActorId: outcome.verifiedByActorId ?? null,
   };

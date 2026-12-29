@@ -147,7 +147,14 @@ async function isApiIntakeCandidate(workspaceId: string, candidateId: string): P
 }
 
 type ApiIntakeRow = { id: string; businessId: string; eligibilityStatus: string; rejectionReasons: string; evidenceSourceType: string; sourceOwnerDecisionId: string; sourceActionId: string; sourceOutcomeId: string };
-const API_INTAKE_HOLD_REASONS = new Set(["AWAITING_HUMAN_APPROVAL", "REFERENCES_NOT_VERIFIED_BY_SERVER"]);
+/**
+ * Reasons recorded at submission that only reflect evidence the server had not yet established (or the pending human review). They are
+ * superseded when the server records now establish the evidence; every other recorded reason (workspace violation, conflicting evidence,
+ * non-owner evidence, validation failure) stays blocking.
+ */
+const API_INTAKE_HOLD_REASONS = new Set([
+  "AWAITING_HUMAN_APPROVAL", "REFERENCES_NOT_VERIFIED_BY_SERVER", "OWNER_DECISION_NOT_APPROVED", "ACTION_NOT_TAKEN", "OUTCOME_WINDOW_NOT_ELAPSED",
+]);
 
 /**
  * Separation of duty for a candidate created through the public API, evaluated against ANY client (module client or a transaction): the
@@ -156,9 +163,10 @@ const API_INTAKE_HOLD_REASONS = new Set(["AWAITING_HUMAN_APPROVAL", "REFERENCES_
  */
 export async function apiReviewerIsConflicted(client: typeof db, candidate: Pick<ApiIntakeRow, "id" | "businessId" | "sourceOwnerDecisionId" | "sourceActionId" | "sourceOutcomeId"> & { workspaceId: string }, reviewerId: string): Promise<boolean> {
   const submitterId = await findSubmitterId(client as unknown as SubmitterReader, candidate.workspaceId, candidate.id);
+  // Independence is established only from identities the server actually recorded: an unknown submitter, task completer or outcome verifier fails closed.
   if (!submitterId || submitterId === reviewerId) return true;
   const facts = await resolveServerRecordFacts(client, { workspaceId: candidate.workspaceId, businessId: candidate.businessId, ownerDecisionId: candidate.sourceOwnerDecisionId, actionId: candidate.sourceActionId, outcomeId: candidate.sourceOutcomeId });
-  if (!facts.referencesVerified) return true;
+  if (!facts.referencesVerified || !facts.completedByUserId || !facts.verifiedByActorId) return true;
   return facts.completedByUserId === reviewerId || facts.verifiedByActorId === reviewerId;
 }
 
@@ -191,6 +199,9 @@ async function assessApiIntake(workspaceId: string, candidateId: string): Promis
   if (!review || review.decision !== "APPROVED") return none;
   const facts = await resolveServerRecordFacts(db, { workspaceId, businessId: c.businessId, ownerDecisionId: c.sourceOwnerDecisionId, actionId: c.sourceActionId, outcomeId: c.sourceOutcomeId });
   if (!facts.referencesVerified) return none;
+  // An approval older than the evidence it relies on (re-verification, re-completion) does not authorise that evidence: a fresh review is required.
+  const evidenceAt = [facts.outcomeRecordedAt, facts.actionCompletedAt].filter((d): d is Date => d != null);
+  if (evidenceAt.length < 2 || evidenceAt.some((d) => d.getTime() > review.reviewedAt.getTime())) return none;
   if (await apiReviewerIsConflicted(db, { ...c, workspaceId }, review.reviewerId)) return none;
   const verdict = classifyLearningCandidate({
     workspaceId, sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: c.evidenceSourceType as never,
@@ -318,8 +329,8 @@ export async function reconcileCandidateEligibility(workspaceId: string, actorId
   const from = candidate.eligibilityStatus;
   if (ELIGIBILITY_IS_TERMINAL[from as ControlledLearningEligibilityStatus]) return { from, to: from, changed: false };
   const isFinance = (JSON.parse(candidate.metadata || "{}") as { domain?: string }).domain === "finance";
-  if (candidate.promotionLocked && isFinance) return { from, to: from, changed: false }; // a promoted candidate is immutable
   const isApi = !isFinance && (await isApiIntakeCandidate(workspaceId, candidate.id));
+  if (candidate.promotionLocked && (isFinance || isApi)) return { from, to: from, changed: false }; // a promoted candidate is immutable
   const { a, outcomeId } = isFinance ? await assessFinance(workspaceId, candidate) : isApi ? await assessApiIntake(workspaceId, candidate.id) : await assess(workspaceId, candidate);
   let to = from;
   if (a.eligible && a.reviewerId) {
@@ -328,7 +339,19 @@ export async function reconcileCandidateEligibility(workspaceId: string, actorId
     to = "LEARNING_INELIGIBLE_UNVERIFIED"; // approval withdrawn / evidence changed => back to awaiting human approval
   }
   if (to === from) return { from, to, changed: false };
-  const res = await db.controlledLearningCandidate.updateMany({ where: { id: candidateId, workspaceId, eligibilityStatus: from }, data: { eligibilityStatus: to } });
+  const data: { eligibilityStatus: string; outcomeRecordedAt?: Date; rejectionReasons?: string } = { eligibilityStatus: to };
+  if (isApi) {
+    // The server's own record of the outcome time, and the hold reasons that now match the stored status.
+    if (to === "LEARNING_ELIGIBLE_HUMAN_REVIEWED") {
+      const row = await db.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { businessId: true } });
+      const facts = await resolveServerRecordFacts(db, { workspaceId, businessId: row!.businessId, ownerDecisionId: candidate.sourceOwnerDecisionId, actionId: candidate.sourceActionId, outcomeId: candidate.sourceOutcomeId });
+      if (facts.outcomeRecordedAt) data.outcomeRecordedAt = facts.outcomeRecordedAt;
+      data.rejectionReasons = "[]";
+    } else {
+      data.rejectionReasons = JSON.stringify(["AWAITING_HUMAN_APPROVAL"]);
+    }
+  }
+  const res = await db.controlledLearningCandidate.updateMany({ where: { id: candidateId, workspaceId, eligibilityStatus: from }, data });
   if (res.count !== 1) throw new ConflictError("Candidate eligibility changed concurrently; reassess", { candidateId });
   await db.controlledLearningCandidateAuditEntry.create({
     data: { workspaceId, candidateId, action: "ELIGIBILITY_TRANSITION", actorId, detail: `eligibilityStatus ${from} -> ${to} (outcome ${outcomeId})`, timestamp: new Date() },
