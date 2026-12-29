@@ -103,41 +103,49 @@ export async function createLearningCandidate(
 
   const now = new Date().toISOString();
 
-  const candidate = await prisma.controlledLearningCandidate.create({
-    data: {
-      workspaceId: input.workspaceId,
-      businessId: input.businessId,
-      sourceRecommendationId: input.sourceRecommendationId ?? null,
-      sourceOwnerDecisionId: rec.ownerDecisionId,
-      sourceActionId: rec.actionId,
-      sourceOutcomeId: rec.outcomeId,
-      outcomeRecordedAt: input.outcomeRecordedAt ?? null,
-      eligibilityStatus: classification.status,
-      rejectionReasons: JSON.stringify(classification.rejectionReasons),
-      evidenceSourceType: input.classificationInput.evidenceOrigin,
-      evidenceSummary: input.evidenceSummary,
-      humanReviewed: false,
-      promotionLocked: false,
-      auditFingerprint: fingerprint,
-      metadata: JSON.stringify(input.metadata ?? {}),
-    },
-  });
-
   const auditAction = classification.eligible ? "SUBMITTED" : "REJECTED";
   const auditDetail = classification.eligible
     ? `Candidate submitted with status ${classification.status}`
     : `Candidate rejected: ${classification.rejectionReasons.join(", ")}`;
 
-  await prisma.controlledLearningCandidateAuditEntry.create({
-    data: {
-      workspaceId: input.workspaceId,
-      candidateId: candidate.id,
-      action: auditAction,
-      actorId: input.actorId ?? null,
-      detail: auditDetail,
-      timestamp: new Date(now),
-    },
-  });
+  // The candidate and its audit entry commit together: a meaningful mutation never exists without its audit event. Inside a
+  // caller's transaction (the server bridges) the writes join it; on a plain client they open their own. Unit-test doubles may
+  // omit $transaction; the real client always has it.
+  const write = async (c: PrismaClient) => {
+    const created = await c.controlledLearningCandidate.create({
+      data: {
+        workspaceId: input.workspaceId,
+        businessId: input.businessId,
+        sourceRecommendationId: input.sourceRecommendationId ?? null,
+        sourceOwnerDecisionId: rec.ownerDecisionId,
+        sourceActionId: rec.actionId,
+        sourceOutcomeId: rec.outcomeId,
+        outcomeRecordedAt: input.outcomeRecordedAt ?? null,
+        eligibilityStatus: classification.status,
+        rejectionReasons: JSON.stringify(classification.rejectionReasons),
+        evidenceSourceType: input.classificationInput.evidenceOrigin,
+        evidenceSummary: input.evidenceSummary,
+        humanReviewed: false,
+        promotionLocked: false,
+        auditFingerprint: fingerprint,
+        metadata: JSON.stringify(input.metadata ?? {}),
+      },
+    });
+    await c.controlledLearningCandidateAuditEntry.create({
+      data: {
+        workspaceId: input.workspaceId,
+        candidateId: created.id,
+        action: auditAction,
+        actorId: input.actorId ?? null,
+        detail: auditDetail,
+        timestamp: new Date(now),
+      },
+    });
+    return created;
+  };
+  const candidate = typeof prisma.$transaction === "function"
+    ? await prisma.$transaction((tx) => write(tx as unknown as PrismaClient))
+    : await write(prisma);
 
   return {
     id: candidate.id,
