@@ -2,6 +2,12 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
 import { lockCandidateRow } from "@/services/controlled-learning-candidate.service";
 
+/** The delegates a final rejection touches. Both the client and a transaction client satisfy it; `$queryRaw` is present on a real client. */
+type RejectionTx = Pick<
+  PrismaClient,
+  "controlledLearningCandidate" | "controlledLearningRejection" | "controlledLearningAdmission" | "controlledLearningCandidateAuditEntry"
+> & { $queryRaw?: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> };
+
 export interface RejectCandidateFinalInput {
   workspaceId: string;
   candidateId: string;
@@ -31,8 +37,8 @@ export async function rejectCandidateFinal(
   // cannot be written the whole rejection rolls back and the error propagates, so a rejection is never reported as committed
   // without its durable audit record, no half-recorded state exists, and a retry is safe. An already-admitted candidate is
   // reversed through the established rollback mechanism, never by rewriting history.
-  const write = async (c: any): Promise<RejectCandidateFinalResult> => {
-    if (typeof c.$queryRaw === "function") await lockCandidateRow(c, workspaceId, candidateId);
+  const write = async (c: RejectionTx): Promise<RejectCandidateFinalResult> => {
+    if (typeof c.$queryRaw === "function") await lockCandidateRow(c as { $queryRaw: NonNullable<RejectionTx["$queryRaw"]> }, workspaceId, candidateId);
 
     const candidate = await c.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId } });
     if (!candidate) {
@@ -64,9 +70,9 @@ export async function rejectCandidateFinal(
     return { rejected: true, violations: [], rejection: created };
   };
   // Unit-test doubles may omit $transaction; the real client always has it.
-  return typeof (prisma as any).$transaction === "function"
-    ? (prisma as any).$transaction((tx: unknown) => write(tx))
-    : write(prisma);
+  return typeof prisma.$transaction === "function"
+    ? prisma.$transaction((tx) => write(tx as unknown as RejectionTx))
+    : write(prisma as unknown as RejectionTx);
 }
 
 export async function getRejection(
@@ -75,7 +81,7 @@ export async function getRejection(
   candidateId: string
 ): Promise<object | null> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningRejection.findFirst({
+  return prisma.controlledLearningRejection.findFirst({
     where: { workspaceId, candidateId },
   });
 }
@@ -85,7 +91,7 @@ export async function listRejectionsForWorkspace(
   workspaceId: string
 ): Promise<object[]> {
   assertWorkspaceScopedQuery({ workspaceId });
-  return (prisma as any).controlledLearningRejection.findMany({
+  return prisma.controlledLearningRejection.findMany({
     where: { workspaceId },
   });
 }
