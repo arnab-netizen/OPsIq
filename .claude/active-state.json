@@ -1,7 +1,7 @@
 {
   "_schema": "harness-active-state/1.0",
   "_rule": "Keep this file small. One canonical truth per field. No history \u2014 history lives in execution_state.json and git.",
-  "last_updated": "2026-12-26T13:50Z",
+  "last_updated": "2026-12-27T15:45Z",
   "permanent_objective": {
     "path": "docs/opsiq-governance/PERMANENT_PRODUCT_OBJECTIVE.md",
     "blob": "9ab80815de77d76a061b96ea7e66b56d5773005c",
@@ -14,8 +14,8 @@
   "stage_8": "Functionality preserved; original contract text unrecoverable; no authority invented",
   "ledger": "docs/opsiq/status/REMAINING_STAGE_ACCEPTANCE.yaml",
   "ledger_status": "PENDING - four evidence fields null for factory-stage-7-closure; an integrity validator passing against a PENDING ledger is not completion",
-  "main_sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
-  "main_sha_note": "PR #753 merged by owner exact-SHA authorization (merge commit fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3, tree 7a58ec285c37009c3dd9cb055487b1256d77038e equal to the reviewed PR head e4898ebd9094e728d896ebffa686f74df7b8e4e4; parents 907a0546df432a70f2aac50cbe454abf1d0ec671 and the PR head). Evidence: CI_PROVEN on the PR head (run 51745867502, all jobs success incl. branch-protection; same tree as main). Post-merge Main Integration and DB Verification runs on the merge SHA are NOT yet executed: workflow_dispatch returned HTTP 403 for the engineering token (owner-only dispatch or a token with actions:write needed). No production deployment, migration or Gate 2 occurred; RELEASE_HOLD ACTIVE.",
+  "main_sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
+  "main_sha_note": "PR #754 merged by owner exact-SHA authorization 2026-12-27 (parents fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3 + acc5ae3124cc1d6ba51976f99e962770f44545e7; tree 47cc4e1c21bf0a522b8fccbf5dbdd439bb5c9f97 = PR head tree).",
   "production": {
     "deployment": "dpl_CMkKGnPaWFzR2HYZNxNDWfHeKqw6 built from c807a485 (release/* commit, not on main)",
     "migration_ledger": "193 rows, newest 20261119140000_subscription_stripe_subscription_created_at, 0 unfinished (re-read 2026-12-09 after M1)"
@@ -24,18 +24,28 @@
   "gate_2": "NOT EXECUTED. Complete-chain candidate prepared locally (23 pending, not 4): see checkpoint_2026-12-17_gate2_candidate. No production migration authorised.",
   "branches": {
     "main": {
-      "sha": "fb1c9135923e7a342aab241e4bf1ff9e4b6fbbd3",
-      "note": "PR #753 merged 2026-12-26"
+      "sha": "b489cde218c5492cd3abf9712af0182ad77669bb",
+      "note": "PR #756 merged 2026-12-27 by owner exact-SHA authorization"
     },
-    "claude/post-753-small-batch": {
-      "role": "current small-batch integration branch from main; deployment suppressed in vercel.json",
-      "status": "LOCAL until pushed"
+    "claude/ai-validator-canonicalization": {
+      "pr": 755,
+      "head": "9a41a3f5d511ad60fbe02a4ad16246f66256a0a9"
     },
-    "claude/finance-assignment-source": {
-      "note": "merged via PR #753; retained"
+    "claude/business-scope-stale-continuations": {
+      "pr": 756,
+      "status": "MERGED"
+    },
+    "claude/a08-learning-evidence": {
+      "pr": 757,
+      "head": "67a27505a63445be5aea6f89deac137a798c3ea2",
+      "status": "CI FAILED (A-06 guard on Learning page); rework: selected-business learning default, owner directive 27 Dec"
+    },
+    "claude/post-754-ai-oversight": {
+      "role": "LOCAL carry branch (unpushed): the source of the three PR branches plus ledger sections (f)-(i); do not push (a push would add a fourth CI run)",
+      "status": "LOCAL"
     }
   },
-  "active_requirement": "Owner directive 2026-12-26 (post-#753 continuation): post-merge main acceptance; reconcile state; A-06/A-08/R8; browser specs 06,10,55,56,60 and low-literacy rewrite; business-binding race class; Action phantom-column defect (overdue/critical); security workstreams (Next.js candidate B, A-01, Undici, Node 24.24.0, Preview transition); read-only AI-agent extension supply-chain investigation; small-batch integration policy.",
+  "active_requirement": "Owner directive 2026-12-27: post-merge acceptance of #754; evidence corrections (899 skips reclassified, hook limits); CI-cost invariant comparison; AI-oversight assessment (AI-VAL-01 fixed locally); then A-06/A-08/R8, finance loop, secure vertical assignment, binding races, browser specs, low-literacy journey.",
   "pending_ci": [],
   "authority": {
     "routine_branch_engineering": "granted by owner directive 2026-12-10 (feature-branch pushes, isolated verification PRs, CI corrections, repair candidate 376c1934 incl.)",
@@ -57,16 +67,19 @@
     "Hosted browser acceptance and human usability validation (not executed)",
     "Stage acceptance (owner-only)"
   ],
-  "next_action": "Continue on branch claude/post-753-small-batch: land the Action effective-fields correction (focused local verification first), then business-binding race class, browser specs, A-06/A-08/R8. Post-merge Main Integration/DB Verification on fb1c9135 await an authorized dispatch.",
+  "next_action": "Push reconciled #755 (single fresh CI); fix #757 properly (selected-business learning + server-side eligibility, reproduce source concerns first), reconcile with main; present exact-SHA packages; then finance loop, vertical assignment, browser specs.",
   "resources_2026_12_10": "disk 21% used / 55 GB free; memory ~15.5 GB available; context and token budget UNKNOWN (not exposed)",
   "history": ".claude/execution_state.json -> active_state_archive_2026_12_10 (verbatim prior fields). Per-checkpoint detail: docs/opsiq/status/STAGE7_OWNER_APPROVAL_PACKAGE.md sections 17-19.",
   "stop_control": {
     "state": "ACTIONABLE",
     "actionable_work": [
+      "finance operating-loop acceptance",
+      "secure vertical operational assignment/proof/verification/outcome/learning",
       "browser specs 06,10,55,56,60 and low-literacy rewrite",
-      "A-06/A-08/R8",
-      "connector/plugin/skill permission review (read-only)",
-      "small-batch PR for claude/post-753-small-batch when eligible"
+      "A-06 per-page switch tests for the 12 remounted pages, A-08/R8",
+      "pre-push hook limitations batch",
+      "AI hostile tests: non-English directives",
+      "Next.js candidate B / Undici / Node PR preparation"
     ],
     "blockers": [
       {
@@ -96,6 +109,12 @@
       "use_neon_secrets": "false",
       "conclusion": "success",
       "finished": "2026-12-26T12:58:41Z"
+    },
+    "post_merge_754_main_integration": {
+      "run_id": 52119922664,
+      "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
+      "conclusion": null,
+      "status": "in_progress"
     }
   },
   "competitive_directive_2026-12-15": {
@@ -658,5 +677,24 @@
     ],
     "mfa_pr_751": "merged (merge commit 74232da08)",
     "final_local_verification": "guard.db 19/19; link-identity 13/13; affected suites 0 failures; tsc; build; lint:ratchet PASS; preservation verifier PASS (baseline unchanged); playwright 61 7/7"
+  },
+  "completed_ci": {
+    "main_integration_754": {
+      "run": 52119922664,
+      "sha": "b44f2644ead2637063f2107ea09c690747f6a06b",
+      "conclusion": "success"
+    },
+    "pr_755": {
+      "run": 52125584254,
+      "conclusion": "success"
+    },
+    "pr_756": {
+      "run": 52125584962,
+      "conclusion": "success"
+    },
+    "pr_757": {
+      "run": 52125589654,
+      "conclusion": "failure"
+    }
   }
 }
