@@ -26,7 +26,8 @@
       "claude/learning-authoritative-outcome": false,
       "claude/learning-classification-consistency": false,
       "claude/learning-audit-atomicity": false,
-      "claude/learning-create-route-server-authority": false
+      "claude/learning-create-route-server-authority": false,
+      "claude/billing-replay-test-clock-pin": false
     }
   },
   "crons": [
