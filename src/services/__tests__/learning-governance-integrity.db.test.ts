@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
 import { BusinessScopeError } from "@/services/owner-mode/business-scope";
-import { listLearningCandidatesForWorkspace, createLearningCandidate } from "@/services/controlled-learning-candidate.service";
+import { listLearningCandidatesForWorkspace, createLearningCandidate, promoteLearningCandidate } from "@/services/controlled-learning-candidate.service";
 import { createReview, listReviewsForCandidate } from "@/services/controlled-learning-review.service";
 import { recordRollbackEvent } from "@/services/controlled-learning-rollback.service";
 import { lockCandidateRow } from "@/services/controlled-learning-candidate.service";
@@ -206,6 +206,35 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] learning governance integrity", () =
       expect(stored?.eligibilityStatus).toBe("LEARNING_INELIGIBLE_UNVERIFIED");
       // Correct behaviour: the demotion committed first, so the admission is refused and no admission row exists.
       expect({ admitted: r.admitted, rows: await db.controlledLearningAdmission.count({ where: { candidateId: id } }) }).toEqual({ admitted: false, rows: 0 });
+    });
+
+    it("REPRODUCTION: eligibility demoted under the candidate lock after the promotion's pre-lock read - a promotion must not lock a candidate that is no longer eligible", async () => {
+      const id = await rawCandidate(wsA, bizA1, "promote-stale");
+      const [h, p, probe] = [await client(), await client(), await client()];
+      const holder = await holdLock(h, id, async (tx: never) => {
+        await (tx as Client).controlledLearningCandidate.update({ where: { id }, data: { eligibilityStatus: "LEARNING_INELIGIBLE_UNVERIFIED" } as never });
+      });
+      expect(await settled(probe.controlledLearningCandidate.count({ where: { workspaceId: wsA } }), 2000)).toBe(true);
+      // The promotion reads the candidate outside the lock (still ELIGIBLE: the demotion is uncommitted), passes its eligibility check, then blocks on the lock.
+      const promotion = promoteLearningCandidate(p as never, wsA, id, { approvedBy: sole, approvedAt: new Date().toISOString(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE" });
+      expect(await settled(promotion, 700)).toBe(false);
+      await holder.release();
+      const r = await promotion;
+      const stored = await db.controlledLearningCandidate.findUnique({ where: { id }, select: { eligibilityStatus: true, promotionLocked: true } });
+      expect(stored?.eligibilityStatus).toBe("LEARNING_INELIGIBLE_UNVERIFIED");
+      // Correct behaviour: the demotion committed first, so the promotion is refused and the candidate is not locked as promoted.
+      expect({ promoted: r.promoted, locked: stored?.promotionLocked }).toEqual({ promoted: false, locked: false });
+    });
+
+    it("control: a still-eligible candidate is promoted under the same lock ordering (the fixture reaches the commit step)", async () => {
+      const id = await rawCandidate(wsA, bizA1, "promote-ok");
+      const [h, p] = [await client(), await client()];
+      const holder = await holdLock(h, id);
+      const promotion = promoteLearningCandidate(p as never, wsA, id, { approvedBy: sole, approvedAt: new Date().toISOString(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE" });
+      expect(await settled(promotion, 700)).toBe(false);
+      await holder.release();
+      expect((await promotion).promoted).toBe(true);
+      expect((await db.controlledLearningCandidate.findUnique({ where: { id }, select: { promotionLocked: true } }))?.promotionLocked).toBe(true);
     });
 
     it("two concurrent admissions of one candidate: exactly one is admitted, the other is refused cleanly (no thrown unique violation)", async () => {
