@@ -125,12 +125,21 @@ type LockCapable = { $executeRaw?: (q: TemplateStringsArray, ...v: unknown[]) =>
  * workspace serialise instead of forking the chain. Fakes without raw SQL
  * (unit tests) skip the lock.
  */
-async function writeChainedEvent(c: AuditClient, input: AuditEventInput, workspaceId: string): Promise<string> {
-  const raw = (c as unknown as LockCapable).$executeRaw;
+/**
+ * The per-workspace audit-chain advisory lock, held until the surrounding transaction ends. EVERY chained audit write takes it (below), and the
+ * writers of governed evidence emit their audit event in the same transaction as the evidence they write, so a decision that takes this lock
+ * is ordered against all of them: whatever they wrote is either committed (and read by the decision) or cannot commit until the decision has.
+ */
+export async function lockAuditChain(c: object, workspaceId: string): Promise<void> {
+  const raw = (c as LockCapable).$executeRaw;
   if (typeof raw === "function") {
     await (c as unknown as { $executeRaw: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> })
       .$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"audit-chain:" + workspaceId}, 0))`;
   }
+}
+
+async function writeChainedEvent(c: AuditClient, input: AuditEventInput, workspaceId: string): Promise<string> {
+  await lockAuditChain(c, workspaceId);
 
   // Hash binds to the previous event's id, name and timestamp.
   const lastEvent = await c.auditEvent.findFirst({

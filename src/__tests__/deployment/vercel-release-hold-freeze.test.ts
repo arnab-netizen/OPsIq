@@ -37,6 +37,10 @@ describe("vercel.json release-hold freeze", () => {
     expect(rules["claude/integration-finance-a06"]).toBe(false);
     expect(rules["claude/post-753-small-batch"]).toBe(false);
     expect(rules["claude/learning-final-rejection-lifecycle"]).toBe(false);
+    expect(rules["claude/learning-create-route-server-authority"]).toBe(false);
+    expect(rules["claude/billing-replay-test-clock-pin"]).toBe(false);
+    expect(rules["claude/learning-classification-consistency"]).toBe(false);
+    expect(rules["claude/learning-audit-atomicity"]).toBe(false);
     expect(rules["claude/learning-authoritative-outcome"]).toBe(false);
     expect(rules["claude/learning-provenance-outcome-time"]).toBe(false);
     expect(rules["claude/learning-admission-stale-eligibility-v2"]).toBe(false);
@@ -46,7 +50,7 @@ describe("vercel.json release-hold freeze", () => {
     expect(rules["claude/a08-learning-evidence"]).toBe(false);
     expect(rules["claude/ci-db-verification-timeout-55"]).toBe(false);
     expect(rules["claude/business-scope-stale-continuations"]).toBe(false);
-    expect(Object.keys(rules).sort()).toEqual(["claude/a06-business-context", "claude/a08-learning-evidence", "claude/ai-validator-canonicalization", "claude/business-scope-stale-continuations", "claude/ci-db-verification-timeout-55", "claude/finance-assignment-source", "claude/integration-finance-a06", "claude/learning-admission-stale-eligibility-v2", "claude/learning-authoritative-outcome", "claude/learning-final-rejection-lifecycle", "claude/learning-provenance-outcome-time", "claude/main-integration-repair", "claude/main-integration-repair-2", "claude/post-753-small-batch", "claude/prepush-branch-suppression-guard", "claude/prepush-non-head-push-guard", "claude/r6-financial-successor", "claude/r6-gate2-package", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "claude/stage7-mfa-probes", "main"]);
+    expect(Object.keys(rules).sort()).toEqual(["claude/a06-business-context", "claude/a08-learning-evidence", "claude/ai-validator-canonicalization", "claude/billing-replay-test-clock-pin", "claude/business-scope-stale-continuations", "claude/ci-db-verification-timeout-55", "claude/finance-assignment-source", "claude/integration-finance-a06", "claude/learning-admission-stale-eligibility-v2", "claude/learning-audit-atomicity", "claude/learning-authoritative-outcome", "claude/learning-classification-consistency", "claude/learning-create-route-server-authority", "claude/learning-final-rejection-lifecycle", "claude/learning-provenance-outcome-time", "claude/main-integration-repair", "claude/main-integration-repair-2", "claude/post-753-small-batch", "claude/prepush-branch-suppression-guard", "claude/prepush-non-head-push-guard", "claude/r6-financial-successor", "claude/r6-gate2-package", "claude/r6-integration-candidate", "claude/r6-pr-a-schema-release", "claude/route-a-reconciliation", "claude/stage7-mfa-probes", "main"]);
   });
 
   it("has no rule that could re-enable main through a wildcard or pattern", () => {

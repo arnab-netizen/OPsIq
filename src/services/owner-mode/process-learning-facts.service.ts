@@ -118,11 +118,16 @@ export async function linkProofToProcessTask(workspaceId: string, actorId: strin
   if (!proof) throw new NotFoundError("Proof", proofId);
   if (proof.processExecutionTaskId === task.id) return { taskId: task.id, proofId };
   if (proof.processExecutionTaskId) throw new ConflictError("Proof is already linked to a different task", { proofId });
-  const res = await db.proof.updateMany({ where: { id: proofId, workspaceId, processExecutionTaskId: null }, data: { processExecutionTaskId: task.id } });
-  if (res.count !== 1) throw new ConflictError("Proof was linked concurrently; reload", { proofId });
-  await emitAuditEvent({
-    eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_PROOF_LINKED, actorId, entityType: "proof", entityId: proofId, workspaceId,
-    payload: { taskKey, taskId: task.id }, visibility: "internal",
+  // A proof newly linked to the task is decisive learning evidence: lock the task row first (a promotion/admission share-locks it) so the link is
+  // ordered strictly before or after any such decision, and commit the link together with its audit event.
+  await db.$transaction(async (tx: typeof db) => {
+    await tx.$queryRaw`SELECT id FROM process_execution_tasks WHERE id = ${task.id}::uuid FOR UPDATE`;
+    const res = await tx.proof.updateMany({ where: { id: proofId, workspaceId, processExecutionTaskId: null }, data: { processExecutionTaskId: task.id } });
+    if (res.count !== 1) throw new ConflictError("Proof was linked concurrently; reload", { proofId });
+    await emitAuditEvent({
+      eventName: AUDIT_EVENTS.OWNER_PROCESS_EXECUTION_PROOF_LINKED, actorId, entityType: "proof", entityId: proofId, workspaceId,
+      payload: { taskKey, taskId: task.id }, visibility: "internal",
+    }, tx as never);
   });
   return { taskId: task.id, proofId };
 }
