@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
 import { lockCandidateRow } from "@/services/controlled-learning-candidate.service";
+import { decisiveEvidenceVersion, evidenceUnchangedUnderLock, EVIDENCE_CHANGED_VIOLATION } from "@/services/controlled-learning-decisive-evidence.service";
 import {
   EVIDENCE_ORIGIN_FORBIDDEN,
   ELIGIBILITY_ALLOWS_PROMOTION,
@@ -79,6 +80,7 @@ export async function admitCandidate(
       metadata: true,
       auditFingerprint: true,
       businessId: true,
+      sourceOwnerDecisionId: true,
       sourceActionId: true,
       sourceOutcomeId: true,
     },
@@ -107,6 +109,9 @@ export async function admitCandidate(
   // and admission - a NEW action - must rest on evidence that is valid NOW, even for an already promoted (immutable) record. The observation
   // window is counted from the server's current authoritative outcome time, never from a stored copy that re-verification may have outdated.
   let authoritativeOutcomeAt: Date | null | undefined;
+  // The decisive evidence is versioned BEFORE it is assessed (reconciliation, live eligibility, window): the commit transaction admits only if
+  // that version still holds under the outcome and candidate locks, so an admission can never commit on evidence it did not see.
+  const evidenceVersion = await decisiveEvidenceVersion(prisma, candidate as never);
   const { isApiIntakeFingerprint } = await import("@/services/controlled-learning-intake-identity");
   if (isApiIntakeFingerprint((candidate as { auditFingerprint?: string | null }).auditFingerprint) || /"domain":"(finance|process_execution)"/.test((candidate as { metadata?: string }).metadata ?? "")) {
     const { reconcileCandidateEligibility, liveEligibility } = await import("@/services/owner-mode/outcome-learning-fact.service");
@@ -270,6 +275,7 @@ export async function admitCandidate(
     const { lockOutcome, outcomeLockKey } = await import("@/services/controlled-learning-candidate.service");
     if (typeof (tx as { $executeRaw?: unknown }).$executeRaw === "function") await lockOutcome(tx as never, outcomeLockKey(workspaceId, (candidate as { businessId: string }).businessId, (candidate as { sourceActionId: string }).sourceActionId, (candidate as { sourceOutcomeId: string }).sourceOutcomeId));
     if (typeof tx.$queryRaw === "function") await lockCandidateRow(tx as { $queryRaw: NonNullable<Tx["$queryRaw"]> }, workspaceId, candidateId);
+    if (evidenceVersion && !(await evidenceUnchangedUnderLock(tx as never, candidate as never, evidenceVersion))) return { admitted: false, violations: [EVIDENCE_CHANGED_VIOLATION] };
     // Eligibility and the promotion lock were read before this lock; a demotion or an invalidation of the evidence may have
     // committed since. Re-read the stored status under the lock, re-apply the same rule and persist only the locked value.
     const locked = await tx.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { eligibilityStatus: true } });

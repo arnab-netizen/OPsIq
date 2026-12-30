@@ -20,6 +20,12 @@ import { buildFixture, callRoute, addMember, type Fixture, type Identity } from 
 import { classifyLearningCandidate, ELIGIBILITY_IS_TERMINAL, type ControlledLearningEligibilityStatus } from "@/domain/owner-mode/controlled-learning";
 import { determineAndCreateLearningCandidate } from "@/services/owner-mode/owner-outcome-verification.service";
 import { bridgeVerificationToLearning } from "@/services/owner-finance/learning-bridge.service";
+import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { admitCandidate } from "@/services/controlled-learning-admission.service";
+import { promoteLearningCandidate, lockOutcome, outcomeLockKey } from "@/services/controlled-learning-candidate.service";
+import { createReview } from "@/services/controlled-learning-review.service";
+import { decisiveEvidenceVersion, evidenceUnchangedUnderLock, evidenceDomainOf } from "@/services/controlled-learning-decisive-evidence.service";
 
 const CANDS = "@/app/api/owner/learning-candidates/route";
 const PROMOTE = "@/app/api/owner/learning-candidates/[candidateId]/promote/route";
@@ -411,4 +417,92 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] create route: terminal preservation,
       expect(JSON.parse((await row(made.id))!.rejectionReasons)).toContain("RECORD_VALIDATION_FAILED");
     });
   }
+
+  // ── 6. Decisive-evidence locking: evidence may not change between a decision's preflight and its commit (API-intake path) ──────────────
+  const ind = () => new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+  /** Parks the next promotion/admission of the candidate's outcome at its commit transaction, commits `change` on another connection, then lets it continue. */
+  async function raceEvidence<T>(candidateId: string, op: (c: PrismaClient) => Promise<T>, change: () => Promise<void>): Promise<T> {
+    const [holder, worker, probe] = [ind(), ind(), ind()];
+    try {
+      const c = (await db.controlledLearningCandidate.findUnique({ where: { id: candidateId }, select: { businessId: true, sourceActionId: true, sourceOutcomeId: true } }))!;
+      let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+      let locked!: () => void; const gotLock = new Promise<void>((r) => { locked = r; });
+      const held = holder.$transaction(async (t) => { await lockOutcome(t as never, outcomeLockKey(f.w1, c.businessId, c.sourceActionId, c.sourceOutcomeId)); locked(); await gate; }, { timeout: 120000 });
+      await gotLock;
+      const pending = op(worker);
+      for (let i = 0; i < 300; i++) {
+        const r = (await probe.$queryRaw`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`) as { n: number }[];
+        if (r[0].n > 0) break;
+        if (i === 299) throw new Error("the operation never parked at the outcome lock");
+        await new Promise((res) => setTimeout(res, 50));
+      }
+      await change(); release(); await held;
+      return await pending;
+    } finally { await Promise.all([holder.$disconnect(), worker.$disconnect(), probe.$disconnect()]); }
+  }
+  const admitSvc = (c: PrismaClient, id: string) => admitCandidate(c as never, { workspaceId: f.w1, candidateId: id, admittedBy: reviewer.userId, admittedAt: new Date(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE", evidenceOrigin: "owner_manual_entry", admissionNotes: "n" });
+  const promoteSvc = (c: PrismaClient, id: string) => promoteLearningCandidate(c as never, f.w1, id, { approvedBy: reviewer.userId, approvedAt: new Date().toISOString(), sourceLabel: "HUMAN_VERIFIED_CANDIDATE" });
+  const replaceReview = (id: string, reviewerId: string, decision: string) => async () => {
+    await new Promise((r) => setTimeout(r, 30));
+    expect((await createReview(db as never, { workspaceId: f.w1, candidateId: id, reviewerId, decision, reviewNotes: "replacement", reviewedAt: new Date() } as never)).violations ?? []).toHaveLength(0);
+  };
+  type Chain = Awaited<ReturnType<typeof seedChain>>;
+  const changes: Array<[string, (c: Chain, id: string) => () => Promise<void>, Parameters<typeof seedChain>[0]?]> = [
+    ["the owner decision revoked after the preflight (approval withdrawn)", (c) => async () => { await db.ownerApprovalMemory.update({ where: { id: c.decisionId }, data: { approvalStatus: "revoked" } as never }); }],
+    ["the outcome verification withdrawn after the preflight", (c) => async () => { await db.ownerActionOutcome.update({ where: { id: c.outcomeId }, data: { verifiedAt: null } }); }],
+    ["the outcome re-verified after the preflight (the approval is now stale)", (c) => async () => { await db.ownerActionOutcome.update({ where: { id: c.outcomeId }, data: { verifiedAt: new Date(Date.now() + 1000) } }); }],
+    ["the review replaced by a REJECTED decision after the preflight", (_c, id) => replaceReview(id, reviewer.userId, "REJECTED")],
+    ["the review replaced by an APPROVED decision from the task's completer (conflicted replacement review)", (_c, id) => replaceReview(id, scopedA.userId, "APPROVED"), { completedBy: "SCOPED_A" } as never],
+  ];
+  const chainFor = async (over: unknown) => seedChain((over as { completedBy?: string })?.completedBy === "SCOPED_A" ? { completedBy: scopedA.userId } : {});
+  for (const [label, change, over] of changes) {
+    it(`admission cannot commit when ${label}`, async () => {
+      const c = await chainFor(over); const id = await eligibleApiCandidate(c); expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
+      const r = await raceEvidence(id, (w) => admitSvc(w, id), change(c, id));
+      expect(r.admitted).toBe(false); expect(await db.controlledLearningAdmission.count({ where: { candidateId: id } })).toBe(0);
+    }, 90_000);
+    it(`promotion cannot commit when ${label}`, async () => {
+      const c = await chainFor(over); const id = await eligibleApiCandidate(c); expect((await row(id))!.eligibilityStatus).toBe(HUMAN);
+      const r = await raceEvidence(id, (w) => promoteSvc(w, id), change(c, id));
+      expect(r.promoted).toBe(false); expect((await row(id))!.promotionLocked).toBe(false);
+    }, 90_000);
+  }
+  it("control: with no change in the window the same admission and promotion commit", async () => {
+    const a = await seedChain(); const ida = await eligibleApiCandidate(a);
+    expect((await raceEvidence(ida, (w) => admitSvc(w, ida), async () => undefined)).admitted).toBe(true);
+    const b = await seedChain(); const idb = await eligibleApiCandidate(b);
+    expect((await raceEvidence(idb, (w) => promoteSvc(w, idb), async () => undefined)).promoted).toBe(true);
+  }, 90_000);
+
+  it("the submission record is part of the decisive evidence: an earlier SUBMITTED entry naming the reviewer cannot appear unseen (no writer produces one; database-level proof)", async () => {
+    const c = await seedChain(); const id = await eligibleApiCandidate(c);
+    const r = await raceEvidence(id, (w) => admitSvc(w, id), async () => {
+      await db.controlledLearningCandidateAuditEntry.create({ data: { workspaceId: f.w1, candidateId: id, action: "SUBMITTED", actorId: reviewer.userId, detail: "earlier submission", timestamp: new Date(Date.now() - 400 * DAY) } as never });
+    });
+    expect(r.admitted).toBe(false); expect(await db.controlledLearningAdmission.count({ where: { candidateId: id } })).toBe(0);
+  }, 90_000);
+
+  it("finance candidates: the decisive-evidence version covers the verification, its action and the review, and is stable otherwise", async () => {
+    const snapshotId = randomUUID(); const cycleId = randomUUID(); const actionId = randomUUID(); const verificationId = randomUUID();
+    await db.ownerFinancialSnapshot.create({ data: { id: snapshotId, workspaceId: f.w1, businessId: f.bizA, periodStart: new Date(Date.UTC(2000 + Math.floor(Math.random() * 90), 0, 1)), periodEnd: new Date("2099-12-31"), currency: "INR", dataConfidenceScore: 80, missingCriticalData: [], updatedAt: new Date() } as never }); fin.snaps.push(snapshotId);
+    await db.ownerFinanceCycle.create({ data: { id: cycleId, workspaceId: f.w1, businessId: f.bizA, snapshotId, sequenceNumber: 100000 + Math.floor(Math.random() * 800000), status: "open", overallHealthScore: 70, survivalRiskScore: 20, growthOpportunityScore: 30, dataConfidenceScore: 80, survivalState: "SAFE", generatedAt: new Date(), updatedAt: new Date() } as never }); fin.cycles.push(cycleId);
+    await db.ownerFinanceAction.create({ data: { id: actionId, workspaceId: f.w1, businessId: f.bizA, cycleId, recommendationCode: "FINREC_CASH", findingCode: "FIN_CASH_GAP", title: "t", description: "d", ownerRole: "owner", status: "completed", completedAt: new Date(Date.now() - 41 * DAY), priorityScore: 50, effortScore: 30, expectedImpactScore: 50, confidence: 0.7, verificationMetric: "cashReserve", verificationMethod: "before/after", expectedTimeframeDays: 30, updatedAt: new Date() } as never }); fin.actions.push(actionId);
+    await db.ownerFinanceVerification.create({ data: { id: verificationId, workspaceId: f.w1, businessId: f.bizA, actionId, verificationMetric: "cashReserve", beforeValue: 60, afterValue: 80, targetDirection: "up", targetValue: 70, status: "verified_improved", verifiedAt: new Date(), confidence: 0.8, evidence: [], updatedAt: new Date() } as never }); fin.verifs.push(verificationId);
+    const res = await bridgeVerificationToLearning(verificationId, f.w1, f.owner1.userId); if (res.signalId) fin.signals.push(res.signalId);
+    const cand = (await db.controlledLearningCandidate.findUnique({ where: { id: String(res.candidateId) } }))! as never as Parameters<typeof decisiveEvidenceVersion>[1];
+    expect(evidenceDomainOf(cand)).toBe("finance");
+    const v0 = (await decisiveEvidenceVersion(db as never, cand))!; expect(v0).toMatch(/^[0-9a-f]{64}$/);
+    expect(await decisiveEvidenceVersion(db as never, cand)).toBe(v0);                                                  // stable while nothing changes
+    const tx = (fn: (t: PrismaClient) => Promise<boolean>) => db.$transaction((t) => fn(t as unknown as PrismaClient));
+    expect(await tx((t) => evidenceUnchangedUnderLock(t, cand, v0))).toBe(true);
+    await db.ownerFinanceVerification.update({ where: { id: verificationId }, data: { status: "verified_not_improved" } as never });
+    expect(await decisiveEvidenceVersion(db as never, cand)).not.toBe(v0);                                              // verification changed
+    expect(await tx((t) => evidenceUnchangedUnderLock(t, cand, v0))).toBe(false);
+    const v1 = (await decisiveEvidenceVersion(db as never, cand))!;
+    await db.ownerFinanceAction.update({ where: { id: actionId }, data: { status: "reopened" } as never });
+    expect(await decisiveEvidenceVersion(db as never, cand)).not.toBe(v1);                                              // action changed
+    const v2 = (await decisiveEvidenceVersion(db as never, cand))!;
+    await db.controlledLearningReview.create({ data: { workspaceId: f.w1, candidateId: cand.id, reviewerId: reviewer.userId, decision: "APPROVED", reviewNotes: "n", reviewedAt: new Date() } as never });
+    expect(await decisiveEvidenceVersion(db as never, cand)).not.toBe(v2);                                              // a review changed
+  }, 90_000);
 });

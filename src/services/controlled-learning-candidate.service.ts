@@ -8,6 +8,7 @@
  * All mutations emit audit entries.
  */
 
+import { decisiveEvidenceVersion, evidenceUnchangedUnderLock, EVIDENCE_CHANGED_VIOLATION } from "@/services/controlled-learning-decisive-evidence.service";
 import { ConflictError } from "@/infra/errors";
 import type { PrismaClient } from "@/generated/prisma/client";
 import {
@@ -255,6 +256,9 @@ export async function promoteLearningCandidate(
     return { promoted: false, violations: ["Candidate is already promoted (locked)"] };
   }
 
+  // The decisive evidence is versioned BEFORE any of it is assessed (including by the reconciliation below): the commit transaction
+  // promotes only if that version still holds under the outcome and candidate locks, so a promotion can never commit on evidence it did not see.
+  const evidenceVersion = await decisiveEvidenceVersion(prisma, candidate as never);
   let eligibilityStatus = candidate.eligibilityStatus as ControlledLearningEligibilityStatus;
   // The stored status must follow CURRENT review and evidence (a later rejection, withdrawn proof or changed verification demotes it)
   // before it is read: re-run the governed reconciliation for the domains that have one.
@@ -320,6 +324,8 @@ export async function promoteLearningCandidate(
         }
       }
     }
+    // The specific refusals above name the exact rule; this version check then covers every other decisive row that moved since the preflight.
+    if (evidenceVersion && !(await evidenceUnchangedUnderLock(c, candidate as never, evidenceVersion))) return { promoted: false, violations: [EVIDENCE_CHANGED_VIOLATION] };
     if (typeof c.controlledLearningCandidate.findMany === "function" && (await hasOtherEffectiveLearning(c as never, workspaceId, { id: candidate.id, businessId: candidate.businessId, sourceActionId: candidate.sourceActionId, sourceOutcomeId: candidate.sourceOutcomeId }))) {
       return { promoted: false, violations: ["Another candidate for the same outcome is already promoted or admitted; a second effective Learning signal is refused"] };
     }

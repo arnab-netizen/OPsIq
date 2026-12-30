@@ -12,6 +12,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
 import { determineAndCreateLearningCandidate } from "@/services/owner-mode/owner-outcome-verification.service";
 import { attestOutcomeFact, reconcileCandidateEligibility } from "@/services/owner-mode/outcome-learning-fact.service";
+import { linkProofToProcessTask } from "@/services/owner-mode/process-learning-facts.service";
+import { recordOperationalEvent } from "@/services/execution/complaint-rework.service";
 import { admitCandidate } from "@/services/controlled-learning-admission.service";
 import { promoteLearningCandidate, createLearningCandidate, lockOutcome, outcomeLockKey } from "@/services/controlled-learning-candidate.service";
 import { emitAuditEvent } from "@/infra/audit";
@@ -191,5 +193,203 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] lifecycle adversarial verification (
     expect((await promoteLearningCandidate(db as any, ws, b, promoteIn())).promoted).toBe(false);
     expect((await admit(b)).admitted).toBe(false);
     expect((await admit(s.candidateId)).admitted).toBe(true);                         // the promoted candidate itself is not its own sibling
+  });
+
+  // ── Decisive-evidence locking (owner review of #768): evidence may not change between a decision's preflight and its commit ─────────────
+  /** Parks the outcome advisory lock on its own connection until released: the next promotion/admission of that outcome waits at its commit transaction. */
+  async function holdOutcome(holder: any, candidateId: string) {
+    const c = (await db.controlledLearningCandidate.findUnique({ where: { id: candidateId }, select: { businessId: true, sourceActionId: true, sourceOutcomeId: true } }))!;
+    let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+    let locked!: () => void; const gotLock = new Promise<void>((r) => { locked = r; });
+    const tx = holder.$transaction(async (t: any) => { await lockOutcome(t, outcomeLockKey(ws, c.businessId, c.sourceActionId, c.sourceOutcomeId)); locked(); await gate; }, { timeout: 120000 });
+    await gotLock;
+    return async () => { release(); await tx; };
+  }
+  async function waitUntilBlocked(probe: any) {
+    for (let i = 0; i < 300; i++) {
+      const r = (await probe.$queryRaw`SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND NOT granted`) as { n: number }[];
+      if (r[0].n > 0) return;
+      await new Promise((res) => setTimeout(res, 50));
+    }
+    throw new Error("the operation never parked at the outcome lock");
+  }
+  /** Runs op (a promotion/admission on its own connection) up to its commit transaction, commits `change` on another connection, then lets op continue. */
+  async function raceEvidenceChange<T>(candidateId: string, op: (c: any) => Promise<T>, change: () => Promise<void>): Promise<T> {
+    const [holder, worker, probe] = [indep(), indep(), indep()];
+    try {
+      const releaseLock = await holdOutcome(holder, candidateId);
+      const pending = op(worker);
+      await waitUntilBlocked(probe);
+      await change();
+      await releaseLock();
+      return await pending;
+    } finally { await Promise.all([holder.$disconnect(), worker.$disconnect(), probe.$disconnect()]); }
+  }
+  const effectiveCount = async (candidateId: string) => ({
+    promoted: await db.controlledLearningCandidate.count({ where: { id: candidateId, promotionLocked: true } }),
+    admitted: await db.controlledLearningAdmission.count({ where: { workspaceId: ws, candidateId } }),
+  });
+  const withdrawProof = (s: { proofId: string }) => async () => { await db.proof.update({ where: { id: s.proofId }, data: { status: "DISPUTED" } as any }); };
+  const correctQuality = (s: { outcomeId: string; proofId: string }) => async () => {
+    const head = await db.outcomeLearningFact.findFirst({ where: { workspaceId: ws, outcomeId: s.outcomeId, factKey: "QUALITY" } as any, orderBy: { createdAt: "desc" } });
+    await att(s.outcomeId, s.proofId, "QUALITY", "POOR", attester, { supersedesId: (head as any).id });
+  };
+  const rejectReview = (s: { candidateId: string }) => async () => { await new Promise((r) => setTimeout(r, 20)); await review(s.candidateId, "REJECTED"); };
+  const reVerify = (s: { outcomeId: string }) => async () => { await db.ownerActionOutcome.update({ where: { id: s.outcomeId }, data: { verifiedAt: later(20) } }); };
+
+  describe("admission cannot commit against evidence that changed after its preflight", () => {
+    const cases: Array<[string, (s: any) => () => Promise<void>]> = [
+      ["a review REJECTED after the preflight (approval change)", rejectReview],
+      ["a proof disputed after the preflight (verification withdrawn)", withdrawProof],
+      ["an attested fact corrected after the preflight (stale approval)", correctQuality],
+      ["the outcome re-verified after the preflight (observation window restarts)", reVerify],
+    ];
+    for (const [label, change] of cases) {
+      it(label, async () => {
+        const s = await eligibleBridge();
+        const r = await raceEvidenceChange(s.candidateId, (c) => admitCandidate(c, input(s.candidateId, later(40))), change(s));
+        expect(r.admitted).toBe(false);
+        expect((await effectiveCount(s.candidateId)).admitted).toBe(0);
+      }, 60000);
+    }
+    it("control: with no change in the window the same admission commits", async () => {
+      const s = await eligibleBridge();
+      const r = await raceEvidenceChange(s.candidateId, (c) => admitCandidate(c, input(s.candidateId, later(40))), async () => undefined);
+      expect(r.admitted).toBe(true);
+    }, 60000);
+  });
+
+  describe("promotion cannot commit against evidence that changed after its preflight", () => {
+    const cases: Array<[string, (s: any) => () => Promise<void>]> = [
+      ["a review REJECTED after the preflight (approval change)", rejectReview],
+      ["a proof disputed after the preflight (verification withdrawn)", withdrawProof],
+      ["an attested fact corrected after the preflight (stale approval)", correctQuality],
+    ];
+    for (const [label, change] of cases) {
+      it(label, async () => {
+        const s = await eligibleBridge();
+        const r = await raceEvidenceChange(s.candidateId, (c) => promoteLearningCandidate(c, ws, s.candidateId, promoteIn()), change(s));
+        expect(r.promoted).toBe(false);
+        expect((await effectiveCount(s.candidateId)).promoted).toBe(0);
+      }, 60000);
+    }
+    it("control: with no change in the window the same promotion commits", async () => {
+      const s = await eligibleBridge();
+      const r = await raceEvidenceChange(s.candidateId, (c) => promoteLearningCandidate(c, ws, s.candidateId, promoteIn()), async () => undefined);
+      expect(r.promoted).toBe(true);
+    }, 60000);
+  });
+
+  describe("reconciliation cannot mutate a candidate after promotion has committed", () => {
+    /**
+     * R reads the candidate while it is still unpromoted and computes a transition; a promotion that is already written but NOT yet committed
+     * (held by another connection) then commits before R's write can proceed. Pure database locking: R waits on the promotion's row lock.
+     */
+    async function reconcileRacingPromotion(s: { candidateId: string }) {
+      const holder = indep(); const probe = indep();
+      try {
+        let release!: () => void; const gate = new Promise<void>((r) => { release = r; });
+        let written!: () => void; const gotWrite = new Promise<void>((r) => { written = r; });
+        const promotion = holder.$transaction(async (tx: any) => {
+          const res = await tx.controlledLearningCandidate.updateMany({ where: { id: s.candidateId, promotionLocked: false }, data: { promotionLocked: true, promotedAt: new Date(), humanReviewed: true, reviewerId: verifier } });
+          expect(res.count).toBe(1);
+          await tx.controlledLearningCandidateAuditEntry.create({ data: { workspaceId: ws, candidateId: s.candidateId, action: "PROMOTED", actorId: verifier, detail: "promotion committed", timestamp: new Date() } });
+          written(); await gate;
+        }, { timeout: 120000 });
+        await gotWrite;
+        const pending = reconcileCandidateEligibility(ws, verifier, s.candidateId).then((v) => ({ ok: true as const, v }), (e) => ({ ok: false as const, e }));
+        for (let i = 0; i < 300; i++) {                                       // R has read promotionLocked = false and is now waiting on the promotion's row lock
+          const r = (await probe.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()`) as { n: number }[];
+          if (r[0].n > 0) break;
+          if (i === 299) throw new Error("reconciliation never waited on the promotion's row lock");
+          await new Promise((res) => setTimeout(res, 50));
+        }
+        release(); await promotion;                                           // the promotion commits
+        return await pending;
+      } finally { await Promise.all([holder.$disconnect(), probe.$disconnect()]); }
+    }
+
+    it("a demotion computed before the promotion committed does not rewrite the promoted record", async () => {
+      const s = await eligibleBridge();
+      await db.proof.update({ where: { id: s.proofId }, data: { status: "DISPUTED" } as any });     // R will compute ELIGIBLE -> INELIGIBLE
+      const out = await reconcileRacingPromotion(s);
+      const after = (await db.controlledLearningCandidate.findUnique({ where: { id: s.candidateId } })) as any;
+      expect(after.promotionLocked).toBe(true);
+      expect(after.eligibilityStatus).toBe("LEARNING_ELIGIBLE_HUMAN_REVIEWED");                       // the promoted record is untouched
+      expect(await db.controlledLearningCandidateAuditEntry.count({ where: { workspaceId: ws, candidateId: s.candidateId, action: "ELIGIBILITY_TRANSITION" } })).toBe(1);   // only the pre-promotion transition
+      if (out.ok) expect(out.v.changed).toBe(false);
+    }, 60000);
+
+    it("a promotion-direction transition computed before the promotion committed does not rewrite the promoted record", async () => {
+      const s = await seed(); await attestAll(s); await review(s.candidateId, "APPROVED");
+      await db.controlledLearningCandidate.update({ where: { id: s.candidateId }, data: { eligibilityStatus: "LEARNING_ELIGIBLE_VERIFIED_OUTCOME" } });   // promotable; R will compute -> HUMAN_REVIEWED
+      const out = await reconcileRacingPromotion(s);
+      const after = (await db.controlledLearningCandidate.findUnique({ where: { id: s.candidateId } })) as any;
+      expect(after.promotionLocked).toBe(true);
+      expect(after.eligibilityStatus).toBe("LEARNING_ELIGIBLE_VERIFIED_OUTCOME");
+      expect(await db.controlledLearningCandidateAuditEntry.count({ where: { workspaceId: ws, candidateId: s.candidateId, action: "ELIGIBILITY_TRANSITION" } })).toBe(0);
+      if (out.ok) expect(out.v.changed).toBe(false);
+    }, 60000);
+  });
+
+  // ── Writers of insert-only decisive evidence are ordered against a decision that is already past its locked read ─────────────────────────
+  /** Runs `decide` on its own connection, holds it inside its commit transaction (after every locked read) and fires `writer` meanwhile; returns the completion order. */
+  async function writerDuringCommit<T>(sleeper: (fn: () => Promise<any>) => Promise<any>, decide: (c: any) => Promise<T>, writer: () => Promise<unknown>) {
+    const [worker, probe] = [indep(), indep()];
+    try {
+      return await sleeper(async () => {
+        let decisionDoneAt = 0; let writerDoneAt = 0;
+        const pending = decide(worker).then((r) => { decisionDoneAt = Date.now(); return r; });
+        for (let i = 0; i < 300; i++) {                                            // the decision is now sleeping inside its commit transaction
+          const r = (await probe.$queryRaw`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event = 'PgSleep' AND datname = current_database()`) as { n: number }[];
+          if (r[0].n > 0) break;
+          if (i === 299) throw new Error("the decision never reached its commit statement");
+          await new Promise((res) => setTimeout(res, 20));
+        }
+        const w = writer().then(() => { writerDoneAt = Date.now(); });
+        const result = await pending; await w;
+        return { result, decisionDoneAt, writerDoneAt };
+      });
+    } finally { await Promise.all([worker.$disconnect(), probe.$disconnect()]); }
+  }
+  const complaint = (s: { proofId: string }, severity = "HIGH") => () => recordOperationalEvent({ workspaceId: ws, actorId: verifier, eventType: "COMPLAINT", category: "QUALITY_COMPLAINT", relatedProofId: s.proofId, severity, description: "customer complaint on the completed work" } as any);
+  const systemTrailEvent = (s: { taskId: string }) => () => emitAuditEvent({ workspaceId: ws, eventName: "owner.process_execution_task_progress_recorded", actorType: "system", entityType: "process_execution_task", entityId: s.taskId, payload: {}, visibility: "internal" });
+  const linkNewProof = (s: { taskId: string }) => async () => {
+    const id = randomUUID(); await db.proof.create({ data: { id, workspaceId: ws, proofType: "document", status: "DISPUTED", updatedAt: new Date() } as any });
+    const taskKey = ((await db.processExecutionTask.findUnique({ where: { id: s.taskId }, select: { taskKey: true } })) as any).taskKey;
+    await linkProofToProcessTask(ws, verifier, id, taskKey);
+  };
+  const attestLate = (s: { outcomeId: string; proofId: string }) => async () => {
+    const head = await db.outcomeLearningFact.findFirst({ where: { workspaceId: ws, outcomeId: s.outcomeId, factKey: "QUALITY" } as any, orderBy: { createdAt: "desc" } });
+    await att(s.outcomeId, s.proofId, "QUALITY", "POOR", attester, { supersedesId: (head as any).id });
+  };
+  const writers: Array<[string, (s: any) => () => Promise<unknown>]> = [
+    ["a complaint event recorded", complaint],
+    ["a non-user audit-trail event on the task", systemTrailEvent],
+    ["a proof newly linked to the task", linkNewProof],
+    ["an attested fact corrected", attestLate],
+  ];
+  describe("a decision that already passed its locked read is ordered strictly before any writer of decisive evidence", () => {
+    for (const [label, mk] of writers) {
+      it(`admission: ${label}`, async () => {
+        const s = await eligibleBridge();
+        const o = await writerDuringCommit(SLEEP_ON_ADMIT, (c) => admitCandidate(c, input(s.candidateId, later(40))), mk(s));
+        expect((o.result as any).admitted).toBe(true);                       // valid when ordered: nothing decisive had committed
+        expect(o.writerDoneAt).toBeGreaterThanOrEqual(o.decisionDoneAt);     // the writer could only commit after the decision did
+      }, 60000);
+      it(`promotion: ${label}`, async () => {
+        const s = await eligibleBridge();
+        const o = await writerDuringCommit(SLEEP_ON_PROMOTE, (c) => promoteLearningCandidate(c, ws, s.candidateId, promoteIn()), mk(s));
+        expect((o.result as any).promoted).toBe(true);
+        expect(o.writerDoneAt).toBeGreaterThanOrEqual(o.decisionDoneAt);
+      }, 60000);
+    }
+    it("and the same events committed BEFORE the locked read refuse the decision (complaint, trail event, linked proof)", async () => {
+      for (const mk of [complaint, systemTrailEvent, linkNewProof]) {
+        const s = await eligibleBridge();
+        const r = await raceEvidenceChange(s.candidateId, (c) => admitCandidate(c, input(s.candidateId, later(40))), mk(s));
+        expect((r as any).admitted).toBe(false);
+      }
+    }, 120000);
   });
 });
