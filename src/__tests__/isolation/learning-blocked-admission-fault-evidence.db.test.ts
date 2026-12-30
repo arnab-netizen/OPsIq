@@ -23,17 +23,17 @@ const ADM = "@/app/api/owner/learning-admissions/route";
 const FAULT = "controlled_learning.audit_write_failed";
 const DAY = 86_400_000;
 
-type Path = { key: string; action: string; seed: (id: string) => Promise<void>; opts: { outcome: Date | null; status: string } };
+type Path = { key: string; action: string; seed: (id: string) => Promise<void>; opts: { outcome: Date | null; status: string; metadata?: string } };
 
 describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] blocked-admission audit integrity and operational fault evidence", () => {
   let f: Fixture; let madeAccount = false; const seeded: string[] = [];
   const reviewer = randomUUID();
 
-  async function candidate(key: string, o: { outcome: Date | null; status: string }): Promise<string> {
+  async function candidate(key: string, o: { outcome: Date | null; status: string; metadata?: string }): Promise<string> {
     const row = await db.controlledLearningCandidate.create({
       data: { workspaceId: f.w1, businessId: f.bizA, sourceOwnerDecisionId: randomUUID(), sourceActionId: randomUUID(), sourceOutcomeId: randomUUID(),
         eligibilityStatus: o.status, rejectionReasons: "[]", evidenceSourceType: "owner_manual_entry", evidenceSummary: `blocked ${key} ${f.tag}`,
-        auditFingerprint: `fp-${key}-${randomUUID()}`, metadata: "{}", outcomeRecordedAt: o.outcome, updatedAt: new Date() } as never,
+        auditFingerprint: `fp-${key}-${randomUUID()}`, metadata: o.metadata ?? "{}", outcomeRecordedAt: o.outcome, updatedAt: new Date() } as never,
       select: { id: true },
     });
     seeded.push(row.id); return row.id;
@@ -43,6 +43,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] blocked-admission audit integrity an
   const ELIG = "LEARNING_ELIGIBLE_VERIFIED_OUTCOME";
 
   const paths: Path[] = [
+    // Sixth audited refusal: a finance-domain candidate whose live server evidence (no verification exists) no longer establishes eligibility.
+    { key: "evidence-not-current", action: "ADMISSION_BLOCKED_EVIDENCE_NOT_CURRENT", opts: { outcome: OLD(), status: ELIG, metadata: JSON.stringify({ domain: "finance" }) }, seed: async () => {} },
     { key: "no-outcome-timestamp", action: "ADMISSION_BLOCKED_NO_OUTCOME_TIMESTAMP", opts: { outcome: null, status: ELIG }, seed: async () => {} },
     { key: "window-not-elapsed", action: "ADMISSION_BLOCKED_OUTCOME_WINDOW_NOT_ELAPSED", opts: { outcome: new Date(Date.now() - DAY), status: ELIG }, seed: async () => {} },
     { key: "ineligible", action: "ADMISSION_BLOCKED_INELIGIBLE", opts: { outcome: OLD(), status: "LEARNING_INELIGIBLE_UNVERIFIED" }, seed: async () => {} },
@@ -104,15 +106,17 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] blocked-admission audit integrity an
     });
   }
 
-  it("both the candidate audit store AND the fault-evidence store are down: still refused (fail-closed), still NOT_RECORDED, no exception escapes", async () => {
-    const id = await candidate("both-down", paths[3].opts);
-    const r1 = await failAudit("controlled_learning_candidate_audit_entries", "action", "ADMISSION_BLOCKED%");
-    const r2 = await failAudit("audit_events", "event_name", FAULT);
-    let r; try { r = await admit(id); } finally { await r1(); await r2(); }
-    expect(r.status).toBe(422);
-    expect(r.json?.auditEvidence).toBe("NOT_RECORDED");
-    expect(await state(id, paths[3].action)).toMatchObject({ admissions: 0, blockedAudits: 0, faults: [] });
-  });
+  for (const p of paths) {
+    it(`both the candidate audit store AND the fault-evidence store are down (${p.key}): still refused (fail-closed), still NOT_RECORDED, no exception escapes`, async () => {
+      const id = await candidate(p.key + "-both-down", p.opts); await p.seed(id);
+      const r1 = await failAudit("controlled_learning_candidate_audit_entries", "action", "ADMISSION_BLOCKED%");
+      const r2 = await failAudit("audit_events", "event_name", FAULT);
+      let r; try { r = await admit(id); } finally { await r1(); await r2(); }
+      expect(r.status).toBe(422);
+      expect(r.json?.auditEvidence).toBe("NOT_RECORDED");
+      expect(await state(id, p.action)).toMatchObject({ admissions: 0, blockedAudits: 0, faults: [] });
+    });
+  }
 
   it("a successful admission is unaffected and carries no audit-evidence flag", async () => {
     const id = await candidate("success", { outcome: OLD(), status: ELIG }); await approve(id);

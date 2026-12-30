@@ -160,14 +160,14 @@ export async function admitCandidate(
     const live = await liveEligibility(workspaceId, candidateId);
     if (live.applicable) {
       if (!live.eligible) {
-        try {
-          await prisma.controlledLearningCandidateAuditEntry.create({
-            data: { workspaceId, candidateId, action: "ADMISSION_BLOCKED_EVIDENCE_NOT_CURRENT", actorId: admittedBy, detail: "Admission blocked: the current server evidence and review no longer establish eligibility", timestamp: admittedAt },
-          });
-        } catch (auditErr) {
-          console.error("[audit] Failed to write admission-blocked-evidence-not-current audit entry", { candidateId, workspaceId, auditErr });
-        }
-        return { admitted: false, violations: ["Candidate evidence no longer establishes eligibility (revoked, withdrawn, stale or changed evidence); admission refused"] };
+        const auditEvidence = await recordBlockedAdmission(prisma, {
+          workspaceId, candidateId, actorId: admittedBy, action: "ADMISSION_BLOCKED_EVIDENCE_NOT_CURRENT", detail: "Admission blocked: the current server evidence and review no longer establish eligibility", timestamp: admittedAt,
+        });
+        return {
+          admitted: false,
+          ...(auditEvidence === "NOT_RECORDED" ? { auditEvidence } : {}),
+          violations: ["Candidate evidence no longer establishes eligibility (revoked, withdrawn, stale or changed evidence); admission refused"],
+        };
       }
       authoritativeOutcomeAt = live.outcomeRecordedAt;
     }
