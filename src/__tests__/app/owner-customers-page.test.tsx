@@ -45,6 +45,8 @@ const CUSTOMERS = [
 ];
 
 let fetchMock: ReturnType<typeof vi.fn>;
+/** When set, the shared active-business fetch is held until released (deterministic stand-in for a slow runner). */
+let businessGate: Promise<void> | null = null;
 
 beforeEach(() => {
   fetchMock = vi.fn((input: string | URL, init?: RequestInit) => {
@@ -60,10 +62,8 @@ beforeEach(() => {
     // The shared ActiveBusinessProvider (wraps every page — see finance/page.tsx's root-cause
     // comment) fetches this on mount to resolve the active business.
     if (url.includes("/api/owner/businesses") && method === "GET") {
-      return Promise.resolve({
-        ok: true, status: 200,
-        json: () => Promise.resolve({ businesses: BUSINESSES }),
-      } as Response);
+      const respond = () => ({ ok: true, status: 200, json: () => Promise.resolve({ businesses: BUSINESSES }) } as Response);
+      return businessGate ? businessGate.then(respond) : Promise.resolve(respond());
     }
     if (url.includes("/api/owner/sales/customers") && method === "GET" && !url.match(/customers\/[a-z]/)) {
       return Promise.resolve({
@@ -94,7 +94,27 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  businessGate = null;
 });
+
+/** Holds the active-business fetch until the returned function is called. */
+function holdBusinesses(): () => void {
+  let release!: () => void;
+  businessGate = new Promise<void>((resolve) => { release = resolve; });
+  return release;
+}
+
+/**
+ * Opens the create modal the way a user can: wait for the interactive control to be ENABLED (it is disabled until the active
+ * business resolves; clicking a disabled button is a silent no-op), click it once, then wait for the rendered modal.
+ */
+async function openCreateModal(utils: ReturnType<typeof renderPage>) {
+  // Re-query inside the wait: the page may replace the element while the shared context resolves, so a captured reference can go stale.
+  await waitFor(() => expect((utils.getByRole("button", { name: "+ New Customer" }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(utils.getByRole("button", { name: "+ New Customer" }));
+  await utils.findByText("New Customer");
+  await waitFor(() => expect(utils.getByLabelText(/Name/)).toBeTruthy());
+}
 
 describe("CustomersPage", () => {
   it("renders the page heading", async () => {
@@ -150,24 +170,31 @@ describe("CustomersPage", () => {
   });
 
   it("opens create modal when + New Customer is clicked", async () => {
-    const { findByText, findByRole } = renderPage();
-    await findByRole("heading", { name: "Customer records" });
-    await waitFor(async () => {
-      const btn = await findByText("+ New Customer");
-      fireEvent.click(btn);
-    });
-    const title = await findByText("New Customer");
-    expect(title).toBeTruthy();
+    const utils = renderPage();
+    await utils.findByRole("heading", { name: "Customer records" });
+    await openCreateModal(utils);
+    expect(utils.getByText("New Customer")).toBeTruthy();
+  });
+
+  it("the + New Customer control is inert until the active business resolves, then opens the modal (deterministic slow business fetch)", async () => {
+    const release = holdBusinesses();
+    const utils = renderPage();
+    const button = (await utils.findByRole("button", { name: "+ New Customer" })) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    fireEvent.click(button);                                   // a click on the disabled control must open nothing
+    expect(utils.queryByText("New Customer")).toBeNull();
+    release();
+    await openCreateModal(utils);
+    expect(utils.getByText("New Customer")).toBeTruthy();
   });
 
   it("associates the New Customer modal's fields with their visible labels (G1)", async () => {
-    const { findByText, findByRole, getByLabelText } = renderPage();
-    await findByRole("heading", { name: "Customer records" });
-    await waitFor(async () => {
-      const btn = await findByText("+ New Customer");
-      fireEvent.click(btn);
-    });
-    await findByText("New Customer");
+    const release = holdBusinesses();                          // the slowest legitimate ordering: controls become usable late
+    const utils = renderPage();
+    await utils.findByRole("heading", { name: "Customer records" });
+    release();
+    await openCreateModal(utils);
+    const { getByLabelText } = utils;
     expect(getByLabelText(/Name/)).toBeTruthy();
     expect(getByLabelText("Email")).toBeTruthy();
     expect(getByLabelText("Phone")).toBeTruthy();
