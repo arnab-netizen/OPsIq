@@ -634,6 +634,7 @@ export async function determineAndCreateLearningCandidate(
   const businessId = outcome.businessId;
 
   const { createLearningCandidate } = await import("@/services/controlled-learning-candidate.service");
+  const { API_INTAKE_FINGERPRINT_PREFIX } = await import("@/services/controlled-learning-intake-identity");
   try {
     const candidate = await createLearningCandidate(db as Parameters<typeof createLearningCandidate>[0], {
       workspaceId,
@@ -692,7 +693,7 @@ export async function determineAndCreateLearningCandidate(
     // Repeat submission for the same decision/action/outcome hits the (workspace, fingerprint) unique key: return the existing one.
     if ((err as { code?: string }).code === "P2002") {
       const existing = await db.controlledLearningCandidate.findFirst({
-        where: { workspaceId, sourceOutcomeId: outcomeId }, select: { id: true },
+        where: { workspaceId, sourceOutcomeId: outcomeId, auditFingerprint: { not: { startsWith: API_INTAKE_FINGERPRINT_PREFIX } } }, select: { id: true },
       }) as { id: string } | null;
       return existing?.id ?? null;
     }

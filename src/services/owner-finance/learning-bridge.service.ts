@@ -17,6 +17,7 @@ import { db } from "@/lib/db";
 import { emitAuditEvent } from "@/infra/audit";
 import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { createLearningCandidate } from "@/services/controlled-learning-candidate.service";
+import { API_INTAKE_FINGERPRINT_PREFIX } from "@/services/controlled-learning-intake-identity";
 import { extractReachedTargetFromVerification } from "@/domain/owner-finance/outcome-signals";
 import { Prisma } from "@/generated/prisma/client";
 import { toAuditActor } from "@/domain/owner-budget/system-actor";
@@ -48,7 +49,7 @@ async function ensureLearningCandidate(
     if (!sig) throw new Error("outcome signal no longer exists");
     if (sig.learningCandidateId) return { candidateId: sig.learningCandidateId, created: false };
     let candidateId: string | null = (await tx.controlledLearningCandidate.findFirst({
-      where: { workspaceId, sourceOutcomeId: verificationId, sourceActionId: actionId },
+      where: { workspaceId, sourceOutcomeId: verificationId, sourceActionId: actionId, auditFingerprint: { not: { startsWith: API_INTAKE_FINGERPRINT_PREFIX } } },
       orderBy: { createdAt: "asc" },
       select: { id: true },
     }))?.id ?? null;

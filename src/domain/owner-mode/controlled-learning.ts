@@ -334,8 +334,17 @@ export function classifyLearningCandidate(
   const { violations, rejectionReasons, status } = evaluateRules(input);
 
   // status is guaranteed non-null after evaluateRules when all rules complete
-  const resolvedStatus: ControlledLearningEligibilityStatus =
+  let resolvedStatus: ControlledLearningEligibilityStatus =
     status ?? "LEARNING_INELIGIBLE_UNVERIFIED";
+
+  // Consistency invariant: rules CL-RULE-1 and the required-id checks record a violation but let evaluation continue, so a
+  // later rule can still name an ELIGIBLE status. The stored status is what promotion trusts, so a promotable status may be
+  // returned only when no mandatory rule failed. Otherwise it is held at the non-terminal "awaiting verification" status
+  // (a legitimate route to eligibility stays open once the record is corrected) and the reason is recorded.
+  if (ELIGIBILITY_ALLOWS_PROMOTION[resolvedStatus] && (violations.length > 0 || rejectionReasons.length > 0)) {
+    resolvedStatus = "LEARNING_INELIGIBLE_UNVERIFIED";
+    rejectionReasons.push("RECORD_VALIDATION_FAILED");
+  }
 
   const eligible =
     violations.length === 0 &&

@@ -25,6 +25,7 @@ const mockFindMany = vi.fn();
 const mockUpdate = vi.fn();
 const mockUpdateMany = vi.fn();
 const mockAuditCreate = vi.fn();
+const mockRejectionFindFirst = vi.fn();
 
 const mockPrisma = {
   ownerBusiness: { findFirst: vi.fn() }, // business must belong to the workspace (default set in beforeEach)
@@ -38,6 +39,7 @@ const mockPrisma = {
   controlledLearningCandidateAuditEntry: {
     create: mockAuditCreate,
   },
+  controlledLearningRejection: { findFirst: mockRejectionFindFirst }, // final-rejection guard read under the promotion lock
 } as unknown as PrismaClient;
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -102,6 +104,7 @@ beforeEach(() => {
   mockUpdate.mockResolvedValue(makeCandidateRecord({ promotionLocked: true }));
   mockUpdateMany.mockResolvedValue({ count: 1 }); // promotion is a compare-and-set on promotionLocked=false
   mockAuditCreate.mockResolvedValue({ id: "audit-1" });
+  mockRejectionFindFirst.mockResolvedValue(null); // not finally rejected
 });
 
 // ─── createLearningCandidate ──────────────────────────────────────────────────

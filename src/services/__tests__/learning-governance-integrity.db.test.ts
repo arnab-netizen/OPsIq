@@ -68,6 +68,31 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] learning governance integrity", () =
     expect(all.map((c) => c.id)).toEqual(expect.arrayContaining([c1, c2]));
   });
 
+  /** A client whose candidate-audit-entry writes fail, both on the plain client and inside any transaction it opens. */
+  function auditUnavailable() {
+    const boom = { create: async () => { throw new Error("audit store unavailable"); } };
+    return new Proxy(db as object, {
+      get(target, prop, recv) {
+        if (prop === "$transaction") return (fn: (tx: unknown) => Promise<unknown>) => db.$transaction((tx) => fn(new Proxy(tx as object, { get(t, p, r) { return p === "controlledLearningCandidateAuditEntry" ? boom : Reflect.get(t, p, r); } })));
+        if (prop === "controlledLearningCandidateAuditEntry") return boom;
+        return Reflect.get(target, prop, recv);
+      },
+    });
+  }
+
+  it("REPRODUCTION: candidate creation and its audit entry commit together - an audit failure leaves no candidate behind", async () => {
+    const marker = `atomic-create ${randomUUID()}`;
+    await expect(createLearningCandidate(auditUnavailable() as never, { workspaceId: wsA, actorId: sole, businessId: bizA1, evidenceSummary: marker, classificationInput: classificationFor(wsA) })).rejects.toThrow(/audit store unavailable/);
+    expect(await db.controlledLearningCandidate.count({ where: { workspaceId: wsA, evidenceSummary: marker } })).toBe(0);
+  });
+
+  it("control: creation with a working audit store writes the candidate and exactly one audit entry", async () => {
+    const marker = `atomic-create-ok ${randomUUID()}`;
+    const made = await createLearningCandidate(db as never, { workspaceId: wsA, actorId: sole, businessId: bizA1, evidenceSummary: marker, classificationInput: classificationFor(wsA) });
+    expect(await db.controlledLearningCandidate.count({ where: { id: made.id, evidenceSummary: marker } })).toBe(1);
+    expect(await db.controlledLearningCandidateAuditEntry.count({ where: { candidateId: made.id } })).toBe(1);
+  });
+
   it("a business of another workspace, or an unknown one, is refused (not returned as an empty list)", async () => {
     await expect(listLearningCandidatesForWorkspace(db as never, wsA, { businessId: bizB1 })).rejects.toBeInstanceOf(BusinessScopeError);
     await expect(listLearningCandidatesForWorkspace(db as never, wsA, { businessId: randomUUID() })).rejects.toBeInstanceOf(BusinessScopeError);
