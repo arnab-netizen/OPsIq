@@ -68,10 +68,15 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] learning classification consistency 
     }
   }, 120_000);
 
-  it("control: a fully consistent record reaches a promotable stored status and is promoted (the fixture and route work)", async () => {
+  // Amended under the owner's create-route decision (server authority over eligibility facts): this control previously pinned that a
+  // client-asserted, internally consistent record is promoted. An API-created candidate may no longer become eligible from client
+  // assertions, so the control now pins the replacement behaviour. The classifier-level consistency invariant (a violation can never
+  // leave a promotable status) stays covered exhaustively by controlled-learning-classification-matrix.test.ts, and the legitimate
+  // route to eligibility by learning-create-route-server-authority.db.test.ts.
+  it("control: a fully consistent client-asserted record is held awaiting server verification and cannot be promoted (the fixture and route work)", async () => {
     const r = await submitAndPromote(body());
-    expect(r.eligibleReported).toBe(true); expect(PROMOTABLE).toContain(r.storedStatus);
-    expect(r.promoteStatus).toBe(200); expect(r.lockedAfter).toBe(true);
+    expect(r.eligibleReported).toBe(false); expect(PROMOTABLE).not.toContain(r.storedStatus);
+    expect(r.promoteStatus).toBe(422); expect(r.lockedAfter).toBe(false);
   });
 
   const mismatches = ["ownerDecisionWorkspaceId", "actionWorkspaceId", "outcomeWorkspaceId", "humanReviewWorkspaceId"] as const;

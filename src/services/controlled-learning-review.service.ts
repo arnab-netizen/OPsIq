@@ -18,9 +18,9 @@ export function classifyReviewIndependence(submitterId: string | null | undefine
   return submitterId === reviewerId ? "SELF" : "INDEPENDENT";
 }
 
-type SubmitterReader = { controlledLearningCandidateAuditEntry: { findFirst(args: unknown): Promise<{ actorId: string | null } | null> } };
+export type SubmitterReader = { controlledLearningCandidateAuditEntry: { findFirst(args: unknown): Promise<{ actorId: string | null } | null> } };
 
-async function findSubmitterId(db: SubmitterReader, workspaceId: string, candidateId: string): Promise<string | null> {
+export async function findSubmitterId(db: SubmitterReader, workspaceId: string, candidateId: string): Promise<string | null> {
   const entry = await db.controlledLearningCandidateAuditEntry.findFirst({
     where: { workspaceId, candidateId, action: { in: ["SUBMITTED", "REJECTED"] } },
     orderBy: { timestamp: "asc" },
