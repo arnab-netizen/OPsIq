@@ -31,6 +31,7 @@ const eligibleCandidate = {
 function makePrisma(overrides: Record<string, unknown> = {}) {
   return {
     controlledLearningRollbackEvent: { findFirst: vi.fn().mockResolvedValue(null) }, // rollback guard: this candidate was not rolled back
+    controlledLearningRejection: { findFirst: vi.fn().mockResolvedValue(null) }, // final-rejection guard: this candidate was not finally rejected
     controlledLearningCandidate: {
       findFirst: vi.fn().mockResolvedValue(eligibleCandidate),
     },

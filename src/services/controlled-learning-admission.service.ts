@@ -268,7 +268,7 @@ export async function admitCandidate(
   // and review writes also take. Under that lock the state cannot change until this commit, so an admission can never
   // be written against a rollback (or superseding review / unmitigated critical harm) that is already committed, and a
   // concurrent duplicate is refused cleanly instead of failing on the unique index.
-  type Tx = Pick<PrismaClient, "controlledLearningCandidate" | "controlledLearningRollbackEvent" | "controlledLearningReview" | "controlledLearningHarmEvent" | "controlledLearningAdmission" | "controlledLearningCandidateAuditEntry"> &
+  type Tx = Pick<PrismaClient, "controlledLearningCandidate" | "controlledLearningRollbackEvent" | "controlledLearningRejection" | "controlledLearningReview" | "controlledLearningHarmEvent" | "controlledLearningAdmission" | "controlledLearningCandidateAuditEntry"> &
     { $queryRaw?: (q: TemplateStringsArray, ...v: unknown[]) => Promise<unknown> };
   const commit = async (tx: Tx): Promise<AdmitCandidateResult> => {
     // Same lock order as promotion: the outcome lock (across sibling candidates), then this candidate's row lock.
@@ -285,6 +285,10 @@ export async function admitCandidate(
     }
     if (await tx.controlledLearningRollbackEvent.findFirst({ where: { workspaceId, candidateId }, select: { id: true } })) {
       return { admitted: false, violations: ["Candidate was rolled back and cannot be admitted"] };
+    }
+    // A final rejection is terminal and takes this same candidate lock, so under it the rejection state cannot change until this commit.
+    if (await tx.controlledLearningRejection.findFirst({ where: { workspaceId, candidateId }, select: { id: true } })) {
+      return { admitted: false, violations: ["Candidate was finally rejected and cannot be admitted"] };
     }
     const self = await tx.controlledLearningCandidate.findFirst({ where: { id: candidateId, workspaceId }, select: { id: true, businessId: true, sourceActionId: true, sourceOutcomeId: true } });
     const { hasOtherEffectiveLearning } = await import("@/services/controlled-learning-candidate.service");

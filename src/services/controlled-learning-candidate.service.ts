@@ -305,6 +305,10 @@ export async function promoteLearningCandidate(
   const write = async (c: PrismaClient): Promise<{ promoted: boolean; violations: string[] }> => {
     if (typeof c.$executeRaw === "function") await lockOutcome(c, outcomeLockKey(workspaceId, candidate.businessId, candidate.sourceActionId, candidate.sourceOutcomeId));
     if (typeof c.$queryRaw === "function") await lockCandidateRow(c, workspaceId, candidateId);
+    // A final rejection is terminal: the rejection takes this same lock, so under it the rejection state cannot change until this commit.
+    if (await c.controlledLearningRejection.findFirst({ where: { workspaceId, candidateId }, select: { id: true } })) {
+      return { promoted: false, violations: ["Candidate was finally rejected and cannot be promoted"] };
+    }
     if (governed) {
       const latest = await c.controlledLearningReview.findFirst({
         where: { candidateId, workspaceId }, orderBy: [{ reviewedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }], select: { decision: true, reviewerId: true },
