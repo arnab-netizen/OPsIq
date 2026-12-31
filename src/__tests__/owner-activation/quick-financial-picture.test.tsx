@@ -94,12 +94,19 @@ describe("first quick-entry surface (requirements 2–5, 11, 16)", () => {
     expect(form.outerHTML).not.toMatch(/\bw-\[\d+px\]|\bw-(72|80|96)\b|min-w-\[/);
   });
   it("states the period honestly and defaults to a COMPLETED month", () => {
+    // quickReportingPeriods reads the device clock and withholds "This month so far" on the month's final day (its end date has been
+    // reached, so the shared period rule calls it completed). The wall clock must not decide this test: read at mid-month.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const midMonth = new Date(); midMonth.setDate(15); midMonth.setHours(12, 0, 0, 0); vi.setSystemTime(midMonth);
+    try { runPeriodAssertions(); } finally { vi.useRealTimers(); }
+  });
+  function runPeriodAssertions() {
     mountComponent();
     expect((document.querySelector('input[name="period"]') as HTMLInputElement).checked).toBe(true);
     expect(screen.queryByTestId("quick-provisional-note")).toBeNull();
     fireEvent.click(screen.getByLabelText("This month so far"));
     expect(screen.getByTestId("quick-provisional-note").textContent).toMatch(/provisional/);
-  });
+  }
 });
 
 describe("field semantics and truthful feedback (6–8)", () => {
