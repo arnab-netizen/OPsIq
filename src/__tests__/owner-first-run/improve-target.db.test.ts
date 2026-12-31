@@ -5,7 +5,7 @@
  *
  * Run: OPSIQ_DB_TARGET=local TEST_WITH_DB=true DATABASE_URL=<loopback throwaway> npx vitest run src/__tests__/owner-first-run/improve-target.db.test.ts
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { randomUUID } from "crypto";
 import { Client } from "pg";
 import { db } from "@/lib/db";
@@ -42,8 +42,16 @@ async function makeTenant() {
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;
 
 /** The previous calendar month (a COMPLETED period) and the one before it. */
+/**
+ * A fixed instant in the MIDDLE of the real current UTC month. The period fixtures below are calendar months, and a month whose end
+ * date has been reached counts as "completed" (evidencePeriodState), so on the final day of every month the "in-progress" fixture is
+ * no longer in progress for a read made with the real clock. Tests that assert in-progress behaviour read at this instant instead
+ * of the wall clock; nothing else in the file depends on it.
+ */
+const MID_MONTH = (() => { const n = new Date(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), 15, 12)); })();
+
 function months() {
-  const now = new Date();
+  const now = MID_MONTH;
   const lastEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0));
   const lastStart = new Date(Date.UTC(lastEnd.getUTCFullYear(), lastEnd.getUTCMonth(), 1));
   const thisStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -178,8 +186,12 @@ describe("[db] a read goes stale when the bank balance it depends on changes", (
 });
 
 describe("[db] the read's head snapshot and first-read sufficiency cannot disagree", () => {
+  // Several readers under test take the instant from the wall clock (the Cashflow loader, getFirstRunContext), so the clock itself is pinned to mid-month
+  // for this block: the final day of a month would otherwise turn the "in-progress" fixture into a completed one for those readers.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(MID_MONTH); });
+  afterEach(() => { vi.useRealTimers(); });
   async function sufficiencyOf(t: Tenant, businessId: string) {
-    const deps = { db: db as any, workspaceId: t.workspaceId, businessId, now: new Date() };
+    const deps = { db: db as any, workspaceId: t.workspaceId, businessId, now: MID_MONTH };
     return loadFirstReadSufficiency(deps, await prefetchOwnerDomainRows(deps));
   }
   it("[db] completed period insufficient + in-progress period sufficient: sufficiency rests on the in-progress snapshot, so the read is about THAT snapshot", async () => {
@@ -190,7 +202,7 @@ describe("[db] the read's head snapshot and first-read sufficiency cannot disagr
     const suff = await sufficiencyOf(t, business.id);
     expect(suff.sufficient).toBe(true);
     expect(suff.basis).toBe("provisional");
-    const ev = await firstRunEvidence(t.workspaceId, business.id);
+    const ev = await firstRunEvidence(t.workspaceId, business.id, MID_MONTH);
     expect(ev.headSnapshotId).toBe(provisional.id);
     expect(ev.headSnapshotId).not.toBe(completed.id);
     expect((await getFirstRunContext(t.workspaceId)).currentSnapshotId).toBe(provisional.id);
@@ -201,7 +213,7 @@ describe("[db] the read's head snapshot and first-read sufficiency cannot disagr
     const completed: any = await createFinancialSnapshot(business.id, figures() as any, t.userId, t.workspaceId);
     await createFinancialSnapshot(business.id, figures({ ...M.current }) as any, t.userId, t.workspaceId);
     expect((await sufficiencyOf(t, business.id)).basis).toBe("completed");
-    expect((await firstRunEvidence(t.workspaceId, business.id)).headSnapshotId).toBe(completed.id);
+    expect((await firstRunEvidence(t.workspaceId, business.id, MID_MONTH)).headSnapshotId).toBe(completed.id);
   });
   it("[db] nothing sufficient: the head is the completed snapshot the owner can see and fix (unchanged behaviour)", async () => {
     const t = await makeTenant();
@@ -209,7 +221,7 @@ describe("[db] the read's head snapshot and first-read sufficiency cannot disagr
     const completed: any = await createFinancialSnapshot(business.id, { ...M.last, currency: "GBP", revenue: 9000 } as any, t.userId, t.workspaceId);
     await createFinancialSnapshot(business.id, { ...M.current, currency: "GBP", revenue: 100 } as any, t.userId, t.workspaceId);
     expect((await sufficiencyOf(t, business.id)).sufficient).toBe(false);
-    expect((await firstRunEvidence(t.workspaceId, business.id)).headSnapshotId).toBe(completed.id);
+    expect((await firstRunEvidence(t.workspaceId, business.id, MID_MONTH)).headSnapshotId).toBe(completed.id);
   });
 });
 

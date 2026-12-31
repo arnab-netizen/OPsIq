@@ -29,7 +29,8 @@
       "claude/learning-create-route-server-authority": false,
       "claude/billing-replay-test-clock-pin": false,
       "claude/learning-final-rejection-lifecycle": false,
-      "claude/learning-blocked-admission-fault-evidence": false
+      "claude/learning-blocked-admission-fault-evidence": false,
+      "claude/main-gate-month-end-clock-pin": false
     }
   },
   "crons": [
