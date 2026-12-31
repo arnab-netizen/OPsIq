@@ -10,6 +10,7 @@ import { quickReportingPeriods, runQuickStart, retryDiagnosis, type QuickStartAp
 import { evidencePeriodState } from "@/services/owner-spine/current-diagnosis-cycle";
 import { loadFirstReadSufficiency } from "@/services/owner-mode/owner-onboarding.service";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 describe("parseQuickAmount — blank is unknown, zero is known", () => {
   it("blank / whitespace / null → blank (never 0)", () => {
     for (const raw of ["", "   ", null, undefined]) expect(parseQuickAmount(raw)).toEqual({ kind: "blank" });
@@ -167,7 +168,7 @@ describe("loadFirstReadSufficiency — service-level, scoped, provisional-aware"
     const { db, findFirst } = fakeDb(null);
     await loadFirstReadSufficiency({ db, workspaceId: "w1", businessId: "b1", now }, rowsWith(null));
     const arg = findFirst.mock.calls[0] as unknown as [{ where: Record<string, unknown> }];
-    expect(arg[0].where).toMatchObject({ workspaceId: "w1", businessId: "b1", supersededById: null, periodStart: { lte: now }, periodEnd: { gt: now } });
+    expect(arg[0].where).toMatchObject({ workspaceId: "w1", businessId: "b1", supersededById: null, periodStart: { lte: now }, periodEnd: { gt: evidenceCompletionCutoff(now) } });
   });
   it("completed snapshot with fixed costs only (no variable) is sufficient", async () => {
     const { db } = fakeDb(null);

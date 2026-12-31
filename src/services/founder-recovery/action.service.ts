@@ -19,6 +19,7 @@ import { enforceOwnerActionGates, type OwnerGateAssessment } from "@/services/ow
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 import { recoveryActionFindingCode } from "@/services/owner-home/owner-decision-candidates";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 export interface UpdateRecoveryActionInput {
   status?: string;
   assignedToUserId?: string | null;
@@ -137,7 +138,7 @@ export async function updateRecoveryAction(
   if (updated.status === "completed") {
     try {
       const latestSnapshot = await db.ownerMetricSnapshot.findFirst({
-        where: { businessId: updated.businessId, workspaceId, periodEnd: { lte: new Date() } },
+        where: { businessId: updated.businessId, workspaceId, periodEnd: { lte: evidenceCompletionCutoff(new Date()) } },
         orderBy: { periodEnd: "desc" },
         select: { id: true },
       });

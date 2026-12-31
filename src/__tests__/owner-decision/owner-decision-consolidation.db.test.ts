@@ -61,7 +61,7 @@ beforeAll(async () => {
 });
 
 function period() {
-  const end = new Date();
+  const end = new Date(Date.now() - 86_400_000); // yesterday: a period ending today is still provisional (final-day contract)
   const start = new Date(end.getTime() - 29 * 86_400_000);
   return { periodStart: start.toISOString().slice(0, 10), periodEnd: end.toISOString().slice(0, 10) };
 }

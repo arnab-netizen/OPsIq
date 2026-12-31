@@ -32,8 +32,8 @@ function isoDate(y: number, m: number, d: number): string {
  * Reporting periods offered without asking the owner for dates. OpsIQ has no authoritative business
  * timezone, so the calendar month is taken from the owner's own device clock; each option is kept only
  * if the shared `evidencePeriodState` confirms it is what its label says ("completed" for last month,
- * "provisional" for this month so far) — an option that would classify differently (e.g. the final day
- * of a month, when the end date has already passed) is withheld rather than mislabelled.
+ * "provisional" for this month so far) — an option that would classify differently is withheld rather than mislabelled.
+ * The final calendar day of a month is still part of "this month so far" (period-timing.ts: provisional until the next day).
  */
 export function quickReportingPeriods(now: Date): QuickPeriodOption[] {
   const y = now.getFullYear();
