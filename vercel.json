@@ -30,7 +30,8 @@
       "claude/billing-replay-test-clock-pin": false,
       "claude/learning-final-rejection-lifecycle": false,
       "claude/learning-blocked-admission-fault-evidence": false,
-      "claude/main-gate-month-end-clock-pin": false
+      "claude/main-gate-month-end-clock-pin": false,
+      "claude/next-security-16-5-3": false
     }
   },
   "crons": [
