@@ -1,6 +1,8 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { assertWorkspaceScopedQuery } from "@/domain/owner-mode/security-rules";
 import { lockCandidateRow } from "@/services/controlled-learning-candidate.service";
+import { emitAuditEvent } from "@/infra/audit";
+import { AUDIT_EVENTS } from "@/domain/constants/audit-events";
 import { decisiveEvidenceVersion, evidenceUnchangedUnderLock, EVIDENCE_CHANGED_VIOLATION } from "@/services/controlled-learning-decisive-evidence.service";
 import {
   EVIDENCE_ORIGIN_FORBIDDEN,
@@ -33,7 +35,45 @@ export interface AdmitCandidateInput {
 export interface AdmitCandidateResult {
   admitted: boolean;
   violations: string[];
+  /** Present (as "NOT_RECORDED") only on a refusal whose own audit entry could not be written: the refusal still stands, but no durable audit record exists for it. */
+  auditEvidence?: "NOT_RECORDED";
   admission?: object;
+}
+
+/**
+ * Writes the audit entry of a REFUSED admission. A refusal is fail-closed whether or not this write succeeds: the caller returns
+ * the refusal either way. When the entry cannot be written, explicit operational fault evidence is emitted through the existing
+ * workspace audit trail (and logged), and the result tells the caller the refusal has no durable audit entry; it never implies
+ * one. If the fault evidence cannot be written either, only the log remains and the result is still "NOT_RECORDED".
+ */
+async function recordBlockedAdmission(
+  prisma: PrismaClient,
+  e: { workspaceId: string; candidateId: string; actorId: string; action: string; detail: string; timestamp: Date }
+): Promise<"RECORDED" | "NOT_RECORDED"> {
+  try {
+    await prisma.controlledLearningCandidateAuditEntry.create({
+      data: { workspaceId: e.workspaceId, candidateId: e.candidateId, action: e.action, actorId: e.actorId, detail: e.detail, timestamp: e.timestamp },
+    });
+    return "RECORDED";
+  } catch (auditErr) {
+    const errorClass = auditErr instanceof Error ? auditErr.name : typeof auditErr;
+    const errorCode = (auditErr as { code?: unknown } | null)?.code;
+    console.error("[audit] Blocked-admission audit entry NOT recorded", { action: e.action, candidateId: e.candidateId, workspaceId: e.workspaceId, errorClass, errorCode });
+    try {
+      await emitAuditEvent({
+        eventName: AUDIT_EVENTS.CONTROLLED_LEARNING_AUDIT_WRITE_FAILED,
+        workspaceId: e.workspaceId,
+        actorId: e.actorId,
+        entityType: "controlled_learning_candidate",
+        entityId: e.candidateId,
+        payload: { blockedAction: e.action, errorClass, ...(typeof errorCode === "string" ? { errorCode } : {}) },
+        visibility: "internal",
+      });
+    } catch (faultErr) {
+      console.error("[audit] Operational fault evidence for the failed blocked-admission audit entry could not be written either", { candidateId: e.candidateId, workspaceId: e.workspaceId, faultErrorClass: faultErr instanceof Error ? faultErr.name : typeof faultErr });
+    }
+    return "NOT_RECORDED";
+  }
 }
 
 export async function admitCandidate(
@@ -120,14 +160,14 @@ export async function admitCandidate(
     const live = await liveEligibility(workspaceId, candidateId);
     if (live.applicable) {
       if (!live.eligible) {
-        try {
-          await prisma.controlledLearningCandidateAuditEntry.create({
-            data: { workspaceId, candidateId, action: "ADMISSION_BLOCKED_EVIDENCE_NOT_CURRENT", actorId: admittedBy, detail: "Admission blocked: the current server evidence and review no longer establish eligibility", timestamp: admittedAt },
-          });
-        } catch (auditErr) {
-          console.error("[audit] Failed to write admission-blocked-evidence-not-current audit entry", { candidateId, workspaceId, auditErr });
-        }
-        return { admitted: false, violations: ["Candidate evidence no longer establishes eligibility (revoked, withdrawn, stale or changed evidence); admission refused"] };
+        const auditEvidence = await recordBlockedAdmission(prisma, {
+          workspaceId, candidateId, actorId: admittedBy, action: "ADMISSION_BLOCKED_EVIDENCE_NOT_CURRENT", detail: "Admission blocked: the current server evidence and review no longer establish eligibility", timestamp: admittedAt,
+        });
+        return {
+          admitted: false,
+          ...(auditEvidence === "NOT_RECORDED" ? { auditEvidence } : {}),
+          violations: ["Candidate evidence no longer establishes eligibility (revoked, withdrawn, stale or changed evidence); admission refused"],
+        };
       }
       authoritativeOutcomeAt = live.outcomeRecordedAt;
     }
@@ -136,43 +176,23 @@ export async function admitCandidate(
   // Guard 2b (HIGH-3): server-side outcome window enforcement — never trust caller-provided flag
   const outcomeRecordedAt: Date | null = (authoritativeOutcomeAt !== undefined ? authoritativeOutcomeAt : candidate.outcomeRecordedAt) ?? null;
   if (!outcomeRecordedAt) {
-    try {
-      await prisma.controlledLearningCandidateAuditEntry.create({
-        data: {
-          workspaceId,
-          candidateId,
-          action: "ADMISSION_BLOCKED_NO_OUTCOME_TIMESTAMP",
-          actorId: admittedBy,
-          detail: "Admission blocked: outcomeRecordedAt not set — cannot verify outcome window elapsed",
-          timestamp: admittedAt,
-        },
-      });
-    } catch (auditErr) {
-      console.error("[audit] Failed to write admission-blocked-no-outcome-timestamp audit entry", { candidateId, workspaceId, auditErr });
-    }
+    const auditEvidence = await recordBlockedAdmission(prisma, {
+      workspaceId, candidateId, actorId: admittedBy, action: "ADMISSION_BLOCKED_NO_OUTCOME_TIMESTAMP", detail: "Admission blocked: outcomeRecordedAt not set — cannot verify outcome window elapsed", timestamp: admittedAt,
+    });
     return {
       admitted: false,
+      ...(auditEvidence === "NOT_RECORDED" ? { auditEvidence } : {}),
       violations: ["Outcome timestamp not recorded — outcome window cannot be verified server-side"],
     };
   }
   const daysSinceOutcome = (admittedAt.getTime() - outcomeRecordedAt.getTime()) / (1000 * 60 * 60 * 24);
   if (daysSinceOutcome < OUTCOME_WINDOW_MIN_DAYS) {
-    try {
-      await prisma.controlledLearningCandidateAuditEntry.create({
-        data: {
-          workspaceId,
-          candidateId,
-          action: "ADMISSION_BLOCKED_OUTCOME_WINDOW_NOT_ELAPSED",
-          actorId: admittedBy,
-          detail: `Admission blocked: outcome window requires ${OUTCOME_WINDOW_MIN_DAYS} days; only ${daysSinceOutcome.toFixed(1)} days elapsed since outcomeRecordedAt`,
-          timestamp: admittedAt,
-        },
-      });
-    } catch (auditErr) {
-      console.error("[audit] Failed to write admission-blocked-outcome-window audit entry", { candidateId, workspaceId, auditErr });
-    }
+    const auditEvidence = await recordBlockedAdmission(prisma, {
+      workspaceId, candidateId, actorId: admittedBy, action: "ADMISSION_BLOCKED_OUTCOME_WINDOW_NOT_ELAPSED", detail: `Admission blocked: outcome window requires ${OUTCOME_WINDOW_MIN_DAYS} days; only ${daysSinceOutcome.toFixed(1)} days elapsed since outcomeRecordedAt`, timestamp: admittedAt,
+    });
     return {
       admitted: false,
+      ...(auditEvidence === "NOT_RECORDED" ? { auditEvidence } : {}),
       violations: [`Outcome window not elapsed: ${OUTCOME_WINDOW_MIN_DAYS} days required, ${daysSinceOutcome.toFixed(1)} days elapsed`],
     };
   }
@@ -181,22 +201,12 @@ export async function admitCandidate(
   const dbEligibilityStatus = candidate.eligibilityStatus as ControlledLearningEligibilityStatus;
   const allowsPromotion = ELIGIBILITY_ALLOWS_PROMOTION[dbEligibilityStatus] ?? false;
   if (!allowsPromotion) {
-    try {
-      await prisma.controlledLearningCandidateAuditEntry.create({
-        data: {
-          workspaceId,
-          candidateId,
-          action: "ADMISSION_BLOCKED_INELIGIBLE",
-          actorId: admittedBy,
-          detail: `Admission blocked: DB eligibilityStatus=${dbEligibilityStatus} does not allow admission`,
-          timestamp: admittedAt,
-        },
-      });
-    } catch (auditErr) {
-      console.error("[audit] Failed to write admission-blocked-ineligible audit entry", { candidateId, workspaceId, auditErr });
-    }
+    const auditEvidence = await recordBlockedAdmission(prisma, {
+      workspaceId, candidateId, actorId: admittedBy, action: "ADMISSION_BLOCKED_INELIGIBLE", detail: `Admission blocked: DB eligibilityStatus=${dbEligibilityStatus} does not allow admission`, timestamp: admittedAt,
+    });
     return {
       admitted: false,
+      ...(auditEvidence === "NOT_RECORDED" ? { auditEvidence } : {}),
       violations: [
         `Candidate DB eligibility status does not allow admission: ${dbEligibilityStatus}`,
       ],
@@ -212,22 +222,12 @@ export async function admitCandidate(
   });
   const approvedReview = latestReview?.decision === "APPROVED" ? latestReview : null;
   if (!approvedReview) {
-    try {
-      await prisma.controlledLearningCandidateAuditEntry.create({
-        data: {
-          workspaceId,
-          candidateId,
-          action: "ADMISSION_BLOCKED_NO_APPROVED_REVIEW",
-          actorId: admittedBy,
-          detail: "Admission blocked: no APPROVED review found for candidate",
-          timestamp: admittedAt,
-        },
-      });
-    } catch (auditErr) {
-      console.error("[audit] Failed to write admission-blocked-no-review audit entry", { candidateId, workspaceId, auditErr });
-    }
+    const auditEvidence = await recordBlockedAdmission(prisma, {
+      workspaceId, candidateId, actorId: admittedBy, action: "ADMISSION_BLOCKED_NO_APPROVED_REVIEW", detail: "Admission blocked: no APPROVED review found for candidate", timestamp: admittedAt,
+    });
     return {
       admitted: false,
+      ...(auditEvidence === "NOT_RECORDED" ? { auditEvidence } : {}),
       violations: [
         "No APPROVED review found for candidate — a review must be completed and approved before admission",
       ],
@@ -240,22 +240,12 @@ export async function admitCandidate(
     select: { id: true },
   });
   if (criticalHarm) {
-    try {
-      await prisma.controlledLearningCandidateAuditEntry.create({
-        data: {
-          workspaceId,
-          candidateId,
-          action: "ADMISSION_BLOCKED_CRITICAL_HARM",
-          actorId: admittedBy,
-          detail: "Admission blocked: unmitigated CRITICAL harm event exists",
-          timestamp: admittedAt,
-        },
-      });
-    } catch (auditErr) {
-      console.error("[audit] Failed to write admission-blocked-harm audit entry", { candidateId, workspaceId, auditErr });
-    }
+    const auditEvidence = await recordBlockedAdmission(prisma, {
+      workspaceId, candidateId, actorId: admittedBy, action: "ADMISSION_BLOCKED_CRITICAL_HARM", detail: "Admission blocked: unmitigated CRITICAL harm event exists", timestamp: admittedAt,
+    });
     return {
       admitted: false,
+      ...(auditEvidence === "NOT_RECORDED" ? { auditEvidence } : {}),
       violations: [
         "Candidate has an unmitigated CRITICAL harm event — admission blocked until harm is mitigated",
       ],

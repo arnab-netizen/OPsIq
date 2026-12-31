@@ -46,7 +46,7 @@ export const POST = withCanonicalEnforcement(
       admissionNotes: body.admissionNotes,
     });
     if (!result.admitted) {
-      return canonicalJson({ violations: result.violations }, { status: 422 });
+      return canonicalJson({ violations: result.violations, ...(result.auditEvidence ? { auditEvidence: result.auditEvidence } : {}) }, { status: 422 });
     }
     return canonicalJson({ admission: result.admission }, { status: 201 });
   },

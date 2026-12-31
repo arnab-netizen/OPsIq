@@ -28,7 +28,8 @@
       "claude/learning-audit-atomicity": false,
       "claude/learning-create-route-server-authority": false,
       "claude/billing-replay-test-clock-pin": false,
-      "claude/learning-final-rejection-lifecycle": false
+      "claude/learning-final-rejection-lifecycle": false,
+      "claude/learning-blocked-admission-fault-evidence": false
     }
   },
   "crons": [
