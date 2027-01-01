@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { resolveQboConfig, type QboEnvironment, type QboProviderConfig } from "@/domain/quickbooks/qbo-config";
 import { QboProviderError } from "@/domain/quickbooks/qbo-errors";
+import { closedMonths } from "@/domain/quickbooks/qbo-report-model";
 import type { QboReportName } from "@/domain/quickbooks/qbo-read-catalog";
 import { beginQboAuthorization, consumeQboAuthorizationState, finalizeQboConnection } from "@/services/quickbooks/qbo-connection.service";
 import type { QboTokenGrant } from "@/services/quickbooks/qbo-oauth.service";
@@ -124,8 +125,9 @@ export function makeFakeIntuit(books: Record<string, MonthBooks> = {}, company =
   return f;
 }
 
-export const monthKeys = (n = 12, now = new Date()): string[] => {
-  const out: string[] = [];
-  for (let i = 1; i <= n; i++) out.push(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)).toISOString().slice(0, 10));
-  return out;
-};
+/**
+ * The closed months the product will sync at `now`, newest first ("YYYY-MM-01"). Derived from the product's own closure rule
+ * (a month closes one UTC day after it ends), so on the first UTC day of a month the just-ended month is correctly absent
+ * instead of being assumed closed by a fixture that ignores the grace day.
+ */
+export const monthKeys = (n = 12, now = new Date()): string[] => closedMonths(now, n).map((m) => m.start);
