@@ -1,0 +1,47 @@
+name: Backup Watchdog (missed backup / failed rehearsal, read-only)
+
+# Independent monitor: fails when the encrypted R2 backup or its ciphertext rehearsal is missing, stale, failed, stuck, not
+# ACTIVE, or unreadable. Unlike the backup workflows it watches, it still reports when those are disabled or never
+# scheduled, which is the failure mode that left production without a recoverable backup unnoticed.
+#
+# NO SCHEDULE YET (deliberate). dispatch-only until the owner separately authorises workflow activation. Proposed cadence when
+# authorised: every 6 hours, e.g.  schedule: [{ cron: '23 */6 * * *' }]  (a failed run emails the repository owner).
+#
+# Holds no database, R2, age or bucket credential and no GitHub environment; only the built-in token with actions: read.
+# It reads workflow state and run history only. It cannot inspect R2 contents (owner-run verify-r2-backup-domain.ts does).
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: backup-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    name: Backup health
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Evaluate backup and rehearsal health
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -o pipefail
+          node scripts/backup/backup-watchdog.mjs | tee backup-health.txt
+          status=${PIPESTATUS[0]}
+          { echo '### Backup health'; echo '```'; cat backup-health.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

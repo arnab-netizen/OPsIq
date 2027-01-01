@@ -330,3 +330,63 @@ the CI DB job does not ship it, so it is a local/owner-run proof): role provisio
 credential-check pass/fail matrix, backup as `opsiq_backup` with two recipients, restore with EITHER
 identity alone producing identical per-table row counts and content digests, wrong key / tampered
 ciphertext / production target all refused, and every reconciliation outcome above.
+
+## Recovery strategy reconciliation and remediation preparation (2027-01-01, owner-authorised preparation only)
+
+Status: PREPARATION. Nothing here changes Production, retention, snapshots, credentials or workflows. Database recoverability stays a **critical release blocker** until a timed, representative, independently witnessed recovery succeeds. Engineering acceptance targets (adopted, UNPROVEN): **RPO 24 hours, RTO 4 hours**.
+
+### 1. Observed facts (control-plane metadata and run history only; no business record read)
+
+- Production Neon project `patient-lake-61323111` (plan `launch_v3`), branch `production`, ~86 MB logical. `history_retention_seconds=21600` (6 h). Two manual snapshots (`pre-main-batch-2026-11-22`, `gate2-pre-migration-2026-12-19`). No automatic snapshot schedule. One archived restore-proof branch. Latest independently verified recoverable timestamp: **none**.
+- Legacy `scheduled-backup.yml` was last successful on 2026-10-27, failed on 2026-10-28 (pg_dump exited within about 0.4 s of starting; the script hides pg_dump's stderr, so the cause is NOT determinable from the retained log) and was disabled manually on 2026-10-28. **The QBO gate was not the cause of that failure**: the gate (#642) reached main on 2026-11-13, after the failure and the disablement; the failed run's commit does not contain it. Earlier text that presents the disablement as a gate decision describes the later rationale, not the cause.
+- `scheduled-backup-r2.yml` has one run (2026-11-17, preflight failed: no `backup-write` configuration). `restore-rehearsal.yml` (legacy, artifact-based) still runs monthly and fails by design; it should be retired when the R2 rehearsal is scheduled.
+
+### 2. Reconciling the owner decisions (each stays in force)
+
+| Owner decision | Effect on the recovery strategy |
+| --- | --- |
+| Neon history-retention target **0 s** for Production (QBO_ERASURE_DESIGN.md, D3) | The proposed increase to the plan maximum is **withdrawn**. It is not authorised and is incompatible with D3 once Production QuickBooks is enabled. If the owner ever wants a longer window while Production holds no QuickBooks data, it is a temporary state with a hard exit gate: set back to 0 and verified (API reports 0; a restore point before the change timestamp is refused) **before** the first Production QuickBooks connection. |
+| No Production snapshot or branch may hold erased QuickBooks data; D3 step 2 requires none to exist before QBO enablement | The two existing snapshots and the archived restore-proof branch must be **deleted before the first Production QuickBooks connection** (each is its own deletion domain). That deletion is destructive and needs its own authorisation; it is listed, not done. **Neon automatic snapshot schedules are not adopted** while D3 stands: scheduled snapshots (35-day maximum, 100 manual snapshots included on paid plans, storage billed at $0.09/GB-month per Neon documentation) would create exactly the deletion domain D3 forbids once QBO data exists. |
+| Option B: no whole-database dump while Production holds QuickBooks data (fail-closed gate) | The gate applies equally to the R2 path. Provisioning R2 does not make Production backup-able once QBO data exists. |
+| 7-day Bucket Lock on `backups/`, 35-day lifecycle, indefinite lock on `erasure-ledger/` | Unchanged. Not altered by this preparation. |
+| Crypto-erasure rejected for V1 (revisit if backup retention cannot be bounded) | Not triggered: R2 backups are bounded at 35 days. |
+
+**Resulting state matrix.**
+
+| Production state | Recovery that is policy-compliant today | Gap |
+| --- | --- | --- |
+| No QuickBooks data (pre-QBO pilot; expected today, UNVERIFIED because checking means reading Production) | Encrypted R2 backup (gate ALLOWs), offline-keyed restore, erasure-ledger reconciliation on restore. Optional temporary Neon history window only by separate authorisation and only until the D3 exit gate. | R2 not provisioned; no supervised first backup; no real restore; no schedule. RPO/RTO unproven. |
+| QuickBooks data present or `PRODUCTION_QBO_ENABLED` not empty/`false` | **None.** Gate blocks every dump; D3 removes PITR and snapshots. | Production is unrecoverable by design. A raw `qbo_*` exclusion is insufficient because Intuit-derived values sit in Finance, Cashflow, audit payloads, diagnoses, decisions and budgets. |
+
+**Policy-compliant alternatives for the QuickBooks-present state (owner decision; none implemented):**
+
+- **A (recommended; no policy change, no new code).** Keep Production QuickBooks disabled for the owner pilot until a QuickBooks-compatible recovery design is accepted; QuickBooks stays sandbox-only. Recoverability for the pilot then rests on the R2 path above. This is consistent with RELEASE_HOLD.
+- **B (engineering, needs owner sign-off).** Workspace-scoped backup: dump only tenants with no QuickBooks connection and no QuickBooks-derived rows, using the existing QBO derived-family classification (direct DB fixtures already enumerate every derived family; an unregistered reference is a blocker). QuickBooks-connected tenants remain unrecoverable by backup. New tooling; must keep the gate as the default-deny control.
+- **C (policy decision plus processor/Intuit terms).** Permit QuickBooks-containing encrypted backups bounded at 35 days and rely on the erasure ledger replayed at restore. The 7-day Bucket Lock makes early deletion impossible, so erasure latency and Intuit's "securely delete on request" wording must be accepted in writing first. Not recommended without that.
+- **D (policy reversal).** A short Neon history window with processor terms. Contradicts D3; not recommended.
+- **Not acceptable:** bypassing or loosening the gate, excluding only `qbo_*` tables, or treating encryption alone as satisfying erasure.
+
+### 3. Cost and entitlement assessment (documentation-derived; plan charges are UNVERIFIED)
+
+- **Neon (`launch_v3`)**: history window default 1 day and maximum 7 days on Launch (Production is deliberately set lower at 6 h); 100 manual snapshots included; scheduled snapshots do not count toward that limit, are kept at most 35 days, storage $0.09/GB-month. For ~86 MB, even a full-size copy per day for 35 days is about 3 GB, roughly $0.27/month at the documented rate (an upper-bound estimate; snapshots are incremental). Not adopted now (see above), so **$0 proposed**.
+- **Cloudflare R2**: free tier 10 GB-month storage, 1 M Class A and 10 M Class B operations per month, egress free, Bucket Lock available. A daily backup at 35-day retention is under about 1.1 GB even at 30 MB per object (the synthetic rehearsal measured 5.7 MB for 103 MB logical, but real data compresses less) and a few hundred operations per month, so it fits the free allowances **if** the owner's Cloudflare account has R2 enabled on an allowed plan. Whether R2 is enabled, whether a payment method is required to enable it, and any overage are **UNVERIFIED** (this session has no Cloudflare access and must not hold one). Standard storage pricing rises to $0.0185/GB-month on 2027-03-15 for existing pay-as-you-go accounts; irrelevant inside the free tier. **No expenditure is authorised or incurred; provisioning must not proceed unless the owner confirms the free allowances in the Cloudflare dashboard.**
+- **GitHub**: the watchdog and rehearsal workflows use standard runner minutes (a few minutes per month); the repository is public.
+
+### 4. Prepared in this change (no activation)
+
+- `scripts/lib/backup-health.mjs`, `scripts/backup/backup-watchdog.mjs` and `.github/workflows/backup-watchdog.yml`: missed-backup / failed-rehearsal / disabled-workflow monitor that still reports when the backup workflow is disabled or unscheduled. Read-only (`actions: read`), no secret, no environment, dispatch-only (no schedule until separately authorised; proposed every 6 h, failure emails the owner). Known limits: runs on GitHub (an outage, or auto-disabling of scheduled workflows after 60 days without repository activity, can silence it); cannot inspect R2 contents (the owner-run `verify-r2-backup-domain.ts` with a separate read-only R2 credential does that monthly). Tests: `src/__tests__/ci-cd/backup-watchdog.test.ts` (13).
+- `src/__tests__/ci-cd/backup-recovery-timed-rehearsal.db.test.ts`: timed end-to-end synthetic rehearsal at production-like size (skips without `age`).
+- Already present and re-run locally with real `age`/`pg_dump`/`psql` on 2027-01-01 (all passing): least-privilege `opsiq_backup` role (`scripts/backup/opsiq-backup-role.sql`) and credential check; two-recipient encryption with either identity alone; wrong-identity, tampered-ciphertext and production-target refusal; manifest HMAC; erasure-ledger append/verify and restore reconciliation (`RESTORE_SERVICEABLE=NO_UNTIL_ERASURE_RECONCILED`); Bucket Lock definition and drift check; credential isolation (writer cannot decrypt); QBO gate fail-closed cases.
+
+### 5. Synthetic rehearsal result (LOCAL_PROVEN on synthetic data only; NOT an RTO proof)
+
+One run, loopback PostgreSQL 16, 103.6 MB logical, 200,457 synthetic rows: backup (role, gate, `pg_dump | gzip | age`, manifest) 0.84 s; decrypt with the escrow identity alone plus restore into a fresh database 1.41 s; row counts and content digest identical, verification 1.38 s; ciphertext 5.7 MB. Not measured and not claimed: R2 transfer, a real Neon restore or project provisioning, application re-pointing, erasure-ledger replay against real records, human authorisation time, real-data compression. The hostile delete/overwrite test against the real provider (step 12 above) remains an owner-supervised step; only the provider-free simulation has run.
+
+### 6. Owner actions required (each needs its own authorisation; none taken)
+
+1. Confirm Cloudflare R2 enablement and free allowances; create the private bucket, the Bucket Lock rules (`scripts/r2-bucket-lock-config.json`) and 35-day lifecycle with a bucket-admin credential that never enters GitHub, the repository, logs or chat.
+2. Generate the two age identities offline (primary, escrow); only the public recipients go into `backup-write`.
+3. Create the `opsiq_backup` role in Production (`scripts/backup/opsiq-backup-role.sql`) and the separate writer/recovery/ledger credentials and environments per this runbook.
+4. Confirm whether Production holds QuickBooks data and the value of `PRODUCTION_QBO_ENABLED` (decides whether the gate ALLOWs).
+5. One supervised first backup, one ciphertext verification, one local restore into a disposable database, the hostile lock test, and a timed rehearsal; only then a separate authorisation may add schedules (backup, rehearsal, watchdog) and retire the legacy rehearsal.
+6. Before any Production QuickBooks connection: delete the snapshots and the archived branch, and set and verify history retention 0 (D3).
