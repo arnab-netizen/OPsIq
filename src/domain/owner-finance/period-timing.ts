@@ -38,6 +38,21 @@ export function evidenceCompletionCutoff(now: Date): Date {
   return new Date(startOfReportingDay(now).getTime() - 1);
 }
 
+const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+/**
+ * The calendar month `offset` months from the reporting month containing `now` (0 = this month, -1 = last month), as the inclusive
+ * date-only range the period contract uses. Derived ONLY from the UTC calendar, never from the device's timezone, so every
+ * device (and the server) agrees on which month "this month" and "last month" are at any instant.
+ */
+export function reportingMonthRange(now: Date, offset: number): { start: string; end: string } {
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth() + offset;
+  const first = new Date(Date.UTC(y, m, 1));
+  const last = new Date(Date.UTC(y, m + 1, 0)); // day 0 of the next month = last day of this one
+  const fmt = (d: Date) => `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  return { start: fmt(first), end: fmt(last) };
+}
+
 export function savedPeriodTiming(period: { periodStart?: string | Date | null; periodEnd?: string | Date | null }, now: Date): SavedPeriodTiming | null {
   if (!period.periodEnd) return null;
   const end = new Date(period.periodEnd).getTime();

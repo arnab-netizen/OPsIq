@@ -302,12 +302,12 @@ describe("review fixes — domain", () => {
 });
 
 import { lastFullCalendarMonth } from "@/lib/owner-quick-start";
-describe("the last full month is built from local calendar parts (never shifted by UTC conversion)", () => {
+describe("the last full month is built from reporting-calendar (UTC) parts (never from the device-local calendar)", () => {
   it("returns the first and last day of the previous month, including year/leap boundaries", () => {
-    expect(lastFullCalendarMonth(new Date(2026, 9, 10))).toEqual({ start: "2026-09-01", end: "2026-09-30" });
-    expect(lastFullCalendarMonth(new Date(2026, 0, 5))).toEqual({ start: "2025-12-01", end: "2025-12-31" });
-    expect(lastFullCalendarMonth(new Date(2024, 2, 1))).toEqual({ start: "2024-02-01", end: "2024-02-29" });
-    expect(lastFullCalendarMonth(new Date(2026, 2, 31))).toEqual({ start: "2026-02-01", end: "2026-02-28" });
+    expect(lastFullCalendarMonth(new Date(Date.UTC(2026, 9, 10)))).toEqual({ start: "2026-09-01", end: "2026-09-30" });
+    expect(lastFullCalendarMonth(new Date(Date.UTC(2026, 0, 5)))).toEqual({ start: "2025-12-01", end: "2025-12-31" });
+    expect(lastFullCalendarMonth(new Date(Date.UTC(2024, 2, 1)))).toEqual({ start: "2024-02-01", end: "2024-02-29" });
+    expect(lastFullCalendarMonth(new Date(Date.UTC(2026, 2, 31)))).toEqual({ start: "2026-02-01", end: "2026-02-28" });
   });
 });
 

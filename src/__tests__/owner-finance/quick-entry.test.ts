@@ -92,7 +92,7 @@ describe("buildQuickSnapshotPayload", () => {
 
 describe("quickReportingPeriods — completed stays completed, provisional stays provisional", () => {
   it("mid-month: last month is completed, this month is provisional", () => {
-    const now = new Date(2026, 9, 15, 12); // 15 Oct 2026 local noon
+    const now = new Date(Date.UTC(2026, 9, 15, 12)); // 15 Oct 2026 12:00 UTC (the reporting calendar is UTC)
     const p = quickReportingPeriods(now);
     expect(p.map((x) => x.id)).toEqual(["last_month", "this_month"]);
     expect(p[0]).toMatchObject({ start: "2026-09-01", end: "2026-09-30", provisional: false });
@@ -101,12 +101,12 @@ describe("quickReportingPeriods — completed stays completed, provisional stays
     expect(evidencePeriodState({ periodStart: p[1].start, periodEnd: p[1].end }, now)).toBe("provisional");
   });
   it("handles year rollover", () => {
-    const p = quickReportingPeriods(new Date(2026, 0, 10, 12));
+    const p = quickReportingPeriods(new Date(Date.UTC(2026, 0, 10, 12)));
     expect(p[0]).toMatchObject({ start: "2025-12-01", end: "2025-12-31" });
   });
   it("never offers an option whose real classification differs from its label", () => {
     for (let day = 1; day <= 31; day++) {
-      const now = new Date(2026, 9, day, 12);
+      const now = new Date(Date.UTC(2026, 9, day, 12));
       for (const o of quickReportingPeriods(now)) {
         const state = evidencePeriodState({ periodStart: o.start, periodEnd: o.end }, now);
         expect(state).toBe(o.provisional ? "provisional" : "completed");

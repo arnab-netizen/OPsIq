@@ -11,6 +11,7 @@
  *   - a duplicate-period conflict is reported as such, never retried as a second snapshot.
  */
 import { evidencePeriodState } from "@/services/owner-spine/current-diagnosis-cycle";
+import { reportingMonthRange } from "@/domain/owner-finance/period-timing";
 import type { QuickSnapshotPayload } from "@/domain/owner-finance/quick-entry";
 
 export type QuickPeriodId = "last_month" | "this_month";
@@ -24,56 +25,29 @@ export interface QuickPeriodOption {
   provisional: boolean;
 }
 
-function isoDate(y: number, m: number, d: number): string {
-  return `${String(y).padStart(4, "0")}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-}
-
 /**
- * Reporting periods offered without asking the owner for dates. OpsIQ has no authoritative business
- * timezone, so the calendar month is taken from the owner's own device clock; each option is kept only
- * if the shared `evidencePeriodState` confirms it is what its label says ("completed" for last month,
- * "provisional" for this month so far) — an option that would classify differently is withheld rather than mislabelled.
- * The final calendar day of a month is still part of "this month so far" (period-timing.ts: provisional until the next day).
+ * Reporting periods offered without asking the owner for dates. The calendar month is the REPORTING calendar's month (UTC, the
+ * documented interim convention in domain/owner-finance/period-timing.ts), never the device's local month, so a device in any
+ * timezone offers the same periods at the same instant as the server classifies them. Each option is kept only if the shared
+ * `evidencePeriodState` confirms it is what its label says ("completed" for last month, "provisional" for this month so far) —
+ * an option that would classify differently is withheld rather than mislabelled. The final reporting day of a month is still
+ * part of "this month so far" (provisional until the next day).
  */
 export function quickReportingPeriods(now: Date): QuickPeriodOption[] {
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const lastStart = new Date(y, m - 1, 1);
-  const lastEndDay = new Date(y, m, 0).getDate();
-  const thisEndDay = new Date(y, m + 1, 0).getDate();
+  const last = reportingMonthRange(now, -1);
+  const current = reportingMonthRange(now, 0);
   const candidates: Array<QuickPeriodOption & { expected: "completed" | "provisional" }> = [
-    {
-      id: "last_month",
-      label: "Last month",
-      start: isoDate(lastStart.getFullYear(), lastStart.getMonth(), 1),
-      end: isoDate(lastStart.getFullYear(), lastStart.getMonth(), lastEndDay),
-      provisional: false,
-      expected: "completed",
-    },
-    {
-      id: "this_month",
-      label: "This month so far",
-      start: isoDate(y, m, 1),
-      end: isoDate(y, m, thisEndDay),
-      provisional: true,
-      expected: "provisional",
-    },
+    { id: "last_month", label: "Last month", start: last.start, end: last.end, provisional: false, expected: "completed" },
+    { id: "this_month", label: "This month so far", start: current.start, end: current.end, provisional: true, expected: "provisional" },
   ];
   return candidates
     .filter((c) => evidencePeriodState({ periodStart: c.start, periodEnd: c.end }, now) === c.expected)
     .map((c) => ({ id: c.id, label: c.label, start: c.start, end: c.end, provisional: c.provisional }));
 }
 
-/**
- * The last full calendar month from the owner's own device clock, as date-only strings built from LOCAL calendar parts.
- * (`toISOString()` converts to UTC first and shifts the date by a day for any timezone east of UTC — "2026-09-01" in India
- * became "2026-08-31" — saving the wrong period.)
- */
+/** The last full calendar month of the REPORTING calendar (UTC), as date-only strings. Never derived from device-local time. */
 export function lastFullCalendarMonth(now: Date): { start: string; end: string } {
-  const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  const lastDay = new Date(now.getFullYear(), now.getMonth(), 0).getDate(); // day 0 of this month = last day of the previous one
-  const ym = `${String(first.getFullYear()).padStart(4, "0")}-${String(first.getMonth() + 1).padStart(2, "0")}`;
-  return { start: `${ym}-01`, end: `${ym}-${String(lastDay).padStart(2, "0")}` };
+  return reportingMonthRange(now, -1);
 }
 
 export type QuickStartApi = (path: string, init: { method: "POST"; body: string }) => Promise<unknown>;

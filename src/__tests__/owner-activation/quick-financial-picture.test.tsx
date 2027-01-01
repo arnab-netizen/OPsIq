@@ -301,3 +301,40 @@ describe("business switching never leaks a draft (14, 15)", () => {
     expect(posts("/snapshots")[0].url).toBe(`/api/owner/finance/businesses/${otherId}/snapshots`);
   });
 });
+
+describe("quick entry offers the same periods on every device timezone (reporting calendar = UTC)", () => {
+  const ORIGINAL_TZ = process.env.TZ;
+  afterEach(() => { vi.useRealTimers(); if (ORIGINAL_TZ === undefined) delete process.env.TZ; else process.env.TZ = ORIGINAL_TZ; });
+  const CASES: Array<[string, string, string, string, string]> = [
+    ["Asia/Kolkata", "2026-12-31T20:00:00Z", "owner-reported: device is already in January", "2026-11-01", "2026-11-30"],
+    ["America/Los_Angeles", "2027-01-01T00:30:00Z", "owner-reported: device is still in December", "2026-12-01", "2026-12-31"],
+    ["Pacific/Kiritimati", "2028-02-29T12:00:00Z", "leap day, UTC+14", "2028-01-01", "2028-01-31"],
+    ["Pacific/Pago_Pago", "2028-03-01T00:00:00Z", "first instant of March, UTC-11", "2028-02-01", "2028-02-29"],
+  ];
+  it.each(CASES)("%s at %s (%s): both periods are offered and the saved dates follow UTC", async (tz, iso, _why, start, end) => {
+    process.env.TZ = tz;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(iso));
+    happyApi();
+    mountComponent();
+    const radios = Array.from(document.querySelectorAll('input[name="period"]')) as HTMLInputElement[];
+    expect(radios.length).toBe(3); // last month, this month so far, and the owner's own dates
+    expect(screen.getByLabelText("Last month")).toBeTruthy();
+    expect(screen.getByLabelText("This month so far")).toBeTruthy();
+    // last month is the default and has ended; this month is the provisional one
+    expect(radios[0].checked).toBe(true);
+    expect(screen.queryByTestId("quick-provisional-note")).toBeNull();
+    type("revenue", "600000"); type("fixedCosts", "200000"); type("cashOnHand", "180000");
+    fireEvent.click(primary());
+    await waitFor(() => expect(posts("/snapshots")).toHaveLength(1));
+    expect(JSON.parse(posts("/snapshots")[0].body!)).toMatchObject({ periodStart: start, periodEnd: end });
+  });
+  it("choosing 'This month so far' shows the provisional note on any device", () => {
+    process.env.TZ = "America/Los_Angeles";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-01T00:30:00Z"));
+    mountComponent();
+    fireEvent.click(screen.getByLabelText("This month so far"));
+    expect(screen.getByTestId("quick-provisional-note").textContent).toMatch(/provisional/);
+  });
+});
