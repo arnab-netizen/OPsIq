@@ -1,14 +1,16 @@
 name: Backup Watchdog (missed backup / failed rehearsal, read-only)
 
-# Independent monitor: fails when the encrypted R2 backup or its ciphertext rehearsal is missing, stale, failed, stuck, not
-# ACTIVE, or unreadable. Unlike the backup workflows it watches, it still reports when those are disabled or never
+# Independent monitor: reports three separate claims (workflow success, ciphertext integrity, owner-attested recoverability) and
+# fails when the encrypted R2 backup or its ciphertext verification is missing, RPO-breached, failed, stuck, not ACTIVE, or
+# unreadable. Only production-provenance runs count (default branch, schedule/dispatch, real work step succeeded). Unlike the backup workflows it watches, it still reports when those are disabled or never
 # scheduled, which is the failure mode that left production without a recoverable backup unnoticed.
 #
 # NO SCHEDULE YET (deliberate). dispatch-only until the owner separately authorises workflow activation. Proposed cadence when
 # authorised: every 6 hours, e.g.  schedule: [{ cron: '23 */6 * * *' }]  (a failed run emails the repository owner).
 #
 # Holds no database, R2, age or bucket credential and no GitHub environment; only the built-in token with actions: read.
-# It reads workflow state and run history only. It cannot inspect R2 contents (owner-run verify-r2-backup-domain.ts does).
+# It reads workflow state, run history, job steps and default-branch ancestry only. It cannot inspect R2 contents (owner-run
+# verify-r2-backup-domain.ts does) and cannot prove decryptability (keys are offline); that needs the owner's attestation.
 
 on:
   workflow_dispatch: {}
@@ -39,6 +41,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          # Optional repository VARIABLE (not a secret) the owner sets after a witnessed decrypt+restore+erasure-reconcile.
+          OPSIQ_RESTORE_ATTESTATION_AT: ${{ vars.OPSIQ_RESTORE_ATTESTATION_AT }}
         run: |
           set -o pipefail
           node scripts/backup/backup-watchdog.mjs | tee backup-health.txt
