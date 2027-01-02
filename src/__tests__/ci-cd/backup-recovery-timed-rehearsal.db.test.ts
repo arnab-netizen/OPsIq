@@ -4,7 +4,7 @@
  *
  * A disposable loopback database is filled with SYNTHETIC rows only, sized like the production logical size recorded in
  * Neon metadata (~86 MB), then the REAL scripts run end to end with real `age`, `pg_dump` and `psql`:
- *   opsiq_backup role -> backup-database-r2.sh (2 recipients, manifest HMAC) -> checksum verify + decrypt (either identity)
+ *   per-run backup role (the opsiq_backup script with only its identifier substituted; the shared opsiq_backup is never touched) -> backup-database-r2.sh (2 recipients, manifest HMAC) -> checksum verify + decrypt (either identity)
  *   -> restore-database-r2.sh into a second disposable database -> per-table row counts and content digest identical.
  * Phase durations are printed as one machine-readable RECOVERY_REHEARSAL_TIMING line written to $OPSIQ_REHEARSAL_TIMING_FILE when set. What this does NOT measure (and must
  * not be claimed): R2 upload/download latency, Neon project/branch provisioning, application re-pointing, human approval time.
@@ -14,13 +14,24 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Client } from "pg";
 
 import { SHOULD_RUN_DB_TESTS } from "@/__tests__/test-helpers/db-test-gate";
+import {
+  PRODUCTION_BACKUP_ROLE,
+  ROLE_FINGERPRINT_SQL,
+  confirmDisposableCluster,
+  createRehearsalObjects,
+  newRehearsalNames,
+  newState,
+  planCleanup,
+  resolveLoopbackConnection,
+  roleScriptFor,
+} from "@/__tests__/test-helpers/rehearsal-safety";
 
 const have = (bin: string) => spawnSync(bin, ["--version"]).status === 0;
 const CAN_RUN = SHOULD_RUN_DB_TESTS && have("age") && have("age-keygen") && have("pg_dump") && have("psql");
@@ -35,17 +46,17 @@ const TARGET_LOGICAL_BYTES = 86_196_224;
 /** Generous per-phase ceilings for THIS local pipeline only; the 4 h RTO budget is far larger. */
 const PHASE_CEILING_MS = 10 * 60_000;
 
-const suffix = randomBytes(4).toString("hex");
-const SRC_DB = `opsiq_rto_src_${suffix}`;
-const DST_DB = `opsiq_rto_dst_${suffix}`;
-const ROLE = "opsiq_backup";
+// Everything below is per-run: the rehearsal NEVER uses, alters or drops the shared `opsiq_backup` role (cluster-wide name).
+const NAMES = newRehearsalNames();
+const SRC_DB = NAMES.srcDb;
+const DST_DB = NAMES.dstDb;
+const ROLE = NAMES.role;
 const ROLE_PW = "bk-" + randomBytes(8).toString("hex");
 const MANIFEST_KEY = "manifest-signing-key-at-least-32-chars-" + randomBytes(6).toString("hex");
+const STATE = newState(NAMES);
 
 function adminParts() {
-  const u = new URL(process.env.DATABASE_URL ?? process.env.TEST_DATABASE_URL ?? "");
-  if (!/^(localhost|127\.|\[?::1\]?$)/.test(u.hostname)) throw new Error("SAFETY GATE: this rehearsal only runs against a loopback database");
-  return { host: u.hostname === "::1" ? "localhost" : u.hostname, port: u.port || "5432", user: decodeURIComponent(u.username), password: decodeURIComponent(u.password) };
+  return resolveLoopbackConnection(process.env); // throws before any connection if the target is not an exact loopback cluster
 }
 function urlFor(db: string, user?: string, password?: string) {
   const a = adminParts();
@@ -73,20 +84,23 @@ async function digest(db: string) {
     return { rows: r.rows[0].n as number, md5: r.rows[0].m as string };
   });
 }
+async function productionRoleFingerprint() {
+  return admin("postgres", async (c) => (await c.query(ROLE_FINGERPRINT_SQL(PRODUCTION_BACKUP_ROLE))).rows);
+}
 
 describe.skipIf(!CAN_RUN)("timed synthetic recovery rehearsal (real scripts, real age/pg_dump/psql, loopback only)", () => {
-  let work: string;
-  let outDir: string;
+  let work: string | undefined;
+  let outDir = "";
+  let productionRoleBefore: unknown[] = [];
 
   beforeAll(async () => {
+    // Order matters: every check that can refuse runs BEFORE anything is created; cleanup is driven only by what exists.
+    adminParts();
+    await admin("postgres", async (c) => confirmDisposableCluster(c));
+    productionRoleBefore = await productionRoleFingerprint();
     work = mkdtempSync(join(tmpdir(), "rto-rehearsal-"));
     outDir = join(work, "out");
-    await admin("postgres", async (c) => {
-      await c.query(`DROP DATABASE IF EXISTS ${SRC_DB}`);
-      await c.query(`DROP DATABASE IF EXISTS ${DST_DB}`);
-      await c.query(`CREATE DATABASE ${SRC_DB}`);
-      await c.query(`CREATE DATABASE ${DST_DB}`);
-    });
+    await admin("postgres", async (c) => createRehearsalObjects(c, STATE));
     await admin(SRC_DB, async (c) => {
       await c.query(`CREATE TABLE synthetic_records (id bigint PRIMARY KEY, body text NOT NULL, amount numeric(12,2) NOT NULL)`);
       await c.query(`CREATE TABLE qbo_connections (id uuid PRIMARY KEY)`); // empty: the QBO gate must ALLOW (synthetic)
@@ -94,24 +108,35 @@ describe.skipIf(!CAN_RUN)("timed synthetic recovery rehearsal (real scripts, rea
       const rows = Math.ceil(TARGET_LOGICAL_BYTES / 430);
       await c.query(`INSERT INTO synthetic_records SELECT g, repeat(md5(g::text), 12), (g % 100000) / 7.0 FROM generate_series(1, $1::int) g`, [rows]);
     });
-    const apply = spawnSync("psql", [urlFor(SRC_DB), "-X", "-v", "ON_ERROR_STOP=1", "-q", "-f", ROLE_SQL], { encoding: "utf8" });
+    // The SAME role script with only the identifier substituted by the per-run role; a pre-existing opsiq_backup is never touched.
+    const scriptFile = join(work, "rehearsal-role.sql");
+    writeFileSync(scriptFile, roleScriptFor(readFileSync(ROLE_SQL, "utf8"), ROLE), { mode: 0o600 });
+    STATE.created.role = true; // set BEFORE applying so a partially applied script is still cleaned up (name is per-run and was verified absent)
+    const apply = spawnSync("psql", [urlFor(SRC_DB), "-X", "-v", "ON_ERROR_STOP=1", "-q", "-f", scriptFile], { encoding: "utf8" });
     expect(apply.status, apply.stderr).toBe(0);
     await admin(SRC_DB, async (c) => {
-      await c.query(`ALTER ROLE ${ROLE} PASSWORD '${ROLE_PW}'`);
+      await c.query(`ALTER ROLE "${ROLE}" PASSWORD '${ROLE_PW}'`);
     });
   }, 300_000);
 
   afterAll(async () => {
-    rmSync(work, { recursive: true, force: true });
-    await admin("postgres", async (c) => {
-      await c.query(`DROP DATABASE IF EXISTS ${SRC_DB}`);
-      await c.query(`DROP DATABASE IF EXISTS ${DST_DB}`);
-    }).catch(() => undefined);
-    await admin("postgres", async (c) => {
-      await c.query(`DROP OWNED BY ${ROLE}`).catch(() => undefined);
-      await c.query(`DROP ROLE IF EXISTS ${ROLE}`).catch(() => undefined);
-    }).catch(() => undefined);
-  });
+    if (work) rmSync(work, { recursive: true, force: true });
+    // Cleanup runs only what planCleanup derives from objects THIS run created; a refused or failed setup yields no statement.
+    const failures: string[] = [];
+    for (const step of planCleanup(STATE)) {
+      try {
+        await admin(step.scope === "src" ? SRC_DB : "postgres", async (c) => c.query(step.sql));
+      } catch (e) {
+        failures.push(`${step.sql}: ${(e as Error).message}`);
+      }
+    }
+    // The shared production-named role must be byte-for-byte what it was before the rehearsal (absent stays absent).
+    if (productionRoleBefore !== undefined && STATE.created.srcDb) {
+      const after = await productionRoleFingerprint();
+      expect(after).toEqual(productionRoleBefore);
+    }
+    expect(failures).toEqual([]);
+  }, 120_000);
 
   it("backs up, decrypts with the escrow identity alone, restores into a fresh database, and the data is identical; timings are recorded", async () => {
     const primary = keypair();
