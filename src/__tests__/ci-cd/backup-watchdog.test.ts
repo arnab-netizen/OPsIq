@@ -7,7 +7,19 @@ import { evaluateBackupHealth, runWatchdog, formatReport, productionProvenance, 
 const NOW = Date.parse("2027-01-10T12:00:00Z");
 const H = 3_600_000;
 const D = 24 * H;
-const P = DEFAULT_POLICY as Record<string, any>;
+type Policy = { backupWorkflow: string; rehearsalWorkflow: string; backupJob: string; backupStep: string; rehearsalJob: string; rehearsalStep: string };
+type Finding = { severity: string; code: string };
+type Job = { name: string; conclusion?: string; steps: Array<{ name: string; conclusion?: string }> };
+type EvidenceEntry = { onDefaultBranch?: boolean; jobs?: Job[] };
+type Picture = {
+  now: number;
+  workflows: Record<string, { state?: string; error?: string }>;
+  runs: Record<string, Array<ReturnType<typeof mkRun>> | undefined>;
+  evidence: Record<string, Record<string, EvidenceEntry>>;
+  restoreAttestationAt: string | null;
+  policy?: Record<string, number>;
+};
+const P = DEFAULT_POLICY as Policy;
 const BK = P.backupWorkflow as string;
 const RH = P.rehearsalWorkflow as string;
 
@@ -15,21 +27,21 @@ const mkRun = (id: number, hoursAgo: number, over: Record<string, unknown> = {})
   id, status: "completed", conclusion: "success", created_at: new Date(NOW - hoursAgo * H).toISOString(),
   event: "schedule", head_branch: "main", head_sha: `sha${id}`, path: `.github/workflows/${id % 2 === 0 ? RH : BK}`, ...over,
 });
-const goodJobs = (file: string, stepConclusion = "success") => [{ name: file === BK ? P.backupJob : P.rehearsalJob, conclusion: "success", steps: [{ name: file === BK ? P.backupStep : P.rehearsalStep, conclusion: stepConclusion }] }];
-const ev = (file: string, id: number, over: Record<string, unknown> = {}) => ({ [String(id)]: { onDefaultBranch: true, jobs: goodJobs(file), ...over } });
+const goodJobs = (file: string, stepConclusion = "success"): Job[] => [{ name: file === BK ? P.backupJob : P.rehearsalJob, conclusion: "success", steps: [{ name: file === BK ? P.backupStep : P.rehearsalStep, conclusion: stepConclusion }] }];
+const ev = (file: string, id: number, over: EvidenceEntry = {}) => ({ [String(id)]: { onDefaultBranch: true, jobs: goodJobs(file), ...over } });
 const ATTEST = new Date(NOW - 10 * D).toISOString();
 
 /** A fully healthy production picture: a backup 5 h old, a ciphertext verification 10 days old, a recent owner attestation. */
-function healthy() {
+function healthy(): Picture {
   return {
     now: NOW,
     workflows: { [BK]: { state: "active" }, [RH]: { state: "active" } },
     runs: { [BK]: [mkRun(1, 5, { path: `.github/workflows/${BK}` })], [RH]: [mkRun(2, 10 * 24, { path: `.github/workflows/${RH}`, event: "workflow_dispatch" })] },
     evidence: { [BK]: ev(BK, 1), [RH]: ev(RH, 2) },
     restoreAttestationAt: ATTEST as string | null,
-  } as any;
+  };
 }
-const codes = (r: any, sev?: string) => r.findings.filter((f: any) => !sev || f.severity === sev).map((f: any) => f.code).sort();
+const codes = (r: { findings: Finding[] }, sev?: string) => r.findings.filter((f) => !sev || f.severity === sev).map((f) => f.code).sort();
 
 describe("RPO breach threshold (24 h) is distinct from the retry window (early warning BEFORE the breach)", () => {
   const withAge = (hours: number) => { const i = healthy(); i.runs[BK] = [mkRun(1, hours, { path: `.github/workflows/${BK}` })]; return i; };
@@ -93,7 +105,7 @@ describe("workflow success, backup integrity and verified recoverability are thr
 });
 
 describe("non-production successes can never satisfy production backup health", () => {
-  const cases: Array<[string, Record<string, unknown>, Record<string, unknown>]> = [
+  const cases: Array<[string, Record<string, unknown>, EvidenceEntry]> = [
     ["a run from a feature branch", { head_branch: "claude/anything" }, {}],
     ["a pull_request / push / other event", { event: "push" }, {}],
     ["a fork run", { head_repository_full_name: "mallory/OPsIq", repository_full_name: "arnab-netizen/OPsIq" }, {}],
@@ -191,7 +203,7 @@ describe("runWatchdog (GitHub REST reader, injected fetch)", () => {
     for (const compare of ["ahead", "diverged"]) {
       const res = await runWatchdog({ fetchImpl: api({ compare }).fetchImpl, env, now: NOW });
       expect(res.verdict).toBe("FAIL");
-      expect(res.findings.map((f: any) => f.code)).toContain("BACKUP_NEVER_SUCCEEDED");
+      expect(res.findings.map((f: Finding) => f.code)).toContain("BACKUP_NEVER_SUCCEEDED");
     }
     const res = await runWatchdog({ fetchImpl: api({ failing: (u) => u.includes("/compare/") }).fetchImpl, env, now: NOW });
     expect(res.view.backupWorkflow).toBe("NONE");
