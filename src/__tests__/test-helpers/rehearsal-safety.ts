@@ -93,16 +93,39 @@ export interface Queryable {
 
 export const CLUSTER_PROOF_SQL = `SELECT inet_server_addr()::text AS server_addr, ${DATABASE_IDENTITY_SQL.replace(/^SELECT /, "")}`;
 
-function isLoopbackAddr(addr: unknown): boolean {
-  if (typeof addr !== "string") return false;
+const octets = (a: string): number[] | null => {
+  const m = /^(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.exec(a);
+  if (!m) return null;
+  const o = m.slice(1).map(Number);
+  return o.every((n) => n <= 255) ? o : null;
+};
+
+/**
+ * Where the SERVER says the connection arrived (not where the client dialled). The client URL is already restricted to
+ * loopback, so the server is either on this host (loopback) or is a throwaway container published on a loopback port, in
+ * which case it answers from a Docker bridge address (172.16.0.0/12, e.g. a CI service container). Everything else is
+ * refused: a NULL address (unix socket or proxy), public addresses, 10/8 and 192.168/16 (typical VPC-hosted databases)
+ * and anything unparseable.
+ */
+export function classifyServerAddress(addr: unknown): "loopback" | "container-bridge" | "refused" {
+  if (typeof addr !== "string") return "refused";
   const a = addr.split("/")[0]!;
-  return a === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(a);
+  if (a === "::1") return "loopback";
+  const o = octets(a);
+  if (!o) return "refused";
+  if (o[0] === 127) return "loopback";
+  if (o[0] === 172 && o[1]! >= 16 && o[1]! <= 31) return "container-bridge";
+  return "refused";
 }
 
 /**
- * Connected-server proof, run before anything is created: the server must answer from a loopback socket address (a unix
- * socket or proxy reports NULL or a non-loopback address and is refused), and must report NO Neon endpoint, project or
- * branch identity (a managed/production-capable cluster is refused). Fails closed on any unreadable answer.
+ * Connected-server proof, run before anything is created: the server must answer from a loopback or local-container
+ * address (see classifyServerAddress; a unix socket or proxy reports NULL and is refused), and must report NO Neon
+ * endpoint, project or branch identity (a managed/production-capable cluster is refused). Fails closed on any unreadable
+ * answer. LIMIT (stated, not hidden): server-side signals cannot distinguish a throwaway container from a tunnel that
+ * forwards a loopback port to a non-managed server inside 172.16.0.0/12; that residual case is excluded only by the
+ * exact-loopback URL rule, the repository guard (no remote opt-in, no production flag) and the per-run-object design,
+ * which never touches an existing role or database.
  */
 export async function confirmDisposableCluster(client: Queryable): Promise<void> {
   let row: Record<string, unknown> | undefined;
@@ -112,7 +135,7 @@ export async function confirmDisposableCluster(client: Queryable): Promise<void>
     throw new RehearsalSafetyError("the connected server identity could not be read");
   }
   if (!row) throw new RehearsalSafetyError("the connected server returned no identity row");
-  if (!isLoopbackAddr(row.server_addr)) throw new RehearsalSafetyError("the connected server is not reachable on a loopback socket address");
+  if (classifyServerAddress(row.server_addr) === "refused") throw new RehearsalSafetyError("the connected server is neither on this host (loopback) nor a local container (172.16.0.0/12)");
   for (const k of ["endpoint_id", "project_id", "branch_id"] as const) {
     const v = row[k];
     if (v !== null && v !== undefined && String(v).trim() !== "") throw new RehearsalSafetyError("the connected cluster reports a managed (Neon) identity and is not a disposable local cluster");

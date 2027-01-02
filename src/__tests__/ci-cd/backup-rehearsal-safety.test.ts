@@ -10,6 +10,7 @@ import {
   newRehearsalNames,
   newState,
   planCleanup,
+  classifyServerAddress,
   resolveLoopbackConnection,
   roleScriptFor,
   type Env,
@@ -106,11 +107,19 @@ describe("the connected cluster must be PROVEN disposable, not just addressed as
     await expect(confirmDisposableCluster(s)).resolves.toBeUndefined();
     expect(s.sql).toEqual([CLUSTER_PROOF_SQL]);
     await expect(confirmDisposableCluster(fakeServer({ ...LOCAL_ROW, server_addr: "::1/128" }))).resolves.toBeUndefined();
+    // CI topology: a throwaway service container published on localhost answers from its Docker bridge address.
+    await expect(confirmDisposableCluster(fakeServer({ ...LOCAL_ROW, server_addr: "172.18.0.2/32" }))).resolves.toBeUndefined();
     await expect(confirmDisposableCluster(fakeServer({ ...LOCAL_ROW, endpoint_id: "" }))).resolves.toBeUndefined();
   });
   it.each([
     ["a unix socket or proxy (NULL server address)", { ...LOCAL_ROW, server_addr: null }],
-    ["a non-loopback server address", { ...LOCAL_ROW, server_addr: "10.0.0.5/32" }],
+    ["a 10/8 server address (typical VPC-hosted database)", { ...LOCAL_ROW, server_addr: "10.0.0.5/32" }],
+    ["a 192.168/16 server address", { ...LOCAL_ROW, server_addr: "192.168.1.10/32" }],
+    ["a public server address", { ...LOCAL_ROW, server_addr: "34.120.5.9/32" }],
+    ["an address just below the Docker bridge range", { ...LOCAL_ROW, server_addr: "172.15.255.255/32" }],
+    ["an address just above the Docker bridge range", { ...LOCAL_ROW, server_addr: "172.32.0.1/32" }],
+    ["an IPv6 public address", { ...LOCAL_ROW, server_addr: "2001:db8::1/128" }],
+    ["a non-string address", { ...LOCAL_ROW, server_addr: 2130706433 }],
     ["a loopback-lookalike address", { ...LOCAL_ROW, server_addr: "127.0.0.1.evil/32" }],
     ["a Neon endpoint identity", { ...LOCAL_ROW, endpoint_id: "ep-empty-sky-ay1e6c27" }],
     ["a Neon project identity", { ...LOCAL_ROW, project_id: "patient-lake-61323111" }],
@@ -122,6 +131,19 @@ describe("the connected cluster must be PROVEN disposable, not just addressed as
     await expect(confirmDisposableCluster(fakeServer("throw"))).rejects.toThrow(/could not be read/);
     await expect(confirmDisposableCluster(fakeServer("throw"))).rejects.not.toThrow(/secret/);
     await expect(confirmDisposableCluster(fakeServer("empty"))).rejects.toThrow(RehearsalSafetyError);
+  });
+});
+
+describe("classifyServerAddress is strict", () => {
+  it.each([
+    ["127.0.0.1/32", "loopback"], ["127.255.255.254", "loopback"], ["::1/128", "loopback"],
+    ["172.16.0.1/32", "container-bridge"], ["172.17.0.2/32", "container-bridge"], ["172.31.255.254/32", "container-bridge"],
+    ["172.15.0.1", "refused"], ["172.32.0.1", "refused"], ["10.1.2.3", "refused"], ["192.168.0.1", "refused"], ["8.8.8.8", "refused"],
+    ["127.0.0.1.evil", "refused"], ["172.18.0.2.evil", "refused"], ["172.018.0.2", "refused"], ["256.1.1.1", "refused"], ["127.0.0", "refused"],
+    ["::ffff:10.0.0.5", "refused"], ["fe80::1", "refused"], ["", "refused"], ["localhost", "refused"],
+  ])("%s -> %s", (addr, want) => expect(classifyServerAddress(addr)).toBe(want));
+  it("refuses null, undefined and non-strings", () => {
+    for (const v of [null, undefined, 1, {}, []]) expect(classifyServerAddress(v)).toBe("refused");
   });
 });
 
