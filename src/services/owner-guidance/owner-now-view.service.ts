@@ -83,6 +83,7 @@ import { financeSurvivalDriver, type CurrentOwnerDecision, type OwnerPriorityCla
 import { ownerImperativeContext, ownerTargetIntent, quoteTitles, reconcileOwnerProhibition, type OwnerProhibition } from "@/domain/owner-spine/owner-imperatives";
 import type { ActionToAvoid } from "@/domain/owner-guidance/next-best-step";
 import { projectCashflowCycleRow } from "@/domain/owner-cashflow/cycle-projection";
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 export type { DoNotRepeatAnnotation };
 
 const SAFE_STATES = new Set(["SAFE", "WATCH"]);
@@ -917,7 +918,7 @@ export async function assembleGuidanceContext(
     scope ? deps.db.ownerWorkloadSnapshot.findFirst({ where: scope, orderBy: order, select: { overloaded: true, bottleneckRisk: true, dailyLoadPct: true } }) : none,
     scope ? deps.db.ownerCapacitySnapshot.findFirst({ where: scope, orderBy: order, select: { growthSafe: true, expansionTriggered: true, bottleneckUtilization: true } }) : none,
     // The latest COMPLETED period's metrics (a period still in progress, or not started, is never "this period").
-    scope ? deps.db.ownerMetricSnapshot.findFirst({ where: { ...scope, periodEnd: { lte: nowDate } }, orderBy: periodOrder, select: { complaintCount: true, rewashCount: true, refundAmount: true, newCustomers: true, repeatCustomers: true, revenue: true, discountAmount: true, b2bRevenue: true } }) : none,
+    scope ? deps.db.ownerMetricSnapshot.findFirst({ where: { ...scope, periodEnd: { lte: evidenceCompletionCutoff(nowDate) } }, orderBy: periodOrder, select: { complaintCount: true, rewashCount: true, refundAmount: true, newCustomers: true, repeatCustomers: true, revenue: true, discountAmount: true, b2bRevenue: true } }) : none,
     scope ? deps.db.ownerSupplierInventorySnapshot.findFirst({ where: scope, orderBy: order, select: { worstStockoutRisk: true, riskScore: true, supplyCutoffRisk: true, belowReorderCount: true } }) : none,
     scopedBusinessId
       ? deps.db.ownerBusiness.findFirst({ where: { workspaceId, id: scopedBusinessId }, select: { businessType: true } })
@@ -2662,7 +2663,7 @@ export async function getOwnerNowView(
     // One business's periods only: comparing business A's period with business B's is not a trend.
     // Completed periods only: an in-progress (partial) or future period compared with a full one is not a trend.
     const snapshots = await deps.db.ownerMetricSnapshot.findMany({
-      where: { ...evidenceScope, periodEnd: { lte: new Date(deps.now()) } },
+      where: { ...evidenceScope, periodEnd: { lte: evidenceCompletionCutoff(new Date(deps.now())) } },
       select: {
         periodEnd: true, revenue: true, grossProfit: true, netProfit: true,
         newCustomers: true, averageOrderValue: true, refundAmount: true, rewashCount: true,

@@ -22,6 +22,7 @@
  * `currentEffectiveFinancialSnapshotQuery` (enforced by
  * src/__tests__/governance/financial-snapshot-selection.test.ts).
  */
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 
 export interface FinancialSnapshotScope {
   workspaceId: string;
@@ -54,7 +55,7 @@ export function currentEffectiveFinancialSnapshotQuery<S extends SelectShape>(sc
   return {
     // A snapshot for a period that has not ended by `now` is never the current effective one: a future
     // period would otherwise sort first and hide the present figures.
-    where: { workspaceId: scope.workspaceId, businessId: scope.businessId, supersededById: null, periodEnd: { lte: now } },
+    where: { workspaceId: scope.workspaceId, businessId: scope.businessId, supersededById: null, periodEnd: { lte: evidenceCompletionCutoff(now) } },
     orderBy: [{ periodEnd: "desc" as const }, { createdAt: "desc" as const }, { id: "desc" as const }] as [
       { periodEnd: "desc" },
       { createdAt: "desc" },
@@ -71,7 +72,7 @@ export function currentEffectiveFinancialSnapshotQuery<S extends SelectShape>(sc
  */
 export function inProgressFinancialSnapshotQuery<S extends SelectShape>(scope: FinancialSnapshotScope, select: S | undefined, now: Date) {
   return {
-    where: { workspaceId: scope.workspaceId, businessId: scope.businessId, supersededById: null, periodStart: { lte: now }, periodEnd: { gt: now } },
+    where: { workspaceId: scope.workspaceId, businessId: scope.businessId, supersededById: null, periodStart: { lte: now }, periodEnd: { gt: evidenceCompletionCutoff(now) } },
     orderBy: [{ periodEnd: "desc" as const }, { createdAt: "desc" as const }, { id: "desc" as const }] as [
       { periodEnd: "desc" },
       { createdAt: "desc" },

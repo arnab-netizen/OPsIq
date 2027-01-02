@@ -10,6 +10,7 @@ import { quickReportingPeriods, runQuickStart, retryDiagnosis, type QuickStartAp
 import { evidencePeriodState } from "@/services/owner-spine/current-diagnosis-cycle";
 import { loadFirstReadSufficiency } from "@/services/owner-mode/owner-onboarding.service";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 describe("parseQuickAmount — blank is unknown, zero is known", () => {
   it("blank / whitespace / null → blank (never 0)", () => {
     for (const raw of ["", "   ", null, undefined]) expect(parseQuickAmount(raw)).toEqual({ kind: "blank" });
@@ -91,7 +92,7 @@ describe("buildQuickSnapshotPayload", () => {
 
 describe("quickReportingPeriods — completed stays completed, provisional stays provisional", () => {
   it("mid-month: last month is completed, this month is provisional", () => {
-    const now = new Date(2026, 9, 15, 12); // 15 Oct 2026 local noon
+    const now = new Date(Date.UTC(2026, 9, 15, 12)); // 15 Oct 2026 12:00 UTC (the reporting calendar is UTC)
     const p = quickReportingPeriods(now);
     expect(p.map((x) => x.id)).toEqual(["last_month", "this_month"]);
     expect(p[0]).toMatchObject({ start: "2026-09-01", end: "2026-09-30", provisional: false });
@@ -100,12 +101,12 @@ describe("quickReportingPeriods — completed stays completed, provisional stays
     expect(evidencePeriodState({ periodStart: p[1].start, periodEnd: p[1].end }, now)).toBe("provisional");
   });
   it("handles year rollover", () => {
-    const p = quickReportingPeriods(new Date(2026, 0, 10, 12));
+    const p = quickReportingPeriods(new Date(Date.UTC(2026, 0, 10, 12)));
     expect(p[0]).toMatchObject({ start: "2025-12-01", end: "2025-12-31" });
   });
   it("never offers an option whose real classification differs from its label", () => {
     for (let day = 1; day <= 31; day++) {
-      const now = new Date(2026, 9, day, 12);
+      const now = new Date(Date.UTC(2026, 9, day, 12));
       for (const o of quickReportingPeriods(now)) {
         const state = evidencePeriodState({ periodStart: o.start, periodEnd: o.end }, now);
         expect(state).toBe(o.provisional ? "provisional" : "completed");
@@ -167,7 +168,7 @@ describe("loadFirstReadSufficiency — service-level, scoped, provisional-aware"
     const { db, findFirst } = fakeDb(null);
     await loadFirstReadSufficiency({ db, workspaceId: "w1", businessId: "b1", now }, rowsWith(null));
     const arg = findFirst.mock.calls[0] as unknown as [{ where: Record<string, unknown> }];
-    expect(arg[0].where).toMatchObject({ workspaceId: "w1", businessId: "b1", supersededById: null, periodStart: { lte: now }, periodEnd: { gt: now } });
+    expect(arg[0].where).toMatchObject({ workspaceId: "w1", businessId: "b1", supersededById: null, periodStart: { lte: now }, periodEnd: { gt: evidenceCompletionCutoff(now) } });
   });
   it("completed snapshot with fixed costs only (no variable) is sufficient", async () => {
     const { db } = fakeDb(null);

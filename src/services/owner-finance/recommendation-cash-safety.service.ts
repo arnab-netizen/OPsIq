@@ -47,6 +47,7 @@ import { cashFlowEvidenceGaps, financeEvidenceGaps } from "@/services/owner-spin
 import { projectCashflowCycleRow } from "@/domain/owner-cashflow/cycle-projection";
 import { loadProvisionalCashFinance, type ProvisionalCashFinanceDb } from "@/services/owner-spine/provisional-cash-finance";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 const VALID_STATES = new Set(["SAFE", "WATCH", "AT_RISK", "CRITICAL", "INSOLVENT_RISK"]);
 
 function validState(v: string | null | undefined): FinancialHealthState | null {
@@ -95,7 +96,7 @@ export function consultingBusinessEvidenceState(
     if (st === null) return null;
     // A period that has not ended is never a completed reading (the query already excludes it; re-checked).
     const periodEnd = r?.snapshot?.periodEnd instanceof Date ? r.snapshot.periodEnd.getTime() : typeof r?.snapshot?.periodEnd === "string" ? Date.parse(r.snapshot.periodEnd) : null;
-    if (periodEnd !== null && Number.isFinite(periodEnd) && periodEnd > nowMs) return null;
+    if (periodEnd !== null && Number.isFinite(periodEnd) && periodEnd > evidenceCompletionCutoff(new Date(nowMs)).getTime()) return null;
     const amended = r?.snapshot?.supersededById !== null && r?.snapshot?.supersededById !== undefined;
     // A safe-looking half is proof of safety only while it is current-as-amended AND its cash evidence is complete.
     return (!amended && r?.evidenceGap !== true) || !SAFE_STATES.has(st) ? st : null;

@@ -101,7 +101,7 @@ async function seedCriticalCashState(workspaceId: string, businessId: string): P
   await db.ownerCashflowSnapshot.create({
     data: {
       id: snapshotId, workspaceId, businessId,
-      periodStart: new Date(NOW.getTime() - 30 * 86400000), periodEnd: NOW, currency: "INR",
+      periodStart: new Date(NOW.getTime() - 30 * 86400000), periodEnd: new Date(NOW.getTime() - 86_400_000) /* yesterday: a period ending today is provisional */, currency: "INR",
       cashInHand: 500, bankBalance: 0, receivables: 0, receivablesOverdue: 0, payables: 80000,
       dataConfidenceScore: 0.9, missingCriticalData: [],
     },
