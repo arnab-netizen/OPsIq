@@ -23,6 +23,8 @@ const BIZ_A = randomUUID();
 const USER = randomUUID();
 const NOW = new Date("2026-07-17T00:00:00Z");
 const PERIOD_START = new Date(NOW.getTime() - 30 * 86_400_000);
+// A period ending today is still provisional (final-day contract): the completed evidence period ended yesterday.
+const PERIOD_END = new Date(NOW.getTime() - 86_400_000);
 
 // Minimal deps for getOwnerNowView — only required fields; all optional functions omitted.
 // Cast through unknown because GuidanceDeps.db is a typed select-interface that is a subset
@@ -60,7 +62,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] business-condition signal derivation
     await (prisma as unknown as Record<string, { create: (a: unknown) => Promise<unknown> }>).ownerCashflowSnapshot.create({
       data: {
         id: cfSnapshotId, workspaceId: WS_A, businessId: BIZ_A,
-        periodStart: PERIOD_START, periodEnd: NOW, currency: "INR",
+        periodStart: PERIOD_START, periodEnd: PERIOD_END, currency: "INR",
         cashInHand: 500, bankBalance: 0, receivables: 0, receivablesOverdue: 0, payables: 80000,
         dataConfidenceScore: 0.9, missingCriticalData: [],
       },
@@ -81,7 +83,7 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] business-condition signal derivation
     await (prisma as unknown as Record<string, { create: (a: unknown) => Promise<unknown> }>).ownerFinancialSnapshot.create({
       data: {
         id: finSnapshotId, workspaceId: WS_A, businessId: BIZ_A,
-        periodStart: PERIOD_START, periodEnd: NOW, currency: "INR",
+        periodStart: PERIOD_START, periodEnd: PERIOD_END, currency: "INR",
         revenue: 100000, costOfGoods: 90000, fixedCosts: 20000, variableCosts: 5000,
         dataConfidenceScore: 0.9, missingCriticalData: [],
       },

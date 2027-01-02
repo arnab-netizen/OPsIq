@@ -23,6 +23,7 @@ import { currentEffectiveFinancialSnapshotQuery } from "@/services/owner-finance
 import { cashflowTotalCash } from "@/domain/owner-finance/liquidity";
 import { loadEffectiveCashflowRow, type CashflowReadClient } from "@/services/owner-cashflow/effective-cashflow.service";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 export interface OwnerDbProviderDeps {
   db: PrismaClient;
   workspaceId: string;
@@ -77,7 +78,7 @@ export async function prefetchOwnerDomainRows(deps: OwnerDbProviderDeps): Promis
   // behavioralLearningArtifact stays workspace-scoped by design (workspace-private learning memory).
   const [cashflow, finance, wcItems, capacity, compliance, proofs, workload, standingCount, business, learningCount, confirmedIntakes, reputationRow] = await Promise.all([
     // The current Cashflow row through the ONE selector (latest period at or before now; ties by the domain rule).
-    loadEffectiveCashflowRow(workspaceId, businessId, new Date(), db as unknown as CashflowReadClient),
+    loadEffectiveCashflowRow(workspaceId, businessId, evidenceCompletionCutoff(new Date()), db as unknown as CashflowReadClient),
     db.ownerFinancialSnapshot.findFirst(currentEffectiveFinancialSnapshotQuery({ workspaceId, businessId })),
     db.ownerWorkingCapitalItem.findMany({ where: { workspaceId, businessId, status: "open" } }),
     db.ownerCapacitySnapshot.findFirst({ where: { workspaceId, businessId }, orderBy: { createdAt: "desc" } }),
@@ -94,7 +95,7 @@ export async function prefetchOwnerDomainRows(deps: OwnerDbProviderDeps): Promis
       : Promise.resolve([] as Array<{ targetDomain: string | null }>),
     // Latest customer-reputation signal (additive). Defensive: a partial injected db may lack the model.
     (db as { ownerMetricSnapshot?: { findFirst: (a: unknown) => Promise<{ complaintCount: number | null; rewashCount: number | null; refundAmount: number | null } | null> } }).ownerMetricSnapshot?.findFirst
-      ? db.ownerMetricSnapshot.findFirst({ where: { workspaceId, businessId, periodEnd: { lte: new Date() } }, orderBy: { periodEnd: "desc" }, select: { complaintCount: true, rewashCount: true, refundAmount: true } })
+      ? db.ownerMetricSnapshot.findFirst({ where: { workspaceId, businessId, periodEnd: { lte: evidenceCompletionCutoff(new Date()) } }, orderBy: { periodEnd: "desc" }, select: { complaintCount: true, rewashCount: true, refundAmount: true } })
       : Promise.resolve(null),
   ]);
   const confirmedIntakeDomains = (confirmedIntakes as Array<{ targetDomain: string | null }>)

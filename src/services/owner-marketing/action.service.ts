@@ -20,6 +20,7 @@ import { enforceOwnerActionGates, type OwnerGateAssessment } from "@/services/ow
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 import type { MarketingActionUpdateInput } from "@/domain/owner-marketing/validation";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 export async function updateMarketingAction(
   actionId: string,
   input: MarketingActionUpdateInput,
@@ -106,7 +107,7 @@ export async function updateMarketingAction(
   if (updated.status === "completed") {
     try {
       const latestSnapshot = await db.ownerMarketingSnapshot.findFirst({
-        where: { businessId: updated.businessId, workspaceId, periodEnd: { lte: new Date() } },
+        where: { businessId: updated.businessId, workspaceId, periodEnd: { lte: evidenceCompletionCutoff(new Date()) } },
         orderBy: { periodEnd: "desc" },
         select: { id: true },
       });

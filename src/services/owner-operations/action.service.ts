@@ -20,6 +20,7 @@ import { enforceOwnerActionGates, type OwnerGateAssessment } from "@/services/ow
 import { applyGuardedActionTransition, classifyActionRequest } from "@/services/owner-mode/owner-action-transition";
 import type { OperationsActionUpdateInput } from "@/domain/owner-operations/validation";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 export async function updateOperationsAction(
   actionId: string,
   input: OperationsActionUpdateInput,
@@ -107,7 +108,7 @@ export async function updateOperationsAction(
     // Attempt automatic re-diagnosis from the latest confirmed snapshot (best-effort; non-blocking).
     try {
       const latestSnapshot = await db.ownerOperationsSnapshot.findFirst({
-        where: { businessId: updated.businessId, workspaceId, periodEnd: { lte: new Date() } },
+        where: { businessId: updated.businessId, workspaceId, periodEnd: { lte: evidenceCompletionCutoff(new Date()) } },
         orderBy: { periodEnd: "desc" },
         select: { id: true },
       });

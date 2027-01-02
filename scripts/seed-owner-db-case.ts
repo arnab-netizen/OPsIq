@@ -47,7 +47,8 @@ const rid = (businessId: string, seed: string) => {
 /** Insert a full persisted owner-business case. Returns the ids used. */
 export async function seedOwnerDbCase(db: PrismaClient, ids: OwnerDbCaseIds): Promise<OwnerDbCaseIds> {
   const { workspaceId, businessId, userId, now } = ids;
-  const periodEnd = ids.periodEnd ?? now;
+  // The default evidence period ended YESTERDAY: a period ending today is still provisional (final-day contract, period-timing.ts).
+  const periodEnd = ids.periodEnd ?? new Date(now.getTime() - 86_400_000);
   const periodStart = new Date(periodEnd.getTime() - 30 * 86_400_000);
   const cashInHand = ids.cashInHand ?? 15000;
 

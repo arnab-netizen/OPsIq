@@ -259,7 +259,8 @@ describe.skipIf(!SHOULD_RUN_DB_TESTS)("[db] Cockpit business-scoping contaminati
       await db.ownerCashflowSnapshot.create({
         data: {
           id: cfSnapshotId, workspaceId: ws, businessId: bizA,
-          periodStart: PERIOD_START, periodEnd: NOW, currency: "INR",
+          periodStart: PERIOD_START, periodEnd: new Date(NOW.getTime() - 86_400_000), // yesterday: a period ending today is provisional
+           currency: "INR",
           cashInHand: 500, bankBalance: 0, receivables: 0, receivablesOverdue: 0, payables: 80000,
           dataConfidenceScore: 0.9, missingCriticalData: [],
         },

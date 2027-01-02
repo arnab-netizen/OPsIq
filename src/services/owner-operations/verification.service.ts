@@ -18,6 +18,7 @@ import {
 } from "@/domain/founder-recovery/verification-evidence";
 import type { OperationsVerifyInput } from "@/domain/owner-operations/validation";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 export async function recordOperationsVerification(
   actionId: string,
   input: OperationsVerifyInput,
@@ -97,7 +98,7 @@ export async function recordOperationsVerification(
   if (result.reachedTarget) {
     try {
       const latestSnapshot = await db.ownerOperationsSnapshot.findFirst({
-        where: { businessId: action.businessId, workspaceId, periodEnd: { lte: new Date() } },
+        where: { businessId: action.businessId, workspaceId, periodEnd: { lte: evidenceCompletionCutoff(new Date()) } },
         orderBy: { periodEnd: "desc" },
         select: { id: true },
       });

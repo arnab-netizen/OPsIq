@@ -8,6 +8,7 @@ import {
 } from "@/services/owner-finance/recommendation-cash-safety.service";
 import { CashSafetyGateError } from "@/domain/owner-finance/cash-safety-gate";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 interface BusinessReading {
   cash?: string | null;
   fin?: string | null;
@@ -188,8 +189,8 @@ describe("Decision 3 — Consulting multi-business cash: the WORST valid current
     const provisional = calls.filter((c) => c.where.snapshot.periodEnd.gt);
     expect(completed).toHaveLength(4);
     expect(provisional).toHaveLength(4);
-    for (const c of completed) expect(c.where.snapshot).toEqual({ periodEnd: { lte: now } });
-    for (const c of provisional) expect(c.where.snapshot).toEqual({ periodStart: { lte: now }, periodEnd: { gt: now } });
+    for (const c of completed) expect(c.where.snapshot).toEqual({ periodEnd: { lte: evidenceCompletionCutoff(now) } });
+    for (const c of provisional) expect(c.where.snapshot).toEqual({ periodStart: { lte: now }, periodEnd: { gt: evidenceCompletionCutoff(now) } });
     // The latest completed Finance cycle is read AS RECORDED — never filtered to unamended snapshots (which
     // would fall back to an older period's cycle).
     expect(calls.some((c) => "supersededById" in c.where.snapshot)).toBe(false);

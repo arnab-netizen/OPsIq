@@ -14,6 +14,7 @@ import { NotFoundError, ValidationError } from "@/infra/errors";
 import { verifyOutcome } from "@/domain/founder-recovery/verification";
 import { canRecordOutcome } from "@/domain/founder-recovery/verification-evidence";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 export interface RecordVerificationInput {
   afterValue: number | null;
   evidence?: string;
@@ -94,7 +95,7 @@ export async function recordVerification(
   if (result.reachedTarget) {
     try {
       const latestSnapshot = await db.ownerMetricSnapshot.findFirst({
-        where: { businessId: action.businessId, workspaceId, periodEnd: { lte: new Date() } },
+        where: { businessId: action.businessId, workspaceId, periodEnd: { lte: evidenceCompletionCutoff(new Date()) } },
         orderBy: { periodEnd: "desc" },
         select: { id: true },
       });
