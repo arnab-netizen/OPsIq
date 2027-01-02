@@ -32,7 +32,8 @@
       "claude/learning-blocked-admission-fault-evidence": false,
       "claude/main-gate-month-end-clock-pin": false,
       "claude/period-final-day-provisional": false,
-      "claude/next-security-16-5-3": false
+      "claude/next-security-16-5-3": false,
+      "claude/recovery-remediation-prep": false
     }
   },
   "crons": [
