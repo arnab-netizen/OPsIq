@@ -22,6 +22,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "fs";
 import { join, relative } from "path";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 const ROOT = process.cwd();
 const SELECTOR = "src/services/owner-finance/financial-snapshot-selection.ts";
 const MODEL_SERVICE = "src/services/owner-finance/snapshot.service.ts";
@@ -238,7 +239,7 @@ describe("financial snapshot selection is centralised", () => {
     const now = new Date("2026-06-30T00:00:00.000Z");
     const q = currentEffectiveFinancialSnapshotQuery({ workspaceId: "w", businessId: "b" }, { id: true }, now);
     // Current = unsuperseded AND its period has ended (a future-dated period is not current evidence).
-    expect(q.where).toEqual({ workspaceId: "w", businessId: "b", supersededById: null, periodEnd: { lte: now } });
+    expect(q.where).toEqual({ workspaceId: "w", businessId: "b", supersededById: null, periodEnd: { lte: evidenceCompletionCutoff(now) } });
     expect(q.orderBy[0]).toEqual({ periodEnd: "desc" });
     expect(q.select).toEqual({ id: true });
   });

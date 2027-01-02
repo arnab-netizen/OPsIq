@@ -13,16 +13,17 @@
  * below (CURRENT_STRATEGY_CYCLE_ORDER).
  *
  * Evidence periods have three states relative to `now` (evidencePeriodState):
- *   - COMPLETED (periodEnd <= now): completed current evidence, subject to freshness and supersession.
+ *   - COMPLETED (periodEnd on a reporting day before today — see period-timing.ts: the final calendar day stays provisional): completed current evidence, subject to freshness and supersession.
  *     Every read ordered by CURRENT_DIAGNOSIS_CYCLE_ORDER or CURRENT_RECOVERY_CYCLE_ORDER filters with
  *     currentEvidenceWhere(now) (same governance test), so the current cycle is always a completed one.
- *   - PROVISIONAL (periodStart <= now < periodEnd): the in-progress current period. It is never completed
+ *   - PROVISIONAL (periodStart <= now and the period has not yet ended, final calendar day included): the in-progress current period. It is never completed
  *     truth: it cannot become the current cycle, own carried actions, prove a resolution, establish safety
  *     for growth or supersede a completed reading. It is read separately (provisionalEvidenceWhere) and
  *     may only TIGHTEN a safety state (effective = worse(completed, provisional)); surfaces label it as
  *     in progress.
  *   - FUTURE (periodStart > now): excluded entirely.
  */
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 
 /** Evidence-period domain cycles (Finance, Cash flow, Sales, Operations, SOP, Marketing). */
 export const CURRENT_DIAGNOSIS_CYCLE_ORDER: [
@@ -47,12 +48,12 @@ export const CURRENT_STRATEGY_CYCLE_ORDER: [{ sequenceNumber: "desc" }] = [{ seq
 
 /** Only evidence whose period has ended by `now` can be current (see the module doc). */
 export function currentEvidenceWhere(now: Date): { snapshot: { periodEnd: { lte: Date } } } {
-  return { snapshot: { periodEnd: { lte: now } } };
+  return { snapshot: { periodEnd: { lte: evidenceCompletionCutoff(now) } } };
 }
 
 /** The in-progress current period's evidence (PROVISIONAL, see the module doc): started, not yet ended. */
 export function provisionalEvidenceWhere(now: Date): { snapshot: { periodStart: { lte: Date }; periodEnd: { gt: Date } } } {
-  return { snapshot: { periodStart: { lte: now }, periodEnd: { gt: now } } };
+  return { snapshot: { periodStart: { lte: now }, periodEnd: { gt: evidenceCompletionCutoff(now) } } };
 }
 
 export type EvidencePeriodState = "completed" | "provisional" | "future";
@@ -65,7 +66,7 @@ export function evidencePeriodState(
   if (!period?.periodEnd) return null;
   const end = new Date(period.periodEnd).getTime();
   if (Number.isNaN(end)) return null;
-  if (end <= now.getTime()) return "completed";
+  if (end <= evidenceCompletionCutoff(now).getTime()) return "completed";
   const start = period.periodStart ? new Date(period.periodStart).getTime() : Number.NaN;
   return !Number.isNaN(start) && start <= now.getTime() ? "provisional" : "future";
 }
@@ -88,8 +89,8 @@ export const PROVISIONAL_DIAGNOSIS_CYCLE_ORDER: [
  * period that has not started (genuinely future) matches neither.
  */
 export function completedSnapshotWhere(now: Date): { periodEnd: { lte: Date } } {
-  return { periodEnd: { lte: now } };
+  return { periodEnd: { lte: evidenceCompletionCutoff(now) } };
 }
 export function provisionalSnapshotWhere(now: Date): { periodStart: { lte: Date }; periodEnd: { gt: Date } } {
-  return { periodStart: { lte: now }, periodEnd: { gt: now } };
+  return { periodStart: { lte: now }, periodEnd: { gt: evidenceCompletionCutoff(now) } };
 }

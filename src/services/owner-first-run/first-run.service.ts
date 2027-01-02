@@ -411,13 +411,8 @@ export async function getFirstMoneyRead(workspaceId: string, businessId: string)
     period: {
       start: toIso(snapshot.periodStart),
       end: toIso(snapshot.periodEnd),
-      // Canonical period semantics (current-diagnosis-cycle.ts): an unended period is PROVISIONAL, never "completed".
-      // A date-only period end is stored as midnight UTC at the START of its last day, so the period is only complete once
-      // that whole day is over: from 00:00 UTC on the 31st, "1–31 October" is still missing a day of trading.
-      state:
-        evidencePeriodState({ periodStart: snapshot.periodStart as Date, periodEnd: new Date((snapshot.periodEnd as Date).getTime() + 86_400_000) }, new Date()) === "completed"
-          ? "completed"
-          : "provisional",
+      // Canonical period semantics (period-timing.ts): the final calendar day stays provisional until the next UTC day begins.
+      state: evidencePeriodState({ periodStart: snapshot.periodStart as Date, periodEnd: snapshot.periodEnd as Date }, new Date()) === "completed" ? "completed" : "provisional",
     },
     missingEvidence: missing.slice(0, 5).map((m) => m.field),
     cashflowBalance: await cashflowBalanceUsedByRead(workspaceId, businessId, snapshot.periodEnd as Date, evidence.staleReason),

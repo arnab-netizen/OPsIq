@@ -12,6 +12,7 @@ vi.mock("@/lib/db", () => ({ db: {}, getDbInstance: vi.fn().mockResolvedValue({}
 import { enforceOwnerActionGates, recordOwnerGateAssessment, assessOwnerActionGate } from "@/services/owner-mode/owner-action-gate.service";
 import { ConflictError } from "@/infra/errors";
 
+import { evidenceCompletionCutoff } from "@/domain/owner-finance/period-timing";
 beforeEach(() => emitAuditEvent.mockClear());
 
 function deps(opts: {
@@ -243,7 +244,7 @@ describe("enforceOwnerActionGates", () => {
     expect(captured.compliance).toEqual({ workspaceId: "ws1", OR: [{ businessId: "bizA" }, { businessId: null }], status: "active" });
     expect(captured.dnr.OR).toEqual([{ businessId: "bizA" }, { businessId: null }]);
     // snapshot business is required → scoped directly to the business
-    expect(captured.snapshot).toEqual({ workspaceId: "ws1", businessId: "bizA", supersededById: null, periodEnd: { lte: new Date("2026-06-28T00:00:00.000Z") } });
+    expect(captured.snapshot).toEqual({ workspaceId: "ws1", businessId: "bizA", supersededById: null, periodEnd: { lte: evidenceCompletionCutoff(new Date("2026-06-28T00:00:00.000Z")) } });
     // "Current" is the latest evidence PERIOD, never insertion time (an amendment of an older period is inserted later).
     expect(snapshotOrder).toEqual([{ periodEnd: "desc" }, { createdAt: "desc" }, { id: "desc" }]);
   });

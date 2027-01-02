@@ -75,7 +75,9 @@ const inProgress = { periodStart: new Date(NOW.getTime() - 10 * DAY), periodEnd:
 describe("Decision 1 — evidence periods: completed, provisional (in progress), future", () => {
   it("classifies a period by where it sits relative to now", () => {
     expect(evidencePeriodState(snap(5), NOW)).toBe("completed");
-    expect(evidencePeriodState({ periodStart: NOW, periodEnd: NOW }, NOW)).toBe("completed");
+    // A period ending today is still provisional (the final calendar day is part of the period); yesterday's end is completed.
+    expect(evidencePeriodState({ periodStart: NOW, periodEnd: NOW }, NOW)).toBe("provisional");
+    expect(evidencePeriodState({ periodStart: new Date(NOW.getTime() - 3 * DAY), periodEnd: new Date(NOW.getTime() - DAY) }, NOW)).toBe("completed");
     expect(evidencePeriodState(inProgress, NOW)).toBe("provisional");
     expect(evidencePeriodState({ periodStart: new Date(NOW.getTime() + DAY), periodEnd: new Date(NOW.getTime() + 30 * DAY) }, NOW)).toBe("future");
     expect(evidencePeriodState(null, NOW)).toBeNull();
